@@ -230,26 +230,38 @@
     const close = () => { rv.classList.remove('is-in'); document.documentElement.classList.remove('modal-open'); setTimeout(() => { rv.hidden = true; }, 220); };
     $$('[data-review-close]', rv).forEach((b) => b.addEventListener('click', close));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !rv.hidden) close(); });
-    // Быстрые звёзды (покупки, заказ, чат) — через делегирование: работают и в диалоге, открытом без перезагрузки
-    const quickBtns = (b) => $$('button', b.closest('[data-quick-review]'));
-    document.addEventListener('mouseover', (e) => {
-      const b = e.target.closest('[data-quick-review] button'); if (!b) return;
-      const all = quickBtns(b); const i = all.indexOf(b); all.forEach((x, j) => x.classList.toggle('on', j <= i));
-    });
-    document.addEventListener('mouseout', (e) => {
-      const box = e.target.closest('[data-quick-review]'); if (!box || box.contains(e.relatedTarget)) return;
-      $$('button', box).forEach((x) => x.classList.toggle('on', false));
-    });
-    document.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-quick-review] button'); if (!b) return;
-      const box = b.closest('[data-quick-review]');
-      form.action = `/account/orders/${box.dataset.order}/review`;
-      form.back.value = box.dataset.back; form.rating.value = b.dataset.star; paint(+b.dataset.star);
-      $('[data-review-title]', rv).textContent = box.dataset.title;
-      rv.hidden = false; document.documentElement.classList.add('modal-open');
-      requestAnimationFrame(() => rv.classList.add('is-in')); form.text.focus();
-    });
   }
+
+  // ---------- Быстрая оценка без окна: клик по звезде раскрывает комментарий и «Отправить» прямо под звёздами ----------
+  const paintQuick = (box, n) => $$('button', box).forEach((x, j) => x.classList.toggle('on', j < n));
+  document.addEventListener('mouseover', (e) => {
+    const b = e.target.closest('[data-quick-review] button'); if (!b) return;
+    paintQuick(b.parentElement, Number(b.dataset.star));
+  });
+  document.addEventListener('mouseout', (e) => {
+    const box = e.target.closest('[data-quick-review]'); if (!box || box.contains(e.relatedTarget)) return;
+    paintQuick(box, Number(box.dataset.sel) || 0);
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-quick-review] button'); if (!b) return;
+    const box = b.parentElement;
+    box.dataset.sel = b.dataset.star; paintQuick(box, Number(b.dataset.star));
+    let f = box.nextElementSibling;
+    if (!f || !f.matches('[data-rv-inline]')) {
+      f = document.createElement('form');
+      f.method = 'post'; f.className = 'rv-inline'; f.setAttribute('data-rv-inline', '');
+      f.action = `/account/orders/${box.dataset.order}/review`;
+      f.innerHTML = `<input type="hidden" name="rating"><input type="hidden" name="back" value="${box.dataset.back}">
+        <label class="rv-inline-cap" for="rv-${box.dataset.order}">Комментарий <span>(необязательно)</span></label>
+        <div class="rv-inline-row"><textarea id="rv-${box.dataset.order}" name="text" rows="1" maxlength="2000" placeholder="Всё пришло и работает, рекомендую продавца!"></textarea>
+        <button type="submit" class="rv-inline-send">Отправить</button></div>`;
+      box.after(f);
+      const ta = f.text;
+      ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 120)}px`; });
+      requestAnimationFrame(() => f.classList.add('is-in'));
+    }
+    f.rating.value = b.dataset.star;
+  });
 
   // ---------- Выдача товара: скрыть/показать и копировать ----------
   document.addEventListener('click', (e) => {
@@ -345,7 +357,10 @@
       const next = doc.querySelector('.chat .conv');
       if (!next) throw new Error('nav');
       conv.replaceWith(next);
+      const panel = wrap.querySelector('.conv-panel'); const nextPanel = doc.querySelector('.chat .conv-panel');
+      if (panel && nextPanel) panel.replaceWith(nextPanel);
       wrap.classList.toggle('has-active', Boolean(next.dataset.chat));
+      wrap.classList.toggle('has-panel', Boolean(next.dataset.chat));
       wrap.querySelectorAll('.dlg').forEach((d) => {
         const on = d.getAttribute('href') === href;
         d.classList.toggle('is-on', on);
@@ -357,6 +372,7 @@
     } catch { location.href = href; }
   };
   wrap.addEventListener('click', (e) => {
+    if (e.target.closest('[data-panel-toggle]')) { wrap.classList.toggle('panel-off'); return; }
     const a = e.target.closest('a.dlg, a.conv-back');
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     e.preventDefault();
@@ -381,22 +397,18 @@
   });
 })();
 
-// «Помощь с товаром»: кнопка поддержки загорается через 5 секунд — сначала прочитать текст
+// «Помощь с товаром»: кнопка поддержки загорается через 7 секунд — сначала прочитать текст
 (() => {
-  document.querySelectorAll('[data-read-first]').forEach((btn) => {
-    const label = btn.textContent;
-    const box = btn.closest('details');
-    let started = false;
-    btn.addEventListener('click', (e) => { if (btn.classList.contains('is-wait')) e.preventDefault(); });
-    const start = () => {
-      if (started) return; started = true;
-      let left = Number(btn.dataset.readFirst) || 7;
-      const tick = () => {
-        if (left <= 0) { btn.classList.remove('is-wait'); btn.removeAttribute('aria-disabled'); btn.textContent = label; return; }
-        btn.textContent = `Прочитайте текст · ${left}`; left -= 1; setTimeout(tick, 1000);
-      };
-      tick();
+  const start = (btn) => {
+    if (btn.dataset.started) return; btn.dataset.started = '1';
+    const label = btn.textContent; let left = Number(btn.dataset.readFirst) || 7;
+    const tick = () => {
+      if (left <= 0) { btn.classList.remove('is-wait'); btn.removeAttribute('aria-disabled'); btn.textContent = label; return; }
+      btn.textContent = `Прочитайте текст · ${left}`; left -= 1; setTimeout(tick, 1000);
     };
-    if (box) box.addEventListener('toggle', () => { if (box.open) start(); }); else start();
-  });
+    tick();
+  };
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-read-first]'); if (b && b.classList.contains('is-wait')) e.preventDefault(); });
+  document.addEventListener('toggle', (e) => { if (e.target.open) e.target.querySelectorAll?.('[data-read-first]').forEach(start); }, true);
+  document.querySelectorAll('[data-read-first]').forEach((b) => { if (!b.closest('details')) start(b); });
 })();
