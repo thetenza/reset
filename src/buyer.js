@@ -79,7 +79,7 @@ function toView(o) {
   const slug = o.slug || raw.slug || null;
   const demo = slug ? catalog.getRowBySlug(slug) : {};
   const row = demo.row || null;
-  const images = o.images ? parse(o.images, []) : row?.images || [];
+  const images = o.images ? parse(o.images, []) : row?.images || raw.images || [];
   return {
     id: o.id,
     number: o.source === 'digiseller' ? o.external_id : o.id.slice(4).replace(/[-_]/g, '').slice(0, 8).toUpperCase(),
@@ -98,6 +98,8 @@ function toView(o) {
     completedAt: o.completed_at,
     delivery: raw.delivery || null,
     snapshot: raw.snapshot || null,
+    instruction: raw.instruction || null, // инструкция продавца к товару
+    fields: raw.fields || null,            // что покупатель указал при покупке
     review: o.rating ? { rating: o.rating, text: o.review_text } : null,
   };
 }
@@ -216,7 +218,8 @@ export function sendMessage(userId, orderId, rawBody) {
   if (r.error) return { ok: false, error: r.error === 403 ? 'forbidden' : 'not_found' };
   const id = Number(db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at) VALUES (?, 'buyer', ?, ?)").run(r.order.id, body, now()).lastInsertRowid);
   // Предпросмотр: продавца ещё нет — «магазин» читает и отвечает сам, чтобы было видно, как работает чат
-  if (config.demo) {
+  // У заказов из магазинов продавцов отвечает настоящий продавец (кабинет продавца)
+  if (config.demo && r.order.source !== 'store') {
     const oid = r.order.id;
     setTimeout(() => {
       db.prepare("UPDATE order_messages SET read_at = ? WHERE order_id = ? AND sender = 'buyer' AND read_at IS NULL").run(now(), oid);

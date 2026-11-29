@@ -88,7 +88,7 @@ const salesShort = (n) => (n == null ? null : n < 100 ? '<100 продаж' : `$
 const plural = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
 
 // ---------- Каркас ----------
-export function layout({ title, description, user, body, scripts = [], noindex = false, categories = [], q = '', theme = '', home = false, quicknav = true }) {
+export function layout({ title, description, user, body, scripts = [], styles = [], noindex = false, categories = [], q = '', theme = '', home = false, quicknav = true }) {
   return html`<!doctype html>
 <html lang="ru">
 <head>
@@ -100,6 +100,7 @@ ${description ? html`<meta name="description" content="${description}">` : ''}
 ${noindex || config.demo ? raw('<meta name="robots" content="noindex">') : ''}
 <script src="/static/theme.js"></script>
 <link rel="stylesheet" href="/static/styles.css">
+${styles.map((h) => html`<link rel="stylesheet" href="${h}">`)}
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 </head>
 <body${user ? raw(' data-auth="1"') : ''}>
@@ -630,7 +631,7 @@ function accountMenu(user) {
         ${row('/support', icoSupport, 'Поддержка')}
         ${user ? row('/account/settings', icon.gear, 'Настройки') : ''}
         ${user?.isAdmin ? row('/admin', icon.admin, 'Админка') : ''}
-        ${row('/sell', icoStore, 'Стать продавцом', 'am-sell')}
+        ${user?.store ? row('/seller', icoStore, 'Кабинет продавца', 'am-sell') : row('/sell', icoStore, 'Стать продавцом', 'am-sell')}
       </nav>
       ${user ? html`<form method="post" action="/logout" class="am-out"><button type="submit" class="am-row" role="menuitem">${icon.logout}<span>Выйти</span></button></form>` : ''}
     </div>

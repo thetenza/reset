@@ -20,7 +20,7 @@ admin.use((req, res, next) => {
 
 const page = (req, title, body) => layout({ title: `Админка: ${title}`, user: req.user, categories: req.cats, noindex: true,
   body: html`<div class="wrap page admin">
-    <nav class="toolbar"><a class="tool" href="/admin">Обзор</a><a class="tool" href="/admin/products/new">+ Товар</a><a class="tool" href="/admin/categories/new">+ Раздел</a></nav>
+    <nav class="toolbar"><a class="tool" href="/admin">Обзор</a><a class="tool" href="/admin/products/new">+ Товар</a><a class="tool" href="/admin/categories/new">+ Раздел</a><a class="tool" href="/admin/sellers">Продавцы и выводы</a></nav>
     ${body}</div>` });
 
 const clean = (v) => (String(v ?? '').trim() || null);

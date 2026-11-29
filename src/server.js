@@ -11,6 +11,8 @@ import { createTicket } from './support.js';
 import { linkByUniqueCode, handleNotification } from './orders.js';
 import { admin } from './admin.js';
 import * as buyer from './buyer.js';
+import * as seller from './seller.js';
+import { sellerRoutes } from './seller-routes.js';
 import { startScheduler } from './sync.js';
 import { formatPrice } from './html.js';
 
@@ -36,7 +38,7 @@ const cookies = (req) => Object.fromEntries((req.headers.cookie || '').split(';'
 app.use((req, res, next) => {
   req.cookies = cookies(req);
   req.user = auth.getSessionUser(req.cookies[auth.SESSION_COOKIE]);
-  if (req.user) { req.user.favs = buyer.favoriteSlugs(req.user.id); req.user.counts = buyer.counts(req.user.id); }
+  if (req.user) { req.user.favs = buyer.favoriteSlugs(req.user.id); req.user.counts = buyer.counts(req.user.id); req.user.store = seller.storeOf(req.user.id); }
   req.cats = catalog.listCategories();
   next();
 });
@@ -119,7 +121,15 @@ app.get('/demo/cover/:n.svg', (req, res) => {
 app.get('/p/:slug', async (req, res) => {
   const found = catalog.getRowBySlug(req.params.slug);
   if (found.redirectTo) return res.redirect(301, `/p/${found.redirectTo}`);
-  if (!found.row) return notFound(req, res, 'Товар не найден');
+  if (!found.row) {
+    // товар продавца (кабинет продавца) — та же страница товара
+    const sp = seller.publicProduct(req.params.slug);
+    if (!sp || (sp.status !== 'active' && sp.store.owner_user_id !== req.user?.id)) return notFound(req, res, 'Товар не найден');
+    const p = seller.asResolved(sp);
+    if (p.state === 'hidden') p.state = 'unavailable'; // владелец видит свой черновик
+    const cat = sp.category_id ? catalog.getCategoryById(sp.category_id) : null;
+    return res.send(String(views.productPage({ p, cat, categories: req.cats, reviews: [], user: req.user })));
+  }
   const p = await catalog.resolveProduct(found.row);
   if (p.state === 'hidden') return notFound(req, res, 'Товар недоступен', 'Этот товар сейчас скрыт владельцем магазина.');
   const cat = found.row.category_id ? catalog.getCategoryById(found.row.category_id) : null;
@@ -132,6 +142,7 @@ app.post('/api/checkout', express.json({ limit: '20kb' }), async (req, res) => {
   if (typeof slug !== 'string' || typeof idempotencyKey !== 'string' || idempotencyKey.length < 16 || idempotencyKey.length > 100 || typeof options !== 'object') {
     return res.status(400).json({ status: 'error', code: 'bad_request' });
   }
+  if (!catalog.getRowBySlug(slug).row && seller.publicProduct(slug)) return res.json(seller.checkout(req.user, slug, options, shownPrice));
   if (config.demo || slug.startsWith('demo-')) return res.json({ status: 'error', code: 'demo', message: 'Покупка откроется после подключения Digiseller.' });
 
   // Повторный запрос с тем же ключом не создаёт новую подготовку оплаты
@@ -316,8 +327,8 @@ app.post('/api/messages/:id', express.json({ limit: '16kb' }), (req, res) => {
   res.json(buyer.sendMessage(req.user.id, req.params.id, req.body?.body));
 });
 
-// «Стать продавцом»
-app.get('/sell', (req, res) => res.send(String(views.sellPage({ user: req.user, categories: req.cats }))));
+// «Стать продавцом», кабинет продавца, страница магазина, раздел «Продавцы» в админке
+app.use(sellerRoutes);
 
 // Избранное (2.12): без перезагрузки страницы
 app.post('/api/favorites', express.json({ limit: '4kb' }), (req, res) => {
