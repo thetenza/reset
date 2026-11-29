@@ -613,6 +613,6 @@ document.addEventListener('input', (e) => {
 // «Сообщения»: блок занимает всё окно от заголовка до низа экрана, подвал — сразу под ним
 (() => {
   const chat = document.querySelector('.chat'); if (!chat) return;
-  const fit = () => { if (window.innerWidth <= 760) { chat.style.removeProperty('--chat-h'); return; } const r = chat.getBoundingClientRect(); const z = (r.height / chat.offsetHeight) || 1; /* на сайте есть масштаб (zoom) */ chat.style.setProperty('--chat-h', `${Math.max(520, (window.innerHeight - (r.top + window.scrollY) - 16) / z)}px`); };
+  const fit = () => { if (window.innerWidth <= 760) { chat.style.removeProperty('--chat-h'); return; } const r = chat.getBoundingClientRect(); const z = (r.height / chat.offsetHeight) || 1; /* на сайте есть масштаб (zoom) */ chat.style.setProperty('--chat-h', `${Math.max(380, (window.innerHeight - (r.top + window.scrollY) - 14) / z)}px`); };
   fit(); window.addEventListener('resize', fit);
 })();

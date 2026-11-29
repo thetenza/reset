@@ -109,3 +109,35 @@ export function revokeSessionById(userId, tokenHash) {
 export function revokeAllSessions(userId, exceptHash = null) {
   db.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND token_hash IS NOT ?').run(now(), userId, exceptHash);
 }
+
+// ---------- «Запомнить меня» на предпросмотре ----------
+// На бесплатном Render база стирается при каждом обновлении сайта и после простоя, вместе с сессиями.
+// Подписанная cookie (почта + срок, HMAC) позволяет войти снова без кода. Работает только на предпросмотре
+// и только если задан ключ; на боевом сервере база постоянная, и этого не нужно.
+export const REMEMBER_COOKIE = 'reset_rm';
+const REMEMBER_DAYS = 30;
+export const rememberEnabled = () => Boolean(config.isPreview && config.sessionSecret);
+const sign = (data) => crypto.createHmac('sha256', config.sessionSecret).update(data).digest('base64url');
+export function makeRemember(email) {
+  if (!rememberEnabled()) return null;
+  const data = Buffer.from(`${normalizeEmail(email)}|${now() + REMEMBER_DAYS * DAY}`).toString('base64url');
+  return `${data}.${sign(data)}`;
+}
+export const rememberMaxAge = REMEMBER_DAYS * DAY;
+export function userFromRemember(token) {
+  if (!rememberEnabled() || !token) return null;
+  const [data, mac] = String(token).split('.');
+  if (!data || !mac) return null;
+  const good = Buffer.from(sign(data)); const got = Buffer.from(mac);
+  if (good.length !== got.length || !crypto.timingSafeEqual(good, got)) return null;
+  const [email, exp] = Buffer.from(data, 'base64url').toString().split('|');
+  if (!isEmail(email) || !(Number(exp) > now())) return null;
+  let user = db.prepare('SELECT id, deleted_at FROM users WHERE email = ?').get(email);
+  if (user?.deleted_at) return null;
+  if (!user) {
+    const id = newId('usr');
+    db.prepare('INSERT INTO users (id, email, email_verified_at, created_at) VALUES (?,?,?,?)').run(id, email, now(), now());
+    user = { id };
+  }
+  return { id: user.id, email };
+}

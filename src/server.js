@@ -38,6 +38,16 @@ const cookies = (req) => Object.fromEntries((req.headers.cookie || '').split(';'
 app.use((req, res, next) => {
   req.cookies = cookies(req);
   req.user = auth.getSessionUser(req.cookies[auth.SESSION_COOKIE]);
+  // Предпросмотр: база стёрлась при обновлении — входим снова по подписанной cookie «запомнить меня»
+  if (!req.user && req.cookies[auth.REMEMBER_COOKIE]) {
+    const u = auth.userFromRemember(req.cookies[auth.REMEMBER_COOKIE]);
+    if (u) {
+      const token = auth.createSession(u.id, req.headers['user-agent']);
+      setSessionCookie(res, token);
+      buyer.seedDemoOrders(u.id);
+      req.user = auth.getSessionUser(token);
+    } else res.clearCookie(auth.REMEMBER_COOKIE, { path: '/' });
+  }
   if (req.user) { req.user.favs = buyer.favoriteSlugs(req.user.id); req.user.counts = buyer.counts(req.user.id); req.user.store = seller.storeOf(req.user.id); }
   req.cats = catalog.listCategories();
   next();
@@ -56,9 +66,13 @@ app.use((req, res, next) => {
 
 app.use('/static', express.static(path.join(config.root, 'public'), { maxAge: config.isProd ? '1d' : 0 }));
 
-const setSessionCookie = (res, token) => res.cookie(auth.SESSION_COOKIE, token, {
-  httpOnly: true, sameSite: 'lax', secure: config.baseUrl.startsWith('https://'), path: '/', maxAge: config.auth.sessionIdleDays * 86_400_000,
-});
+function setSessionCookie(res, token) {
+  res.cookie(auth.SESSION_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: config.baseUrl.startsWith('https://'), path: '/', maxAge: config.auth.sessionIdleDays * 86_400_000 });
+}
+const setRememberCookie = (res, email) => {
+  const v = auth.makeRemember(email);
+  if (v) res.cookie(auth.REMEMBER_COOKIE, v, { httpOnly: true, sameSite: 'lax', secure: config.baseUrl.startsWith('https://'), path: '/', maxAge: auth.rememberMaxAge });
+};
 
 const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(path.join(config.root, 'config', file), 'utf8')); } catch { return fallback; } };
 
@@ -225,6 +239,7 @@ app.post('/api/auth/verify', express.json({ limit: '2kb' }), (req, res) => {
   const r = auth.verifyCode(req.body?.email, req.body?.code);
   if (!r.ok) return res.json(r);
   setSessionCookie(res, auth.createSession(r.user.id, req.headers['user-agent']));
+  setRememberCookie(res, r.user.email);
   buyer.seedDemoOrders(r.user.id);
   buyer.seedDemoMessages(r.user.id);
   // 2.12.1: гостевое избранное переносится в аккаунт без дублей
@@ -234,7 +249,7 @@ app.post('/api/auth/verify', express.json({ limit: '2kb' }), (req, res) => {
 
 app.post('/logout', (req, res) => {
   auth.revokeSession(req.cookies[auth.SESSION_COOKIE]);
-  res.clearCookie(auth.SESSION_COOKIE, { path: '/' });
+  res.clearCookie(auth.SESSION_COOKIE, { path: '/' }); res.clearCookie(auth.REMEMBER_COOKIE, { path: '/' });
   res.redirect('/');
 });
 
@@ -332,7 +347,7 @@ app.post('/account/settings/avatar', buyerOnly, express.json({ limit: '600kb' })
 app.post('/account/delete', buyerOnly, express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
   const r = buyer.deleteAccount(req.user.id, { confirm: req.body.confirm });
   if (!r.ok) return res.redirect(`/account/settings?error=${encodeURIComponent(r.error)}#delete`);
-  res.clearCookie(auth.SESSION_COOKIE, { path: '/' });
+  res.clearCookie(auth.SESSION_COOKIE, { path: '/' }); res.clearCookie(auth.REMEMBER_COOKIE, { path: '/' });
   res.send(String(views.messagePage({ user: null, categories: req.cats, title: 'Аккаунт удалён', text: 'Личные данные стёрты, все входы завершены. Спасибо, что были с нами.' })));
 });
 
@@ -354,7 +369,7 @@ app.post('/account/sessions/revoke-others', buyerOnly, (req, res) => {
 
 app.post('/logout-all', buyerOnly, (req, res) => {
   auth.revokeAllSessions(req.user.id);
-  res.clearCookie(auth.SESSION_COOKIE, { path: '/' });
+  res.clearCookie(auth.SESSION_COOKIE, { path: '/' }); res.clearCookie(auth.REMEMBER_COOKIE, { path: '/' });
   res.redirect('/');
 });
 

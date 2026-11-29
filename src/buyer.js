@@ -276,6 +276,9 @@ export function seedDemoOrders(userId) {
     { slug: 'demo-13', amount: 990, status: 'completed', paid: t - 14 * day, delivered: t - 14 * day + 60_000, completed: t - 13 * day, store: 'Apple Cards',
       delivery: { kind: 'key', value: 'XQ7M-2KLP-99RT-4ZWN' }, instruction: 'App Store → аватар → «Погасить подарочную карту».' },
   ];
+  const fresh = !db.prepare("SELECT 1 FROM orders WHERE user_id = ? AND source = 'demo' LIMIT 1").get(userId);
+  // DEMO (убрать перед запуском, см. docs/spec/LAUNCH-TODO.md): новому аккаунту сразу 3 товара в избранном
+  if (fresh) { const ins = db.prepare('INSERT OR IGNORE INTO favorites (user_id, product_slug, created_at) VALUES (?,?,?)'); ['demo-1', 'demo-15', 'demo-14'].forEach((sl, i) => { if (productExists(sl)) ins.run(userId, sl, t - i); }); }
   const has = db.prepare("SELECT 1 FROM orders WHERE source = 'demo' AND external_id = ?");
   tx(() => items.forEach((it, i) => {
     if (has.get(`${userId}:${i}`)) return;

@@ -31,6 +31,9 @@ const authLimit = (key, devValue) => {
 export const config = {
   root,
   isProd,
+  isPreview,
+  // Ключ для «запомнить меня» на предпросмотре (база там стирается при каждом обновлении)
+  sessionSecret: env('SESSION_SECRET') || (isPreview && env('RENDER_SERVICE_ID') ? `preview:${env('RENDER_SERVICE_ID')}` : ''),
   brand: env('BRAND_NAME', 'RESET'),
   port: Number(env('PORT', '3000')),
   baseUrl: env('BASE_URL', env('RENDER_EXTERNAL_URL', 'http://localhost:3000')).replace(/\/$/, ''),
