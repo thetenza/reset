@@ -739,7 +739,6 @@ input[type=text], input[type=email], input[type=search], select, textarea { font
 .ttab-steam .ttab-ico { color: #1b5a95 !important; } .ttab-ps .ttab-ico { color: #0046c7 !important; }
 .ttab-gta .ttab-ico { color: #e83e9b !important; } .ttab-xbox .ttab-ico { color: #1a9a2a !important; }
 .ttab-tg .ttab-ico { color: #229ed9 !important; } .ttab-apple .ttab-ico { color: var(--text) !important; }
-:root[data-theme="dark"] .ttab-steam .ttab-ico { color: #66c0f4 !important; } :root[data-theme="dark"] .ttab-ps .ttab-ico { color: #6f9bff !important; }
 .topup2 .ttab:not(.is-on) .ttab-ico { opacity: .75; filter: saturate(.7); }
 .tp2-row2 { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; gap: 10px; }
 .tp2-lbl { font-weight: 600; font-size: .9rem; }
@@ -1062,3 +1061,10 @@ h1, h2, .cat-h1 { font-weight: 800 !important; letter-spacing: -.02em; }
 .site-header.is-scrolled { background: color-mix(in srgb, var(--bg) 97%, transparent); box-shadow: 0 1px 0 var(--border), 0 6px 20px rgba(0, 0, 0, .06); }
 .search { background: color-mix(in srgb, var(--text) 6%, var(--bg)) !important; border: 2px solid transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 7%, transparent); }
 .search:focus-within { box-shadow: none; background: linear-gradient(color-mix(in srgb, var(--text) 6%, var(--bg)), color-mix(in srgb, var(--text) 6%, var(--bg))) padding-box, linear-gradient(135deg, rgba(255, 106, 19, .6), rgba(176, 77, 255, .55)) border-box !important; }
+
+/* Тёмная тема: невыбранные значки — белые, цвет только у выбранного (в т.ч. при системной тёмной теме) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .topup2 .ttab.is-on.ttab-steam .ttab-ico { color: #66c0f4 !important; }
+  :root:not([data-theme="light"]) .topup2 .ttab.is-on.ttab-ps .ttab-ico { color: #6f9bff !important; }
+  :root:not([data-theme="light"]) .topup2 .ttab.is-on.ttab-apple .ttab-ico { color: #c6a6d8 !important; }
+}
