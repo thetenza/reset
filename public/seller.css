@@ -770,3 +770,20 @@ body.sz-body { zoom: 1; }
 .sc-body > .sc-day { display: flex; justify-content: center; }
 .sc-ord-top .st { flex: none; }
 .sz-t-ord .sz-tr > :nth-child(5) { padding-left: 14px; }
+
+/* Меню, вариант A (выбор Arthur): плавающая панель со скруглением, иконки в плашках */
+@media (min-width: 861px) {
+  .sz-side { inset: 12px auto 12px 12px; height: auto; border: 0; border-radius: 20px; box-shadow: 0 10px 40px rgba(0, 0, 0, .07), 0 0 0 1px var(--sz-line); padding: 14px 10px; }
+  .sz-body-col { margin-left: calc(var(--sz-side) + 12px); }
+  .ch-card.is-expanded { left: calc(var(--sz-side) + 36px); }
+}
+.sz-body { --sz-side: 236px; }
+:root[data-side="mini"] .sz-body { --sz-side: 68px; }
+.sz-nav { gap: 4px; margin-top: 8px; }
+.sz-nav::before { content: "Магазин"; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 0 12px 6px; white-space: nowrap; }
+:root[data-side="mini"] .sz-nav::before { opacity: 0; }
+.sz-link { min-height: 40px; border-radius: 12px; }
+.sz-link svg { padding: 5px; box-sizing: content-box; border-radius: 9px; background: var(--sz-hover); transition: background .15s, color .15s; }
+.sz-link.is-on { background: var(--text); color: var(--bg); font-weight: 600; }
+.sz-link.is-on svg { color: var(--text); background: var(--bg); }
+.sz-link.is-on .sz-n { background: var(--bg); color: var(--text); }
