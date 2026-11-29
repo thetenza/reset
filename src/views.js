@@ -88,7 +88,7 @@ const salesShort = (n) => (n == null ? null : n < 100 ? '<100 продаж' : `$
 const plural = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
 
 // ---------- Каркас ----------
-export function layout({ title, description, user, body, scripts = [], noindex = false, categories = [], q = '', theme = '', home = false }) {
+export function layout({ title, description, user, body, scripts = [], noindex = false, categories = [], q = '', theme = '', home = false, quicknav = true }) {
   return html`<!doctype html>
 <html lang="ru">
 <head>
@@ -131,7 +131,7 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
       ${accountMenu(user)}
     </div>
   </div>
-  ${!home && categories.length ? html`<nav class="wrap quicknav" aria-label="Категории">
+  ${!home && quicknav && categories.length ? html`<nav class="wrap quicknav" aria-label="Категории">
     ${categories.map((c) => html`<a href="/c/${c.slug}" class="qn qn-${c.theme}"><span class="cat-ico cat-ico-${c.theme}">${c.name.slice(0, 1)}</span>${c.name}</a>`)}
   </nav>` : ''}
 </header>
@@ -695,10 +695,12 @@ function reviewModal() {
     <h2 id="rv-title">Оцените покупку</h2>
     <p class="auth-sub" data-review-title></p>
     <div class="stars stars-lg" data-stars>${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-label="${n} из 5">${glyph('star', 30)}</button>`)}</div>
+    <div class="rv-label" data-stars-label>Отлично</div>
     <input type="hidden" name="rating" value="5">
     <input type="hidden" name="back" value="">
-    <label class="auth-field"><span class="visually-hidden">Отзыв</span><textarea name="text" rows="4" maxlength="2000" placeholder="Расскажите, всё ли пришло как ожидали (необязательно)"></textarea></label>
-    <button class="auth-btn" type="submit"><span>Отправить отзыв</span></button>
+    <div class="rv-optional">${glyph('star', 14)} Достаточно звёзд — комментарий можно не писать</div>
+    <label class="auth-field rv-field"><span class="rv-cap">Комментарий <em>по желанию</em></span><textarea name="text" rows="3" maxlength="2000" placeholder="Например: ключ пришёл сразу, всё работает"></textarea></label>
+    <button class="auth-btn rv-send" type="submit"><span>Отправить оценку</span></button>
   </form>
 </div>`;
 }
@@ -708,7 +710,7 @@ function accountShell({ user, categories, title, active, body, scripts = [] }) {
   const c = user.counts || {};
   const item = (key, href, ico, label, n) => html`<a href="${href}" class="acc-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''}>${ico}<span>${label}</span>${n ? html`<span class="acc-n">${n}</span>` : ''}</a>`;
   return layout({
-    title, user, categories, noindex: true, scripts,
+    title, user, categories, noindex: true, scripts, quicknav: false,
     body: html`<div class="wrap acc">
       <div class="acc-glow" aria-hidden="true"></div>
       <aside class="acc-side glass">
@@ -850,7 +852,7 @@ export function orderPage({ user, categories, o, reviewed }) {
           <details class="acc-card glass ord-help">
             <summary>${icon.help} Помощь с товаром ${icon.chevD}</summary>
             <p class="muted small">Если товар не пришёл, не работает или не совпадает с описанием — напишите нам, разберёмся. Пока идёт проверка, деньги не уходят продавцу.</p>
-            <a class="acc-btn" href="/support?order=${o.id}">Написать в поддержку</a>
+            <a class="acc-btn is-wait" href="/support?order=${o.id}" data-read-first="5" aria-disabled="true">Написать в поддержку</a>
           </details>
         </div>
 
@@ -974,6 +976,11 @@ export function messagesPage({ user, categories, dialogs, active }) {
         ${statusPill(o)}
         <a class="acc-btn acc-btn-ghost conv-order" href="/account/orders/${o.id}">Заказ № ${o.number}</a>
       </header>
+      ${o.status === 'completed' ? html`<div class="conv-rate">
+        ${o.review ? html`<span>Ваша оценка</span>${starsView(o.review.rating)}`
+          : html`<span><b>Оставьте отзыв</b> — достаточно поставить звёзды</span>
+            <div class="stars stars-quick" data-quick-review data-order="${o.id}" data-title="${o.title}" data-back="/account/messages/${o.id}">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-label="Оценить на ${n}">${glyph('star', 22)}</button>`)}</div>`}
+      </div>` : ''}
       <div class="conv-body" data-chat-body>
         ${active.messages.length ? active.messages.map((m) => bubble(m, active.readUpTo)) : html`<div class="conv-empty" data-chat-empty>Напишите продавцу — вопрос по заказу, активации или выдаче. Переписка сохранится здесь.</div>`}
         <div class="typing" data-typing hidden><span></span><span></span><span></span></div>

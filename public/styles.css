@@ -1579,3 +1579,52 @@ a.am-head:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
 .dlg-search { flex: none; }
 .chat { height: min(640px, calc(100vh - 250px)); }
 @media (max-width: 760px) { .chat { height: calc(100dvh - 320px); min-height: 420px; } }
+
+/* ===== правки 19: кабинет спокойнее — без фиолетовой подсветки, приглушённый оранжевый ===== */
+.acc-glow { display: none !important; }
+:root { --cta: #ec7637; --cta-hover: #e06a2b; --cta-ink: #fff; }
+:root[data-theme="dark"] { --cta: #c8693a; --cta-hover: #d4743f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --cta: #c8693a; --cta-hover: #d4743f; } }
+.acc-btn, .auth-btn, .am-login, .acct-cta, .conv-send { background: var(--cta) !important; color: var(--cta-ink); border-color: transparent !important; box-shadow: none !important; filter: none !important; }
+.acc-btn:hover, .auth-btn:hover, .am-login:hover, .acct-cta:hover, .conv-send:hover { background: var(--cta-hover) !important; box-shadow: none !important; }
+.acc-btn-ghost { background: color-mix(in srgb, var(--text) 6%, transparent) !important; color: var(--text) !important; }
+.acc-btn-ghost:hover { background: color-mix(in srgb, var(--text) 11%, transparent) !important; }
+.acc-btn-danger { background: color-mix(in srgb, var(--bad) 9%, transparent) !important; color: var(--bad) !important; }
+.acc-btn-danger:hover { background: color-mix(in srgb, var(--bad) 15%, transparent) !important; }
+.msg-me .msg-b { background: var(--cta) !important; box-shadow: none !important; }
+.ava { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35) !important; }
+.orow:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent), 0 10px 26px rgba(0, 0, 0, .06) !important; }
+.protect { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pc) 30%, transparent) !important; }
+.protect-ico { box-shadow: none !important; }
+.acct-badge { background: var(--cta) !important; }
+.acc-link.is-on { background: color-mix(in srgb, var(--accent) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
+.auth-box { box-shadow: 0 30px 80px rgba(10, 5, 20, .28) !important; }
+:root[data-theme="dark"] .auth-box { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 30px 80px rgba(0, 0, 0, .6) !important; }
+.switch:checked { background: var(--cta); }
+/* кнопка ждёт, пока прочитают текст */
+.acc-btn.is-wait { background: color-mix(in srgb, var(--text) 8%, transparent) !important; color: var(--muted) !important; cursor: default; font-variant-numeric: tabular-nums; }
+
+/* Звёзды: выбранные — сплошные, наведение — подсказка, выбор не меняется */
+.stars button.on { color: #f5a623; }
+.stars button.dim { opacity: .35; }
+.stars button.pre:not(.on) { color: color-mix(in srgb, #f5a623 55%, transparent); }
+.stars button.pre { transform: scale(1.12); }
+.stars button.pop { animation: starPop .25s ease; }
+@keyframes starPop { 50% { transform: scale(1.3); } }
+.stars-quick button.on { color: color-mix(in srgb, #f5a623 70%, transparent); }
+.rv-box { text-align: center; }
+.rv-box .stars-lg { margin: 2px auto 2px; }
+.rv-label { font-weight: 600; font-size: .95rem; min-height: 1.4em; margin-bottom: 14px; color: #d98a0b; }
+.rv-label.is-hint { color: var(--muted); font-weight: 500; }
+.rv-optional { display: inline-flex; align-items: center; gap: 6px; justify-self: center; margin: 0 auto 12px; padding: 6px 12px; border-radius: 99px; font-size: .84rem; font-weight: 500; color: color-mix(in srgb, #b8740a 80%, var(--text)); background: rgba(245, 166, 35, .13); }
+.rv-optional svg { fill: #f5a623; stroke: none; }
+.rv-field { display: grid; gap: 6px; text-align: left; }
+.rv-cap { font-size: .85rem; font-weight: 500; color: var(--text); }
+.rv-cap em { font-style: normal; color: var(--muted); font-weight: 400; }
+.rv-send { margin-top: 4px; }
+
+/* Отзыв прямо в переписке */
+.conv-rate { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 16px; font-size: .88rem; color: var(--muted); background: rgba(245, 166, 35, .08); border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+.conv-rate b { color: var(--text); font-weight: 600; }
+.conv-body { background: none !important; }
+.protect-orange { --pc: #e0783f; }

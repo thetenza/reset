@@ -217,12 +217,20 @@
   if (rv) {
     const form = $('[data-review-form]', rv);
     const stars = $$('[data-stars] button', rv);
-    const paint = (n) => stars.forEach((s, i) => s.classList.toggle('on', i < n));
+    const box = $('[data-stars]', rv);
+    const label = $('[data-stars-label]', rv);
+    const words = ['', 'Плохо', 'Так себе', 'Нормально', 'Хорошо', 'Отлично'];
+    // Выбранная оценка — по клику (сплошные звёзды). Наведение — только подсказка и не меняет выбор.
+    const paint = (sel, hover = 0) => {
+      stars.forEach((s, i) => { s.classList.toggle('on', i < sel); s.classList.toggle('pre', hover > 0 && i < hover); s.classList.toggle('dim', hover > 0 && i >= hover && i < sel); });
+      label.textContent = hover && hover !== sel ? `${words[hover]} — нажмите, чтобы выбрать` : words[sel];
+      label.classList.toggle('is-hint', Boolean(hover && hover !== sel));
+    };
     stars.forEach((s) => {
-      s.addEventListener('click', () => { form.rating.value = s.dataset.star; paint(+s.dataset.star); });
-      s.addEventListener('mouseenter', () => paint(+s.dataset.star));
+      s.addEventListener('click', () => { form.rating.value = s.dataset.star; paint(+s.dataset.star); s.classList.add('pop'); setTimeout(() => s.classList.remove('pop'), 250); });
+      s.addEventListener('mouseenter', () => paint(+form.rating.value, +s.dataset.star));
     });
-    $('[data-stars]', rv).addEventListener('mouseleave', () => paint(+form.rating.value));
+    box.addEventListener('mouseleave', () => paint(+form.rating.value));
     const close = () => { rv.classList.remove('is-in'); document.documentElement.classList.remove('modal-open'); setTimeout(() => { rv.hidden = true; }, 220); };
     $$('[data-review-close]', rv).forEach((b) => b.addEventListener('click', close));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !rv.hidden) close(); });
@@ -318,4 +326,24 @@
     setTimeout(poll, document.hidden ? 8000 : 2500);
   };
   setTimeout(poll, 2500);
+})();
+
+// «Помощь с товаром»: кнопка поддержки загорается через 5 секунд — сначала прочитать текст
+(() => {
+  document.querySelectorAll('[data-read-first]').forEach((btn) => {
+    const label = btn.textContent;
+    const box = btn.closest('details');
+    let started = false;
+    btn.addEventListener('click', (e) => { if (btn.classList.contains('is-wait')) e.preventDefault(); });
+    const start = () => {
+      if (started) return; started = true;
+      let left = Number(btn.dataset.readFirst) || 5;
+      const tick = () => {
+        if (left <= 0) { btn.classList.remove('is-wait'); btn.removeAttribute('aria-disabled'); btn.textContent = label; return; }
+        btn.textContent = `Прочитайте текст · ${left}`; left -= 1; setTimeout(tick, 1000);
+      };
+      tick();
+    };
+    if (box) box.addEventListener('toggle', () => { if (box.open) start(); }); else start();
+  });
 })();
