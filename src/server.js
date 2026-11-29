@@ -8,8 +8,9 @@ import * as catalog from './catalog.js';
 import * as ds from './digiseller.js';
 import * as views from './views.js';
 import { createTicket } from './support.js';
-import { linkByUniqueCode, handleNotification, userOrders } from './orders.js';
+import { linkByUniqueCode, handleNotification } from './orders.js';
 import { admin } from './admin.js';
+import * as buyer from './buyer.js';
 import { startScheduler } from './sync.js';
 import { formatPrice } from './html.js';
 
@@ -35,6 +36,7 @@ const cookies = (req) => Object.fromEntries((req.headers.cookie || '').split(';'
 app.use((req, res, next) => {
   req.cookies = cookies(req);
   req.user = auth.getSessionUser(req.cookies[auth.SESSION_COOKIE]);
+  if (req.user) { req.user.favs = buyer.favoriteSlugs(req.user.id); req.user.counts = buyer.counts(req.user.id); }
   req.cats = catalog.listCategories();
   next();
 });
@@ -77,6 +79,7 @@ app.get('/demo/tile/:key.svg', (req, res) => {
 });
 
 app.get('/favorites', async (req, res) => {
+  if (req.user) return res.redirect('/account/favorites');
   const slugs = typeof req.query.s === 'string' ? req.query.s.split(',').filter((x) => /^[a-z0-9-]{1,64}$/.test(x)).slice(0, 60) : null;
   const all = slugs ? (await catalog.categoryProducts(null)).list.filter((p) => slugs.includes(p.row.slug)) : [];
   res.send(String(views.favoritesPage({ user: req.user, categories: req.cats, list: all, loaded: Boolean(slugs) })));
@@ -184,10 +187,12 @@ app.get('/api/digiseller/notify', notify);
 app.post('/api/digiseller/notify', express.urlencoded({ extended: false }), express.json(), notify);
 
 // ---------- Вход (S.3) ----------
+const safeNext = (v, d = '/account') => (typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') && !v.startsWith('/\\') ? v.slice(0, 300) : d);
+// Отдельной страницы входа больше нет: вход — в модалке (2.4). Старый адрес открывает ту же модалку.
 app.get('/login', (req, res) => {
-  const next = typeof req.query.next === 'string' && req.query.next.startsWith('/') && !req.query.next.startsWith('//') ? req.query.next : '/account';
+  const next = safeNext(req.query.next);
   if (req.user) return res.redirect(next);
-  res.send(String(views.loginPage({ user: null, next, categories: req.cats })));
+  res.send(String(views.authGatePage({ user: null, next, categories: req.cats })));
 });
 
 app.post('/api/auth/request', express.json({ limit: '2kb' }), async (req, res) => {
@@ -198,6 +203,9 @@ app.post('/api/auth/verify', express.json({ limit: '2kb' }), (req, res) => {
   const r = auth.verifyCode(req.body?.email, req.body?.code);
   if (!r.ok) return res.json(r);
   setSessionCookie(res, auth.createSession(r.user.id, req.headers['user-agent']));
+  buyer.seedDemoOrders(r.user.id);
+  // 2.12.1: гостевое избранное переносится в аккаунт без дублей
+  if (Array.isArray(req.body?.favorites)) buyer.mergeFavorites(r.user.id, req.body.favorites);
   res.json({ ok: true });
 });
 
@@ -216,18 +224,89 @@ const linkMessages = {
   unavailable: 'Не удалось проверить код: Digiseller временно недоступен. Попробуйте позже.',
 };
 
-app.get('/account', (req, res) => {
-  if (!req.user) return res.redirect('/login?next=/account');
+// Страницы кабинета: гостю контент не показываем — открывается модалка входа (2.4.1)
+const buyerOnly = (req, res, next) => {
+  if (req.user) return next();
+  res.status(401).send(String(views.authGatePage({ user: null, next: req.originalUrl, categories: req.cats })));
+};
+const str = (v, max = 80) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+app.get('/account', buyerOnly, (req, res) => res.redirect('/account/purchases'));
+
+app.get('/account/purchases', buyerOnly, (req, res) => {
+  const filters = { q: str(req.query.q), status: str(req.query.status, 20), sort: str(req.query.sort, 20) || 'new' };
   const f = req.query.linked ? { ok: true, text: 'Покупка привязана к аккаунту.' }
     : req.query.error ? { ok: false, text: linkMessages[req.query.error] || 'Ошибка.' } : null;
-  res.send(String(views.accountPage({ user: req.user, orders: userOrders(req.user.id), flash: f, categories: req.cats })));
+  res.send(String(views.purchasesPage({ user: req.user, categories: req.cats, list: buyer.purchases(req.user.id, filters),
+    awaiting: buyer.awaitingReview(req.user.id), filters, flash: f, total: req.user.counts.purchases, digi: !config.demo })));
+});
+
+app.get('/account/orders/:id', buyerOnly, (req, res) => {
+  const r = buyer.orderFor(req.user.id, req.params.id);
+  if (r.error === 404) return notFound(req, res, 'Заказ не найден', 'Такого заказа нет. Все ваши заказы — в разделе «Покупки».');
+  if (r.error === 403) return res.status(403).send(String(views.messagePage({ user: req.user, categories: req.cats, title: 'Нет доступа', text: 'Этот заказ оформлен с другого аккаунта.' })));
+  res.send(String(views.orderPage({ user: req.user, categories: req.cats, o: r.order, reviewed: req.query.reviewed === '1' })));
+});
+
+app.post('/account/orders/:id/review', buyerOnly, express.urlencoded({ extended: false, limit: '10kb' }), (req, res) => {
+  const r = buyer.leaveReview(req.user.id, req.params.id, req.body.rating, req.body.text);
+  const back = safeNext(req.body.back, `/account/orders/${encodeURIComponent(req.params.id)}`);
+  res.redirect(r.ok ? `${back}${back.includes('?') ? '&' : '?'}reviewed=1` : back);
+});
+
+app.get('/account/favorites', buyerOnly, async (req, res) => {
+  const slugs = req.user.favs;
+  const all = slugs.length ? (await catalog.categoryProducts(null)).list : [];
+  const list = slugs.map((s) => all.find((p) => p.row.slug === s)).filter(Boolean);
+  res.send(String(views.accountFavoritesPage({ user: req.user, categories: req.cats, list })));
+});
+
+app.get('/account/settings', buyerOnly, (req, res) => {
+  res.send(String(views.settingsPage({ user: req.user, categories: req.cats, profile: buyer.getProfile(req.user.id),
+    sessions: auth.listSessions(req.user.id), saved: str(req.query.saved, 20), error: str(req.query.error, 200) })));
+});
+
+app.post('/account/settings/profile', buyerOnly, express.urlencoded({ extended: false, limit: '10kb' }), (req, res) => {
+  const r = buyer.updateProfile(req.user.id, req.body);
+  res.redirect(r.ok ? '/account/settings?saved=profile' : `/account/settings?error=${encodeURIComponent(r.error)}`);
+});
+
+app.post('/account/settings/notifications', buyerOnly, express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
+  buyer.updateNotifications(req.user.id, req.body);
+  res.redirect('/account/settings?saved=notify#notify');
+});
+
+app.post('/account/sessions/revoke', buyerOnly, express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
+  auth.revokeSessionById(req.user.id, req.body.sid);
+  res.redirect('/account/settings?saved=sessions#security');
+});
+
+app.post('/account/sessions/revoke-others', buyerOnly, (req, res) => {
+  auth.revokeAllSessions(req.user.id, req.user.sid);
+  res.redirect('/account/settings?saved=sessions#security');
+});
+
+app.post('/logout-all', buyerOnly, (req, res) => {
+  auth.revokeAllSessions(req.user.id);
+  res.clearCookie(auth.SESSION_COOKIE, { path: '/' });
+  res.redirect('/');
+});
+
+// Избранное (2.12): без перезагрузки страницы
+app.post('/api/favorites', express.json({ limit: '4kb' }), (req, res) => {
+  if (!req.user) return res.status(401).json({ ok: false, error: 'auth' });
+  res.json(buyer.setFavorite(req.user.id, req.body?.slug, Boolean(req.body?.on)));
+});
+app.post('/api/favorites/merge', express.json({ limit: '8kb' }), (req, res) => {
+  if (!req.user) return res.status(401).json({ ok: false, error: 'auth' });
+  res.json(buyer.mergeFavorites(req.user.id, req.body?.favorites));
 });
 
 app.post('/account/link', express.urlencoded({ extended: false }), async (req, res) => {
-  if (!req.user) return res.redirect('/login?next=/account');
-  if (config.demo) return res.redirect('/account?error=unavailable');
+  if (!req.user) return res.redirect('/login?next=/account/purchases');
+  if (config.demo) return res.redirect('/account/purchases?error=unavailable');
   const r = await linkByUniqueCode(req.user, req.body.code);
-  res.redirect(r.ok ? '/account?linked=1' : `/account?error=${r.error}`);
+  res.redirect(r.ok ? '/account/purchases?linked=1' : `/account/purchases?error=${r.error}`);
 });
 
 // ---------- Поддержка (S.6) ----------

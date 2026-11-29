@@ -42,8 +42,9 @@ document.querySelectorAll('[data-confirm]').forEach((b) => b.addEventListener('c
   }));
 })();
 
-// Избранное: хранится в браузере
+// Избранное гостя: хранится в браузере (после входа — в аккаунте, см. buyer.js)
 (() => {
+  if (document.body.dataset.auth) return;
   const KEY = 'reset:fav';
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
   const write = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} };

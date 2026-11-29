@@ -8,7 +8,7 @@ import { SORTS } from './catalog.js';
 const S = config.support;
 
 // ---------- Иконки и знак ----------
-const mark = (cls = 'mark') => raw(`<svg class="${cls}" viewBox="0 0 ${LOGO2.markW} ${LOGO2.h}" aria-hidden="true"><path class="lg1" fill="#ff6a13" fill-rule="evenodd" d="${LOGO2.orange}"/><path class="lg2" fill="#ffa36b" d="${LOGO2.light}"/></svg>`);
+const mark = (cls = 'mark') => raw(`<svg class="${cls}" viewBox="0 0 ${LOGO2.markW || 417} ${LOGO2.h}" aria-hidden="true"><path class="lg1" fill="#ff6a13" fill-rule="evenodd" d="${LOGO2.orange}"/><path class="lg2" fill="#ffa36b" d="${LOGO2.light}"/></svg>`);
 // Полный логотип: знак — фирменный оранжевый, надпись — цвет текста (белая в тёмной теме)
 // Полный логотип: знак R + надпись. Буквы надписи разнесены (G — отступ от знака, LS — межбуквенный интервал)
 const LOGO_WORD = (() => {
@@ -34,6 +34,18 @@ const icon = {
   shield: svgIcon('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>', 22),
   sort: svgIcon('<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>', 18),
   filter: svgIcon('<path d="M4 6h16M7 12h10M10 18h4"/>', 18),
+  bag: svgIcon('<path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', 18),
+  gear: svgIcon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>', 18),
+  logout: svgIcon('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>', 18),
+  copy: svgIcon('<rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>', 16),
+  eye: svgIcon('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', 16),
+  key: svgIcon('<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M16 7l3 3M14 9l2 2"/>', 18),
+  device: svgIcon('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', 18),
+  phone: svgIcon('<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>', 18),
+  bell: svgIcon('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>', 18),
+  admin: svgIcon('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', 18),
+  close: svgIcon('<path d="M6 6l12 12M18 6L6 18"/>', 18),
+  back: svgIcon('<path d="M19 12H5M11 6l-6 6 6 6"/>', 18),
 };
 // Значки для плашек и вкладок (простые, без чужих логотипов)
 const glyphs = {
@@ -88,7 +100,8 @@ ${noindex || config.demo ? raw('<meta name="robots" content="noindex">') : ''}
 <link rel="stylesheet" href="/static/styles.css">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 </head>
-<body>
+<body${user ? raw(' data-auth="1"') : ''}>
+${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({ favs: user.favs || [] }).replace(/</g, '\\u003c')}</script>`) : ''}
 <header class="site-header">
   <div class="wrap header-row">
     <a class="logo" href="/" aria-label="${config.brand} — на главную">${logo()}</a>
@@ -113,7 +126,7 @@ ${noindex || config.demo ? raw('<meta name="robots" content="noindex">') : ''}
         </div>
       </details>
       <button type="button" class="eclipse" data-theme-toggle role="switch" aria-label="Тёмная тема" title="Светлая / тёмная тема"><span class="ec-track"><span class="ec-sun"></span><span class="ec-moon"></span></span></button>
-      <a href="${user ? '/account' : '/login'}" class="hb hb-login">${icon.user}<span>${user ? 'Профиль' : 'Войти'}</span></a>
+      ${accountMenu(user)}
     </div>
   </div>
   ${!home && categories.length ? html`<nav class="wrap quicknav" aria-label="Категории">
@@ -137,7 +150,9 @@ ${noindex || config.demo ? raw('<meta name="robots" content="noindex">') : ''}
     <span><button type="button" class="accent-dot" data-accent-toggle aria-label="Переключить цвет оформления (оранжевый / зелёный)" title="Оранжевый / зелёный стиль"></button> <a href="/docs/offer">Оферта</a> · <a href="/docs/privacy">Конфиденциальность</a>${S.email ? html` · <a href="mailto:${S.email}">${S.email}</a>` : ''}</span>
   </div>
 </footer>
-${['/static/site.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
+${user ? '' : authModal()}
+${reviewModal()}
+${['/static/site.js', '/static/buyer.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
 </body>
 </html>`;
 }
@@ -481,69 +496,7 @@ export function productPage({ p, cat, categories, reviews, user }) {
   });
 }
 
-// ---------- Вход ----------
-export function loginPage({ user, next, categories }) {
-  return layout({
-    title: 'Вход', user, categories, noindex: true, scripts: ['/static/login.js'],
-    body: html`
-<div class="wrap narrow page">
-  <div class="auth-card">
-  <h1>Вход в ${config.brand}</h1>
-  <p class="muted">Без пароля: отправим одноразовый код на email. Если аккаунта ещё нет — он будет создан.</p>
-  <form id="login-email" class="stack" novalidate>
-    <label class="field"><span class="label">Email</span>
-      <input type="email" name="email" autocomplete="email" inputmode="email" required></label>
-    <button class="btn btn-wide btn-big" type="submit">Получить код</button>
-  </form>
-  <form id="login-code" class="stack" hidden novalidate data-next="${next || '/account'}">
-    <p>Код отправлен на <b id="sent-to"></b>. <button type="button" class="linkish" id="change-email">Изменить email</button></p>
-    <label class="field"><span class="label">Код из письма</span>
-      <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" required></label>
-    <button class="btn btn-wide btn-big" type="submit">Войти</button>
-    <button class="btn btn-ghost btn-wide" type="button" id="resend" disabled>Отправить код ещё раз</button>
-  </form>
-  <div id="login-msg" class="notice" role="alert" hidden></div>
-  <p class="muted small">Для покупки вход не обязателен: оплата проходит на Digiseller. Аккаунт нужен, чтобы видеть свои покупки и писать по ним в поддержку.</p>
-  </div>
-</div>`,
-  });
-}
-
-// ---------- Аккаунт ----------
-const orderStatus = { paid: 'Оплачено (подтверждено Digiseller)', refunded: 'Возврат' };
-export function accountPage({ user, orders, flash, categories }) {
-  return layout({
-    title: 'Аккаунт', user, categories, noindex: true,
-    body: html`
-<div class="wrap narrow page">
-  <h1>Профиль</h1>
-  <p>Email: <b>${user.email}</b>${user.isAdmin ? html` · <a href="/admin">Админка</a>` : ''}</p>
-  ${flash ? html`<div class="notice ${flash.ok ? 'notice-ok' : 'notice-warn'}" role="status">${flash.text}</div>` : ''}
-
-  <h2>Мои заказы</h2>
-  ${orders.length ? html`<ul class="orders">${orders.map((o) => html`<li class="order">
-      <div><b>${o.title || o.slug || `Товар Digiseller ${o.external_product_id}`}</b>
-        <div class="muted small">Заказ Digiseller № ${o.external_id} · ${o.paid_at ? formatDate(o.paid_at) : ''}</div></div>
-      <div class="order-side">${o.amount !== null ? formatPrice(o.amount, o.currency || '') : ''}
-        <div class="small">${orderStatus[o.status] || o.status}</div>
-        <a class="small" href="/support?order=${o.id}">Помощь по покупке</a></div>
-    </li>`)}</ul>`
-    : html`<p class="muted">Здесь появятся покупки, которые вы привязали к аккаунту.</p>`}
-
-  <div class="card-plain">
-    <h3>Привязать покупку</h3>
-    <p class="small muted">Покупки на Digiseller не связываются с аккаунтом по email автоматически. Введите уникальный код, который Digiseller показал после оплаты (он также есть в письме о покупке).</p>
-    <form method="post" action="/account/link" class="inline-form">
-      <input type="text" name="code" placeholder="Уникальный код" required maxlength="32" autocomplete="off" aria-label="Уникальный код">
-      <button class="btn" type="submit">Привязать</button>
-    </form>
-  </div>
-
-  <p class="small">Товар выдаётся на странице Digiseller и в письме от Digiseller. Если не получили товар — <a href="/support">напишите в поддержку</a>.</p>
-  <form method="post" action="/logout"><button class="btn btn-ghost" type="submit">Выйти</button></form>
-</div>`,
-  });
-}
+// Вход и кабинет покупателя — ниже, в разделе «Кабинет покупателя».
 
 export function returnPage({ user, categories }) {
   return layout({
@@ -554,7 +507,7 @@ export function returnPage({ user, categories }) {
   <div class="notice notice-muted" role="status">Возврат на сайт сам по себе не подтверждает оплату. Не оплачивайте повторно, пока результат не известен.</div>
   <ul>
     <li>Если оплата прошла, Digiseller показал страницу с товаром и отправил письмо на указанный email.</li>
-    <li>Чтобы видеть покупку в аккаунте ${config.brand}, ${user ? html`<a href="/account">привяжите её уникальным кодом</a>` : html`<a href="/login?next=/account">войдите</a> и привяжите её уникальным кодом`}.</li>
+    <li>Чтобы видеть покупку в аккаунте ${config.brand}, ${user ? html`<a href="/account/purchases">привяжите её уникальным кодом</a>` : html`<a href="/login?next=/account/purchases">войдите</a> и привяжите её уникальным кодом`}.</li>
     <li>Если списание было, а товара нет — <a href="/support">напишите в поддержку</a>, указав email и время оплаты.</li>
   </ul>
   <a class="btn" href="/">На главную</a>
@@ -607,4 +560,338 @@ export function demoCover(n) {
 <rect width="900" height="900" fill="url(#vg)"/><defs><linearGradient id="vg" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#160c13" stop-opacity="0"/><stop offset="1" stop-color="#160c13" stop-opacity=".75"/></linearGradient></defs>
 <text x="50" y="800" font-family="Impact, Arial Black, sans-serif" font-size="128" fill="#fff" letter-spacing="2">GTA VI</text>
 </svg>`;
+}
+
+// =====================================================================
+// ---------- Кабинет покупателя (MVP 2, блок 2) ----------
+// =====================================================================
+const displayName = (u) => u.nickname || String(u.email || '').split('@')[0];
+const avatar = (u, cls = '') => html`<span class="ava ${cls}" aria-hidden="true">${displayName(u).slice(0, 1).toUpperCase()}</span>`;
+const badge = (n) => (n > 0 ? html`<span class="acct-badge">${n > 99 ? '99+' : n}</span>` : '');
+const fmtDT = (d) => {
+  const t = typeof d === 'number' ? d : Date.parse(d);
+  if (!t || Number.isNaN(t)) return '';
+  return new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
+};
+const price = (n, c = 'RUB') => (n == null ? '' : formatPrice(n, c).replace(',00', ''));
+
+// 2.3: меню аккаунта в шапке. Desktop — при наведении, touch — по тапу (buyer.js).
+function accountMenu(user) {
+  if (!user) {
+    return html`<div class="acct" data-acct>
+      <a href="/login" class="hb hb-login" data-auth-open aria-haspopup="true">${icon.user}<span>Войти</span></a>
+      <div class="acct-pop" role="menu">
+        <div class="acct-guest">
+          <div class="acct-guest-ico">${mark()}</div>
+          <b>Вход и регистрация</b>
+          <small>Без пароля — по коду из письма</small>
+          <button type="button" class="acct-cta" data-auth-open>Войти</button>
+        </div>
+        <nav class="acct-list">
+          <a href="/favorites" role="menuitem">${icon.heart}<span>Избранное</span><span class="acct-badge" data-guest-fav-count hidden></span></a>
+          <a href="/account/purchases" role="menuitem" data-auth-open data-next="/account/purchases">${icon.bag}<span>Покупки</span></a>
+          <a href="/account/settings" role="menuitem" data-auth-open data-next="/account/settings">${icon.gear}<span>Настройки</span></a>
+        </nav>
+      </div>
+    </div>`;
+  }
+  const c = user.counts || {};
+  return html`<div class="acct" data-acct>
+    <a href="/account/purchases" class="hb hb-login acct-btn" aria-haspopup="true">${avatar(user, 'ava-sm')}<span>Профиль</span></a>
+    <div class="acct-pop" role="menu">
+      <a class="acct-head" href="/account/settings">${avatar(user)}<span><b>${displayName(user)}</b><small>${user.email}</small></span></a>
+      <nav class="acct-list">
+        <a href="/account/favorites" role="menuitem">${icon.heart}<span>Избранное</span><span data-fav-count>${badge(c.favorites)}</span></a>
+        <a href="/account/purchases" role="menuitem">${icon.bag}<span>Покупки</span>${badge(c.purchases)}</a>
+        <a href="/account/settings" role="menuitem">${icon.gear}<span>Настройки</span></a>
+        ${user.isAdmin ? html`<a href="/admin" role="menuitem">${icon.admin}<span>Админка</span></a>` : ''}
+      </nav>
+      <form method="post" action="/logout" class="acct-out"><button type="submit" role="menuitem">${icon.logout}<span>Выйти</span></button></form>
+    </div>
+  </div>`;
+}
+
+// 2.4: модалка входа по email и одноразовому коду
+function authModal() {
+  return html`<div class="auth-modal" data-auth-modal hidden>
+  <div class="auth-backdrop" data-auth-close></div>
+  <div class="auth-box" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <button type="button" class="auth-x" data-auth-close aria-label="Закрыть">${icon.close}</button>
+    <div class="auth-logo">${mark()}</div>
+    <section data-auth-step="email">
+      <h2 id="auth-title">Вход в ${config.brand}</h2>
+      <p class="auth-sub">Без пароля: пришлём одноразовый код на почту. Нет аккаунта — создадим автоматически.</p>
+      <form data-auth-email novalidate>
+        <label class="auth-field"><span class="visually-hidden">Email</span>
+          <input type="email" name="email" placeholder="Электронная почта" autocomplete="email" inputmode="email" required maxlength="254"></label>
+        <button class="auth-btn" type="submit"><span>Получить код</span></button>
+      </form>
+    </section>
+    <section data-auth-step="code" hidden>
+      <h2>Введите код</h2>
+      <p class="auth-sub">Отправили 6 цифр на <b data-auth-sent></b><br><button type="button" class="auth-link" data-auth-change>Изменить email</button></p>
+      <form data-auth-code novalidate>
+        <div class="otp" data-otp>${[0, 1, 2, 3, 4, 5].map((i) => html`<input type="text" inputmode="numeric" maxlength="1" autocomplete="${i ? 'off' : 'one-time-code'}" aria-label="Цифра ${i + 1}">`)}</div>
+        <button class="auth-btn" type="submit"><span>Войти</span></button>
+        <button type="button" class="auth-resend" data-auth-resend disabled>Выслать ещё раз</button>
+      </form>
+    </section>
+    <div class="auth-msg" data-auth-msg role="alert" hidden></div>
+    <p class="auth-terms">Продолжая, вы принимаете <a href="/docs/rules" target="_blank">Правила</a> и <a href="/docs/privacy" target="_blank">Политику конфиденциальности</a>.</p>
+  </div>
+</div>`;
+}
+
+// Отзыв в модалке (2.10.1): звёзды + текст
+function reviewModal() {
+  return html`<div class="auth-modal" data-review-modal hidden>
+  <div class="auth-backdrop" data-review-close></div>
+  <form class="auth-box rv-box" method="post" data-review-form role="dialog" aria-modal="true" aria-labelledby="rv-title">
+    <button type="button" class="auth-x" data-review-close aria-label="Закрыть">${icon.close}</button>
+    <h2 id="rv-title">Оцените покупку</h2>
+    <p class="auth-sub" data-review-title></p>
+    <div class="stars stars-lg" data-stars>${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-label="${n} из 5">${glyph('star', 30)}</button>`)}</div>
+    <input type="hidden" name="rating" value="5">
+    <input type="hidden" name="back" value="">
+    <label class="auth-field"><span class="visually-hidden">Отзыв</span><textarea name="text" rows="4" maxlength="2000" placeholder="Расскажите, всё ли пришло как ожидали (необязательно)"></textarea></label>
+    <button class="auth-btn" type="submit"><span>Отправить отзыв</span></button>
+  </form>
+</div>`;
+}
+
+// Общий каркас кабинета: слева меню, справа содержимое
+function accountShell({ user, categories, title, active, body, scripts = [] }) {
+  const c = user.counts || {};
+  const item = (key, href, ico, label, n) => html`<a href="${href}" class="acc-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''}>${ico}<span>${label}</span>${n ? html`<span class="acc-n">${n}</span>` : ''}</a>`;
+  return layout({
+    title, user, categories, noindex: true, scripts,
+    body: html`<div class="wrap acc">
+      <div class="acc-glow" aria-hidden="true"></div>
+      <aside class="acc-side glass">
+        <a class="acc-user" href="/account/settings">${avatar(user, 'ava-lg')}<span><b>${displayName(user)}</b><small>${user.email}</small></span></a>
+        <nav class="acc-nav" aria-label="Кабинет">
+          ${item('purchases', '/account/purchases', icon.bag, 'Покупки', c.purchases)}
+          ${item('favorites', '/account/favorites', icon.heart, 'Избранное', c.favorites)}
+          ${item('settings', '/account/settings', icon.gear, 'Настройки', 0)}
+          ${user.isAdmin ? item('admin', '/admin', icon.admin, 'Админка', 0) : ''}
+        </nav>
+        <form method="post" action="/logout"><button type="submit" class="acc-link acc-out">${icon.logout}<span>Выйти</span></button></form>
+      </aside>
+      <section class="acc-main">${body}</section>
+    </div>`,
+  });
+}
+
+// Страница-«ворота»: гостю кабинет не показываем, сразу открываем вход (2.4.1)
+export function authGatePage({ user, next, categories }) {
+  return layout({
+    title: 'Вход', user, categories, noindex: true,
+    body: html`<div class="wrap acc-gate" data-auth-autoopen data-next="${next}">
+      <div class="acc-glow" aria-hidden="true"></div>
+      <div class="gate-card glass">
+        <div class="auth-logo">${mark()}</div>
+        <h1>Личный кабинет</h1>
+        <p class="muted">Покупки, избранное и настройки — после входа. Это займёт полминуты: только почта и код.</p>
+        <button type="button" class="auth-btn" data-auth-open data-next="${next}"><span>Войти</span></button>
+      </div>
+    </div>`,
+  });
+}
+
+const statusPill = (o) => html`<span class="st st-${o.statusInfo.tone}">${o.statusInfo.label}</span>`;
+const thumb = (o, cls = 'o-img') => html`<span class="${cls}">${o.image ? html`<img src="${o.image}" alt="" loading="lazy">` : mark()}</span>`;
+const starsView = (n) => html`<span class="stars stars-view" aria-label="${n} из 5">${[1, 2, 3, 4, 5].map((i) => html`<i class="${i <= n ? 'on' : ''}">${glyph('star', 16)}</i>`)}</span>`;
+
+// 2.10: Покупки
+export function purchasesPage({ user, categories, list, awaiting, filters, flash, total, digi }) {
+  const chips = [['', 'Все'], ['paid', 'Оплачен'], ['delivered', 'Доставлен'], ['completed', 'Завершён'], ['refunded', 'Возврат']];
+  const qs = (st) => { const p = new URLSearchParams(); if (filters.q) p.set('q', filters.q); if (st) p.set('status', st); if (filters.sort && filters.sort !== 'new') p.set('sort', filters.sort); const s = p.toString(); return s ? `?${s}` : ''; };
+  return accountShell({
+    user, categories, title: 'Покупки', active: 'purchases',
+    body: html`
+      <h1 class="acc-h1">Покупки ${total ? html`<span class="count">${total}</span>` : ''}</h1>
+      ${flash ? html`<div class="notice ${flash.ok ? 'notice-ok' : 'notice-warn'}" role="status">${flash.text}</div>` : ''}
+      ${awaiting.length ? html`<div class="rate-strip">
+        <div class="acc-sub">Ожидают оценки <span class="count">${awaiting.length}</span></div>
+        <div class="rate-row">${awaiting.map((o) => html`<div class="rate-card glass">
+          ${thumb(o, 'rate-img')}
+          <div class="rate-body"><div class="rate-title">${o.title}</div>
+            <div class="stars stars-quick" data-quick-review data-order="${o.id}" data-title="${o.title}" data-back="/account/purchases">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-label="Оценить на ${n}">${glyph('star', 20)}</button>`)}</div></div>
+        </div>`)}</div>
+      </div>` : ''}
+      ${total ? html`<form class="acc-tools" method="get" action="/account/purchases">
+        <label class="acc-search">${icon.search}<input type="search" name="q" value="${filters.q}" placeholder="Товар, магазин или номер заказа" maxlength="80"></label>
+        ${filters.status ? html`<input type="hidden" name="status" value="${filters.status}">` : ''}
+        <label class="acc-select"><span class="visually-hidden">Сортировка</span><select name="sort" data-autosubmit>
+          ${[['new', 'Сначала новые'], ['old', 'Сначала старые'], ['price_desc', 'Дороже'], ['price_asc', 'Дешевле']].map(([k, v]) => html`<option value="${k}" ${filters.sort === k ? 'selected' : ''}>${v}</option>`)}
+        </select>${icon.chevD}</label>
+      </form>
+      <div class="acc-chips">${chips.map(([k, v]) => html`<a href="/account/purchases${qs(k)}" class="${filters.status === k ? 'is-on' : ''}">${v}</a>`)}</div>` : ''}
+      ${list.length ? html`<div class="olist">${list.map((o) => html`<a class="orow glass" href="/account/orders/${o.id}">
+          ${thumb(o)}
+          <span class="o-main"><span class="o-title">${o.title}</span>
+            <span class="o-meta">${o.store} · ${o.paidAt ? fmtDT(o.paidAt) : ''} · № ${o.number}</span></span>
+          <span class="o-side"><span class="o-price">${price(o.amount, o.currency)}</span>${statusPill(o)}</span>
+          <span class="o-go">Детали заказа ${icon.chevR}</span>
+        </a>`)}</div>`
+        : html`<div class="acc-empty glass"><div class="empty-ico">${mark()}</div>
+          ${total ? html`<b>Ничего не нашлось</b><p class="muted">Попробуйте изменить поиск или фильтр.</p><a class="acc-btn" href="/account/purchases">Сбросить</a>`
+            : html`<b>Здесь появятся ваши покупки</b><p class="muted">После оплаты заказ сразу окажется в этом разделе — с выдачей товара и статусом.</p><a class="acc-btn" href="/">Перейти к товарам</a>`}</div>`}
+      ${digi ? html`<details class="acc-card glass acc-link-buy">
+        <summary>Купили на Digiseller до входа? Привяжите покупку ${icon.chevD}</summary>
+        <p class="small muted">Введите уникальный код, который Digiseller показал после оплаты (он также есть в письме о покупке).</p>
+        <form method="post" action="/account/link" class="acc-inline">
+          <input type="text" name="code" placeholder="Уникальный код" required maxlength="32" autocomplete="off" aria-label="Уникальный код">
+          <button class="acc-btn" type="submit">Привязать</button>
+        </form>
+      </details>` : ''}`,
+  });
+}
+
+// 2.11.1: тексты карточки защиты сделки по статусам
+function protection(o) {
+  const H48 = 48 * 3_600_000;
+  const until = o.deliveredAt ? Date.parse(o.deliveredAt) + H48 : null;
+  const map = {
+    paid: ['blue', 'Деньги зарезервированы', 'Продавец должен выполнить заказ в течение 24 часов. Деньги не уйдут продавцу, пока заказ не будет выполнен.'],
+    delivered: ['orange', 'Заказ доставлен. Средства защищены', `У вас есть 48 часов, чтобы проверить товар${until ? ` — до ${fmtDT(until)}` : ''}. Если что-то не так, откройте «Помощь с товаром».`],
+    completed: ['green', 'Заказ завершён', 'Сделка закрыта, деньги переданы продавцу. Если возник вопрос — поддержка на связи.'],
+    dispute: ['red', 'Средства временно заморожены', 'Идёт разбор спора. Деньги не уйдут продавцу до решения поддержки.'],
+    refunding: ['red', 'Оформляется возврат', 'Деньги вернутся тем же способом, которым вы платили.'],
+    refunded: ['gray', 'Деньги возвращены', 'Возврат по заказу выполнен.'],
+  };
+  const [tone, head, text] = map[o.status] || map.paid;
+  return html`<div class="protect protect-${tone}"><span class="protect-ico">${icon.shield}</span><div><b>${head}</b><p>${text}</p></div></div>`;
+}
+
+// 2.11: Страница заказа
+export function orderPage({ user, categories, o, reviewed }) {
+  const delivered = ['delivered', 'completed', 'dispute'].includes(o.status);
+  const info = [
+    ['Магазин', o.store],
+    o.variant ? ['Вариант', o.variant] : null,
+    ['Сумма', price(o.amount, o.currency)],
+    ['Оплачен', fmtDT(o.paidAt)],
+    o.deliveredAt ? ['Доставлен', fmtDT(o.deliveredAt)] : null,
+    o.completedAt ? ['Завершён', fmtDT(o.completedAt)] : null,
+  ].filter(Boolean);
+  return accountShell({
+    user, categories, title: `Заказ № ${o.number}`, active: 'purchases',
+    body: html`
+      <a class="acc-back" href="/account/purchases">${icon.back} Покупки</a>
+      <div class="ord-head"><h1 class="acc-h1">Заказ № ${o.number}</h1>${statusPill(o)}</div>
+      ${reviewed ? html`<div class="notice notice-ok" role="status">Спасибо! Отзыв сохранён.</div>` : ''}
+      <div class="ord-grid">
+        <div class="ord-col">
+          <div class="acc-card glass ord-product">
+            ${thumb(o, 'ord-img')}
+            <div><div class="o-title">${o.title}</div><div class="o-meta">${o.store}${o.variant ? ` · ${o.variant}` : ''}</div>
+              <div class="o-price">${price(o.amount, o.currency)}</div></div>
+          </div>
+
+          <div class="acc-card glass">
+            <div class="acc-sub">${icon.key} Ваш товар</div>
+            ${o.source === 'digiseller' ? html`<p class="muted">Товар выдан на странице Digiseller сразу после оплаты и продублирован в письме от Digiseller.</p>`
+              : delivered && o.delivery ? html`
+                ${o.delivery.kind === 'key' ? html`<div class="secret" data-secret>
+                  <code data-secret-value>${o.delivery.value}</code>
+                  <button type="button" class="sec-btn" data-secret-toggle aria-label="Показать">${icon.eye}</button>
+                  <button type="button" class="sec-btn" data-copy="${o.delivery.value}" aria-label="Скопировать">${icon.copy}</button>
+                </div><p class="small muted">Не передавайте ключ третьим лицам. Инструкция по активации — на странице товара.</p>`
+                : html`<p>${o.delivery.value}</p>`}`
+              : html`<p class="muted">Продавец готовит заказ. Как только товар будет выдан, он появится здесь, а мы пришлём письмо.</p>`}
+          </div>
+
+          <details class="acc-card glass ord-help">
+            <summary>${icon.help} Помощь с товаром ${icon.chevD}</summary>
+            <p class="muted small">Если товар не пришёл, не работает или не совпадает с описанием — напишите нам, разберёмся. Пока идёт проверка, деньги не уходят продавцу.</p>
+            <a class="acc-btn" href="/support?order=${o.id}">Написать в поддержку</a>
+          </details>
+        </div>
+
+        <div class="ord-col">
+          ${protection(o)}
+          <div class="acc-card glass"><dl class="ord-info">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl></div>
+          ${o.status === 'completed' ? html`<div class="acc-card glass">
+            <div class="acc-sub">${glyph('star', 18)} Отзыв</div>
+            ${o.review ? html`${starsView(o.review.rating)}${o.review.text ? html`<p class="rv-text">${o.review.text}</p>` : ''}`
+              : html`<p class="muted small">Поставьте оценку — это помогает другим покупателям.</p>
+                <div class="stars stars-quick stars-mid" data-quick-review data-order="${o.id}" data-title="${o.title}" data-back="/account/orders/${o.id}">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-label="Оценить на ${n}">${glyph('star', 26)}</button>`)}</div>`}
+          </div>` : ''}
+          ${o.slug ? html`<a class="acc-btn acc-btn-wide" href="/p/${o.slug}">Купить снова</a>` : ''}
+        </div>
+      </div>`,
+  });
+}
+
+// 2.12: Избранное (товары). Купить — прямо с карточки.
+export function accountFavoritesPage({ user, categories, list }) {
+  return accountShell({
+    user, categories, title: 'Избранное', active: 'favorites',
+    body: html`
+      <h1 class="acc-h1">Избранное <span class="count" data-fav-total>${list.length || ''}</span></h1>
+      ${list.length ? html`
+        <div class="acc-tools"><label class="acc-search">${icon.search}<input type="search" placeholder="Поиск по избранному" data-fav-search maxlength="80" aria-label="Поиск по избранному"></label></div>
+        <div class="pgrid acc-favs" data-fav-grid>${list.map(productCard)}</div>
+        <div class="acc-empty glass" data-fav-none hidden><b>Ничего не нашлось</b><p class="muted">Попробуйте другое название.</p></div>` : ''}
+      <div class="acc-empty glass" data-fav-empty ${list.length ? raw('hidden') : ''}><div class="empty-ico">${mark()}</div>
+        <b>Пока пусто</b><p class="muted">Нажимайте на сердечко у товаров — они появятся здесь, и купить их можно будет в один клик.</p>
+        <a class="acc-btn" href="/">Перейти к товарам</a></div>`,
+  });
+}
+
+const deviceName = (ua = '') => {
+  const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /YaBrowser/.test(ua) ? 'Яндекс Браузер' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Браузер';
+  const os = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
+  return { label: os ? `${b} · ${os}` : b, mobile: /Android|iPhone|iPad|Mobile/.test(ua) };
+};
+
+// 2.16: Настройки — профиль, уведомления, безопасность
+export function settingsPage({ user, categories, profile, sessions, saved, error }) {
+  const savedText = { profile: 'Профиль сохранён.', notify: 'Настройки уведомлений сохранены.', sessions: 'Готово: сессия завершена.' }[saved];
+  return accountShell({
+    user, categories, title: 'Настройки', active: 'settings',
+    body: html`
+      <h1 class="acc-h1">Настройки</h1>
+      ${savedText ? html`<div class="notice notice-ok" role="status">${savedText}</div>` : ''}
+      ${error ? html`<div class="notice notice-warn" role="alert">${error}</div>` : ''}
+
+      <form class="acc-card glass set-sec" method="post" action="/account/settings/profile" id="profile">
+        <div class="acc-sub">${icon.user} Профиль</div>
+        <div class="set-grid">
+          <label class="set-field"><span>Никнейм</span><input type="text" name="nickname" value="${profile.nickname || ''}" maxlength="32" placeholder="${displayName(user)}"></label>
+          <label class="set-field"><span>Имя</span><input type="text" name="name" value="${profile.name || ''}" maxlength="60" autocomplete="given-name"></label>
+          <label class="set-field"><span>Дата рождения</span><input type="date" name="birthdate" value="${profile.birthdate || ''}" max="${new Date().toISOString().slice(0, 10)}"></label>
+          <fieldset class="set-field"><legend>Пол</legend><div class="seg">
+            ${[['', 'Не указан'], ['male', 'Мужской'], ['female', 'Женский']].map(([k, v]) => html`<label><input type="radio" name="gender" value="${k}" ${(profile.gender || '') === k ? 'checked' : ''}><span>${v}</span></label>`)}
+          </div></fieldset>
+          <label class="set-field"><span>Email</span><input type="email" value="${profile.email}" readonly aria-readonly="true"><small>Задан при входе</small></label>
+          <label class="set-field"><span>Телефон</span><input type="tel" name="phone" value="${profile.phone || ''}" maxlength="20" placeholder="+7 900 000-00-00" autocomplete="tel"></label>
+        </div>
+        <button class="acc-btn" type="submit">Сохранить</button>
+      </form>
+
+      <form class="acc-card glass set-sec" method="post" action="/account/settings/notifications" id="notify">
+        <div class="acc-sub">${icon.bell} Уведомления</div>
+        <label class="switch-row"><span><b>Скидки и акции</b><small>Иногда присылать письма о распродажах и новинках</small></span>
+          <input type="checkbox" name="marketing" value="1" ${profile.marketing_opt_in ? 'checked' : ''} data-autosubmit class="switch"></label>
+        <label class="switch-row is-fixed"><span><b>Заказы и сообщения</b><small>Письма об оплате, выдаче товара и ответах поддержки — всегда</small></span>
+          <input type="checkbox" checked disabled class="switch"></label>
+      </form>
+
+      <div class="acc-card glass set-sec" id="security">
+        <div class="acc-sub">${icon.shield} Безопасность</div>
+        <p class="small muted">Активные входы. Одновременно можно быть в аккаунте максимум на 3 устройствах — при входе с четвёртого самая старая сессия завершится.</p>
+        <div class="sess-list">${sessions.map((s) => { const d = deviceName(s.user_agent); const me = s.token_hash === user.sid; return html`<div class="sess">
+          <span class="sess-ico">${d.mobile ? icon.phone : icon.device}</span>
+          <span class="sess-main"><b>${d.label}</b>${me ? html` <span class="st st-green">Это устройство</span>` : ''}<small>Вход ${fmtDT(s.created_at)} · активность ${fmtDT(s.last_seen_at)}</small></span>
+          ${me ? '' : html`<form method="post" action="/account/sessions/revoke"><input type="hidden" name="sid" value="${s.token_hash}"><button class="acc-btn acc-btn-ghost" type="submit">Завершить</button></form>`}
+        </div>`; })}</div>
+        <div class="set-actions">
+          ${sessions.length > 1 ? html`<form method="post" action="/account/sessions/revoke-others"><button class="acc-btn acc-btn-ghost" type="submit">Завершить другие сессии</button></form>` : ''}
+          <form method="post" action="/logout-all"><button class="acc-btn acc-btn-danger" type="submit">Выйти со всех устройств</button></form>
+        </div>
+        <p class="small muted"><a href="/docs/rules">Правила площадки</a> · <a href="/docs/privacy">Политика конфиденциальности</a></p>
+      </div>`,
+  });
 }

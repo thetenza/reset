@@ -57,6 +57,7 @@ export const config = {
     // S.3: зафиксировано в ТЗ
     sessionIdleDays: 30,
     maxSessions: 3,
+    codesPerHour: Number(env('AUTH_CODES_PER_HOUR', '10')),
   },
 
   adminEmails: env('ADMIN_EMAILS').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),

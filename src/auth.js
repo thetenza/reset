@@ -2,7 +2,7 @@
 import crypto from 'node:crypto';
 import { db, now, newId, sha256, tx } from './db.js';
 import { config } from './config.js';
-import { sendMail } from './mail.js';
+import { sendMail, mailConfigured } from './mail.js';
 
 const A = config.auth;
 const DAY = 86_400_000;
@@ -17,6 +17,9 @@ export async function requestCode(rawEmail) {
   const last = db.prepare('SELECT created_at FROM auth_codes WHERE email = ? ORDER BY created_at DESC LIMIT 1').get(email);
   const wait = last ? Math.ceil((last.created_at + A.resendCooldownSec * 1000 - now()) / 1000) : 0;
   if (wait > 0) return { ok: false, error: 'cooldown', retryAfter: wait };
+  // Лимит отправок кода в час на один email (2.18.1 buyer_otp_rate_limit_per_hour)
+  const lastHour = db.prepare('SELECT COUNT(*) AS n FROM auth_codes WHERE email = ? AND created_at > ?').get(email, now() - 3_600_000).n;
+  if (lastHour >= A.codesPerHour) return { ok: false, error: 'rate_limited' };
 
   const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
   const id = tx(() => {
@@ -35,7 +38,9 @@ export async function requestCode(rawEmail) {
     db.prepare('DELETE FROM auth_codes WHERE id = ?').run(id); // не блокируем повторную отправку
     return { ok: false, error: 'send_failed' };
   }
-  return { ok: true, resendAfter: A.resendCooldownSec };
+  // Пока почта не подключена (предпросмотр/локально), код показываем прямо в окне входа. На боевом сервере — никогда.
+  const devCode = !config.isProd && !mailConfigured() ? code : undefined;
+  return { ok: true, resendAfter: A.resendCooldownSec, devCode };
 }
 
 export function verifyCode(rawEmail, rawCode) {
@@ -68,9 +73,9 @@ export function createSession(userId, userAgent) {
   tx(() => {
     db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at, user_agent) VALUES (?,?,?,?,?,?)')
       .run(sha256(token), userId, now(), now(), now() + A.sessionIdleDays * DAY, String(userAgent || '').slice(0, 200));
-    // Максимум три активные сессии: при четвёртой отзывается самая старая.
+    // Максимум три активные сессии: при четвёртой отзывается самая старая по времени создания (K.1 terminate_oldest).
     const active = db.prepare(`SELECT token_hash FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?
-      ORDER BY last_seen_at DESC`).all(userId, now());
+      ORDER BY created_at DESC, rowid DESC`).all(userId, now());
     for (const s of active.slice(A.maxSessions)) db.prepare('UPDATE sessions SET revoked_at = ? WHERE token_hash = ?').run(now(), s.token_hash);
   });
   return token;
@@ -79,16 +84,28 @@ export function createSession(userId, userAgent) {
 export function getSessionUser(token) {
   if (!token) return null;
   const h = sha256(token);
-  const s = db.prepare(`SELECT s.*, u.email FROM sessions s JOIN users u ON u.id = s.user_id
+  const s = db.prepare(`SELECT s.*, u.email, u.nickname FROM sessions s JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?`).get(h, now());
   if (!s) return null;
   // Продление по активности (не чаще раза в час, чтобы не писать на каждый запрос)
   if (now() - s.last_seen_at > 3_600_000) {
     db.prepare('UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE token_hash = ?').run(now(), now() + A.sessionIdleDays * DAY, h);
   }
-  return { id: s.user_id, email: s.email, isAdmin: config.adminEmails.includes(s.email) };
+  return { id: s.user_id, email: s.email, nickname: s.nickname || null, sid: h, isAdmin: config.adminEmails.includes(s.email) };
 }
 
 export function revokeSession(token) {
   if (token) db.prepare('UPDATE sessions SET revoked_at = ? WHERE token_hash = ?').run(now(), sha256(token));
+}
+
+// 2.5 / 2.16: список активных сессий и завершение (всё на сервере)
+export const listSessions = (userId) => db.prepare(`SELECT token_hash, created_at, last_seen_at, user_agent FROM sessions
+  WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_seen_at DESC`).all(userId, now());
+
+export function revokeSessionById(userId, tokenHash) {
+  db.prepare('UPDATE sessions SET revoked_at = ? WHERE token_hash = ? AND user_id = ? AND revoked_at IS NULL').run(now(), String(tokenHash || ''), userId);
+}
+
+export function revokeAllSessions(userId, exceptHash = null) {
+  db.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND token_hash IS NOT ?').run(now(), userId, exceptHash);
 }

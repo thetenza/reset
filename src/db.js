@@ -222,3 +222,30 @@ export function seedProducts() {
     p.category_id ?? null, p.kind ?? null, p.badge ?? null, JSON.stringify(p.attrs ?? {}), p.featured ? 1 : 0, now(), now(),
   )));
 }
+
+// ---------- Кабинет покупателя (MVP 2, блок 2) ----------
+addColumn('users', 'nickname', 'TEXT');
+addColumn('users', 'name', 'TEXT');
+addColumn('users', 'birthdate', 'TEXT');
+addColumn('users', 'gender', 'TEXT');                      // male | female | null
+addColumn('users', 'phone', 'TEXT');
+addColumn('users', 'marketing_opt_in', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('orders', 'delivered_at', 'TEXT');
+addColumn('orders', 'completed_at', 'TEXT');
+db.exec(`
+-- 2.12: избранное покупателя (товары). Без дублей: пара (user_id, product_slug) уникальна.
+CREATE TABLE IF NOT EXISTS favorites (
+  user_id TEXT NOT NULL REFERENCES users(id),
+  product_slug TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, product_slug)
+);
+-- 2.11.4: отзыв на покупку (per_item: один отзыв на заказ из одной позиции)
+CREATE TABLE IF NOT EXISTS order_reviews (
+  order_id TEXT PRIMARY KEY REFERENCES orders(id),
+  user_id TEXT NOT NULL REFERENCES users(id),
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  text TEXT,
+  created_at INTEGER NOT NULL
+);
+`);
