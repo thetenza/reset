@@ -45,3 +45,67 @@ test('сессии: максимум 3, четвёртая завершает с
   auth.revokeAllSessions(u);
   assert.equal(auth.listSessions(u).length, 0);
 });
+
+test('спор: только для доставленного заказа, один раз, чужой нельзя; деньги замораживаются', () => {
+  const a = user('d@x.ru'); const b = user('d2@x.ru');
+  buyer.seedDemoOrders(a);
+  const list = buyer.purchases(a);
+  const delivered = list.find((o) => o.status === 'delivered');
+  const done = list.find((o) => o.status === 'completed');
+  assert.equal(buyer.openDispute(a, done.id, { kind: 'dispute', reason: 'not_working' }).ok, false);
+  assert.equal(buyer.openDispute(b, delivered.id, { kind: 'dispute', reason: 'not_working' }).ok, false);
+  assert.equal(buyer.openDispute(a, delivered.id, { kind: 'dispute', reason: 'bad' }).ok, false);
+  assert.equal(buyer.openDispute(a, delivered.id, { kind: 'dispute', reason: 'not_working', text: 'ключ не активируется' }).ok, true);
+  assert.equal(buyer.openDispute(a, delivered.id, { kind: 'dispute', reason: 'not_working' }).error, 'exists');
+  assert.equal(buyer.orderFor(a, delivered.id).order.status, 'dispute');
+  // оплачен меньше 24 часов назад — возврат ещё нельзя
+  const paid = list.find((o) => o.status === 'paid');
+  assert.equal(buyer.helpActions(paid).canRefund, false);
+});
+
+test('повторить покупку: только завершённый заказ, без замен', async () => {
+  const a = user('r@x.ru');
+  buyer.seedDemoOrders(a);
+  const list = buyer.purchases(a);
+  const fakeSeller = { publicProduct: () => null, isAvailable: () => false };
+  const paid = list.find((o) => o.status === 'paid');
+  assert.equal((await buyer.repeatInfo(a, paid.id, fakeSeller)).reason, 'not_completed');
+  const done = list.find((o) => o.status === 'completed');
+  const r = await buyer.repeatInfo(a, done.id, fakeSeller);
+  assert.equal(r.ok, true);
+  assert.equal(r.slug, done.slug);
+  assert.equal((await buyer.repeatInfo(user('r2@x.ru'), done.id, fakeSeller)).error, 403);
+});
+
+test('чат: фото и ответ цитатой; ответ только на сообщение своего заказа', () => {
+  const a = user('c@x.ru');
+  buyer.seedDemoOrders(a);
+  const [o1, o2] = buyer.purchases(a);
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const m1 = buyer.sendMessage(a, o1.id, '', { images: [png] });
+  assert.equal(m1.ok, true);
+  assert.match(m1.message.images[0], /^\/u\/[a-f0-9]{24}\.png$/);
+  assert.equal(buyer.sendMessage(a, o1.id, 'x', { images: [png, png, png, png, png] }).ok, false);
+  assert.equal(buyer.sendMessage(a, o1.id, 'x', { images: ['data:text/html;base64,AAAA'] }).ok, false);
+  const m2 = buyer.sendMessage(a, o1.id, 'ответ', { replyTo: m1.message.id, quote: 'Фото' });
+  assert.equal(m2.message.reply_to, m1.message.id);
+  const m3 = buyer.sendMessage(a, o2.id, 'чужой ответ', { replyTo: m1.message.id, quote: 'x' });
+  assert.equal(m3.message.reply_to, null);
+});
+
+test('избранные магазины: добавить, без дублей, заблокированный скрыт, несуществующий не добавить', async () => {
+  const seller = await import('../src/seller.js');
+  const owner = user('fs-owner@x.ru');
+  const st = seller.createStore(owner, { name: 'Тест Шоп', agree: true }).store;
+  const u = user('fs-buyer@x.ru');
+  assert.equal(buyer.toggleFavStore(u, st.id, true).ok, true);
+  buyer.toggleFavStore(u, st.id, true);
+  assert.equal(buyer.favStores(u).length, 1);
+  assert.equal(buyer.isFavStore(u, st.id), true);
+  assert.equal(buyer.toggleFavStore(u, 'str_nope', true).ok, false);
+  db.prepare("UPDATE stores SET status = 'blocked' WHERE id = ?").run(st.id);
+  assert.equal(buyer.favStores(u).length, 0);
+  db.prepare("UPDATE stores SET status = 'active' WHERE id = ?").run(st.id);
+  buyer.toggleFavStore(u, st.id, false);
+  assert.equal(buyer.favStores(u).length, 0);
+});

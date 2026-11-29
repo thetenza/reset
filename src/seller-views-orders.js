@@ -96,7 +96,7 @@ export function bubbles(messages, readUpTo, prevDay = '') {
     const d = dayLabel(m.created_at); const sep = d !== day ? html`<div class="sc-day" data-day="${d}"><span>${d}</span></div>` : ''; day = d;
     if (m.sender === 'system') return html`${sep}<div class="msg-sys" data-mid="${m.id}">${m.body}</div>`;
     const me = m.sender === 'seller';
-    return html`${sep}<div class="msg ${me ? 'msg-me' : 'msg-them'}" data-mid="${m.id}"><div class="msg-b">${m.kind === 'auto' ? html`<span class="sc-auto">${I.bolt}Автосообщение</span>` : ''}${m.body}<span class="msg-t">${timeShort(m.created_at)}${me ? tick(m.id <= readUpTo) : ''}</span></div></div>`;
+    return html`${sep}<div class="msg ${me ? 'msg-me' : 'msg-them'}" data-mid="${m.id}"><div class="msg-b">${m.kind === 'auto' ? html`<span class="sc-auto">${I.bolt}Автосообщение</span>` : ''}${m.quote ? html`<span class="sc-quote">${m.quote}</span>` : ''}${m.images?.length ? html`<span class="sc-imgs">${m.images.map((src) => html`<a href="${src}" target="_blank" rel="noopener" data-no-spa><img src="${src}" alt="Фото от покупателя" loading="lazy"></a>`)}</span>` : ''}${m.body}<span class="msg-t">${timeShort(m.created_at)}${me ? tick(m.id <= readUpTo) : ''}</span></div></div>`;
   });
 }
 

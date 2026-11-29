@@ -2,6 +2,10 @@
 import { db, now, newId, tx } from './db.js';
 import { config } from './config.js';
 import * as catalog from './catalog.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { uploadsDir } from './seller.js';
 
 const SLUG = /^[a-z0-9-]{1,64}$/;
 const FAV_LIMIT = 500;
@@ -38,6 +42,29 @@ export function mergeFavorites(userId, slugs) {
   });
   return { ok: true, favorites: favoriteSlugs(userId) };
 }
+
+// ---------- 2.12.3: избранные магазины ----------
+db.exec(`CREATE TABLE IF NOT EXISTS favorite_stores (
+  user_id TEXT NOT NULL, store_id TEXT NOT NULL, created_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, store_id))`);
+export const FAV_STORES_LIMIT = 100;
+export const isFavStore = (userId, storeId) => Boolean(db.prepare('SELECT 1 FROM favorite_stores WHERE user_id = ? AND store_id = ?').get(userId, storeId));
+export function toggleFavStore(userId, storeId, on) {
+  const store = db.prepare("SELECT id FROM stores WHERE id = ? AND status = 'active'").get(String(storeId || ''));
+  if (on) {
+    if (!store) return { ok: false, error: 'not_found' };
+    if (db.prepare('SELECT COUNT(*) AS n FROM favorite_stores WHERE user_id = ?').get(userId).n >= FAV_STORES_LIMIT) return { ok: false, error: 'limit' };
+    db.prepare('INSERT OR IGNORE INTO favorite_stores (user_id, store_id, created_at) VALUES (?,?,?)').run(userId, store.id, now());
+  } else {
+    db.prepare('DELETE FROM favorite_stores WHERE user_id = ? AND store_id = ?').run(userId, String(storeId || ''));
+  }
+  return { ok: true, on: Boolean(on) };
+}
+// Только активные магазины; заблокированный пропадает из списка, но запись остаётся
+export const favStores = (userId) => db.prepare(`SELECT s.id, s.name, s.slug, s.about,
+    (SELECT COUNT(*) FROM store_products p WHERE p.store_id = s.id AND p.status = 'active') AS products
+  FROM favorite_stores f JOIN stores s ON s.id = f.store_id AND s.status = 'active'
+  WHERE f.user_id = ? ORDER BY f.created_at DESC`).all(userId);
 
 // ---------- Профиль (2.16) ----------
 export const getProfile = (userId) => db.prepare('SELECT id, email, nickname, name, birthdate, gender, phone, marketing_opt_in, created_at FROM users WHERE id = ?').get(userId);
@@ -87,7 +114,9 @@ function toView(o) {
     slug,
     title: o.title || row?.title || raw.title || (o.external_product_id ? `Товар Digiseller ${o.external_product_id}` : 'Товар'),
     image: images[0] || null,
-    store: raw.store || config.brand,
+    store: raw.store || o.store_name || config.brand,
+    storeId: o.store_id || null,
+    storeSlug: o.store_slug || null,
     variant: raw.variant || null,
     amount: o.amount,
     currency: o.currency || 'RUB',
@@ -104,11 +133,19 @@ function toView(o) {
   };
 }
 
-const ORDER_SQL = `SELECT o.*, p.slug, p.title, p.images, p.instruction, r.rating, r.text AS review_text FROM orders o
-  LEFT JOIN products p ON p.id = o.product_id LEFT JOIN order_reviews r ON r.order_id = o.id`;
+const ORDER_SQL = `SELECT o.*, p.slug, p.title, p.images, p.instruction, r.rating, r.text AS review_text, st.slug AS store_slug, st.name AS store_name FROM orders o
+  LEFT JOIN products p ON p.id = o.product_id LEFT JOIN order_reviews r ON r.order_id = o.id
+  LEFT JOIN stores st ON st.id = o.store_id AND st.status = 'active'`;
 
-export function purchases(userId, { q = '', status = '', sort = 'new' } = {}) {
-  let list = db.prepare(`${ORDER_SQL} WHERE o.user_id = ? ORDER BY o.created_at DESC`).all(userId).map(toView);
+export function purchases(userId, { q = '', status = '', sort = 'new', from = '', to = '', store = '' } = {}) {
+  const unread = db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender = 'seller' AND read_at IS NULL");
+  let list = db.prepare(`${ORDER_SQL} WHERE o.user_id = ? ORDER BY o.created_at DESC`).all(userId).map((o) => ({ ...toView(o), unread: unread.get(o.id).n }));
+  // 2.10.3: диапазон дат (по дате оплаты, московское время) и магазин
+  const day = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? Date.parse(`${d}T00:00:00+03:00`) : null);
+  const f = day(from); const t = day(to);
+  if (f) list = list.filter((o) => Date.parse(o.paidAt) >= f);
+  if (t) list = list.filter((o) => Date.parse(o.paidAt) < t + 86_400_000);
+  if (store) list = list.filter((o) => o.store === store);
   const needle = q.trim().toLowerCase();
   if (needle) list = list.filter((o) => [o.title, o.store, o.number].some((x) => String(x || '').toLowerCase().includes(needle)));
   if (STATUS[status]) list = list.filter((o) => o.status === status);
@@ -117,6 +154,9 @@ export function purchases(userId, { q = '', status = '', sort = 'new' } = {}) {
   if (sort === 'price_asc') list.sort((a, b) => (a.amount ?? 0) - (b.amount ?? 0));
   return list;
 }
+
+// Магазины, где покупатель уже покупал — для фильтра (2.10.3)
+export const purchaseStores = (userId) => [...new Set(db.prepare(`${ORDER_SQL} WHERE o.user_id = ?`).all(userId).map((o) => toView(o).store))].sort();
 
 // «Ожидают оценки»: завершённые заказы без отзыва
 export const awaitingReview = (userId) =>
@@ -200,7 +240,7 @@ export function thread(userId, orderId, afterId = 0) {
   const r = orderFor(userId, orderId);
   if (r.error) return r;
   db.prepare("UPDATE order_messages SET read_at = ? WHERE order_id = ? AND sender != 'buyer' AND read_at IS NULL").run(now(), r.order.id);
-  const messages = db.prepare('SELECT id, sender, body, created_at, read_at FROM order_messages WHERE order_id = ? AND id > ? ORDER BY id').all(r.order.id, Number(afterId) || 0);
+  const messages = db.prepare(`SELECT ${MSG_COLS} FROM order_messages WHERE order_id = ? AND id > ? ORDER BY id`).all(r.order.id, Number(afterId) || 0).map(msgView);
   const readUpTo = db.prepare("SELECT MAX(id) AS id FROM order_messages WHERE order_id = ? AND sender = 'buyer' AND read_at IS NOT NULL").get(r.order.id).id || 0;
   return { order: r.order, messages, readUpTo, typing: (typingUntil.get(r.order.id) || 0) > now() };
 }
@@ -212,13 +252,42 @@ const DEMO_REPLIES = [
   'Спасибо, что выбрали нас! Будем рады отзыву после проверки товара.',
 ];
 
-export function sendMessage(userId, orderId, rawBody) {
+// 2.11.3: текст и до 4 фото в одном сообщении; ответ и ответ цитатой
+{
+  const cols = db.prepare('PRAGMA table_info(order_messages)').all().map((c) => c.name);
+  if (!cols.includes('images')) db.exec('ALTER TABLE order_messages ADD COLUMN images TEXT');
+  if (!cols.includes('reply_to')) db.exec('ALTER TABLE order_messages ADD COLUMN reply_to INTEGER');
+  if (!cols.includes('quote')) db.exec('ALTER TABLE order_messages ADD COLUMN quote TEXT');
+}
+const MSG_COLS = 'id, sender, body, created_at, read_at, images, reply_to, quote';
+const msgView = (m) => ({ ...m, images: m.images ? parse(m.images, []) : [] });
+export const CHAT_IMAGES_MAX = 4;
+// Фото приходит уже уменьшенным в браузере (data URL jpeg/webp/png, до ~1,5 МБ); хранится рядом с картинками товаров
+function saveChatImage(dataUrl) {
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
+  if (!m) return null;
+  const buf = Buffer.from(m[2], 'base64');
+  if (!buf.length || buf.length > 1_500_000) return null;
+  const name = `${crypto.randomBytes(12).toString('hex')}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`;
+  fs.writeFileSync(path.join(uploadsDir, name), buf);
+  return `/u/${name}`;
+}
+export function sendMessage(userId, orderId, rawBody, extra = {}) {
   const body = String(rawBody || '').replace(/\r\n/g, '\n').trim();
-  if (!body) return { ok: false, error: 'empty' };
+  const imgs = Array.isArray(extra.images) ? extra.images.slice(0, CHAT_IMAGES_MAX + 1) : [];
+  if (imgs.length > CHAT_IMAGES_MAX) return { ok: false, error: 'too_many_images' };
+  if (!body && !imgs.length) return { ok: false, error: 'empty' };
   if (body.length > MSG_MAX) return { ok: false, error: 'too_long' };
   const r = orderFor(userId, orderId);
   if (r.error) return { ok: false, error: r.error === 403 ? 'forbidden' : 'not_found' };
-  const id = Number(db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at) VALUES (?, 'buyer', ?, ?)").run(r.order.id, body, now()).lastInsertRowid);
+  const saved = imgs.map(saveChatImage);
+  if (saved.some((x) => !x)) return { ok: false, error: 'bad_image' };
+  // Ответ — только на сообщение этого же заказа; цитата — до 300 символов
+  const replyTo = Number(extra.replyTo) || null;
+  const target = replyTo ? db.prepare('SELECT id FROM order_messages WHERE id = ? AND order_id = ?').get(replyTo, r.order.id) : null;
+  const quote = target ? String(extra.quote || '').trim().slice(0, 300) || null : null;
+  const id = Number(db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, images, reply_to, quote) VALUES (?, 'buyer', ?, ?, ?, ?, ?)")
+    .run(r.order.id, body, now(), saved.length ? JSON.stringify(saved) : null, target ? target.id : null, quote).lastInsertRowid);
   // Предпросмотр: продавца ещё нет — «магазин» читает и отвечает сам, чтобы было видно, как работает чат
   // У заказов из магазинов продавцов отвечает настоящий продавец (кабинет продавца)
   if (config.demo && r.order.source !== 'store') {
@@ -233,7 +302,7 @@ export function sendMessage(userId, orderId, rawBody) {
       typingUntil.delete(oid);
     }, 3700);
   }
-  return { ok: true, message: db.prepare('SELECT id, sender, body, created_at, read_at FROM order_messages WHERE id = ?').get(id) };
+  return { ok: true, message: msgView(db.prepare(`SELECT ${MSG_COLS} FROM order_messages WHERE id = ?`).get(id)) };
 }
 
 // Пример переписки для предпросмотра
@@ -247,7 +316,7 @@ export function seedDemoMessages(userId) {
     const done = o.status !== 'paid';
     ins.run(o.id, 'system', 'Заказ оплачен. Деньги зарезервированы, пока продавец не выполнит заказ.', t + 1000, t + 1000);
     if (done) {
-      ins.run(o.id, 'seller', 'Здравствуйте! Спасибо за покупку. Товар выдан: ключ и инструкция — в «Деталях заказа» прямо под перепиской.', t + 60_000, o.status === 'completed' ? t + 120_000 : null);
+      ins.run(o.id, 'seller', 'Здравствуйте! Спасибо за покупку. Товар выдан: ключ и инструкция — справа, в «Деталях заказа».', t + 60_000, o.status === 'completed' ? t + 120_000 : null);
       if (o.status === 'completed') {
         ins.run(o.id, 'buyer', 'Всё пришло, спасибо!', t + 300_000, t + 360_000);
         ins.run(o.id, 'seller', 'Рады помочь! Будем благодарны за отзыв.', t + 400_000, t + 500_000);
@@ -257,3 +326,78 @@ export function seedDemoMessages(userId) {
     }
   }));
 }
+
+// ---------- Повторить покупку (2.10.4): только тот же товар, магазин и вариант; без замен ----------
+// Возвращает данные для экрана «Повторная покупка». Оплату создаёт обычный /api/checkout.
+export async function repeatInfo(userId, orderId, seller) {
+  const r = orderFor(userId, orderId);
+  if (r.error) return r;
+  const o = r.order;
+  const base = { order: o, ok: false, reason: null, price: null, options: {}, slug: o.slug, available: false };
+  if (o.status !== 'completed') return { ...base, reason: 'not_completed' };
+  if (o.source === 'store') {
+    const raw = parse(db.prepare('SELECT raw FROM orders WHERE id = ?').get(o.id).raw, {});
+    const p = seller.publicProduct(raw.slug);
+    if (!p || p.status !== 'active' || p.store?.status !== 'active') return { ...base, reason: 'gone' };
+    const snap = raw.snapshot || {};
+    if (snap.delivery_type && snap.delivery_type !== p.delivery_type) return { ...base, reason: 'changed' };
+    const rep = seller.repeatOptions(p, raw); // варианты по снимку заказа (параметры товара продавца)
+    if (!rep) return { ...base, reason: 'changed' };
+    const { options, price } = rep;
+    const available = seller.isAvailable(p);
+    return { ...base, ok: true, slug: p.slug, price, options, available, deliveryType: p.delivery_type, image: p.image || o.image };
+  }
+  // Товары витрины (Digiseller): цена и наличие — из источника
+  const found = o.slug ? catalog.getRowBySlug(o.slug) : {};
+  if (!found.row) return { ...base, reason: 'gone' };
+  const p = await catalog.resolveProduct(found.row);
+  if (p.state === 'hidden') return { ...base, reason: 'gone' };
+  const price = p.live ? p.live.price : null;
+  return { ...base, ok: true, price, available: p.state === 'available', image: p.images?.[0] || o.image };
+}
+
+// ---------- Спор и запрос возврата (2.11.5): по матрице статусов ----------
+db.exec(`CREATE TABLE IF NOT EXISTS order_disputes (
+  order_id TEXT PRIMARY KEY REFERENCES orders(id),
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('dispute','refund')),
+  reason TEXT NOT NULL,
+  text TEXT,
+  prev_status TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  ticket_id TEXT,
+  created_at INTEGER NOT NULL
+)`);
+export const DISPUTE_REASONS = { not_received: 'Товар не пришёл', not_working: 'Не работает', mismatch: 'Не соответствует описанию', other: 'Другое' };
+const H24 = 24 * 3_600_000; const H48 = 48 * 3_600_000;
+// Какие действия доступны покупателю прямо сейчас
+export function helpActions(o) {
+  const d = db.prepare('SELECT * FROM order_disputes WHERE order_id = ?').get(o.id);
+  if (d) return { dispute: d };
+  const t = now();
+  const paidAt = o.paidAt ? Date.parse(o.paidAt) : 0;
+  const deliveredAt = o.deliveredAt ? Date.parse(o.deliveredAt) : 0;
+  return {
+    canDispute: o.status === 'delivered' && (!deliveredAt || t - deliveredAt < H48),
+    canRefund: o.status === 'paid' && paidAt && t - paidAt >= H24,
+    slaLeft: o.status === 'paid' && paidAt ? Math.max(0, H24 - (t - paidAt)) : 0,
+  };
+}
+export function openDispute(userId, orderId, { kind, reason, text }) {
+  const r = orderFor(userId, orderId);
+  if (r.error) return { ok: false, error: r.error };
+  const o = r.order; const a = helpActions(o);
+  if (a.dispute) return { ok: false, error: 'exists' };
+  if (!DISPUTE_REASONS[reason]) return { ok: false, error: 'reason' };
+  if (kind === 'dispute' ? !a.canDispute : kind === 'refund' ? !a.canRefund : true) return { ok: false, error: 'not_allowed' };
+  const body = String(text || '').trim().slice(0, 2000) || null;
+  const t = now();
+  tx(() => {
+    db.prepare('INSERT INTO order_disputes (order_id, user_id, kind, reason, text, prev_status, created_at) VALUES (?,?,?,?,?,?,?)').run(o.id, userId, kind, reason, body, o.status, t);
+    db.prepare("UPDATE orders SET status = 'dispute', updated_at = ? WHERE id = ?").run(t, o.id);
+    db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at) VALUES (?, 'system', ?, ?)")
+      .run(o.id, kind === 'dispute' ? 'По заказу открыт спор. Деньги заморожены до решения поддержки.' : 'Покупатель запросил возврат. Деньги заморожены до решения поддержки.', t);
+  });
+  return { ok: true, order: o, text: `${kind === 'dispute' ? 'Спор' : 'Запрос возврата'} по заказу № ${o.number}: ${DISPUTE_REASONS[reason]}${body ? `\n\n${body}` : ''}` };
+}
+export const setDisputeTicket = (orderId, ticketId) => db.prepare('UPDATE order_disputes SET ticket_id = ? WHERE order_id = ?').run(ticketId, orderId);

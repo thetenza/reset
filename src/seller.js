@@ -166,6 +166,9 @@ addCol('store_products', 'stock_limit', 'INTEGER');
 addCol('store_products', 'low_stock_on', 'INTEGER NOT NULL DEFAULT 1');
 addCol('store_products', 'low_stock_n', 'INTEGER NOT NULL DEFAULT 10');
 addCol('order_messages', 'kind', 'TEXT');           // 'auto' — автосообщение продавца
+addCol('order_messages', 'images', 'TEXT');         // фото покупателя (кабинет покупателя)
+addCol('order_messages', 'reply_to', 'INTEGER');
+addCol('order_messages', 'quote', 'TEXT');
 addCol('order_reviews', 'seller_reply', 'TEXT');
 addCol('order_reviews', 'seller_reply_at', 'INTEGER');
 addCol('users', 'name', 'TEXT');
@@ -680,6 +683,30 @@ export function onReview(orderId) {
   fireTrigger(o.store_id, o.store_product_id, orderId, 'review');
 }
 
+export function onDispute(orderId) {
+  const o = orderStore(orderId); if (!o) return;
+  event(o.store_id, 'order', 'Покупатель открыл спор', 'Деньги по заказу заморожены до решения поддержки. Ответьте покупателю в чате.', orderId);
+}
+
+// «Повторить покупку» (кабинет покупателя): те же варианты по снимку заказа; null — товар изменился
+export function repeatOptions(p, raw) {
+  const options = {}; const sel = {};
+  for (const prm of p.params) {
+    if (prm.type === 'input' || prm.type === 'textarea') {
+      const v = raw.fields?.[prm.name];
+      if (v) options[prm.id] = v; else if (prm.required) return null;
+      continue;
+    }
+    const picked = (raw.options || []).filter((x) => x.param === prm.name).map((x) => prm.variants.find((v) => v.name === x.value));
+    if (picked.some((v) => !v)) return null;
+    const ids = picked.map((v) => v.id);
+    if (prm.type !== 'checkbox' && ids.length !== 1) return null;
+    options[prm.id] = prm.type === 'checkbox' ? ids : ids[0];
+    sel[prm.id] = options[prm.id];
+  }
+  return { options, price: priceFor(p, sel) };
+}
+
 export const automsgs = (store) => db.prepare('SELECT * FROM store_automsgs WHERE store_id = ? ORDER BY sort, id').all(store.id).map((a) => ({ ...a, products: parse(a.products, null) }));
 export function saveAutomsg(store, id, body) {
   const name = clean(body.name, 80); const text = clean(body.body, 3000);
@@ -902,7 +929,8 @@ export function thread(store, orderId, afterId = 0, { markRead = true } = {}) {
   const r = orderFor(store, orderId);
   if (r.error) return r;
   if (markRead) db.prepare("UPDATE order_messages SET read_at = ? WHERE order_id = ? AND sender = 'buyer' AND read_at IS NULL").run(now(), r.order.id);
-  const messages = db.prepare('SELECT id, sender, body, created_at, kind FROM order_messages WHERE order_id = ? AND id > ? ORDER BY id').all(r.order.id, Number(afterId) || 0);
+  const messages = db.prepare('SELECT id, sender, body, created_at, kind, images, quote FROM order_messages WHERE order_id = ? AND id > ? ORDER BY id').all(r.order.id, Number(afterId) || 0)
+    .map((m) => ({ ...m, images: parse(m.images, []) }));
   const readUpTo = db.prepare("SELECT MAX(id) AS id FROM order_messages WHERE order_id = ? AND sender = 'seller' AND read_at IS NOT NULL").get(r.order.id).id || 0;
   return { order: r.order, messages, readUpTo };
 }
@@ -920,12 +948,15 @@ export function reply(store, orderId, rawBody) {
 export function balance(store) {
   const t = now();
   const q = (sql, ...a) => db.prepare(sql).get(store.id, ...a).s || 0;
-  const pending = q("SELECT SUM(amount) AS s FROM store_ledger WHERE store_id = ? AND kind = 'sale' AND available_at > ?", t);
-  const available = q('SELECT SUM(amount) AS s FROM store_ledger WHERE store_id = ? AND available_at <= ?', t);
+  // Деньги по заказам в споре или на возврате заморожены до решения поддержки
+  const FROZEN = "(SELECT status FROM orders o WHERE o.id = l.order_id) IN ('dispute','refunding')";
+  const frozen = q(`SELECT SUM(amount) AS s FROM store_ledger l WHERE store_id = ? AND kind = 'sale' AND ${FROZEN}`);
+  const pending = q(`SELECT SUM(amount) AS s FROM store_ledger l WHERE store_id = ? AND kind = 'sale' AND available_at > ? AND NOT ${FROZEN}`, t);
+  const available = q(`SELECT SUM(amount) AS s FROM store_ledger l WHERE store_id = ? AND available_at <= ? AND NOT (kind = 'sale' AND ${FROZEN})`, t);
   const withdrawn = q("SELECT SUM(amount) AS s FROM store_payouts WHERE store_id = ? AND status = 'paid'");
   const inPayout = q("SELECT SUM(amount) AS s FROM store_payouts WHERE store_id = ? AND status = 'pending'");
   const nextAt = db.prepare("SELECT MIN(available_at) AS t FROM store_ledger WHERE store_id = ? AND kind = 'sale' AND available_at > ? AND available_at < ?").get(store.id, t, NEVER).t;
-  return { pending: round2(pending), available: round2(available), frozen: 0, withdrawn: round2(withdrawn), inPayout: round2(inPayout), nextAt };
+  return { pending: round2(pending), available: round2(available), frozen: round2(frozen), withdrawn: round2(withdrawn), inPayout: round2(inPayout), nextAt };
 }
 export const LEDGER_KIND = { sale_pending: 'Средства ожидают зачисления', sale: 'Средства поступили в баланс', payout: 'Вывод средств', payout_return: 'Возврат заявки на вывод' };
 export function ledger(store, q = {}) {

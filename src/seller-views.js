@@ -165,7 +165,7 @@ export function financePage({ user, store, b, ledger, payouts, counts, flash: f,
         ${card('available', 'Баланс', b.available, b.inPayout ? `В обработке вывод ${rub(b.inPayout)}` : `Вывод от ${rub(PAYOUT_MIN)}`,
           html`<button type="button" class="sz-btn sz-btn-main sz-kpi-btn" data-modal-open="payout" ${can ? '' : 'disabled'}>Вывести</button>`)}
         ${card('pending', 'Ожидают зачисления', b.pending, b.nextAt ? `Ближайшее через ${leftTime(b.nextAt - now)}` : `${HOLD_MS / 3_600_000} ч после выдачи`)}
-        ${card('frozen', 'Заморожено', b.frozen, 'Споров нет')}
+        ${card('frozen', 'Заморожено', b.frozen, b.frozen ? 'По заказам в споре' : 'Споров нет')}
         ${card('withdrawn', 'Выведено', b.withdrawn, 'За всё время')}
       </div>
       <form class="sz-filters" method="get" action="/seller/finance">
@@ -293,12 +293,14 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
 }
 
 // ---------- Публичная страница магазина ----------
-export function storePage({ user, categories, store, list }) {
+export function storePage({ user, categories, store, list, faved = false }) {
   return layout({
     title: store.name, user, categories, styles: ['/static/seller.css'],
     body: html`<div class="wrap sl-public">
       <div class="sl-pub-head glass"><span class="sl-ava sl-ava-lg">${store.name.slice(0, 1).toUpperCase()}</span>
-        <div><h1>${store.name}</h1>${store.about ? html`<p class="muted">${store.about}</p>` : ''}<small class="muted">На ${config.brand} с ${new Date(store.created_at).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}</small></div></div>
+        <div><h1>${store.name}</h1>${store.about ? html`<p class="muted">${store.about}</p>` : ''}<small class="muted">На ${config.brand} с ${new Date(store.created_at).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}</small></div>
+        ${user ? html`<button type="button" class="store-fav ${faved ? 'is-on' : ''}" data-store-fav="${store.id}" aria-pressed="${faved ? 'true' : 'false'}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="currentColor"/></svg><span>${faved ? 'В избранном' : 'В избранное'}</span></button>`
+          : html`<a class="store-fav" href="/login?next=${encodeURIComponent(`/store/${store.slug}`)}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="currentColor"/></svg><span>В избранное</span></a>`}</div>
       ${list.length ? html`<div class="pgrid">${list.map((p) => productCard(asResolved(p)))}</div>` : html`<p class="muted">Товары скоро появятся.</p>`}
     </div>`,
   });

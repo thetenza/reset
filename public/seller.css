@@ -586,3 +586,5 @@ kbd { font: 600 .7rem ui-monospace, monospace; padding: 1px 5px; border-radius: 
   .sz-dd-pop { width: min(300px, calc(100vw - 32px)); }
 }
 @media (max-width: 520px) { .sz-kpis, .sz-attn-list { grid-template-columns: minmax(0, 1fr); } .sz-bell { width: calc(100vw - 24px); right: -60px; } }
+.sc-quote { display: block; margin-bottom: 5px; padding: 4px 8px; border-left: 3px solid color-mix(in srgb, var(--text) 30%, transparent); border-radius: 4px; font-size: .8rem; color: var(--muted); background: var(--sz-soft); white-space: normal; }
+.sc-imgs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; } .sc-imgs img { width: 140px; height: 140px; object-fit: cover; border-radius: 12px; display: block; }
