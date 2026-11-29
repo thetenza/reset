@@ -105,3 +105,49 @@ document.addEventListener('click', (e) => {
   const on = () => h.classList.toggle('is-scrolled', scrollY > 4);
   addEventListener('scroll', on, { passive: true }); on();
 })();
+
+// Поиск в шапке: при фокусе — популярные категории, при вводе — подсказки по каталогу
+(() => {
+  const input = document.querySelector('[data-sugg-input]');
+  const box = document.querySelector('[data-sugg]');
+  if (!input || !box) return;
+  const popular = box.querySelector('[data-sugg-popular]');
+  const live = box.querySelector('[data-sugg-live]');
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const money = (n, cur) => { try { return new Intl.NumberFormat('ru-RU', { style: 'currency', currency: cur || 'RUB', maximumFractionDigits: 0 }).format(n); } catch { return `${n} ₽`; } };
+  const show = (on) => { box.hidden = !on; input.setAttribute('aria-expanded', String(on)); input.form.classList.toggle('has-sugg', on); };
+  let timer = 0; let seq = 0;
+  const render = async () => {
+    const q = input.value.trim();
+    if (q.length < 2) { popular.hidden = false; live.hidden = true; return; }
+    const my = ++seq;
+    try {
+      const j = await (await fetch(`/api/suggest?q=${encodeURIComponent(q)}`)).json();
+      if (my !== seq) return;
+      const rows = [
+        ...j.categories.map((c) => `<a class="sugg-row" href="/c/${esc(c.slug)}"><span class="cat-ico cat-ico-${esc(c.theme)}">${esc(c.name.slice(0, 1))}</span><span>${esc(c.name)}</span><small>Раздел</small></a>`),
+        ...j.products.map((p) => `<a class="sugg-row" href="/p/${esc(p.slug)}"><span class="sugg-img">${p.image ? `<img src="${esc(p.image)}" alt="">` : ''}</span><span>${esc(p.title)}</span>${p.price != null ? `<small>${money(p.price, p.currency)}</small>` : ''}</a>`),
+      ];
+      live.innerHTML = rows.length
+        ? `${rows.join('')}<a class="sugg-all" href="/search?q=${encodeURIComponent(q)}">Все результаты по запросу «${esc(q)}»</a>`
+        : `<div class="sugg-none">Ничего не нашлось. Попробуйте другое название — например, GTA или Steam.</div>`;
+      popular.hidden = true; live.hidden = false;
+    } catch { /* без сети просто не показываем подсказки */ }
+  };
+  input.addEventListener('focus', () => { show(true); render(); });
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(render, 160); });
+  document.addEventListener('pointerdown', (e) => { if (!input.form.contains(e.target)) show(false); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { show(false); input.blur(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const items = [...box.querySelectorAll('a')].filter((a) => a.offsetParent);
+    if (items.length) { e.preventDefault(); (e.key === 'ArrowDown' ? items[0] : items[items.length - 1]).focus(); }
+  });
+  box.addEventListener('keydown', (e) => {
+    const items = [...box.querySelectorAll('a')].filter((a) => a.offsetParent);
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); (items[i + 1] || input).focus(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); (items[i - 1] || input).focus(); }
+    if (e.key === 'Escape') { show(false); input.focus(); }
+  });
+})();

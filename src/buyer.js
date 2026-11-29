@@ -97,14 +97,14 @@ function toView(o) {
     deliveredAt: o.delivered_at,
     completedAt: o.completed_at,
     delivery: raw.delivery || null,
+    instruction: raw.instruction || o.instruction || row?.instruction || null,
     snapshot: raw.snapshot || null,
-    instruction: raw.instruction || null, // инструкция продавца к товару
     fields: raw.fields || null,            // что покупатель указал при покупке
     review: o.rating ? { rating: o.rating, text: o.review_text } : null,
   };
 }
 
-const ORDER_SQL = `SELECT o.*, p.slug, p.title, p.images, r.rating, r.text AS review_text FROM orders o
+const ORDER_SQL = `SELECT o.*, p.slug, p.title, p.images, p.instruction, r.rating, r.text AS review_text FROM orders o
   LEFT JOIN products p ON p.id = o.product_id LEFT JOIN order_reviews r ON r.order_id = o.id`;
 
 export function purchases(userId, { q = '', status = '', sort = 'new' } = {}) {
@@ -159,17 +159,19 @@ export function seedDemoOrders(userId) {
   const t = now();
   const items = [
     { slug: 'demo-1', amount: 7990, status: 'delivered', paid: t - 5 * 3_600_000, delivered: t - 5 * 3_600_000 + 60_000, variant: 'Standard',
-      delivery: { kind: 'key', value: 'GTA6-7K2Q-PS5T-X9ME' } },
+      delivery: { kind: 'key', value: 'GTA6-7K2Q-PS5T-X9ME' },
+      instruction: 'PlayStation Store → «Активировать код» → введите ключ. Игра появится в библиотеке.' },
     { slug: 'demo-9', amount: 2390, status: 'completed', paid: t - 4 * day, delivered: t - 4 * day + 120_000, completed: t - 2 * day,
       delivery: { kind: 'text', value: 'Подписка активирована на ваш аккаунт ChatGPT.' } },
     { slug: 'demo-10', amount: 490, status: 'completed', paid: t - 12 * day, delivered: t - 12 * day + 60_000, completed: t - 10 * day,
-      delivery: { kind: 'key', value: 'SPFY-3M8N-QW2R-LK7P' } },
+      delivery: { kind: 'key', value: 'SPFY-3M8N-QW2R-LK7P' },
+      instruction: 'spotify.com/redeem → войдите в аккаунт → введите код.' },
     { slug: 'demo-7', amount: 1990, status: 'paid', paid: t - 40 * 60_000 },
   ];
   tx(() => items.forEach((it, i) => {
     const row = catalog.getRowBySlug(it.slug).row;
     if (!row) return;
-    const raw = { slug: it.slug, title: row.title, store: config.brand, variant: it.variant || null, delivery: it.delivery || null,
+    const raw = { slug: it.slug, title: row.title, store: config.brand, variant: it.variant || null, delivery: it.delivery || null, instruction: it.instruction || null,
       snapshot: { title: row.title, price: it.amount, description: row.description } };
     db.prepare(`INSERT INTO orders (id, source, external_id, product_id, external_product_id, variant, amount, currency, status, refunded, paid_at,
       delivered_at, completed_at, user_id, linked_via, raw, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
@@ -245,7 +247,7 @@ export function seedDemoMessages(userId) {
     const done = o.status !== 'paid';
     ins.run(o.id, 'system', 'Заказ оплачен. Деньги зарезервированы, пока продавец не выполнит заказ.', t + 1000, t + 1000);
     if (done) {
-      ins.run(o.id, 'seller', 'Здравствуйте! Спасибо за покупку. Товар выдан — он в блоке «Ваш товар» на странице заказа.', t + 60_000, o.status === 'completed' ? t + 120_000 : null);
+      ins.run(o.id, 'seller', 'Здравствуйте! Спасибо за покупку. Товар выдан: ключ и инструкция — в «Деталях заказа» прямо под перепиской.', t + 60_000, o.status === 'completed' ? t + 120_000 : null);
       if (o.status === 'completed') {
         ins.run(o.id, 'buyer', 'Всё пришло, спасибо!', t + 300_000, t + 360_000);
         ins.run(o.id, 'seller', 'Рады помочь! Будем благодарны за отзыв.', t + 400_000, t + 500_000);
