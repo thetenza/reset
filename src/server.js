@@ -312,12 +312,23 @@ app.get('/account/favorites', buyerOnly, async (req, res) => {
 
 app.get('/account/settings', buyerOnly, (req, res) => {
   res.send(String(views.settingsPage({ user: req.user, categories: req.cats, profile: buyer.getProfile(req.user.id),
-    sessions: auth.listSessions(req.user.id), saved: str(req.query.saved, 20), error: str(req.query.error, 200) })));
+    sessions: auth.listSessions(req.user.id), saved: str(req.query.saved, 20), error: str(req.query.error, 200), blockers: buyer.deletionBlockers(req.user.id) })));
 });
 
 app.post('/account/settings/profile', buyerOnly, express.urlencoded({ extended: false, limit: '10kb' }), (req, res) => {
   const r = buyer.updateProfile(req.user.id, req.body);
   res.redirect(r.ok ? '/account/settings?saved=profile' : `/account/settings?error=${encodeURIComponent(r.error)}`);
+});
+
+app.post('/account/settings/avatar', buyerOnly, express.json({ limit: '600kb' }), (req, res) => {
+  res.json(buyer.setAvatar(req.user.id, req.body?.remove ? null : req.body?.image));
+});
+
+app.post('/account/delete', buyerOnly, express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
+  const r = buyer.deleteAccount(req.user.id, { confirm: req.body.confirm });
+  if (!r.ok) return res.redirect(`/account/settings?error=${encodeURIComponent(r.error)}#delete`);
+  res.clearCookie(auth.SESSION_COOKIE, { path: '/' });
+  res.send(String(views.messagePage({ user: null, categories: req.cats, title: 'Аккаунт удалён', text: 'Личные данные стёрты, все входы завершены. Спасибо, что были с нами.' })));
 });
 
 app.post('/account/settings/notifications', buyerOnly, express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {

@@ -581,7 +581,9 @@ export function demoCover(n) {
 // ---------- Кабинет покупателя (MVP 2, блок 2) ----------
 // =====================================================================
 const displayName = (u) => u.nickname || String(u.email || '').split('@')[0];
-const avatar = (u, cls = '') => html`<span class="ava ${cls}" aria-hidden="true">${displayName(u).slice(0, 1).toUpperCase()}</span>`;
+const avatar = (u, cls = '') => (u?.avatar
+  ? html`<span class="ava ava-img ${cls}" aria-hidden="true" data-ava><img src="${u.avatar}" alt=""></span>`
+  : html`<span class="ava ${cls}" aria-hidden="true" data-ava>${displayName(u).slice(0, 1).toUpperCase()}</span>`);
 const badge = (n) => (n > 0 ? html`<span class="acct-badge">${n > 99 ? '99+' : n}</span>` : '');
 const fmtDT = (d) => {
   const t = typeof d === 'number' ? d : Date.parse(d);
@@ -994,7 +996,7 @@ const deviceName = (ua = '') => {
 };
 
 // 2.16: Настройки — профиль, уведомления, безопасность
-export function settingsPage({ user, categories, profile, sessions, saved, error }) {
+export function settingsPage({ user, categories, profile, sessions, saved, error, blockers = {} }) {
   const savedText = { profile: 'Профиль сохранён.', notify: 'Настройки уведомлений сохранены.', sessions: 'Готово: сессия завершена.' }[saved];
   return accountShell({
     user, categories, title: 'Настройки', active: 'settings',
@@ -1005,6 +1007,13 @@ export function settingsPage({ user, categories, profile, sessions, saved, error
 
       <form class="acc-card glass set-sec" method="post" action="/account/settings/profile" id="profile">
         <div class="acc-sub">${icon.user} Профиль</div>
+        <div class="set-ava" data-ava-box data-letter="${displayName(user).slice(0, 1).toUpperCase()}">
+          ${avatar(user, 'ava-xl')}
+          <div class="set-ava-main"><b>Фото профиля</b><small>JPG, PNG или WebP</small>
+            <div class="set-ava-btns"><label class="acc-btn acc-btn-ghost set-ava-up"><input type="file" accept="image/jpeg,image/png,image/webp" data-ava-input hidden>${user.avatar ? 'Заменить' : 'Загрузить'}</label>
+              <button type="button" class="help-link" data-ava-del ${user.avatar ? '' : raw('hidden')}>Удалить</button></div>
+            <small class="set-ava-err" data-ava-err hidden></small></div>
+        </div>
         <div class="set-grid">
           <label class="set-field"><span>Никнейм</span><input type="text" name="nickname" value="${profile.nickname || ''}" maxlength="32" placeholder="${displayName(user)}"></label>
           <label class="set-field"><span>Имя</span><input type="text" name="name" value="${profile.name || ''}" maxlength="60" autocomplete="given-name"></label>
@@ -1037,6 +1046,16 @@ export function settingsPage({ user, categories, profile, sessions, saved, error
           ${sessions.length > 1 ? html`<form method="post" action="/account/sessions/revoke-others"><button class="acc-btn acc-btn-ghost" type="submit">Завершить другие сессии</button></form>` : ''}
           <form method="post" action="/logout-all"><button class="acc-btn acc-btn-danger" type="submit">Выйти со всех устройств</button></form>
         </div>
+        <details class="set-del" id="delete" ${error && /удал|УДАЛИТЬ|заказ|магазин/i.test(error) ? raw('open') : ''}>
+          <summary>Удалить аккаунт</summary>
+          ${blockers.hasStore ? html`<p class="small">У вас есть магазин. Сначала закройте его через поддержку.</p>`
+            : blockers.openOrders ? html`<p class="small">Есть незавершённые заказы (${blockers.openOrders}). Удалить аккаунт можно, когда они завершатся.</p>`
+            : html`<form method="post" action="/account/delete" class="set-del-form">
+              <p class="small muted">Имя, почта, телефон, фото и избранное будут стёрты, все входы завершатся. История заказов останется у продавцов без ваших данных. Отменить нельзя.</p>
+              <label class="set-field"><span>Введите УДАЛИТЬ</span><input type="text" name="confirm" autocomplete="off" required pattern="[Уу][Дд][Аа][Лл][Ии][Тт][Ьь]" data-del-confirm></label>
+              <button class="acc-btn acc-btn-danger" type="submit" data-del-go disabled>Удалить навсегда</button>
+            </form>`}
+        </details>
       </div>`,
   });
 }

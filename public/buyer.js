@@ -549,3 +549,48 @@ document.addEventListener('click', async (e) => {
   } catch {}
   b.disabled = false;
 });
+
+// 2.16: аватар — обрезаем по центру в квадрат 256 px и сохраняем без перезагрузки
+(() => {
+  const box = document.querySelector('[data-ava-box]'); if (!box) return;
+  const input = box.querySelector('[data-ava-input]'); const del = box.querySelector('[data-ava-del]'); const err = box.querySelector('[data-ava-err]');
+  const upLabel = input.closest('label');
+  const paint = (url) => {
+    document.querySelectorAll('[data-ava]').forEach((a) => {
+      a.classList.toggle('ava-img', Boolean(url));
+      a.innerHTML = url ? `<img src="${url}" alt="">` : box.dataset.letter;
+    });
+    del.hidden = !url; upLabel.lastChild.textContent = url ? 'Заменить' : 'Загрузить';
+  };
+  const fail = (t) => { err.textContent = t; err.hidden = false; };
+  const send = async (payload) => {
+    err.hidden = true;
+    try {
+      const r = await fetch('/account/settings/avatar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const j = await r.json(); if (j.ok) paint(j.avatar); else fail(j.error || 'Не получилось.');
+    } catch { fail('Нет связи. Попробуйте ещё раз.'); }
+  };
+  input.addEventListener('change', () => {
+    const f = input.files[0]; input.value = ''; if (!f) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return fail('Подойдёт JPG, PNG или WebP.');
+    const fr = new FileReader();
+    fr.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const side = Math.min(img.width, img.height); const c = document.createElement('canvas'); c.width = c.height = 256;
+        c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 256, 256);
+        send({ image: c.toDataURL('image/jpeg', 0.86) });
+      };
+      img.onerror = () => fail('Не удалось открыть картинку.');
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(f);
+  });
+  del.addEventListener('click', () => send({ remove: true }));
+})();
+
+// 2.16: удаление аккаунта — кнопка активна, только когда введено «УДАЛИТЬ»
+document.addEventListener('input', (e) => {
+  const i = e.target.closest('[data-del-confirm]'); if (!i) return;
+  const go = i.form.querySelector('[data-del-go]'); if (go) go.disabled = i.value.trim().toUpperCase() !== 'УДАЛИТЬ';
+});

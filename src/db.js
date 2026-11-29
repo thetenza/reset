@@ -225,6 +225,8 @@ export function seedProducts() {
 
 // ---------- Кабинет покупателя (MVP 2, блок 2) ----------
 addColumn('users', 'nickname', 'TEXT');
+addColumn('users', 'avatar', 'TEXT');
+addColumn('users', 'deleted_at', 'INTEGER');
 addColumn('users', 'name', 'TEXT');
 addColumn('users', 'birthdate', 'TEXT');
 addColumn('users', 'gender', 'TEXT');                      // male | female | null
