@@ -31,7 +31,7 @@ export const config = {
   isProd,
   brand: env('BRAND_NAME', 'RESET'),
   port: Number(env('PORT', '3000')),
-  baseUrl: env('BASE_URL', 'http://localhost:3000').replace(/\/$/, ''),
+  baseUrl: env('BASE_URL', env('RENDER_EXTERNAL_URL', 'http://localhost:3000')).replace(/\/$/, ''),
   dbPath: env('DB_PATH', path.join(root, 'data', 'reset.sqlite')),
 
   // Демо-режим включается, только если не задан продавец Digiseller.

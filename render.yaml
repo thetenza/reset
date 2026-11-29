@@ -1,0 +1,13 @@
+# Предпросмотр сайта на Render: обновляется сам после каждого изменения в GitHub (ветка main)
+services:
+  - type: web
+    name: reset
+    runtime: node
+    plan: free
+    branch: main
+    autoDeploy: true
+    buildCommand: npm ci
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
