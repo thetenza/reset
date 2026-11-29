@@ -252,3 +252,70 @@
     try { await navigator.clipboard.writeText(b.dataset.copy); b.classList.add('is-done'); setTimeout(() => b.classList.remove('is-done'), 1400); } catch {}
   });
 })();
+
+// ---------- Сообщения: отправка без перезагрузки, новые сообщения, «печатает», галочки ----------
+(() => {
+  const chat = document.querySelector('[data-chat]');
+  const search = document.querySelector('[data-dlg-search]');
+  if (search) search.addEventListener('input', () => {
+    const q = search.value.trim().toLowerCase();
+    document.querySelectorAll('.dlg').forEach((d) => { d.hidden = q && !d.dataset.dlgText.includes(q); });
+  });
+  if (!chat) return;
+  const id = chat.dataset.chat;
+  const body = chat.querySelector('[data-chat-body]');
+  const typing = chat.querySelector('[data-typing]');
+  const form = chat.querySelector('[data-chat-form]');
+  const ta = form.body;
+  let readUpTo = Number(chat.dataset.read) || 0;
+  const lastId = () => Math.max(0, ...[...body.querySelectorAll('[data-mid]')].map((x) => Number(x.dataset.mid)));
+  const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const time = (ms) => new Date(ms).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
+  const tick = '<span class="tick"><svg viewBox="0 0 18 12" width="18" height="12"><path class="t1" d="M1 6.5l3.2 3.2L11 2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path class="t2" d="M7.6 9.2l.5.5L15 2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+  const toBottom = (smooth) => body.scrollTo({ top: body.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+  const add = (m) => {
+    if (body.querySelector(`[data-mid="${m.id}"]`)) return;
+    body.querySelector('[data-chat-empty]')?.remove();
+    const el = document.createElement('div');
+    if (m.sender === 'system') { el.className = 'msg-sys'; el.textContent = m.body; }
+    else {
+      el.className = `msg ${m.sender === 'buyer' ? 'msg-me' : 'msg-them'} is-new`;
+      el.innerHTML = `<div class="msg-b">${esc(m.body)}<span class="msg-t">${time(m.created_at)}${m.sender === 'buyer' ? tick : ''}</span></div>`;
+    }
+    el.dataset.mid = m.id;
+    body.insertBefore(el, typing);
+  };
+  const paintRead = () => body.querySelectorAll('.msg-me').forEach((el) => el.querySelector('.tick')?.classList.toggle('is-read', Number(el.dataset.mid) <= readUpTo));
+  toBottom(false);
+
+  const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 140)}px`; };
+  ta.addEventListener('input', grow);
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = ta.value.trim(); if (!text) return;
+    ta.value = ''; grow();
+    try {
+      const r = await fetch(`/api/messages/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: text }) });
+      const j = await r.json();
+      if (j.ok) { add(j.message); toBottom(true); } else { ta.value = text; }
+    } catch { ta.value = text; }
+  });
+
+  const poll = async () => {
+    try {
+      const r = await fetch(`/api/messages/${id}?after=${lastId()}`);
+      const j = await r.json();
+      if (j.ok) {
+        const near = body.scrollHeight - body.scrollTop - body.clientHeight < 120;
+        j.messages.forEach(add);
+        readUpTo = j.readUpTo; paintRead();
+        typing.hidden = !j.typing;
+        if (j.messages.length || j.typing) { if (near) toBottom(true); }
+        document.querySelectorAll('[data-msg-count]').forEach((el) => { el.innerHTML = j.unread ? `<span class="acct-badge">${j.unread}</span>` : ''; });
+      }
+    } catch {}
+    setTimeout(poll, document.hidden ? 8000 : 2500);
+  };
+  setTimeout(poll, 2500);
+})();

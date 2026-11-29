@@ -249,3 +249,16 @@ CREATE TABLE IF NOT EXISTS order_reviews (
   created_at INTEGER NOT NULL
 );
 `);
+
+// 2.11.3: чат по заказу (покупатель ↔ продавец). read_at — когда прочитал получатель.
+db.exec(`
+CREATE TABLE IF NOT EXISTS order_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id TEXT NOT NULL REFERENCES orders(id),
+  sender TEXT NOT NULL CHECK (sender IN ('buyer','seller','system')),
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  read_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS order_messages_order ON order_messages(order_id, id);
+`);

@@ -598,41 +598,39 @@ const ico3d = {
     <ellipse cx="32" cy="32" rx="12" ry="9" fill="url(#h3b)" transform="rotate(-25 32 32)"/>
     <path d="M70 50c-3 7-10 14-18 20" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`),
 };
+ico3d.chat = raw(`<svg viewBox="0 0 96 96" aria-hidden="true"><defs>
+    <linearGradient id="c3a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9a4ff"/><stop offset=".5" stop-color="#8b5cf6"/><stop offset="1" stop-color="#5b21b6"/></linearGradient>
+    <radialGradient id="c3b" cx=".3" cy=".25" r=".4"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="48" cy="87" rx="28" ry="5" fill="#000" opacity=".12"/>
+    <path d="M48 14c20 0 36 13 36 30S68 74 48 74c-4 0-8-.5-11.5-1.5L20 82l4-14C16 62 12 54 12 44c0-17 16-30 36-30z" fill="url(#c3a)"/>
+    <ellipse cx="34" cy="30" rx="14" ry="8" fill="url(#c3b)" transform="rotate(-18 34 30)"/>
+    <circle cx="34" cy="45" r="5" fill="#fff"/><circle cx="48" cy="45" r="5" fill="#fff"/><circle cx="62" cy="45" r="5" fill="#fff"/></svg>`);
+const icoStore = svgIcon('<path d="M4 9l1.5-5h13L20 9M4 9h16M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5 11v9h14v-9M10 20v-5h4v5"/>', 20);
 const icoPalette = svgIcon('<path d="M12 3a9 9 0 0 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 21 9.8C21 6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7.2" r="1.2"/><circle cx="14.5" cy="7.2" r="1.2"/>', 20);
 const icoPeople = svgIcon('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>', 20);
 const icoSupport = svgIcon('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M10 9.6a2 2 0 1 1 2.8 1.8c-.5.2-.8.6-.8 1.1v.3M12 15.5h.01"/>', 20);
-const readPromo = () => { try { return JSON.parse(fs.readFileSync(path.join(config.root, 'config', 'account-promo.json'), 'utf8')); } catch { return null; } };
-
 // 2.3: меню аккаунта в шапке. Desktop — при наведении, touch — по тапу (buyer.js).
 function accountMenu(user) {
-  const promo = readPromo();
   const c = user?.counts || {};
-  const community = S.community || (S.publicTelegram ? `https://t.me/${S.publicTelegram.replace(/^@/, '')}` : '');
-  const row = (href, ico, label, extra = '', attrs = '') => html`<a class="am-row" href="${href}" role="menuitem" ${raw(attrs)}>${ico}<span>${label}</span>${extra || html`<span class="am-chev">${icon.chevR}</span>`}</a>`;
+  const row = (href, ico, label, cls = '') => html`<a class="am-row ${cls}" href="${href}" role="menuitem">${ico}<span>${label}</span><span class="am-chev">${icon.chevR}</span></a>`;
+  const tile = (href, label, ico, n, extra = '') => html`<a class="am-tile" href="${href}" ${raw(extra)}><i>${ico}</i><span>${label}</span>${n}</a>`;
   return html`<div class="acct" data-acct>
-    ${user ? html`<a href="/account/purchases" class="hb hb-login acct-btn" aria-haspopup="true">${avatar(user, 'ava-sm')}<span>Профиль</span></a>`
+    ${user ? html`<a href="/account/purchases" class="hb hb-login acct-btn" aria-haspopup="true">${avatar(user, 'ava-sm')}<span>Профиль</span>${c.messages ? html`<span class="hb-dot" aria-label="Есть непрочитанные сообщения"></span>` : ''}</a>`
       : html`<a href="/login" class="hb hb-login" data-auth-open aria-haspopup="true">${icon.user}<span>Войти</span></a>`}
     <div class="acct-pop" role="menu">
-      <div class="am-head">
-        ${user ? html`<a href="/account/settings" class="am-ava-link">${avatar(user, 'ava-xl')}</a>` : html`<span class="am-ava">${mark()}</span>`}
-        <b class="am-name">${user ? displayName(user) : 'Профиль'}</b>
-        ${user ? html`<small class="am-mail">${user.email}</small>` : ''}
-      </div>
-      ${promo ? html`<a class="am-promo" href="${promo.href}">
-        <span class="am-promo-txt"><b>${promo.title}</b>${promo.text ? html`<small>${promo.text}</small>` : ''}<span class="am-promo-btn">${promo.button || 'Смотреть'}</span></span>
-        ${promo.image ? html`<img src="${promo.image}" alt="" loading="lazy">` : ''}
-      </a>` : ''}
-      ${user ? '' : html`<button type="button" class="am-login" data-auth-open>Войти</button>`}
+      ${user ? html`<a class="am-head" href="/account/settings">${avatar(user)}<span><b>${displayName(user)}</b><small>${user.email}</small></span></a>`
+        : html`<div class="am-head am-head-guest"><span class="am-ava">${mark()}</span><span><b>Профиль</b><small>Вход по коду из письма</small></span></div>
+          <button type="button" class="am-login" data-auth-open>Войти</button>`}
       <div class="am-tiles">
-        <a class="am-tile" href="/account/purchases" ${user ? '' : raw('data-auth-open data-next="/account/purchases"')}><span>Мои заказы</span>${user ? badge(c.purchases) : ''}<i>${ico3d.orders}</i></a>
-        <a class="am-tile" href="${user ? '/account/favorites' : '/favorites'}"><span>Избранное</span>${user ? html`<span data-fav-count>${badge(c.favorites)}</span>` : html`<span class="acct-badge" data-guest-fav-count hidden></span>`}<i>${ico3d.heart}</i></a>
+        ${tile('/account/purchases', 'Заказы', ico3d.orders, user ? badge(c.purchases) : '', user ? '' : 'data-auth-open data-next="/account/purchases"')}
+        ${tile('/account/messages', 'Сообщения', ico3d.chat, user ? html`<span data-msg-count>${badge(c.messages)}</span>` : '', user ? '' : 'data-auth-open data-next="/account/messages"')}
+        ${tile(user ? '/account/favorites' : '/favorites', 'Избранное', ico3d.heart, user ? html`<span data-fav-count>${badge(c.favorites)}</span>` : html`<span class="acct-badge" data-guest-fav-count hidden></span>`)}
       </div>
       <nav class="am-list">
-        <button type="button" class="am-row" data-theme-toggle role="menuitem">${icoPalette}<span>Оформление</span><span class="am-val" data-theme-label>Светлое</span></button>
-        ${community ? row(community, icoPeople, 'Комьюнити', '', 'target="_blank" rel="noopener"') : ''}
         ${row('/support', icoSupport, 'Поддержка')}
         ${user ? row('/account/settings', icon.gear, 'Настройки') : ''}
         ${user?.isAdmin ? row('/admin', icon.admin, 'Админка') : ''}
+        ${row('/sell', icoStore, 'Стать продавцом', 'am-sell')}
       </nav>
       ${user ? html`<form method="post" action="/logout" class="am-out"><button type="submit" class="am-row" role="menuitem">${icon.logout}<span>Выйти</span></button></form>` : ''}
     </div>
@@ -660,6 +658,7 @@ function authModal() {
         ${socials.length ? html`<div class="auth-or"><span>или</span></div>` : ''}
         <button type="button" class="auth-way" data-auth-go="email">${svgIcon('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.5 7l8.5 6 8.5-6"/>', 22)}<span>Email</span></button>
       </div>
+  <p class="auth-terms">Продолжая вход или регистрацию, вы даёте согласие на обработку персональных данных в соответствии с <a href="/docs/privacy" target="_blank">Политикой конфиденциальности</a>, а также принимаете условия <a href="/docs/offer" target="_blank">Публичной оферты</a> и <a href="/docs/rules" target="_blank">Правила</a>.</p>
     </section>
     <section data-auth-step="email" hidden>
       <button type="button" class="auth-back" data-auth-go="choose">${icon.back} Назад</button>
@@ -682,7 +681,7 @@ function authModal() {
       </form>
     </section>
     <div class="auth-msg" data-auth-msg role="alert" hidden></div>
-    <p class="auth-terms">Продолжая вход или регистрацию, вы даёте согласие на обработку персональных данных в соответствии с <a href="/docs/privacy" target="_blank">Политикой конфиденциальности</a>, а также принимаете условия <a href="/docs/offer" target="_blank">Публичной оферты</a> и <a href="/docs/rules" target="_blank">Правила</a>.</p>
+
   </div>
 </div>`;
 }
@@ -716,6 +715,7 @@ function accountShell({ user, categories, title, active, body, scripts = [] }) {
         <a class="acc-user" href="/account/settings">${avatar(user, 'ava-lg')}<span><b>${displayName(user)}</b><small>${user.email}</small></span></a>
         <nav class="acc-nav" aria-label="Кабинет">
           ${item('purchases', '/account/purchases', icon.bag, 'Покупки', c.purchases)}
+          ${item('messages', '/account/messages', icon.chat, 'Сообщения', c.messages)}
           ${item('favorites', '/account/favorites', icon.heart, 'Избранное', c.favorites)}
           ${item('settings', '/account/settings', icon.gear, 'Настройки', 0)}
           ${user.isAdmin ? item('admin', '/admin', icon.admin, 'Админка', 0) : ''}
@@ -863,6 +863,7 @@ export function orderPage({ user, categories, o, reviewed }) {
               : html`<p class="muted small">Поставьте оценку — это помогает другим покупателям.</p>
                 <div class="stars stars-quick stars-mid" data-quick-review data-order="${o.id}" data-title="${o.title}" data-back="/account/orders/${o.id}">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-label="Оценить на ${n}">${glyph('star', 26)}</button>`)}</div>`}
           </div>` : ''}
+          <a class="acc-btn acc-btn-wide acc-btn-ghost ord-chat" href="/account/messages/${o.id}">${icon.chat} Написать продавцу</a>
           ${o.slug ? html`<a class="acc-btn acc-btn-wide" href="/p/${o.slug}">Купить снова</a>` : ''}
         </div>
       </div>`,
@@ -938,5 +939,71 @@ export function settingsPage({ user, categories, profile, sessions, saved, error
         </div>
         <p class="small muted"><a href="/docs/rules">Правила площадки</a> · <a href="/docs/privacy">Политика конфиденциальности</a></p>
       </div>`,
+  });
+}
+
+// ---------- Сообщения (2.11.3): слева диалоги по заказам, справа переписка ----------
+const timeShort = (ms) => {
+  if (!ms) return '';
+  const d = new Date(ms); const today = new Date();
+  const opts = d.toDateString() === today.toDateString() ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short' };
+  return d.toLocaleString('ru-RU', { ...opts, timeZone: 'Europe/Moscow' });
+};
+const ticks = (m, readUpTo) => (m.sender !== 'buyer' ? '' : html`<span class="tick ${m.id <= readUpTo ? 'is-read' : ''}" aria-label="${m.id <= readUpTo ? 'Прочитано' : 'Отправлено'}">${raw('<svg viewBox="0 0 18 12" width="18" height="12"><path class="t1" d="M1 6.5l3.2 3.2L11 2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path class="t2" d="M7.6 9.2l.5.5L15 2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')}</span>`);
+const bubble = (m, readUpTo) => (m.sender === 'system'
+  ? html`<div class="msg-sys" data-mid="${m.id}">${m.body}</div>`
+  : html`<div class="msg ${m.sender === 'buyer' ? 'msg-me' : 'msg-them'}" data-mid="${m.id}"><div class="msg-b">${m.body}<span class="msg-t">${timeShort(m.created_at)}${ticks(m, readUpTo)}</span></div></div>`);
+
+export function messagesPage({ user, categories, dialogs, active }) {
+  const o = active?.order;
+  const list = html`<aside class="dlg-list">
+    <label class="acc-search dlg-search">${icon.search}<input type="search" placeholder="Поиск по диалогам" data-dlg-search aria-label="Поиск по диалогам"></label>
+    <div class="dlg-items">${dialogs.length ? dialogs.map((d) => html`<a class="dlg ${o && o.id === d.id ? 'is-on' : ''} ${d.unread ? 'is-unread' : ''}" href="/account/messages/${d.id}" data-dlg-text="${`${d.title} ${d.store} ${d.number}`.toLowerCase()}">
+        ${thumb(d, 'dlg-img')}
+        <span class="dlg-main"><span class="dlg-top"><b>${d.store}</b><time>${timeShort(d.last?.created_at)}</time></span>
+          <span class="dlg-title">${d.title}</span>
+          <span class="dlg-last">${d.last ? html`${d.last.sender === 'buyer' ? 'Вы: ' : ''}${d.last.body}` : 'Нет сообщений — напишите продавцу'}</span></span>
+        ${d.unread ? html`<span class="acct-badge">${d.unread}</span>` : ''}
+      </a>`) : html`<p class="muted small dlg-none">Здесь появятся переписки с продавцами по вашим заказам.</p>`}</div>
+  </aside>`;
+  const conv = o ? html`<section class="conv" data-chat="${o.id}" data-read="${active.readUpTo}">
+      <header class="conv-head">
+        <a class="conv-back" href="/account/messages" aria-label="Все диалоги">${icon.back}</a>
+        ${thumb(o, 'dlg-img')}
+        <div class="conv-info"><b>${o.store}</b><span>${o.title} · ${price(o.amount, o.currency)}</span></div>
+        ${statusPill(o)}
+        <a class="acc-btn acc-btn-ghost conv-order" href="/account/orders/${o.id}">Заказ № ${o.number}</a>
+      </header>
+      <div class="conv-body" data-chat-body>
+        ${active.messages.length ? active.messages.map((m) => bubble(m, active.readUpTo)) : html`<div class="conv-empty" data-chat-empty>Напишите продавцу — вопрос по заказу, активации или выдаче. Переписка сохранится здесь.</div>`}
+        <div class="typing" data-typing hidden><span></span><span></span><span></span></div>
+      </div>
+      <form class="conv-form" data-chat-form>
+        <textarea name="body" rows="1" maxlength="2000" placeholder="Сообщение продавцу" aria-label="Сообщение" required></textarea>
+        <button type="submit" class="conv-send" aria-label="Отправить">${glyph('send', 20)}</button>
+      </form>
+    </section>`
+    : html`<section class="conv conv-placeholder"><div class="conv-empty">${ico3d.chat}<b>Выберите диалог</b><span>Слева — переписки по каждому заказу. Новые сообщения отмечены счётчиком.</span></div></section>`;
+  return accountShell({
+    user, categories, title: 'Сообщения', active: 'messages',
+    body: html`<h1 class="acc-h1 msg-h1">Сообщения</h1><div class="chat glass ${o ? 'has-active' : ''}">${list}${conv}</div>`,
+  });
+}
+
+// «Стать продавцом» — заявка через поддержку, пока нет кабинета продавца
+export function sellPage({ user, categories }) {
+  const steps = [['Заявка', 'Расскажите, что продаёте: игры, пополнения, подписки, услуги.'], ['Проверка', 'Мы свяжемся с вами и откроем магазин на RESET.'], ['Продажи', 'Товары появятся в каталоге, деньги — на балансе после выполнения заказа.']];
+  return layout({
+    title: 'Стать продавцом', user, categories,
+    body: html`<div class="wrap sell">
+      <div class="acc-glow" aria-hidden="true"></div>
+      <div class="sell-card glass">
+        <div class="auth-logo">${icoStore}</div>
+        <h1>Продавайте на ${config.brand}</h1>
+        <p class="muted">Площадка для цифровых товаров: ключи, пополнения, подписки и игровые услуги. Покупатели уже приходят за GTA VI, Steam, PlayStation и другими разделами.</p>
+        <ol class="sell-steps">${steps.map(([t, d], i) => html`<li><span>${i + 1}</span><div><b>${t}</b><small>${d}</small></div></li>`)}</ol>
+        <a class="acc-btn acc-btn-wide" href="/support?topic=seller">Оставить заявку</a>
+      </div>
+    </div>`,
   });
 }

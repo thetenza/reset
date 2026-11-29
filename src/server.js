@@ -204,6 +204,7 @@ app.post('/api/auth/verify', express.json({ limit: '2kb' }), (req, res) => {
   if (!r.ok) return res.json(r);
   setSessionCookie(res, auth.createSession(r.user.id, req.headers['user-agent']));
   buyer.seedDemoOrders(r.user.id);
+  buyer.seedDemoMessages(r.user.id);
   // 2.12.1: гостевое избранное переносится в аккаунт без дублей
   if (Array.isArray(req.body?.favorites)) buyer.mergeFavorites(r.user.id, req.body.favorites);
   res.json({ ok: true });
@@ -292,6 +293,32 @@ app.post('/logout-all', buyerOnly, (req, res) => {
   res.redirect('/');
 });
 
+// Сообщения (2.11.3): все переписки по заказам в одном месте, как в мессенджере
+app.get('/account/messages', buyerOnly, (req, res) => {
+  buyer.seedDemoMessages(req.user.id);
+  res.send(String(views.messagesPage({ user: req.user, categories: req.cats, dialogs: buyer.dialogs(req.user.id) })));
+});
+app.get('/account/messages/:id', buyerOnly, (req, res) => {
+  const t = buyer.thread(req.user.id, req.params.id);
+  if (t.error === 404) return notFound(req, res, 'Диалог не найден', 'Такого заказа нет. Все переписки — в разделе «Сообщения».');
+  if (t.error === 403) return res.status(403).send(String(views.messagePage({ user: req.user, categories: req.cats, title: 'Нет доступа', text: 'Этот заказ оформлен с другого аккаунта.' })));
+  req.user.counts = buyer.counts(req.user.id); // прочитанные уже не считаются
+  res.send(String(views.messagesPage({ user: req.user, categories: req.cats, dialogs: buyer.dialogs(req.user.id), active: t })));
+});
+app.get('/api/messages/:id', (req, res) => {
+  if (!req.user) return res.status(401).json({ ok: false });
+  const t = buyer.thread(req.user.id, req.params.id, req.query.after);
+  if (t.error) return res.status(t.error).json({ ok: false });
+  res.json({ ok: true, messages: t.messages, readUpTo: t.readUpTo, typing: t.typing, unread: buyer.unreadTotal(req.user.id) });
+});
+app.post('/api/messages/:id', express.json({ limit: '16kb' }), (req, res) => {
+  if (!req.user) return res.status(401).json({ ok: false, error: 'auth' });
+  res.json(buyer.sendMessage(req.user.id, req.params.id, req.body?.body));
+});
+
+// «Стать продавцом»
+app.get('/sell', (req, res) => res.send(String(views.sellPage({ user: req.user, categories: req.cats }))));
+
 // Избранное (2.12): без перезагрузки страницы
 app.post('/api/favorites', express.json({ limit: '4kb' }), (req, res) => {
   if (!req.user) return res.status(401).json({ ok: false, error: 'auth' });
@@ -314,7 +341,8 @@ app.get('/support', async (req, res) => {
   const products = (await catalog.categoryProducts(null)).list.filter((p) => !p.demo);
   const order = req.user && typeof req.query.order === 'string'
     ? db.prepare('SELECT id FROM orders WHERE id = ? AND user_id = ?').get(req.query.order, req.user.id)?.id : null;
-  res.send(String(views.supportPage({ user: req.user, categories: req.cats, products, selected: req.query.product, orderId: order })));
+  const form = req.query.topic === 'seller' ? { message: 'Хочу стать продавцом на RESET.\nЧто продаю: \nГде продаю сейчас (ссылки): \n' } : {};
+  res.send(String(views.supportPage({ user: req.user, categories: req.cats, products, selected: req.query.product, orderId: order, form })));
 });
 
 app.post('/support', express.urlencoded({ extended: false, limit: '20kb' }), async (req, res) => {

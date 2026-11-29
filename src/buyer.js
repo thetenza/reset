@@ -143,6 +143,7 @@ export function leaveReview(userId, orderId, rating, text) {
 export const counts = (userId) => ({
   favorites: db.prepare('SELECT COUNT(*) AS n FROM favorites WHERE user_id = ?').get(userId).n,
   purchases: db.prepare('SELECT COUNT(*) AS n FROM orders WHERE user_id = ?').get(userId).n,
+  messages: unreadTotal(userId),
 });
 
 // ---------- Пример покупок для предпросмотра ----------
@@ -172,5 +173,82 @@ export function seedDemoOrders(userId) {
       delivered_at, completed_at, user_id, linked_via, raw, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(newId('ord'), 'demo', `${userId}:${i}`, null, it.slug, null, it.amount, 'RUB', it.status, 0, iso(it.paid),
         it.delivered ? iso(it.delivered) : null, it.completed ? iso(it.completed) : null, userId, 'demo', JSON.stringify(raw), it.paid, t);
+  }));
+}
+
+// ---------- Сообщения (2.11.3): переписка по заказу, все диалоги в одном месте ----------
+export const MSG_MAX = 2000;
+const typingUntil = new Map(); // order_id → время, до которого продавец «печатает» (демо)
+
+export function dialogs(userId) {
+  const rows = db.prepare(`${ORDER_SQL} WHERE o.user_id = ? ORDER BY o.created_at DESC`).all(userId).map(toView);
+  const last = db.prepare('SELECT sender, body, created_at FROM order_messages WHERE order_id = ? ORDER BY id DESC LIMIT 1');
+  const unread = db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender != 'buyer' AND read_at IS NULL");
+  return rows.map((o) => ({ ...o, last: last.get(o.id) || null, unread: unread.get(o.id).n }))
+    .sort((a, b) => (b.last?.created_at ?? Date.parse(b.paidAt) ?? 0) - (a.last?.created_at ?? Date.parse(a.paidAt) ?? 0));
+}
+
+export const unreadTotal = (userId) => db.prepare(`SELECT COUNT(*) AS n FROM order_messages m JOIN orders o ON o.id = m.order_id
+  WHERE o.user_id = ? AND m.sender != 'buyer' AND m.read_at IS NULL`).get(userId).n;
+
+// Сообщения диалога; входящие отмечаются прочитанными. Проверка владельца — как у страницы заказа.
+export function thread(userId, orderId, afterId = 0) {
+  const r = orderFor(userId, orderId);
+  if (r.error) return r;
+  db.prepare("UPDATE order_messages SET read_at = ? WHERE order_id = ? AND sender != 'buyer' AND read_at IS NULL").run(now(), r.order.id);
+  const messages = db.prepare('SELECT id, sender, body, created_at, read_at FROM order_messages WHERE order_id = ? AND id > ? ORDER BY id').all(r.order.id, Number(afterId) || 0);
+  const readUpTo = db.prepare("SELECT MAX(id) AS id FROM order_messages WHERE order_id = ? AND sender = 'buyer' AND read_at IS NOT NULL").get(r.order.id).id || 0;
+  return { order: r.order, messages, readUpTo, typing: (typingUntil.get(r.order.id) || 0) > now() };
+}
+
+const DEMO_REPLIES = [
+  'Здравствуйте! Сейчас посмотрю ваш заказ.',
+  'Принял, проверяю. Обычно это занимает пару минут.',
+  'Всё готово, проверьте, пожалуйста. Если что-то не так — пишите сюда.',
+  'Спасибо, что выбрали нас! Будем рады отзыву после проверки товара.',
+];
+
+export function sendMessage(userId, orderId, rawBody) {
+  const body = String(rawBody || '').replace(/\r\n/g, '\n').trim();
+  if (!body) return { ok: false, error: 'empty' };
+  if (body.length > MSG_MAX) return { ok: false, error: 'too_long' };
+  const r = orderFor(userId, orderId);
+  if (r.error) return { ok: false, error: r.error === 403 ? 'forbidden' : 'not_found' };
+  const id = Number(db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at) VALUES (?, 'buyer', ?, ?)").run(r.order.id, body, now()).lastInsertRowid);
+  // Предпросмотр: продавца ещё нет — «магазин» читает и отвечает сам, чтобы было видно, как работает чат
+  if (config.demo) {
+    const oid = r.order.id;
+    setTimeout(() => {
+      db.prepare("UPDATE order_messages SET read_at = ? WHERE order_id = ? AND sender = 'buyer' AND read_at IS NULL").run(now(), oid);
+      typingUntil.set(oid, now() + 2500);
+    }, 1200);
+    setTimeout(() => {
+      const n = db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender = 'seller'").get(oid).n;
+      db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at) VALUES (?, 'seller', ?, ?)").run(oid, DEMO_REPLIES[n % DEMO_REPLIES.length], now());
+      typingUntil.delete(oid);
+    }, 3700);
+  }
+  return { ok: true, message: db.prepare('SELECT id, sender, body, created_at, read_at FROM order_messages WHERE id = ?').get(id) };
+}
+
+// Пример переписки для предпросмотра
+export function seedDemoMessages(userId) {
+  if (!config.demo) return;
+  const orders = db.prepare("SELECT id, status, paid_at FROM orders WHERE user_id = ? AND source = 'demo' ORDER BY created_at DESC").all(userId);
+  if (!orders.length || db.prepare('SELECT 1 FROM order_messages m JOIN orders o ON o.id = m.order_id WHERE o.user_id = ? LIMIT 1').get(userId)) return;
+  const ins = db.prepare('INSERT INTO order_messages (order_id, sender, body, created_at, read_at) VALUES (?,?,?,?,?)');
+  tx(() => orders.forEach((o) => {
+    const t = Date.parse(o.paid_at);
+    const done = o.status !== 'paid';
+    ins.run(o.id, 'system', 'Заказ оплачен. Деньги зарезервированы, пока продавец не выполнит заказ.', t + 1000, t + 1000);
+    if (done) {
+      ins.run(o.id, 'seller', 'Здравствуйте! Спасибо за покупку. Товар выдан — он в блоке «Ваш товар» на странице заказа.', t + 60_000, o.status === 'completed' ? t + 120_000 : null);
+      if (o.status === 'completed') {
+        ins.run(o.id, 'buyer', 'Всё пришло, спасибо!', t + 300_000, t + 360_000);
+        ins.run(o.id, 'seller', 'Рады помочь! Будем благодарны за отзыв.', t + 400_000, t + 500_000);
+      }
+    } else {
+      ins.run(o.id, 'seller', 'Здравствуйте! Заказ принял, выполню в течение часа. Напишите, если появятся вопросы.', t + 120_000, null);
+    }
   }));
 }
