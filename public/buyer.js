@@ -242,22 +242,30 @@
     const box = e.target.closest('[data-quick-review]'); if (!box || box.contains(e.relatedTarget)) return;
     paintQuick(box, Number(box.dataset.sel) || 0);
   });
+  // Форма комментария: в карточке «Ожидают оценки» — на всю ширину карточки, иначе — сразу под звёздами
+  const formOf = (box) => (box.closest('.rate-card') || box.parentElement).querySelector(`[data-rv-inline][data-for="${box.dataset.order}"]`);
+  const resetQuick = (box) => { delete box.dataset.sel; paintQuick(box, 0); const f = formOf(box); if (f) f.remove(); };
   document.addEventListener('click', (e) => {
+    const cancel = e.target.closest('[data-rv-cancel]');
+    if (cancel) { const f = cancel.closest('[data-rv-inline]'); const box = document.querySelector(`[data-quick-review][data-order="${f.dataset.for}"]`); if (box) resetQuick(box); else f.remove(); return; }
     const b = e.target.closest('[data-quick-review] button'); if (!b) return;
     const box = b.parentElement;
+    // Повторный клик по той же звезде — вернуть как было
+    if (box.dataset.sel === b.dataset.star) { resetQuick(box); return; }
     box.dataset.sel = b.dataset.star; paintQuick(box, Number(b.dataset.star));
-    let f = box.nextElementSibling;
-    if (!f || !f.matches('[data-rv-inline]')) {
+    let f = formOf(box);
+    if (!f) {
       f = document.createElement('form');
-      f.method = 'post'; f.className = 'rv-inline'; f.setAttribute('data-rv-inline', '');
+      f.method = 'post'; f.className = 'rv-inline'; f.setAttribute('data-rv-inline', ''); f.dataset.for = box.dataset.order;
       f.action = `/account/orders/${box.dataset.order}/review`;
       f.innerHTML = `<input type="hidden" name="rating"><input type="hidden" name="back" value="${box.dataset.back}">
         <label class="rv-inline-cap" for="rv-${box.dataset.order}">Комментарий <span>(необязательно)</span></label>
-        <div class="rv-inline-row"><textarea id="rv-${box.dataset.order}" name="text" rows="1" maxlength="2000" placeholder="Всё пришло и работает, рекомендую продавца!"></textarea>
-        <button type="submit" class="rv-inline-send">Отправить</button></div>`;
-      box.after(f);
+        <textarea id="rv-${box.dataset.order}" name="text" rows="2" maxlength="2000" placeholder="Всё пришло и работает, рекомендую продавца!"></textarea>
+        <div class="rv-inline-row"><button type="button" class="rv-inline-cancel" data-rv-cancel>Отмена</button><button type="submit" class="rv-inline-send">Отправить</button></div>`;
+      const card = box.closest('.rate-card');
+      if (card) card.append(f); else box.after(f);
       const ta = f.text;
-      ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 120)}px`; });
+      ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 140)}px`; ta.classList.toggle('is-scroll', ta.scrollHeight > 140); });
       requestAnimationFrame(() => f.classList.add('is-in'));
     }
     f.rating.value = b.dataset.star;
@@ -265,7 +273,10 @@
 
   // ---------- Выдача товара: скрыть/показать и копировать ----------
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-secret-toggle]'); if (t) t.closest('[data-secret]').classList.toggle('is-shown');
+    const t = e.target.closest('[data-secret-toggle]');
+    if (t) { const on = t.closest('[data-secret]').classList.toggle('is-shown'); const l = t.querySelector('[data-secret-label]'); if (l) l.textContent = on ? 'Скрыть' : 'Показать'; }
+    const more = e.target.closest('[data-instr-more]');
+    if (more) { const open = more.closest('[data-instr]').classList.toggle('is-open'); more.textContent = open ? 'Свернуть' : 'Показать полностью'; }
   });
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-copy]'); if (!b) return;
@@ -315,7 +326,11 @@
     };
     const paintRead = () => body.querySelectorAll('.msg-me').forEach((el) => el.querySelector('.tick')?.classList.toggle('is-read', Number(el.dataset.mid) <= readUpTo));
     toBottom(false);
-    const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 140)}px`; };
+    // Поле растёт вместе с текстом до 180 px, дальше — тонкая прокрутка внутри
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight + 2, 180)}px`; ta.classList.toggle('is-scroll', ta.scrollHeight > 180); };
+    const errBox = chat.querySelector('[data-chat-err]');
+    const showErr = (t) => { if (!errBox) return; errBox.textContent = t; errBox.hidden = !t; };
+    const ERR = { empty: 'Напишите сообщение или прикрепите фото.', too_long: 'Сообщение слишком длинное: до 2000 символов.', too_many_images: 'Можно прикрепить до 4 фото.', bad_image: 'Не получилось загрузить фото. Попробуйте другое.', auth: 'Сессия закончилась — войдите снова.' };
     ta.addEventListener('input', grow);
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
     // Фото: до 4, уменьшаем в браузере до 1600 px (jpeg), показываем превью с крестиком
@@ -361,9 +376,9 @@
       ta.value = ''; grow(); const keepFiles = files; files = []; paintFiles(); reply = null; replyBox.hidden = true;
       try {
         const r = await fetch(`/api/messages/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        const j = await r.json();
-        if (j.ok) { add(j.message); toBottom(true); } else { ta.value = text; files = keepFiles; paintFiles(); }
-      } catch { ta.value = text; files = keepFiles; paintFiles(); }
+        const j = await r.json().catch(() => ({ ok: false, error: r.status === 413 ? 'too_many_images' : '' }));
+        if (j.ok) { showErr(''); add(j.message); toBottom(true); } else { ta.value = text; grow(); files = keepFiles; paintFiles(); showErr(ERR[j.error] || 'Сообщение не отправилось. Попробуйте ещё раз.'); }
+      } catch { ta.value = text; grow(); files = keepFiles; paintFiles(); showErr('Нет связи. Сообщение не отправилось, попробуйте ещё раз.'); }
     });
     const poll = async () => {
       if (my !== gen) return;
@@ -594,3 +609,10 @@ document.addEventListener('input', (e) => {
   const i = e.target.closest('[data-del-confirm]'); if (!i) return;
   const go = i.form.querySelector('[data-del-go]'); if (go) go.disabled = i.value.trim().toUpperCase() !== 'УДАЛИТЬ';
 });
+
+// «Сообщения»: блок занимает всё окно от заголовка до низа экрана, подвал — сразу под ним
+(() => {
+  const chat = document.querySelector('.chat'); if (!chat) return;
+  const fit = () => { if (window.innerWidth <= 760) { chat.style.removeProperty('--chat-h'); return; } const r = chat.getBoundingClientRect(); const z = (r.height / chat.offsetHeight) || 1; /* на сайте есть масштаб (zoom) */ chat.style.setProperty('--chat-h', `${Math.max(520, (window.innerHeight - (r.top + window.scrollY) - 16) / z)}px`); };
+  fit(); window.addEventListener('resize', fit);
+})();

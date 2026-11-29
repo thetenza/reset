@@ -26,14 +26,16 @@ test('заказ: чужой → 403, нет → 404, свой открывае�
   const a = user('a@x.ru'); const b = user('b@x.ru');
   buyer.seedDemoOrders(a);
   const own = buyer.purchases(a);
-  assert.equal(own.length, 4);
+  assert.equal(own.length, 14);
   assert.ok(buyer.orderFor(a, own[0].id).order);
   assert.equal(buyer.orderFor(b, own[0].id).error, 403);
   assert.equal(buyer.orderFor(a, 'ord_missing').error, 404);
   const done = own.find((o) => o.status === 'completed');
   assert.equal(buyer.leaveReview(b, done.id, 5).ok, false);
   assert.equal(buyer.leaveReview(a, done.id, 5, 'ok').ok, true);
-  assert.equal(buyer.awaitingReview(a).length, 1);
+  assert.equal(buyer.awaitingReview(a).length, 8);
+  const disputed = own.find((o) => o.status === 'paid');
+  assert.equal(buyer.leaveReview(a, disputed.id, 4).ok, true); // можно оценить сразу после оплаты
 });
 
 test('сессии: максимум 3, четвёртая завершает самую старую; «выйти везде»', () => {

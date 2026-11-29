@@ -257,6 +257,7 @@ const str = (v, max = 80) => (typeof v === 'string' ? v.slice(0, max) : '');
 app.get('/account', buyerOnly, (req, res) => res.redirect('/account/purchases'));
 
 app.get('/account/purchases', buyerOnly, (req, res) => {
+  buyer.seedDemoOrders(req.user.id);
   const filters = { q: str(req.query.q), status: str(req.query.status, 20), sort: str(req.query.sort, 20) || 'new',
     from: str(req.query.from, 10), to: str(req.query.to, 10), store: str(req.query.store, 80) };
   const f = req.query.linked ? { ok: true, text: 'Покупка привязана к аккаунту.' }
@@ -355,6 +356,7 @@ app.post('/logout-all', buyerOnly, (req, res) => {
 
 // Сообщения (2.11.3): все переписки по заказам в одном месте, как в мессенджере
 app.get('/account/messages', buyerOnly, (req, res) => {
+  buyer.seedDemoOrders(req.user.id);
   buyer.seedDemoMessages(req.user.id);
   res.send(String(views.messagesPage({ user: req.user, categories: req.cats, dialogs: buyer.dialogs(req.user.id) })));
 });

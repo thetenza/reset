@@ -222,7 +222,8 @@ export function leaveReview(userId, orderId, rating, text) {
   const o = db.prepare('SELECT user_id, status FROM orders WHERE id = ?').get(String(orderId || ''));
   if (!o) return { ok: false, error: 'not_found' };
   if (o.user_id !== userId) return { ok: false, error: 'forbidden' };
-  if (o.status !== 'completed') return { ok: false, error: 'not_completed' };
+  // Оценить можно сразу после оплаты (решение Arthur 29.11), но не во время спора и не после возврата
+  if (!['paid', 'delivered', 'completed'].includes(o.status)) return { ok: false, error: 'not_allowed' };
   db.prepare('INSERT OR IGNORE INTO order_reviews (order_id, user_id, rating, text, created_at) VALUES (?,?,?,?,?)')
     .run(String(orderId), userId, r, String(text || '').trim().slice(0, 2000) || null, now());
   return { ok: true };
@@ -239,7 +240,8 @@ export const counts = (userId) => ({
 // 4 примера заказа в разных статусах, чтобы было видно, как выглядит кабинет.
 export function seedDemoOrders(userId) {
   if (!config.demo) return;
-  if (db.prepare('SELECT 1 FROM orders WHERE user_id = ? LIMIT 1').get(userId)) return;
+  // Если есть настоящие заказы — примеры не добавляем; недостающие примеры досыпаются по одному
+  if (db.prepare("SELECT 1 FROM orders WHERE user_id = ? AND source != 'demo' LIMIT 1").get(userId)) return;
   const day = 86_400_000;
   const iso = (ms) => new Date(ms).toISOString();
   const t = now();
@@ -253,11 +255,33 @@ export function seedDemoOrders(userId) {
       delivery: { kind: 'key', value: 'SPFY-3M8N-QW2R-LK7P' },
       instruction: 'spotify.com/redeem → войдите в аккаунт → введите код.' },
     { slug: 'demo-7', amount: 1990, status: 'paid', paid: t - 40 * 60_000 },
+    { slug: 'demo-15', amount: 2490, status: 'delivered', paid: t - 3 * 3_600_000, delivered: t - 3 * 3_600_000 + 90_000, store: 'Neon Keys',
+      delivery: { kind: 'account', value: 'Логин: neo.player.2291@outlook.com\nПароль: Rk7#pW2qLm9!zT\nРезервная почта: backup.neo2291@gmail.com\nКод 2FA: 4821 7730 1956\nСтрана: Турция\nГод регистрации: 2023' },
+      instruction: 'Войдите на claude.ai с этими данными.\nСразу смените пароль и резервную почту на свои.\nКод 2FA одноразовый — после входа включите свой.' },
+    { slug: 'demo-14', amount: 890, status: 'delivered', paid: t - 7 * 3_600_000, delivered: t - 7 * 3_600_000 + 60_000, store: 'GameHub',
+      delivery: { kind: 'key', value: 'XGPU-8H2K-M4QZ-7RTV-PL3N' }, instruction: "1. Откройте сайт xbox.com/redeem или приложение Xbox на консоли.\n2. Войдите в аккаунт Microsoft, на который нужна подписка.\n3. Нажмите «Ввести код» и вставьте ключ из блока «Ваш товар».\n4. Подтвердите активацию — подписка появится в разделе «Подписки».\n5. Если у вас уже есть Game Pass Core или PC, оставшиеся дни пересчитаются автоматически.\n6. Перезапустите консоль, чтобы обновился список игр.\n7. Игры из каталога ставятся из раздела «Game Pass» → «Библиотека».\n8. Облачный гейминг доступен в браузере на xbox.com/play.\n9. Регион аккаунта менять не нужно, ключ глобальный.\n10. Если появилась ошибка «Код уже использован», напишите продавцу сюда в чат.\n11. Если ошибка «Код недействителен в вашем регионе», пришлите скриншот — разберёмся.\n12. Не активируйте ключ через VPN других стран.\n13. Автопродление можно отключить в настройках аккаунта Microsoft.\n14. Срок подписки начинается с момента активации, а не покупки.\n15. После активации оставьте, пожалуйста, отзыв — это помогает другим покупателям." },
+    { slug: 'demo-16', amount: 190, status: 'paid', paid: t - 2 * 3_600_000, store: 'StarShop' },
+    { slug: 'demo-11', amount: 1000, status: 'completed', paid: t - 1 * day, delivered: t - 1 * day + 30_000, completed: t - 1 * day + 3 * 3_600_000, store: 'GameHub',
+      delivery: { kind: 'key', value: 'STM-4QW9-ZX2C-88KL' }, instruction: 'Steam → «Активировать продукт» → введите код.' },
+    { slug: 'demo-12', amount: 390, status: 'completed', paid: t - 2 * day, delivered: t - 2 * day + 30_000, completed: t - 2 * day + 3_600_000, store: 'Roblox Market',
+      delivery: { kind: 'key', value: 'RBX-7731-2290-4451' }, instruction: 'roblox.com/redeem → введите код → Robux зачислятся на счёт.' },
+    { slug: 'demo-17', amount: 1590, status: 'completed', paid: t - 3 * day, delivered: t - 3 * day + 600_000, completed: t - 2 * day, store: 'Neon Keys',
+      delivery: { kind: 'account', value: 'Логин: blockfan_77@mail.com\nПароль: Mc!8822qwe' }, instruction: 'Войдите в лаунчер Minecraft и смените пароль.' },
+    { slug: 'demo-18', amount: 290, status: 'completed', paid: t - 5 * day, delivered: t - 5 * day + 900_000, completed: t - 4 * day, store: 'Supercell Store',
+      delivery: { kind: 'text', value: 'Алмазы зачислены на ваш аккаунт Brawl Stars.' } },
+    { slug: 'demo-20', amount: 990, status: 'completed', paid: t - 7 * day, delivered: t - 7 * day + 60_000, completed: t - 6 * day, store: 'GameHub',
+      delivery: { kind: 'key', value: 'PSN-9XK2-T4L8-Q1MZ' }, instruction: 'PlayStation Store → «Активировать код».' },
+    { slug: 'demo-19', amount: 390, status: 'completed', paid: t - 9 * day, delivered: t - 9 * day + 600_000, completed: t - 8 * day, store: 'Supercell Store',
+      delivery: { kind: 'text', value: 'Гемы зачислены на ваш аккаунт Clash Royale.' } },
+    { slug: 'demo-13', amount: 990, status: 'completed', paid: t - 14 * day, delivered: t - 14 * day + 60_000, completed: t - 13 * day, store: 'Apple Cards',
+      delivery: { kind: 'key', value: 'XQ7M-2KLP-99RT-4ZWN' }, instruction: 'App Store → аватар → «Погасить подарочную карту».' },
   ];
+  const has = db.prepare("SELECT 1 FROM orders WHERE source = 'demo' AND external_id = ?");
   tx(() => items.forEach((it, i) => {
+    if (has.get(`${userId}:${i}`)) return;
     const row = catalog.getRowBySlug(it.slug).row;
     if (!row) return;
-    const raw = { slug: it.slug, title: row.title, store: config.brand, variant: it.variant || null, delivery: it.delivery || null, instruction: it.instruction || null,
+    const raw = { slug: it.slug, title: row.title, store: it.store || config.brand, variant: it.variant || null, delivery: it.delivery || null, instruction: it.instruction || null,
       snapshot: { title: row.title, price: it.amount, description: row.description } };
     db.prepare(`INSERT INTO orders (id, source, external_id, product_id, external_product_id, variant, amount, currency, status, refunded, paid_at,
       delivered_at, completed_at, user_id, linked_via, raw, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
@@ -355,9 +379,11 @@ export function sendMessage(userId, orderId, rawBody, extra = {}) {
 export function seedDemoMessages(userId) {
   if (!config.demo) return;
   const orders = db.prepare("SELECT id, status, paid_at FROM orders WHERE user_id = ? AND source = 'demo' ORDER BY created_at DESC").all(userId);
-  if (!orders.length || db.prepare('SELECT 1 FROM order_messages m JOIN orders o ON o.id = m.order_id WHERE o.user_id = ? LIMIT 1').get(userId)) return;
+  if (!orders.length) return;
   const ins = db.prepare('INSERT INTO order_messages (order_id, sender, body, created_at, read_at) VALUES (?,?,?,?,?)');
+  const any = db.prepare('SELECT 1 FROM order_messages WHERE order_id = ? LIMIT 1');
   tx(() => orders.forEach((o) => {
+    if (any.get(o.id)) return;
     const t = Date.parse(o.paid_at);
     const done = o.status !== 'paid';
     ins.run(o.id, 'system', 'Заказ оплачен. Деньги зарезервированы, пока продавец не выполнит заказ.', t + 1000, t + 1000);
