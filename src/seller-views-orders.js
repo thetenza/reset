@@ -140,7 +140,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
           ${thumb(d.image, 'sc-ava')}
           <span class="sc-dlg-m"><span class="sc-dlg-top"><b>${d.buyer}</b><time>${timeShort(d.last?.created_at || d.created)}</time></span>
             <span class="sc-dlg-t">№ ${d.number} · ${d.title}</span>
-            <span class="sc-last">${d.last ? html`${d.last.sender === 'seller' ? 'Вы: ' : ''}${d.last.body}` : 'Нет сообщений'}</span>
+            <span class="sc-last">${d.last ? html`${d.last.sender === 'seller' ? 'Вы: ' : ''}${d.last.body || 'Фото'}` : 'Нет сообщений'}</span>
             ${d.tags.length ? html`<span class="sc-tags">${d.tags.slice(0, 3).map((t) => html`<i class="tc-${t.color}" title="Тег: ${t.name}">${t.name}</i>`)}</span>` : ''}</span>
           ${d.unread ? html`<span class="sz-n">${d.unread}</span>` : ''}
         </a>`) : html`<p class="sz-muted sz-pad">${filtered ? 'По фильтрам ничего нет.' : 'Здесь появятся чаты с покупателями — по одному на заказ.'}</p>`}
