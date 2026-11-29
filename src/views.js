@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { html, raw, paragraphs, formatPrice, formatDate } from './html.js';
 import { config } from './config.js';
 import { LOGO2 } from './logo.js';
@@ -575,52 +577,94 @@ const fmtDT = (d) => {
 };
 const price = (n, c = 'RUB') => (n == null ? '' : formatPrice(n, c).replace(',00', ''));
 
+// 3D-иконки для плиток меню (свои, глянцевые)
+const ico3d = {
+  orders: raw(`<svg viewBox="0 0 96 96" aria-hidden="true"><defs>
+    <linearGradient id="o3a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb26b"/><stop offset=".55" stop-color="#ff6a13"/><stop offset="1" stop-color="#c2410c"/></linearGradient>
+    <linearGradient id="o3b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a5a"/><stop offset="1" stop-color="#9a3412"/></linearGradient>
+    <linearGradient id="o3c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd7b0"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient>
+    <linearGradient id="o3g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+    <ellipse cx="50" cy="86" rx="30" ry="5" fill="#000" opacity=".12"/>
+    <path d="M48 14l34 14v38L48 82 14 66V28z" fill="url(#o3a)"/>
+    <path d="M48 42v40L14 66V28z" fill="url(#o3b)"/>
+    <path d="M48 14l34 14-34 14-34-14z" fill="url(#o3c)"/>
+    <path d="M31 21l34 14v12l-8 3V38L23 24z" fill="#fff" opacity=".55"/>
+    <path d="M18 31l26 11v8L18 39z" fill="url(#o3g)" opacity=".5"/></svg>`),
+  heart: raw(`<svg viewBox="0 0 96 96" aria-hidden="true"><defs>
+    <radialGradient id="h3a" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffc2e6"/><stop offset=".45" stop-color="#ff4fa3"/><stop offset="1" stop-color="#c0167a"/></radialGradient>
+    <radialGradient id="h3b" cx=".3" cy=".25" r=".35"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="48" cy="87" rx="28" ry="5" fill="#000" opacity=".12"/>
+    <path d="M48 82S12 60 12 35c0-11 8.5-20 19-20 7.5 0 13.5 4 17 10 3.5-6 9.5-10 17-10 10.5 0 19 9 19 20 0 25-36 47-36 47z" fill="url(#h3a)"/>
+    <ellipse cx="32" cy="32" rx="12" ry="9" fill="url(#h3b)" transform="rotate(-25 32 32)"/>
+    <path d="M70 50c-3 7-10 14-18 20" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`),
+};
+const icoPalette = svgIcon('<path d="M12 3a9 9 0 0 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 21 9.8C21 6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7.2" r="1.2"/><circle cx="14.5" cy="7.2" r="1.2"/>', 20);
+const icoPeople = svgIcon('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>', 20);
+const icoSupport = svgIcon('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M10 9.6a2 2 0 1 1 2.8 1.8c-.5.2-.8.6-.8 1.1v.3M12 15.5h.01"/>', 20);
+const readPromo = () => { try { return JSON.parse(fs.readFileSync(path.join(config.root, 'config', 'account-promo.json'), 'utf8')); } catch { return null; } };
+
 // 2.3: меню аккаунта в шапке. Desktop — при наведении, touch — по тапу (buyer.js).
 function accountMenu(user) {
-  if (!user) {
-    return html`<div class="acct" data-acct>
-      <a href="/login" class="hb hb-login" data-auth-open aria-haspopup="true">${icon.user}<span>Войти</span></a>
-      <div class="acct-pop" role="menu">
-        <div class="acct-guest">
-          <div class="acct-guest-ico">${mark()}</div>
-          <b>Вход и регистрация</b>
-          <small>Без пароля — по коду из письма</small>
-          <button type="button" class="acct-cta" data-auth-open>Войти</button>
-        </div>
-        <nav class="acct-list">
-          <a href="/favorites" role="menuitem">${icon.heart}<span>Избранное</span><span class="acct-badge" data-guest-fav-count hidden></span></a>
-          <a href="/account/purchases" role="menuitem" data-auth-open data-next="/account/purchases">${icon.bag}<span>Покупки</span></a>
-          <a href="/account/settings" role="menuitem" data-auth-open data-next="/account/settings">${icon.gear}<span>Настройки</span></a>
-        </nav>
-      </div>
-    </div>`;
-  }
-  const c = user.counts || {};
+  const promo = readPromo();
+  const c = user?.counts || {};
+  const community = S.community || (S.publicTelegram ? `https://t.me/${S.publicTelegram.replace(/^@/, '')}` : '');
+  const row = (href, ico, label, extra = '', attrs = '') => html`<a class="am-row" href="${href}" role="menuitem" ${raw(attrs)}>${ico}<span>${label}</span>${extra || html`<span class="am-chev">${icon.chevR}</span>`}</a>`;
   return html`<div class="acct" data-acct>
-    <a href="/account/purchases" class="hb hb-login acct-btn" aria-haspopup="true">${avatar(user, 'ava-sm')}<span>Профиль</span></a>
+    ${user ? html`<a href="/account/purchases" class="hb hb-login acct-btn" aria-haspopup="true">${avatar(user, 'ava-sm')}<span>Профиль</span></a>`
+      : html`<a href="/login" class="hb hb-login" data-auth-open aria-haspopup="true">${icon.user}<span>Войти</span></a>`}
     <div class="acct-pop" role="menu">
-      <a class="acct-head" href="/account/settings">${avatar(user)}<span><b>${displayName(user)}</b><small>${user.email}</small></span></a>
-      <nav class="acct-list">
-        <a href="/account/favorites" role="menuitem">${icon.heart}<span>Избранное</span><span data-fav-count>${badge(c.favorites)}</span></a>
-        <a href="/account/purchases" role="menuitem">${icon.bag}<span>Покупки</span>${badge(c.purchases)}</a>
-        <a href="/account/settings" role="menuitem">${icon.gear}<span>Настройки</span></a>
-        ${user.isAdmin ? html`<a href="/admin" role="menuitem">${icon.admin}<span>Админка</span></a>` : ''}
+      <div class="am-head">
+        ${user ? html`<a href="/account/settings" class="am-ava-link">${avatar(user, 'ava-xl')}</a>` : html`<span class="am-ava">${mark()}</span>`}
+        <b class="am-name">${user ? displayName(user) : 'Профиль'}</b>
+        ${user ? html`<small class="am-mail">${user.email}</small>` : ''}
+      </div>
+      ${promo ? html`<a class="am-promo" href="${promo.href}">
+        <span class="am-promo-txt"><b>${promo.title}</b>${promo.text ? html`<small>${promo.text}</small>` : ''}<span class="am-promo-btn">${promo.button || 'Смотреть'}</span></span>
+        ${promo.image ? html`<img src="${promo.image}" alt="" loading="lazy">` : ''}
+      </a>` : ''}
+      ${user ? '' : html`<button type="button" class="am-login" data-auth-open>Войти</button>`}
+      <div class="am-tiles">
+        <a class="am-tile" href="/account/purchases" ${user ? '' : raw('data-auth-open data-next="/account/purchases"')}><span>Мои заказы</span>${user ? badge(c.purchases) : ''}<i>${ico3d.orders}</i></a>
+        <a class="am-tile" href="${user ? '/account/favorites' : '/favorites'}"><span>Избранное</span>${user ? html`<span data-fav-count>${badge(c.favorites)}</span>` : html`<span class="acct-badge" data-guest-fav-count hidden></span>`}<i>${ico3d.heart}</i></a>
+      </div>
+      <nav class="am-list">
+        <button type="button" class="am-row" data-theme-toggle role="menuitem">${icoPalette}<span>Оформление</span><span class="am-val" data-theme-label>Светлое</span></button>
+        ${community ? row(community, icoPeople, 'Комьюнити', '', 'target="_blank" rel="noopener"') : ''}
+        ${row('/support', icoSupport, 'Поддержка')}
+        ${user ? row('/account/settings', icon.gear, 'Настройки') : ''}
+        ${user?.isAdmin ? row('/admin', icon.admin, 'Админка') : ''}
       </nav>
-      <form method="post" action="/logout" class="acct-out"><button type="submit" role="menuitem">${icon.logout}<span>Выйти</span></button></form>
+      ${user ? html`<form method="post" action="/logout" class="am-out"><button type="submit" class="am-row" role="menuitem">${icon.logout}<span>Выйти</span></button></form>` : ''}
     </div>
   </div>`;
 }
 
-// 2.4: модалка входа по email и одноразовому коду
+const socialBtn = {
+  yandex: ['Яндекс ID', '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="12" fill="#fc3f1d"/><path d="M13.3 18.5h2.1V5.5h-3c-3 0-4.6 1.6-4.6 3.9 0 1.9.9 3 2.5 4.2l-2.8 4.9h2.3l3.1-5.3-1.1-.7c-1.3-.9-1.9-1.6-1.9-3.1 0-1.3.9-2.2 2.6-2.2h.9z" fill="#fff"/></svg>'],
+  telegram: ['Telegram', '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="12" fill="#2aabee"/><path d="M5.5 11.8l11-4.3c.5-.2 1 .1.8.9l-1.9 8.8c-.1.6-.5.8-1 .5l-2.8-2.1-1.4 1.3c-.2.2-.3.3-.6.3l.2-2.9 5.2-4.7c.2-.2 0-.3-.3-.1l-6.4 4-2.8-.9c-.6-.2-.6-.6.1-.9z" fill="#fff"/></svg>'],
+  google: ['Google', '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285f4"/><path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z" fill="#34a853"/><path d="M6.4 14a6 6 0 0 1 0-3.9V7.5H3.1a10 10 0 0 0 0 9z" fill="#fbbc05"/><path d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5l3.3 2.6C7.2 7.8 9.4 6 12 6z" fill="#ea4335"/></svg>'],
+  vk: ['VK ID', '<svg viewBox="0 0 24 24" width="22" height="22"><rect width="24" height="24" rx="7" fill="#0077ff"/><path d="M12.8 16.6c-4.5 0-7.1-3.1-7.2-8.2h2.3c.1 3.8 1.7 5.3 3 5.7V8.4h2.1v3.2c1.3-.1 2.6-1.6 3.1-3.2h2.1a6.2 6.2 0 0 1-2.9 4.1 6.5 6.5 0 0 1 3.4 4.1h-2.3c-.5-1.6-1.8-2.8-3.4-3v3z" fill="#fff"/></svg>'],
+};
+
+// 2.4: модалка входа. Шаг «Войти через» → Email → код.
 function authModal() {
+  const socials = config.socialLogin;
   return html`<div class="auth-modal" data-auth-modal hidden>
   <div class="auth-backdrop" data-auth-close></div>
   <div class="auth-box" role="dialog" aria-modal="true" aria-labelledby="auth-title">
     <button type="button" class="auth-x" data-auth-close aria-label="Закрыть">${icon.close}</button>
-    <div class="auth-logo">${mark()}</div>
-    <section data-auth-step="email">
-      <h2 id="auth-title">Вход в ${config.brand}</h2>
-      <p class="auth-sub">Без пароля: пришлём одноразовый код на почту. Нет аккаунта — создадим автоматически.</p>
+    <section data-auth-step="choose">
+      <h2 id="auth-title" class="auth-h">Войти через</h2>
+      <div class="auth-ways">
+        ${socials.map((k) => html`<a class="auth-way" href="/auth/${k}">${raw(socialBtn[k][1])}<span>${socialBtn[k][0]}</span></a>`)}
+        ${socials.length ? html`<div class="auth-or"><span>или</span></div>` : ''}
+        <button type="button" class="auth-way" data-auth-go="email">${svgIcon('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.5 7l8.5 6 8.5-6"/>', 22)}<span>Email</span></button>
+      </div>
+    </section>
+    <section data-auth-step="email" hidden>
+      <button type="button" class="auth-back" data-auth-go="choose">${icon.back} Назад</button>
+      <h2 class="auth-h">Вход по почте</h2>
+      <p class="auth-sub">Пришлём одноразовый код — без паролей. Нет аккаунта — создадим автоматически.</p>
       <form data-auth-email novalidate>
         <label class="auth-field"><span class="visually-hidden">Email</span>
           <input type="email" name="email" placeholder="Электронная почта" autocomplete="email" inputmode="email" required maxlength="254"></label>
@@ -628,8 +672,9 @@ function authModal() {
       </form>
     </section>
     <section data-auth-step="code" hidden>
-      <h2>Введите код</h2>
-      <p class="auth-sub">Отправили 6 цифр на <b data-auth-sent></b><br><button type="button" class="auth-link" data-auth-change>Изменить email</button></p>
+      <button type="button" class="auth-back" data-auth-change>${icon.back} Изменить почту</button>
+      <h2 class="auth-h">Введите код</h2>
+      <p class="auth-sub">Отправили 6 цифр на <b data-auth-sent></b></p>
       <form data-auth-code novalidate>
         <div class="otp" data-otp>${[0, 1, 2, 3, 4, 5].map((i) => html`<input type="text" inputmode="numeric" maxlength="1" autocomplete="${i ? 'off' : 'one-time-code'}" aria-label="Цифра ${i + 1}">`)}</div>
         <button class="auth-btn" type="submit"><span>Войти</span></button>
@@ -637,7 +682,7 @@ function authModal() {
       </form>
     </section>
     <div class="auth-msg" data-auth-msg role="alert" hidden></div>
-    <p class="auth-terms">Продолжая, вы принимаете <a href="/docs/rules" target="_blank">Правила</a> и <a href="/docs/privacy" target="_blank">Политику конфиденциальности</a>.</p>
+    <p class="auth-terms">Продолжая вход или регистрацию, вы даёте согласие на обработку персональных данных в соответствии с <a href="/docs/privacy" target="_blank">Политикой конфиденциальности</a>, а также принимаете условия <a href="/docs/offer" target="_blank">Публичной оферты</a> и <a href="/docs/rules" target="_blank">Правила</a>.</p>
   </div>
 </div>`;
 }

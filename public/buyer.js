@@ -24,9 +24,19 @@
     if (gc) { guestCount(); acct.addEventListener('mouseenter', guestCount); acct.addEventListener('touchstart', guestCount, { passive: true }); }
   }
 
-  // ---------- Модалка входа (email → код) ----------
+  // ---------- «Оформление» в меню: подпись текущей темы ----------
+  const themeLabel = () => {
+    const root = document.documentElement;
+    const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    $$('[data-theme-label]').forEach((el) => { el.textContent = dark ? 'Тёмное' : 'Светлое'; });
+  };
+  themeLabel();
+  new MutationObserver(themeLabel).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  // ---------- Модалка входа (способ → email → код) ----------
   const modal = $('[data-auth-modal]');
   if (modal) {
+    const stepChoose = $('[data-auth-step="choose"]', modal);
     const stepEmail = $('[data-auth-step="email"]', modal);
     const stepCode = $('[data-auth-step="code"]', modal);
     const fEmail = $('[data-auth-email]', modal);
@@ -47,16 +57,21 @@
     const show = (text, kind = 'warn') => { msg.hidden = !text; msg.className = `auth-msg auth-msg-${kind}`; msg.textContent = text || ''; };
     const busy = (form, on) => { const b = form.querySelector('.auth-btn'); b.disabled = on; b.classList.toggle('is-busy', on); };
     const step = (name) => {
-      stepEmail.hidden = name !== 'email'; stepCode.hidden = name !== 'code';
-      (name === 'email' ? fEmail.email : cells[0]).focus();
+      [stepChoose, stepEmail, stepCode].forEach((x) => {
+        const on = x.dataset.authStep === name;
+        x.hidden = !on;
+        if (on) { x.classList.remove('is-in'); requestAnimationFrame(() => x.classList.add('is-in')); }
+      });
+      (name === 'email' ? fEmail.email : name === 'code' ? cells[0] : $('.auth-way', stepChoose)).focus();
     };
+    $$('[data-auth-go]', modal).forEach((b) => b.addEventListener('click', () => { show(''); step(b.dataset.authGo); }));
 
     const open = (nextUrl) => {
       next = nextUrl || null; lastFocus = document.activeElement;
       acct?.classList.remove('is-open');
       modal.hidden = false; document.documentElement.classList.add('modal-open');
       requestAnimationFrame(() => modal.classList.add('is-in'));
-      show(''); step(email && !stepCode.hidden ? 'code' : 'email');
+      show(''); step(email && !stepCode.hidden ? 'code' : 'choose');
     };
     const close = () => {
       modal.classList.remove('is-in'); document.documentElement.classList.remove('modal-open');

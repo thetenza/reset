@@ -77,7 +77,11 @@ export const config = {
     telegramChatId: env('SUPPORT_TELEGRAM_CHAT_ID'),
     publicTelegram: env('SUPPORT_PUBLIC_TELEGRAM'), // например @reset_support
     hours: env('SUPPORT_HOURS'),          // реальные условия помощи, текстом
+    community: env('COMMUNITY_URL'),      // ссылка на сообщество (Telegram-канал и т.п.) — пункт «Комьюнити» в меню
   },
+
+  // Вход через соцсети: кнопки появятся в окне входа, когда будут подключены (пока только email + код)
+  socialLogin: env('SOCIAL_LOGIN').split(',').map((s) => s.trim()).filter((s) => ['yandex', 'telegram', 'google', 'vk'].includes(s)),
 
   legal: {
     ownerName: env('LEGAL_OWNER_NAME'),
