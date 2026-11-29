@@ -284,6 +284,10 @@ app.get('/account/orders/:id/repeat', buyerOnly, async (req, res) => {
 });
 
 // 2.11.5: спор / запрос возврата — создаёт обращение в поддержку и замораживает деньги
+// Адреса, куда отправляются формы, при прямом заходе/обновлении/после входа ведут на страницу заказа (а не «Cannot GET»)
+app.get(['/account/orders/:id/dispute', '/account/orders/:id/review'], (req, res) => res.redirect(`/account/orders/${encodeURIComponent(req.params.id)}`));
+app.get(['/account/settings/:any', '/account/sessions/:any', '/account/delete', '/logout-all'], (req, res) => res.redirect('/account/settings'));
+
 app.post('/account/orders/:id/dispute', buyerOnly, express.urlencoded({ extended: false, limit: '10kb' }), async (req, res) => {
   const kind = req.body.kind === 'refund' ? 'refund' : 'dispute';
   const r = buyer.openDispute(req.user.id, req.params.id, { kind, reason: req.body.reason, text: req.body.text });
@@ -445,6 +449,12 @@ app.get('/robots.txt', (req, res) => res.type('text/plain').send(config.demo ? '
 app.get('/sitemap.xml', (req, res) => {
   const urls = ['/', ...catalog.listCategories().map((c) => `/c/${c.slug}`), ...catalog.listProductRows().filter((r) => r.visibility === 'visible').map((r) => `/p/${r.slug}`)];
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${config.baseUrl}${u}</loc></url>`).join('')}</urlset>`);
+});
+
+// Любой неизвестный адрес — обычная страница «Не найдено» в дизайне сайта
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) return res.status(404).json({ ok: false, error: 'not_found' });
+  notFound(req, res);
 });
 
 app.use((err, req, res, next) => {
