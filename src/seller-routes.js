@@ -9,12 +9,22 @@ import * as S from './seller.js';
 import * as V from './seller-views.js';
 
 export const sellerRoutes = express.Router();
-const form = express.urlencoded({ extended: false, limit: '20kb' });
-const bigForm = express.urlencoded({ extended: false, limit: '2mb' }); // редактор товара: с обложкой
+const form = express.urlencoded({ extended: false, limit: '64kb' });
+const bigForm = express.urlencoded({ extended: false, limit: '2mb' }); // редактор товара: с обложкой и складом
 const str = (v, max = 80) => (typeof v === 'string' ? v.slice(0, max) : '');
 const gate = (req, res) => res.status(401).send(String(authGatePage({ user: null, next: req.originalUrl, categories: req.cats })));
 const forbidden = (req, res, text) => res.status(403).send(String(messagePage({ user: req.user, categories: req.cats, title: 'Нет доступа', text })));
 const notFound = (req, res, text) => res.status(404).send(String(messagePage({ user: req.user, categories: req.cats, title: 'Не найдено', text })));
+const wantsJson = (req) => String(req.get('accept') || '').includes('application/json');
+const pick = (q, keys) => Object.fromEntries(keys.map((k) => [k, Array.isArray(q[k]) ? q[k].map((x) => str(x, 80)) : str(q[k], 80)]));
+const withFlash = (url, key, text) => `${url}${url.includes('?') ? '&' : '?'}${key}=${encodeURIComponent(text)}`;
+const back = (req, fallback) => { const r = str(req.get('referer') || '', 500); try { const u = new URL(r); return u.pathname.startsWith('/seller') ? u.pathname + u.search.replace(/[?&](ok|err)=[^&]*/g, '').replace(/^&/, '?') : fallback; } catch { return fallback; } };
+const FLASH = {
+  saved: 'Изменения сохранены.', published: 'Товар опубликован и виден на сайте.', draft: 'Товар перенесён в черновики.', duplicated: 'Товар продублирован в черновики. Склад, статистика и история цен не копируются.',
+  status: 'Статус товара изменён.', deleted: 'Товар удалён.', delivered: 'Доставка подтверждена. Деньги поступят на баланс через 48 часов.', data: 'Данные заказа сохранены — покупатель видит их на странице заказа.',
+  reply: 'Ответ на отзыв опубликован.', tag: 'Тег создан и добавлен покупателю.', payout: 'Заявка на вывод отправлена. Обычно выплачиваем в течение суток.',
+};
+const flashOf = (req) => (req.query.err ? { ok: false, text: str(req.query.err, 300) } : FLASH[str(req.query.ok, 20)] ? { ok: true, text: FLASH[str(req.query.ok, 20)] } : null);
 
 // ---------- Картинки товаров ----------
 sellerRoutes.get('/u/:file', (req, res) => {
@@ -54,122 +64,161 @@ seller.use((req, res, next) => {
   req.store = req.user.store;
   S.logAccess(req, 'enter', req.store.id);
   S.autoComplete();
-  req.counts = { toDeliver: S.orders(req.store).counts.paid, unread: S.unreadTotal(req.store) };
   next();
 });
-const base = (req) => ({ user: req.user, categories: req.cats, store: req.store, counts: req.counts });
-
-seller.get(['/', '/dashboard'], (req, res) => res.send(String(V.dashboardPage({ ...base(req), d: S.dashboard(req.store) }))));
-
-// Товары
-const FLASH = {
-  saved: { ok: true, text: 'Сохранено.' },
-  published: { ok: true, text: 'Товар опубликован и виден на сайте.' },
-  status: { ok: true, text: 'Статус товара изменён.' },
-};
-seller.get('/products', (req, res) => {
-  const filters = { status: str(req.query.status, 20), q: str(req.query.q) };
-  const err = str(req.query.error, 300);
-  res.send(String(V.productsPage({ ...base(req), data: S.products(req.store.id, filters), filters,
-    flash: err ? { ok: false, text: err } : FLASH[str(req.query.ok, 20)] || null })));
+const base = (req) => ({
+  user: req.user, store: req.store,
+  counts: { toDeliver: S.orders(req.store, { status: 'paid' }).counts.paid, unread: S.unreadTotal(req.store), available: S.balance(req.store).available, events: S.unreadEvents(req.store) },
 });
 const cats = () => listCategories();
-seller.get('/products/new', (req, res) => res.send(String(V.editorPage({ ...base(req), cats: cats(), p: { variants: [], fields: [], status: 'draft' } }))));
+const send = (res, page) => res.send(String(page));
 
-function afterSave(res, r) {
-  const q = new URLSearchParams();
-  if (r.published) q.set('ok', 'published'); else if (r.missing.length) q.set('need', r.missing.join(', ')); else q.set('ok', 'saved');
-  if (r.imageError) q.set('img', '0');
-  res.redirect(`/seller/products/${r.id}/edit?${q}`);
+seller.get(['/', '/dashboard'], (req, res) => {
+  const q = pick(req.query, ['period', 'month', 'products']);
+  send(res, V.dashboardPage({ ...base(req), d: S.dashboard(req.store, q), q }));
+});
+
+// ---------- Товары ----------
+const PKEYS = ['tab', 'type', 'q', 'cat', 'pmin', 'pmax', 'stock', 'sv', 'sort', 'dir', 'page', 'size', 'view'];
+seller.get('/products', (req, res) => {
+  const params = pick(req.query, PKEYS);
+  send(res, V.productsPage({ ...base(req), data: S.products(req.store.id, params), params, cats: cats(), flash: flashOf(req) }));
+});
+seller.get('/products/new', (req, res) => send(res, V.editorPage({ ...base(req), cats: cats(), p: { params: [], i18n: {}, status: 'draft', low_stock_on: 1, low_stock_n: 10 } })));
+
+function afterSave(req, res, r) {
+  if (wantsJson(req)) return res.json(r.ok ? { ok: true, id: r.id, status: r.status, savedAt: r.savedAt, url: `/seller/products/${r.id}/edit` } : { ok: false });
+  if (!r.ok) return r.error === 403 ? forbidden(req, res, 'Этот товар принадлежит другому магазину.') : notFound(req, res, 'Такого товара нет.');
+  const url = `/seller/products/${r.id}/edit`;
+  const notes = [];
+  if (r.missing.length) notes.push(`Сохранено как черновик. Чтобы опубликовать, заполните: ${r.missing.join(', ')}.`);
+  if (r.imageError) notes.push(r.imageError);
+  if (notes.length) return res.redirect(withFlash(url, 'err', notes.join(' ')));
+  res.redirect(withFlash(url, 'ok', r.published ? 'published' : r.status === 'draft' && req.body.action === 'draft' ? 'draft' : 'saved'));
 }
-seller.post('/products/new', bigForm, (req, res) => afterSave(res, S.saveProduct(req.store, null, req.body)));
-
+seller.post('/products/new', bigForm, (req, res) => afterSave(req, res, S.saveProduct(req.store, null, req.body, req.user.id)));
 seller.get('/products/:id/edit', (req, res) => {
   const r = S.productFor(req.store, req.params.id);
   if (r.error === 404) return notFound(req, res, 'Такого товара нет.');
   if (r.error === 403) return forbidden(req, res, 'Этот товар принадлежит другому магазину.');
-  const need = str(req.query.need, 300);
-  const msgs = [];
-  if (need) msgs.push(`Сохранено как черновик. Чтобы опубликовать, заполните: ${need}.`);
-  if (req.query.img === '0') msgs.push('Картинка не подошла: нужен JPG, PNG или WebP.');
-  const f = msgs.length ? { ok: false, text: msgs.join(' ') } : FLASH[str(req.query.ok, 20)] || null;
-  res.send(String(V.editorPage({ ...base(req), cats: cats(), p: r.product, flash: f })));
+  send(res, V.editorPage({ ...base(req), cats: cats(), p: r.product, flash: flashOf(req) }));
 });
-seller.post('/products/:id/edit', bigForm, (req, res) => {
-  const r = S.saveProduct(req.store, req.params.id, req.body);
-  if (r.error === 404) return notFound(req, res, 'Такого товара нет.');
-  if (r.error === 403) return forbidden(req, res, 'Этот товар принадлежит другому магазину.');
-  afterSave(res, r);
+seller.post('/products/:id/edit', bigForm, (req, res) => afterSave(req, res, S.saveProduct(req.store, req.params.id, req.body, req.user.id)));
+seller.post('/products/:id/action', form, (req, res) => {
+  const action = str(req.body.action, 20);
+  const r = S.productAction(req.store, req.params.id, action, req.user.id);
+  const to = back(req, '/seller/products');
+  if (r.result === 'error') return res.redirect(withFlash(to, 'err', `Не получилось: ${r.reason}.`));
+  if (r.result === 'skip') return res.redirect(withFlash(to, 'err', `«${r.title}»: ${r.reason}.`));
+  if (action === 'duplicate') return res.redirect(withFlash(`/seller/products/${r.id}/edit`, 'ok', 'duplicated'));
+  if (action === 'delete') return res.redirect(withFlash(to.includes('/edit') ? '/seller/products' : to, 'ok', 'deleted'));
+  res.redirect(withFlash(to, 'ok', 'status'));
 });
-seller.post('/products/:id/status', form, (req, res) => {
-  const r = S.setProductStatus(req.store, req.params.id, str(req.body.status, 20));
-  if (r.error === 404) return notFound(req, res, 'Такого товара нет.');
-  if (r.error === 403) return forbidden(req, res, 'Этот товар принадлежит другому магазину.');
-  const back = r.ok ? '/seller/products?ok=status' : `/seller/products?error=${encodeURIComponent(r.error)}`;
-  res.redirect(back);
-});
+seller.post('/products/bulk', form, (req, res) => res.json(S.bulk(req.store, req.body.ids, str(req.body.action, 20), req.user.id)));
 seller.post('/products/:id/stock/:sid/delete', (req, res) => res.json(S.removeStock(req.store, req.params.id, req.params.sid)));
+seller.post('/products/:id/stock/clear', (req, res) => res.json(S.clearStock(req.store, req.params.id)));
+seller.get('/products/:id/stock.txt', (req, res) => {
+  const t = S.stockExport(req.store, req.params.id);
+  if (t === null) return res.status(404).end();
+  res.set('Content-Disposition', 'attachment; filename="stock.txt"').type('text/plain; charset=utf-8').send(t);
+});
 
-// Заказы
+// ---------- Заказы ----------
+const OKEYS = ['period', 'from', 'to', 'product', 'status', 'review', 'type', 'unread', 'q', 'sort', 'dir', 'page', 'size', 'view'];
 seller.get('/orders', (req, res) => {
-  const filters = { status: str(req.query.status, 20), q: str(req.query.q) };
-  res.send(String(V.ordersPage({ ...base(req), data: S.orders(req.store, filters), filters })));
+  const params = pick(req.query, OKEYS);
+  const view = params.view ? S.orderFor(req.store, params.view).order || null : null;
+  send(res, V.ordersPage({ ...base(req), data: S.orders(req.store, params), params, productList: S.productOptions(req.store.id), view }));
 });
-seller.get('/orders/:id', (req, res) => {
-  const r = S.orderFor(req.store, req.params.id);
+seller.get('/orders/:id', (req, res) => res.redirect(`/seller/chats/${encodeURIComponent(req.params.id)}`));
+const orderAct = (fn, ok) => (req, res) => {
+  const r = fn(req);
   if (r.error === 404) return notFound(req, res, 'Такого заказа нет.');
   if (r.error === 403) return forbidden(req, res, 'Этот заказ из другого магазина.');
-  const err = str(req.query.error, 300);
-  res.send(String(V.orderPage({ ...base(req), o: r.order, flash: err ? { ok: false, text: err } : req.query.ok ? { ok: true, text: 'Товар выдан покупателю.' } : null })));
-});
-seller.post('/orders/:id/deliver', form, (req, res) => {
-  const r = S.deliver(req.store, req.params.id, req.body.value);
-  if (r.error === 404) return notFound(req, res, 'Такого заказа нет.');
-  if (r.error === 403) return forbidden(req, res, 'Этот заказ из другого магазина.');
-  const back = str(req.get('referer') || '', 300).includes('/seller/chats/') ? `/seller/chats/${req.params.id}` : `/seller/orders/${req.params.id}`;
-  res.redirect(r.ok ? `${back}?ok=1` : `${back}?error=${encodeURIComponent(r.error)}`);
-});
+  const to = `/seller/chats/${encodeURIComponent(req.params.id)}`;
+  res.redirect(r.ok ? withFlash(to, 'ok', ok) : withFlash(to, 'err', r.error || 'Не получилось.'));
+};
+seller.post('/orders/:id/delivered', form, orderAct((req) => S.confirmDelivered(req.store, req.params.id), 'delivered'));
+seller.post('/orders/:id/data', form, orderAct((req) => S.setDeliveryData(req.store, req.params.id, req.body.value), 'data'));
+seller.post('/orders/:id/reply', form, orderAct((req) => S.replyReview(req.store, req.params.id, req.body.text), 'reply'));
 
-// Чаты
-seller.get('/chats', (req, res) => res.send(String(V.chatsPage({ ...base(req), dialogs: S.dialogs(req.store) }))));
+// ---------- Чаты ----------
+const CKEYS = ['unread', 'status', 'tag', 'tagged', 'period', 'sort'];
+const chatBase = (req) => {
+  const params = pick(req.query, CKEYS);
+  return { ...base(req), params, dialogs: S.dialogs(req.store, params), tags: S.tags(req.store), scripts: S.scripts(req.store), eventsUnread: S.unreadEvents(req.store) };
+};
+seller.get('/chats', (req, res) => send(res, V.chatsPage(chatBase(req))));
+seller.get('/chats/notifications', (req, res) => {
+  const b = chatBase(req);
+  const events = S.events(req.store, 100);
+  S.readAllEvents(req.store);
+  send(res, V.chatsPage({ ...b, events, eventsUnread: 0, counts: { ...b.counts, events: 0 } }));
+});
 seller.get('/chats/:id', (req, res) => {
   const t = S.thread(req.store, req.params.id);
   if (t.error === 404) return notFound(req, res, 'Такого чата нет.');
   if (t.error === 403) return forbidden(req, res, 'Этот заказ из другого магазина.');
-  req.counts.unread = S.unreadTotal(req.store);
-  res.send(String(V.chatsPage({ ...base(req), dialogs: S.dialogs(req.store), active: t })));
+  const b = chatBase(req);
+  const f = flashOf(req);
+  send(res, V.chatsPage({ ...b, active: t, buyerTags: S.buyerTagIds(req.store, t.order.buyerId), history: S.buyerOrders(req.store, t.order.buyerId, 6), flash: f }));
 });
-sellerRoutes.get('/api/seller/messages/:id', (req, res) => {
-  if (!req.user?.store) return res.status(401).json({ ok: false });
-  const t = S.thread(req.user.store, req.params.id, req.query.after);
+seller.post('/chats/:id/tags', form, (req, res) => {
+  const r = S.orderFor(req.store, req.params.id);
+  if (r.error) return notFound(req, res, 'Такого чата нет.');
+  const t = S.createTag(req.store, req.body.name, str(req.body.color, 12));
+  if (t.ok) S.toggleTag(req.store, r.order.buyerId, t.id);
+  res.redirect(`/seller/chats/${encodeURIComponent(req.params.id)}`);
+});
+seller.post('/chats/:id/tags/:tid', (req, res) => {
+  const r = S.orderFor(req.store, req.params.id);
+  if (r.error) return res.status(404).json({ ok: false });
+  res.json(S.toggleTag(req.store, r.order.buyerId, req.params.tid));
+});
+seller.get('/api/events', (req, res) => {
+  const list = S.events(req.store, 12);
+  S.readAllEvents(req.store);
+  res.json({ ok: true, html: String(html`${V.eventItems(list)}`) });
+});
+seller.get('/api/messages/:id', (req, res) => {
+  const t = S.thread(req.store, req.params.id, req.query.after);
   if (t.error) return res.status(t.error).json({ ok: false });
-  res.json({ ok: true, messages: t.messages, readUpTo: t.readUpTo, unread: S.unreadTotal(req.user.store) });
+  const prevDay = str(req.query.day, 40);
+  res.json({ ok: true, html: String(html`${V.bubbles(t.messages, t.readUpTo, prevDay)}`), last: t.messages.at(-1)?.id || 0, readUpTo: t.readUpTo, unread: S.unreadTotal(req.store) });
 });
-sellerRoutes.post('/api/seller/messages/:id', express.json({ limit: '16kb' }), (req, res) => {
-  if (!req.user?.store) return res.status(401).json({ ok: false, error: 'auth' });
-  res.json(S.reply(req.user.store, req.params.id, req.body?.body));
+seller.post('/api/messages/:id', express.json({ limit: '16kb' }), (req, res) => {
+  const r = S.reply(req.store, req.params.id, req.body?.body);
+  if (!r.ok) return res.json(r);
+  res.json({ ok: true, id: r.message.id });
 });
 
-// Финансы
+// ---------- Финансы ----------
 seller.get('/finance', (req, res) => {
-  const err = str(req.query.error, 300);
-  res.send(String(V.financePage({ ...base(req), b: S.balance(req.store), ledger: S.ledger(req.store), payouts: S.payouts(req.store),
-    flash: err ? { ok: false, text: err } : req.query.ok ? { ok: true, text: 'Заявка на вывод отправлена. Обычно выплачиваем в течение суток.' } : null })));
+  const params = pick(req.query, ['mode', 'period', 'type', 'pstatus']);
+  send(res, V.financePage({ ...base(req), b: S.balance(req.store), ledger: S.ledger(req.store, params), payouts: S.payouts(req.store, params), params, flash: flashOf(req) }));
 });
 seller.post('/finance/payout', form, (req, res) => {
   const r = S.requestPayout(req.store, req.body);
-  res.redirect(r.ok ? '/seller/finance?ok=1' : `/seller/finance?error=${encodeURIComponent(r.error)}`);
+  res.redirect(r.ok ? '/seller/finance?mode=payouts&ok=payout' : withFlash('/seller/finance', 'err', r.error));
 });
 
-// Магазин
+// ---------- Настройки ----------
 seller.get('/settings', (req, res) => {
-  const err = str(req.query.error, 300);
-  res.send(String(V.settingsPage({ ...base(req), flash: err ? { ok: false, text: err } : req.query.ok ? { ok: true, text: 'Сохранено.' } : null })));
+  const tab = str(req.query.tab, 20) || 'cabinet';
+  const id = Number(req.query.edit) || 0;
+  const automsgs = S.automsgs(req.store); const scripts = S.scripts(req.store);
+  const edit = id ? (tab === 'automsgs' ? automsgs : tab === 'scripts' ? scripts : []).find((x) => x.id === id) || null : null;
+  send(res, V.settingsPage({ ...base(req), tab, automsgs, scripts, productList: S.productOptions(req.store.id), edit, flash: flashOf(req) }));
 });
-seller.post('/settings', form, (req, res) => {
-  const r = S.updateStore(req.store, req.body);
-  res.redirect(r.ok ? '/seller/settings?ok=1' : `/seller/settings?error=${encodeURIComponent(r.error)}`);
-});
+const saved = (res, tab, r) => res.redirect(r.ok === false ? withFlash(`/seller/settings?tab=${tab}`, 'err', r.error || 'Не получилось.') : `/seller/settings?tab=${tab}&ok=saved`);
+seller.post('/settings/profile', form, (req, res) => saved(res, 'cabinet', S.updateSellerProfile(req.user.id, req.body)));
+seller.post('/settings/store', form, (req, res) => saved(res, 'store', S.updateStore(req.store, req.body)));
+seller.post('/settings/automsgs', form, (req, res) => saved(res, 'automsgs', S.saveAutomsg(req.store, null, req.body)));
+seller.post('/settings/automsgs/:id', form, (req, res) => saved(res, 'automsgs', S.saveAutomsg(req.store, req.params.id, req.body)));
+seller.post('/settings/automsgs/:id/:act', form, (req, res) => saved(res, 'automsgs', S.automsgAction(req.store, req.params.id, req.params.act)));
+seller.post('/settings/scripts', form, (req, res) => saved(res, 'scripts', S.saveScript(req.store, null, req.body)));
+seller.post('/settings/scripts/:id', form, (req, res) => saved(res, 'scripts', S.saveScript(req.store, req.params.id, req.body)));
+seller.post('/settings/scripts/:id/delete', form, (req, res) => { S.deleteScript(req.store, req.params.id); saved(res, 'scripts', {}); });
 
 // ---------- Админка: продавцы, выводы, журнал входов ----------
 const rub = (n) => `${new Intl.NumberFormat('ru-RU').format(n)} ₽`;

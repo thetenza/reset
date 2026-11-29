@@ -1,217 +1,445 @@
-// Кабинет продавца: переходы и формы без перезагрузки страницы, редактор товара, чат с покупателем.
+// Кабинет продавца: переходы без перезагрузки, меню, окна, массовые действия, редактор товара, графики, чат.
 (() => {
-  let gen = 0; // номер «экрана»: таймеры старого экрана останавливаются после перехода
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const root = document.documentElement;
+  const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const rub = (n) => `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(Math.round(n * 100) / 100)} ₽`;
+  let leaveHooks = []; let timers = [];
 
-  // ---------- Переходы без перезагрузки ----------
-  const swap = async (res, push) => {
-    const text = await res.text();
-    const doc = new DOMParser().parseFromString(text, 'text/html');
-    const next = doc.querySelector('[data-sl]');
-    const cur = document.querySelector('[data-sl]');
-    if (!next || !cur) { location.href = res.url; return; }
-    cur.replaceWith(next);
-    document.title = doc.title;
-    if (push) history.pushState({ sl: 1 }, '', res.url);
-    else if (res.url !== location.href) history.replaceState({ sl: 1 }, '', res.url);
-    if (!next.querySelector('[data-sl-chat]')) window.scrollTo({ top: 0 });
-    init();
-  };
-  const go = async (url, push = true) => {
-    document.documentElement.classList.add('sl-loading');
-    try { const r = await fetch(url, { credentials: 'same-origin' }); await swap(r, push && r.url !== location.href); }
-    catch { location.href = url; }
-    document.documentElement.classList.remove('sl-loading');
-  };
-  const spaLink = (a) => a && a.href && a.origin === location.origin && a.pathname.startsWith('/seller') && !a.target && !a.hasAttribute('data-no-spa') && !a.hasAttribute('download');
-
-  document.addEventListener('click', (e) => {
-    if (!document.querySelector('[data-sl]') || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const a = e.target.closest('a');
-    if (!spaLink(a)) return;
-    e.preventDefault();
-    go(a.href);
-  });
-  document.addEventListener('submit', async (e) => {
-    const f = e.target;
-    if (!f.closest('[data-sl]') || f.hasAttribute('data-no-spa') || f.hasAttribute('data-chat-form') || e.defaultPrevented) return;
-    e.preventDefault();
-    const btn = e.submitter;
-    const data = new URLSearchParams(new FormData(f, btn));
-    const method = (f.getAttribute('method') || 'get').toLowerCase();
-    const action = f.getAttribute('action') || location.pathname;
-    if (btn) btn.disabled = true;
-    document.documentElement.classList.add('sl-loading');
-    try {
-      if (method === 'get') { await go(`${action}?${data}`); return; }
-      const r = await fetch(action, { method: 'POST', body: data, credentials: 'same-origin' });
-      await swap(r, r.url !== location.href);
-    } catch { f.submit(); }
-    finally { document.documentElement.classList.remove('sl-loading'); if (btn && btn.isConnected) btn.disabled = false; }
-  });
-  window.addEventListener('popstate', () => { if (document.querySelector('[data-sl]') && location.pathname.startsWith('/seller')) go(location.href, false); });
-
-  // ---------- Редактор товара ----------
-  const rub = (n) => `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(n)} ₽`;
-  function editor(root) {
-    const form = root.querySelector('[data-editor]');
-    if (!form) return;
-    const fee = Number(form.dataset.fee) || 0;
-    const steps = [...form.querySelectorAll('[data-step]')];
-    const btns = [...form.querySelectorAll('[data-step-btn]')];
-    const prev = form.querySelector('[data-step-prev]'); const nextB = form.querySelector('[data-step-next]');
-    let step = 0;
-    const show = (i) => {
-      step = Math.max(0, Math.min(steps.length - 1, i));
-      steps.forEach((s, k) => { s.hidden = k !== step; });
-      btns.forEach((b, k) => { b.classList.toggle('is-on', k === step); b.setAttribute('aria-selected', String(k === step)); });
-      prev.hidden = step === 0; nextB.hidden = step === steps.length - 1;
-    };
-    btns.forEach((b) => b.addEventListener('click', () => show(Number(b.dataset.stepBtn))));
-    prev.addEventListener('click', () => show(step - 1));
-    nextB.addEventListener('click', () => show(step + 1));
-    // если сервер вернул «заполните», открываем шаг, где не хватает
-    const need = root.querySelector('.notice-warn');
-    if (need && /инструкц/.test(need.textContent) && !/названи|раздел|описани/.test(need.textContent)) show(/цена/.test(need.textContent) ? 1 : 2);
-
-    // строки вариантов и полей
-    form.addEventListener('click', (e) => {
-      const add = e.target.closest('[data-row-add]');
-      if (add) {
-        const k = add.dataset.rowAdd;
-        const box = form.querySelector(`[data-rows="${k}"]`);
-        if (box.children.length >= (k === 'var' ? 20 : 5)) return;
-        box.append(form.querySelector(`[data-tpl="${k}"]`).content.cloneNode(true));
-        box.lastElementChild.querySelector('input')?.focus();
-      }
-      const del = e.target.closest('[data-row-del]');
-      if (del) { del.closest('[data-row]').remove(); update(); }
+  // ---------- Тосты, окна, подтверждения ----------
+  function toast(text, ok = true) {
+    const t = $('[data-toast]'); if (!t) return;
+    t.textContent = text; t.className = `sz-toast ${ok ? '' : 'is-warn'}`; t.hidden = false;
+    clearTimeout(t._h); t._h = setTimeout(() => { t.hidden = true; }, 3200);
+  }
+  const modal = $('[data-modal]'); const mbody = $('[data-modal-body]');
+  let onClose = null;
+  function openModal(content, { wide = false, close = null } = {}) {
+    mbody.innerHTML = ''; if (typeof content === 'string') mbody.innerHTML = content; else mbody.append(content);
+    modal.querySelector('.sz-modal-card').classList.toggle('is-wide', wide);
+    modal.hidden = false; document.body.classList.add('sz-noscroll'); onClose = close;
+    setTimeout(() => { const f = mbody.querySelector('input:not([type=hidden]):not([readonly]), select, textarea, button'); if (f) f.focus(); }, 30);
+  }
+  function closeModal() { if (modal.hidden) return; modal.hidden = true; document.body.classList.remove('sz-noscroll'); const c = onClose; onClose = null; if (c) c(); }
+  function confirmBox(text) {
+    return new Promise((resolve) => {
+      let done = false;
+      openModal(`<div class="sz-confirm"><p>${esc(text)}</p><div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-c="0">Отмена</button><button type="button" class="sz-btn sz-btn-ink" data-c="1">Подтвердить</button></div></div>`,
+        { close: () => { if (!done) resolve(false); } });
+      $$('[data-c]', mbody).forEach((b) => b.addEventListener('click', () => { done = true; resolve(b.dataset.c === '1'); closeModal(); }));
     });
+  }
+  modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('[data-modal-close]')) closeModal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeModal(); closePops(); } });
 
-    // тип выдачи: склад ключей только у автовыдачи; инструкция по умолчанию меняется, если её не трогали
-    const keys = form.querySelector('[data-keys]');
-    const instr = form.querySelector('[name="instruction"]');
-    form.querySelectorAll('[data-type]').forEach((r) => r.addEventListener('change', () => {
-      keys.hidden = r.value !== 'auto';
-      const defs = [instr.dataset.defaultAuto, instr.dataset.defaultManual];
-      if (!instr.value.trim() || defs.includes(instr.value.trim())) instr.value = r.value === 'auto' ? defs[0] : defs[1];
-      update();
-    }));
-
-    // обложка: уменьшаем в браузере до 720 px
-    const imgIn = form.querySelector('[data-img-input]');
-    imgIn?.addEventListener('change', () => {
-      const file = imgIn.files[0]; if (!file) return;
-      const img = new Image();
-      img.onload = () => {
-        const s = Math.min(1, 720 / Math.max(img.width, img.height));
-        const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        const url = c.toDataURL('image/webp', 0.86);
-        const data = url.startsWith('data:image/webp') ? url : c.toDataURL('image/jpeg', 0.88);
-        form.querySelector('[data-img-data]').value = data;
-        [form.querySelector('[data-img]'), root.querySelector('[data-pv-img]')].forEach((box) => {
-          box.querySelector('svg')?.remove(); box.querySelector('small')?.remove();
-          let im = box.querySelector('img'); if (!im) { im = document.createElement('img'); im.alt = ''; box.prepend(im); }
-          im.src = data;
-        });
-        URL.revokeObjectURL(img.src);
-      };
-      img.src = URL.createObjectURL(file);
-    });
-
-    // живой предпросмотр и список «что заполнить»
-    const val = (n) => (form.querySelector(`[name="${n}"]`)?.value || '').trim();
-    const update = () => {
-      const price = Number(val('price').replace(',', '.').replace(/\s/g, '')) || 0;
-      const deltas = [...form.querySelectorAll('[data-rows="var"] [data-row]')].filter((r) => r.querySelector('[name="v_name"]').value.trim())
-        .map((r) => Number(r.querySelector('[name="v_delta"]').value.replace(',', '.')) || 0);
-      const min = price + Math.min(0, ...deltas);
-      root.querySelector('[data-pv-title]').textContent = val('title') || 'Название товара';
-      root.querySelector('[data-pv-price]').textContent = `${deltas.length ? 'от ' : ''}${rub(min)}`;
-      root.querySelector('[data-pv-buyer]').textContent = rub(min);
-      root.querySelector('[data-pv-net]').textContent = rub(Math.round(min * (100 - fee)) / 100);
-      const ok = { title: val('title').length >= 3, category: !!val('category_id'), description: !!val('description'), price: price >= 10 && min >= 10, instruction: !!val('instruction') };
-      Object.entries(ok).forEach(([k, v]) => root.querySelector(`[data-need-item="${k}"]`)?.classList.toggle('is-ok', v));
-    };
-    form.addEventListener('input', update);
-    update();
-
-    // удаление ключа из склада
-    root.querySelectorAll('[data-key-del]').forEach((b) => b.addEventListener('click', async () => {
-      b.disabled = true;
-      try { const r = await fetch(b.dataset.keyDel, { method: 'POST', credentials: 'same-origin' }); if ((await r.json()).ok) b.closest('[data-key-row]').remove(); } catch { b.disabled = false; }
-    }));
+  async function api(url, body, method = 'POST') {
+    const r = await fetch(url, { method, headers: { Accept: 'application/json', ...(body && !(body instanceof URLSearchParams) ? { 'Content-Type': 'application/json' } : {}) }, body: body ? (body instanceof URLSearchParams ? body : JSON.stringify(body)) : undefined, credentials: 'same-origin' });
+    return r.json();
   }
 
-  // ---------- Чат с покупателем ----------
-  function chat(root, my) {
-    const search = root.querySelector('[data-dlg-search]');
-    search?.addEventListener('input', () => {
-      const q = search.value.trim().toLowerCase();
-      root.querySelectorAll('.dlg').forEach((d) => { d.hidden = q && !d.dataset.dlgText.includes(q); });
-    });
-    const box = root.querySelector('[data-sl-chat]');
-    if (!box) return;
-    const id = box.dataset.slChat;
-    const body = box.querySelector('[data-chat-body]');
-    const form = box.querySelector('[data-chat-form]');
-    const ta = form.body;
-    let readUpTo = Number(box.dataset.read) || 0;
-    const lastId = () => Math.max(0, ...[...body.querySelectorAll('[data-mid]')].map((x) => Number(x.dataset.mid)));
-    const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const time = (ms) => new Date(ms).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
-    const tick = '<span class="tick"><svg viewBox="0 0 18 12" width="18" height="12"><path class="t1" d="M1 6.5l3.2 3.2L11 2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path class="t2" d="M7.6 9.2l.5.5L15 2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
-    const toBottom = (smooth) => body.scrollTo({ top: body.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
-    const add = (m) => {
-      if (body.querySelector(`[data-mid="${m.id}"]`)) return;
-      body.querySelector('[data-chat-empty]')?.remove();
-      const el = document.createElement('div');
-      if (m.sender === 'system') { el.className = 'msg-sys'; el.textContent = m.body; }
-      else {
-        el.className = `msg ${m.sender === 'seller' ? 'msg-me' : 'msg-them'} is-new`;
-        el.innerHTML = `<div class="msg-b">${esc(m.body)}<span class="msg-t">${time(m.created_at)}${m.sender === 'seller' ? tick : ''}</span></div>`;
+  // ---------- Переходы без перезагрузки ----------
+  const inZone = (u) => u.origin === location.origin && u.pathname.startsWith('/seller');
+  async function leave() { for (const h of leaveHooks) { try { await h(); } catch {} } }
+  async function load(url, { push = true, method = 'GET', body = null } = {}) {
+    await leave();
+    root.classList.add('sz-loading');
+    try {
+      const r = await fetch(url, { method, body, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {} });
+      const text = await r.text();
+      const doc = new DOMParser().parseFromString(text, 'text/html');
+      const next = doc.querySelector('[data-sl]');
+      const finalUrl = new URL(r.url);
+      if (!next || !inZone(finalUrl)) { location.href = r.url; return; }
+      const samePath = finalUrl.pathname === location.pathname;
+      const y = window.scrollY;
+      swap(next);
+      document.title = next.dataset.title || doc.title;
+      if (push) history.pushState({}, '', finalUrl.pathname + finalUrl.search);
+      else if (method !== 'GET') history.replaceState({}, '', finalUrl.pathname + finalUrl.search);
+      window.scrollTo(0, samePath ? y : 0);
+    } catch { location.href = url; } finally { root.classList.remove('sz-loading'); }
+  }
+  function swap(next) {
+    timers.forEach(clearInterval); timers = []; leaveHooks = [];
+    closeModal(); document.body.classList.remove('side-open');
+    $('[data-sl]').replaceWith(next);
+    init();
+  }
+  window.addEventListener('popstate', () => load(location.href, { push: false }));
+
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest('a[href]');
+    if (!a || a.target || a.hasAttribute('download') || a.closest('[data-no-spa]') || a.hasAttribute('data-no-spa')) return;
+    const u = new URL(a.href, location.href);
+    if (!inZone(u) || (u.hash && u.pathname === location.pathname && u.search === location.search)) return;
+    e.preventDefault(); load(u.href);
+  });
+  document.addEventListener('submit', async (e) => {
+    const form = e.target;
+    if (form.hasAttribute('data-no-spa') || form.hasAttribute('data-chat-form') || form.hasAttribute('data-param-form')) return;
+    const action = new URL(form.getAttribute('action') || location.href, location.href);
+    if (!inZone(action)) return;
+    e.preventDefault();
+    const sub = e.submitter;
+    const conf = sub?.dataset.confirm || form.dataset.confirm;
+    if (conf && !(await confirmBox(conf))) return;
+    const data = new URLSearchParams(new FormData(form, sub && sub.name ? sub : undefined));
+    if (form.hasAttribute('data-bulk')) return bulkSubmit(form, data);
+    if ((form.method || 'get').toLowerCase() === 'get') { action.search = data.toString(); return load(action.href); }
+    if (form.hasAttribute('data-editor')) editorBeforeSubmit(form, data);
+    load(action.href, { method: 'POST', body: data, push: true });
+  });
+
+  // ---------- Меню слева, всплывающие окна шапки ----------
+  const closePops = (except) => $$('[data-pop].is-open').forEach((p) => { if (p !== except) { p.classList.remove('is-open'); $('[data-pop-btn]', p)?.setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('click', async (e) => {
+    const t = e.target;
+    if (t.closest('[data-side-toggle]')) { const mini = root.dataset.side !== 'mini'; if (mini) root.dataset.side = 'mini'; else delete root.dataset.side; store.set('reset:side', mini ? 'mini' : 'full'); return; }
+    if (t.closest('[data-side-open]')) { document.body.classList.add('side-open'); return; }
+    if (t.closest('[data-side-close]')) { document.body.classList.remove('side-open'); return; }
+    const pb = t.closest('[data-pop-btn]');
+    if (pb) {
+      const pop = pb.closest('[data-pop]'); const open = !pop.classList.contains('is-open');
+      closePops(pop); pop.classList.toggle('is-open', open); pb.setAttribute('aria-expanded', String(open));
+      if (open && pb.hasAttribute('data-bell')) {
+        const r = await api('/seller/api/events', null, 'GET').catch(() => null);
+        if (r?.ok) { $('[data-bell-items]').innerHTML = r.html; $('[data-bell-dot]')?.remove(); }
       }
-      el.dataset.mid = m.id;
-      body.append(el);
+      return;
+    }
+    if (!t.closest('[data-pop]')) closePops();
+    if (!t.closest('details[data-menu], details.sz-dd')) $$('details[data-menu][open], details.sz-dd[open]').forEach((d) => d.removeAttribute('open'));
+    if (t.closest('[data-sz-theme]')) { const cur = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); const n = cur === 'dark' ? 'light' : 'dark'; root.dataset.theme = n; store.set('reset:theme', n); syncSegs(); return; }
+    const ts = t.closest('[data-theme-set]');
+    if (ts) { const v = ts.dataset.themeSet; if (v === 'system') { delete root.dataset.theme; try { localStorage.removeItem('reset:theme'); } catch {} } else { root.dataset.theme = v; store.set('reset:theme', v); } syncSegs(); return; }
+    const ss = t.closest('[data-side-set]');
+    if (ss) { if (ss.dataset.sideSet === 'mini') root.dataset.side = 'mini'; else delete root.dataset.side; store.set('reset:side', ss.dataset.sideSet); syncSegs(); return; }
+    const cp = t.closest('[data-copy]');
+    if (cp) { e.preventDefault(); navigator.clipboard?.writeText(cp.dataset.copy).then(() => toast('Скопировано'), () => toast('Не удалось скопировать', false)); return; }
+    const mo = t.closest('[data-modal-open]');
+    if (mo) { const tpl = $(`[data-modal-tpl="${mo.dataset.modalOpen}"]`); if (tpl) openModal(tpl.content.cloneNode(true)); return; }
+    const kd = t.closest('[data-key-del]');
+    if (kd) { const r = await api(kd.dataset.keyDel).catch(() => null); if (r?.ok) { kd.closest('[data-key-row]').remove(); toast('Строка удалена'); } return; }
+    const tg = t.closest('[data-tag-toggle]');
+    if (tg) { const r = await api(tg.dataset.api).catch(() => null); if (r?.ok) { tg.classList.toggle('is-on', r.on); tg.setAttribute('aria-pressed', String(r.on)); } return; }
+    const ap = t.closest('[data-api]');
+    if (ap) { if (ap.dataset.confirm && !(await confirmBox(ap.dataset.confirm))) return; const r = await api(ap.dataset.api).catch(() => null); if (r?.ok) load(location.href, { push: false }); else toast('Не получилось', false); return; }
+    const ins = t.closest('[data-insert]');
+    if (ins) { const ta = ins.closest('form')?.querySelector('textarea'); if (ta) insertAt(ta, ins.dataset.insert); return; }
+    const row = t.closest('.sz-click[data-href]');
+    if (row && !t.closest('a, button, input, label, summary')) { load(row.dataset.href); return; }
+    if (t.closest('[data-chart-expand]')) { const c = t.closest('[data-chart]'); c.classList.toggle('is-expanded'); document.body.classList.toggle('sz-noscroll', c.classList.contains('is-expanded')); return; }
+    const dm = t.closest('[data-dash-mode] [data-mode]');
+    if (dm) { store.set('reset:dash', dm.dataset.mode); syncDash(); return; }
+    const lc = t.closest('[data-loc]');
+    if (lc) { const [g, l] = lc.dataset.loc.split(':'); const f = lc.closest('form, section'); $$(`[data-loc^="${g}:"]`, f).forEach((b) => b.classList.toggle('is-on', b === lc)); $$(`[data-loc-pane^="${g}:"]`, f).forEach((p) => { p.hidden = p.dataset.locPane !== `${g}:${l}`; }); return; }
+    if (t.closest('[data-bulk-clear]')) { $$('[data-pick], [data-pick-all]').forEach((c) => { c.checked = false; }); syncBulk(); }
+  });
+  document.addEventListener('toggle', (e) => { if (e.target.matches?.('details[data-menu], details.sz-dd') && e.target.open) $$('details[data-menu][open], details.sz-dd[open]').forEach((d) => { if (d !== e.target) d.removeAttribute('open'); }); }, true);
+  // Подтверждение для обычных кнопок-ссылок и форм без перехвата
+  function insertAt(ta, text) { const s = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, s) + text + ta.value.slice(ta.selectionEnd ?? s); ta.focus(); ta.selectionStart = ta.selectionEnd = s + text.length; ta.dispatchEvent(new Event('input', { bubbles: true })); }
+  function syncSegs() {
+    const th = root.dataset.theme || 'system';
+    $$('[data-theme-set]').forEach((b) => b.classList.toggle('is-on', b.dataset.themeSet === th));
+    const sd = root.dataset.side === 'mini' ? 'mini' : 'full';
+    $$('[data-side-set]').forEach((b) => b.classList.toggle('is-on', b.dataset.sideSet === sd));
+  }
+
+  // ---------- Фильтры: автоприменение и поиск с задержкой ----------
+  document.addEventListener('change', (e) => {
+    if (e.target.matches('[data-autosubmit]')) e.target.form?.requestSubmit();
+    if (e.target.matches('[data-pick], [data-pick-all]')) {
+      if (e.target.matches('[data-pick-all]')) $$('[data-pick]').forEach((c) => { c.checked = e.target.checked; });
+      syncBulk();
+    }
+  });
+  let deb;
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.matches('[data-debounce]')) { clearTimeout(deb); deb = setTimeout(() => t.form?.requestSubmit(), 500); }
+    if (t.matches('[data-dd-search]')) { const q = t.value.trim().toLowerCase(); $$('[data-dd-item]', t.closest('.sz-dd')).forEach((i) => { i.hidden = q && !i.dataset.ddItem.includes(q); }); }
+    if (t.matches('[data-dlg-search]')) { const q = t.value.trim().toLowerCase(); $$('[data-dlg-text]').forEach((d) => { d.hidden = q && !d.dataset.dlgText.includes(q); }); }
+    if (t.matches('[data-count]')) counter(t);
+  });
+  function counter(t) {
+    let c = t.parentElement.querySelector('.sz-count');
+    if (!c) { c = document.createElement('small'); c.className = 'sz-count'; t.insertAdjacentElement('afterend', c); }
+    const max = Number(t.dataset.count); const n = t.value.length;
+    c.textContent = `${n}/${max}`; c.classList.toggle('is-over', n > max);
+    if (t.hasAttribute('data-soft')) c.title = n > max ? 'Длинные названия обрезаются в каталоге. Рекомендуем до 55 символов.' : '';
+  }
+
+  // ---------- Массовые действия (5.10) ----------
+  function syncBulk() {
+    const bar = $('[data-bulk]'); if (!bar) return;
+    const n = $$('[data-pick]:checked').length;
+    bar.hidden = !n; $('[data-bulk-n]', bar).textContent = `Выбрано: ${n}`;
+    $$('[data-pick]').forEach((c) => c.closest('[data-row]')?.classList.toggle('is-sel', c.checked));
+  }
+  async function bulkSubmit(form, data) {
+    const r = await api(form.action, data).catch(() => null);
+    if (!r) return toast('Не получилось выполнить действие', false);
+    const list = (title, items) => (items.length ? `<div class="sz-res-h">${title}: ${items.length}</div><ul class="sz-res">${items.map((x) => `<li><b>${esc(x.title)}</b> — ${esc(x.reason)}</li>`).join('')}</ul>` : '');
+    openModal(`<h2 class="sz-h2">Результат операции</h2><p class="sz-res-ok">Успешно: <b>${r.ok}</b></p>${list('Пропущено', r.skip)}${list('Ошибки', r.err)}<div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ink" data-modal-close>Готово</button></div>`,
+      { close: () => load(location.href, { push: false }) });
+  }
+
+  // ---------- Дашборд: режим, подсказки графиков, длинные числа ----------
+  function syncDash() {
+    const mode = store.get('reset:dash') === 'full' ? 'full' : 'compact';
+    $$('[data-dash-mode] [data-mode]').forEach((b) => b.classList.toggle('is-on', b.dataset.mode === mode));
+    $('[data-charts]')?.classList.toggle('is-full', mode === 'full');
+  }
+  function fit() { $$('[data-fit]').forEach((el) => { el.style.fontSize = ''; let s = parseFloat(getComputedStyle(el).fontSize); while (el.scrollWidth > el.clientWidth && s > 14) { s -= 1; el.style.fontSize = `${s}px`; } }); }
+  function charts() {
+    const tipEl = $('[data-ch-tip]'); if (!tipEl) return;
+    $$('svg.ch').forEach((svg) => {
+      const cur = svg.querySelector('.ch-cursor');
+      svg.addEventListener('pointermove', (e) => {
+        const hit = e.target.closest('.ch-hit'); if (!hit) return;
+        cur.removeAttribute('hidden'); cur.setAttribute('x1', hit.dataset.x); cur.setAttribute('x2', hit.dataset.x);
+        tipEl.innerHTML = `<b>${esc(hit.dataset.label)}</b>${hit.dataset.vals.split('|').map((v) => `<span>${esc(v)}</span>`).join('')}`;
+        tipEl.hidden = false;
+        const x = Math.min(e.clientX + 14, innerWidth - tipEl.offsetWidth - 8);
+        tipEl.style.left = `${x}px`; tipEl.style.top = `${e.clientY + 14}px`;
+      });
+      svg.addEventListener('pointerleave', () => { tipEl.hidden = true; cur.setAttribute('hidden', ''); });
+    });
+  }
+
+  // ---------- Редактор товара (5.11–5.16) ----------
+  const CONTACT = /(\+?\d[\d\s()-]{8,}\d)|([\w.+-]+@[\w-]+\.[\w.]+)|(t\.me\/|telegram\.me\/|wa\.me\/)/i;
+  const TYPES = { select: 'Выпадающий список', radio: 'Радиокнопки', checkbox: 'Чекбоксы', input: 'Текстовое поле', textarea: 'Многострочное поле' };
+  const isChoice = (t) => ['select', 'radio', 'checkbox'].includes(t);
+  const pid = () => Math.random().toString(36).slice(2, 10);
+  let ed = null;
+  function editorBeforeSubmit(form, data) { if (ed) { data.set('params_json', JSON.stringify(ed.params)); ed.dirty = false; } }
+  function initEditor() {
+    const form = $('[data-editor]'); if (!form) { ed = null; return; }
+    const fee = Number(form.dataset.fee) || 0;
+    const hidden = $('[data-params-json]', form);
+    ed = { form, params: JSON.parse(hidden.value || '[]'), dirty: false, status: form.dataset.status };
+    const val = (n) => form.elements[n]?.value ?? '';
+    const type = () => form.querySelector('[name=delivery_type]:checked')?.value || 'auto';
+    const delta = (base, v) => (v.sign === '-' ? -1 : 1) * (v.mode === 'pct' ? base * (Number(v.value) || 0) / 100 : Number(v.value) || 0);
+    const buyerPrice = () => { const b = Number(String(val('price')).replace(',', '.')) || 0; let s = b; ed.params.forEach((p) => { if (isChoice(p.type)) p.variants.filter((v) => v.default).forEach((v) => { s += delta(b, v); }); }); return Math.round(s * 100) / 100; };
+    // Шаги
+    const steps = $$('[data-step]', form); const btns = $$('[data-step-btn]', form); let cur = 0;
+    const go = (i) => { cur = Math.max(0, Math.min(steps.length - 1, i)); steps.forEach((s, k) => { s.hidden = k !== cur; }); btns.forEach((b, k) => b.classList.toggle('is-on', k === cur)); $('[data-step-prev]', form).hidden = cur === 0; $('[data-step-next]', form).hidden = cur === steps.length - 1; };
+    btns.forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.stepBtn))));
+    $('[data-step-prev]', form).addEventListener('click', () => go(cur - 1));
+    $('[data-step-next]', form).addEventListener('click', () => go(cur + 1));
+    go(0);
+    // Живые поля
+    const sync = () => {
+      const title = val('title').trim();
+      $('[data-crumb]').textContent = title || 'Новый товар';
+      $('[data-pv-title]', form).textContent = title || 'Название товара';
+      const bp = buyerPrice();
+      $('[data-pv-price]', form).textContent = rub(bp); $('[data-pv-buyer]', form).textContent = rub(bp); $('[data-pv-net]', form).textContent = rub(bp * (1 - fee / 100));
+      const desc = val('description');
+      const contacts = $$('[data-contacts]', form).some((t) => CONTACT.test(t.value));
+      $$('[data-contacts-warn]', form).forEach((w) => { w.hidden = !CONTACT.test(w.previousElementSibling?.querySelector('textarea')?.value || ''); });
+      const need = { title: title.length >= 3, category: Boolean(val('category_id')), description: Boolean(desc.trim()) && !contacts, price: (Number(String(val('price')).replace(',', '.')) || 0) >= 10 && bp >= 10 };
+      Object.entries(need).forEach(([k, ok]) => $(`[data-need-item="${k}"]`, form)?.classList.toggle('is-ok', ok));
+      const pub = $('[data-publish]', form); const all = Object.values(need).every(Boolean);
+      pub.disabled = !all; pub.title = all ? '' : 'Заполните обязательные поля';
+      const t = type();
+      $$('[data-only]', form).forEach((el) => { el.hidden = el.dataset.only !== t; });
+      const ins = $('[data-ins]', form); if (ins) ins.placeholder = ins.dataset[t === 'auto' ? 'defaultAuto' : 'defaultManual'];
+      const kc = $('[data-keys-count]', form); const ki = $('[data-keys-input]', form);
+      if (kc && ki) { const n = ki.value.split('\n').filter((l) => l.trim()).length; kc.textContent = n ? `Строк к загрузке: ${n}` : ''; }
     };
-    const paintRead = () => body.querySelectorAll('.msg-me').forEach((el) => el.querySelector('.tick')?.classList.toggle('is-read', Number(el.dataset.mid) <= readUpTo));
-    toBottom(false);
-    const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 140)}px`; };
+    form.addEventListener('input', () => { ed.dirty = true; sync(); schedule(); });
+    form.addEventListener('change', () => { ed.dirty = true; sync(); schedule(); });
+    $$('[data-count]', form).forEach(counter);
+    // Обложка: уменьшаем до 720 px в браузере
+    const imgIn = $('[data-img-input]', form);
+    imgIn?.addEventListener('change', () => {
+      const f = imgIn.files[0]; if (!f) return;
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, 720 / Math.max(img.width, img.height)); const c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        let url = c.toDataURL('image/webp', 0.85); if (!url.startsWith('data:image/webp')) url = c.toDataURL('image/jpeg', 0.85);
+        $('[data-img-data]', form).value = url;
+        const tag = `<img src="${url}" alt="">`;
+        $('[data-img]', form).querySelector('img, svg, small')?.remove(); $('[data-img]', form).insertAdjacentHTML('afterbegin', tag);
+        $('[data-pv-img]', form).innerHTML = tag; ed.dirty = true; schedule();
+      };
+      img.src = URL.createObjectURL(f);
+    });
+    // Параметры
+    const listEl = $('[data-params-list]', form);
+    const summary = (p) => (isChoice(p.type) ? p.variants.map((v) => `${esc(v.name)}${v.default ? '*' : ''}${Number(v.value) ? ` (${v.sign}${v.value}${v.mode === 'pct' ? '%' : ' ₽'})` : ''}`).join(', ') : esc(p.placeholder || 'Покупатель вводит текст'));
+    const render = () => {
+      hidden.value = JSON.stringify(ed.params);
+      listEl.innerHTML = ed.params.length ? ed.params.map((p, i) => `<div class="sz-param" draggable="true" data-i="${i}">
+          <span class="sz-grip" aria-hidden="true">⋮⋮</span>
+          <button type="button" class="sz-param-main" data-p-edit="${i}"><b>${esc(p.name)}${p.required ? ' <i>обязательный</i>' : ''}${p.split ? ' <i>раздельное содержимое</i>' : ''}</b><small>${TYPES[p.type]} · ${summary(p)}</small></button>
+          <button type="button" class="sz-ibtn" data-p-del="${i}" aria-label="Удалить параметр">✕</button></div>`).join('')
+        : '<p class="sz-muted">Параметров нет. Добавьте, если у товара есть варианты (издание, срок, регион) или нужно спросить данные у покупателя.</p>';
+      sync();
+    };
+    listEl.addEventListener('click', async (e) => {
+      const d = e.target.closest('[data-p-del]');
+      if (d) { if (await confirmBox(`Удалить параметр «${ed.params[d.dataset.pDel].name}»?`)) { ed.params.splice(Number(d.dataset.pDel), 1); ed.dirty = true; render(); schedule(); } return; }
+      const ed2 = e.target.closest('[data-p-edit]'); if (ed2) paramModal(Number(ed2.dataset.pEdit));
+    });
+    let drag = null;
+    listEl.addEventListener('dragstart', (e) => { drag = e.target.closest('[data-i]'); drag?.classList.add('is-drag'); });
+    listEl.addEventListener('dragover', (e) => { e.preventDefault(); const over = e.target.closest('[data-i]'); if (drag && over && over !== drag) { const r = over.getBoundingClientRect(); over[e.clientY > r.top + r.height / 2 ? 'after' : 'before'](drag); } });
+    listEl.addEventListener('dragend', () => { if (!drag) return; drag.classList.remove('is-drag'); const order = $$('[data-i]', listEl).map((x) => ed.params[Number(x.dataset.i)]); ed.params = order; drag = null; ed.dirty = true; render(); schedule(); });
+    $('[data-param-add]', form).addEventListener('click', () => paramModal(-1));
+    function paramModal(i) {
+      const p = i >= 0 ? JSON.parse(JSON.stringify(ed.params[i])) : { id: pid(), type: 'radio', name: '', required: true, hide_price: false, split: false, placeholder: '', variants: [{ id: pid(), name: '', default: true, sign: '+', mode: 'sum', value: 0 }] };
+      const frag = $('[data-param-tpl]').content.cloneNode(true);
+      openModal(frag, { wide: true });
+      const f = $('[data-param-form]', mbody);
+      if (i >= 0) $('[data-pf-title]', f).textContent = 'Изменение параметра';
+      f.type.value = p.type; f.elements.name.value = p.name; f.required.checked = p.required; f.hide_price.checked = p.hide_price; f.split.checked = p.split; f.placeholder.value = p.placeholder || '';
+      const vars = $('[data-pf-vars]', f);
+      const vrow = (v) => `<div class="sz-pf-var" data-v="${v.id}">
+          <input name="v_name" value="${esc(v.name)}" maxlength="80" placeholder="Название варианта" aria-label="Название варианта">
+          <label class="sz-chk" title="По умолчанию"><input type="${f.type.value === 'checkbox' ? 'checkbox' : 'radio'}" name="v_def" ${v.default ? 'checked' : ''}><span>По умолч.</span></label>
+          <select name="v_sign" aria-label="Знак"><option value="+" ${v.sign !== '-' ? 'selected' : ''}>+</option><option value="-" ${v.sign === '-' ? 'selected' : ''}>−</option></select>
+          <input name="v_value" value="${Number(v.value) || ''}" inputmode="decimal" placeholder="0" aria-label="Надбавка">
+          <select name="v_mode" aria-label="Сумма или процент"><option value="sum" ${v.mode !== 'pct' ? 'selected' : ''}>₽</option><option value="pct" ${v.mode === 'pct' ? 'selected' : ''}>%</option></select>
+          <button type="button" class="sz-ibtn" data-v-del aria-label="Удалить вариант">✕</button>
+          <textarea name="v_ins" rows="2" maxlength="5000" placeholder="Инструкция для этого варианта (ручная выдача)" data-v-ins>${esc(v.instruction || '')}</textarea></div>`;
+      const readVars = () => $$('[data-v]', vars).map((r) => ({ id: r.dataset.v, name: r.querySelector('[name=v_name]').value.trim(), default: r.querySelector('[name=v_def]').checked, sign: r.querySelector('[name=v_sign]').value, mode: r.querySelector('[name=v_mode]').value, value: Math.abs(Number(String(r.querySelector('[name=v_value]').value).replace(',', '.')) || 0), instruction: r.querySelector('[name=v_ins]').value.trim() || null }));
+      const draw = (list) => { vars.innerHTML = list.map(vrow).join(''); toggle(); };
+      const toggle = () => {
+        const t = f.type.value; const ch = isChoice(t);
+        $$('[data-pf-choice]', f).forEach((x) => { x.hidden = !ch; }); $('[data-pf-text]', f).hidden = ch;
+        $('[data-pf-split]', f).hidden = !(t === 'radio' || t === 'select'); if (!(t === 'radio' || t === 'select')) f.split.checked = false;
+        $$('[data-v-ins]', f).forEach((x) => { x.hidden = !(f.split.checked && type() === 'manual'); });
+      };
+      draw(p.variants.length ? p.variants : [{ id: pid(), name: '', default: true, sign: '+', mode: 'sum', value: 0 }]);
+      f.type.addEventListener('change', () => draw(readVars()));
+      f.split.addEventListener('change', toggle);
+      $('[data-pf-var-add]', f).addEventListener('click', () => { vars.insertAdjacentHTML('beforeend', vrow({ id: pid(), name: '', default: false, sign: '+', mode: 'sum', value: 0 })); toggle(); vars.lastElementChild.querySelector('input').focus(); });
+      vars.addEventListener('click', (e) => { const d = e.target.closest('[data-v-del]'); if (d && $$('[data-v]', vars).length > 1) d.closest('[data-v]').remove(); });
+      vars.addEventListener('change', (e) => { if (e.target.name === 'v_def' && e.target.type === 'radio') $$('[name=v_def]', vars).forEach((x) => { if (x !== e.target) x.checked = false; }); });
+      f.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const err = $('[data-pf-err]', f); const t = f.type.value;
+        const out = { id: p.id, type: t, name: f.elements.name.value.trim(), required: f.required.checked, hide_price: f.hide_price.checked, split: f.split.checked, placeholder: isChoice(t) ? null : f.placeholder.value.trim() || null, variants: isChoice(t) ? readVars().filter((v) => v.name) : [] };
+        const bad = !out.name ? 'Укажите название параметра.' : isChoice(t) && !out.variants.length ? 'Добавьте хотя бы один вариант.'
+          : isChoice(t) && t !== 'checkbox' && out.variants.filter((v) => v.default).length !== 1 ? 'Отметьте ровно один вариант «По умолчанию».'
+          : out.split && type() === 'manual' && out.variants.some((v) => !v.instruction) ? 'Для раздельного содержимого заполните инструкцию у каждого варианта.'
+          : out.split && ed.params.some((x, k) => x.split && k !== i) ? 'Раздельное содержимое может быть только у одного параметра.' : '';
+        if (bad) { err.textContent = bad; err.hidden = false; return; }
+        if (i >= 0) ed.params[i] = out; else ed.params.push(out);
+        ed.dirty = true; render(); schedule(); closeModal();
+      });
+    }
+    render();
+    // Автосохранение черновика: 10 с без действий и при уходе со страницы
+    let to;
+    const canAuto = () => ed && ed.status !== 'active' && ed.dirty;
+    const payload = () => { const d = new URLSearchParams(new FormData(form)); d.set('params_json', JSON.stringify(ed.params)); d.set('action', 'autosave'); d.delete('keys'); return d; };
+    async function autosave() {
+      if (!canAuto()) return;
+      ed.dirty = false;
+      const r = await api(form.action, payload()).catch(() => null);
+      if (!r?.ok) { ed.dirty = true; return; }
+      if (!form.dataset.id) { form.dataset.id = r.id; form.action = r.url; history.replaceState({}, '', r.url); }
+      $('[data-img-data]', form).value = '';
+      const s = $('[data-saved]', form); if (s) s.textContent = `Черновик сохранён в ${new Date(r.savedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
+    }
+    function schedule() { clearTimeout(to); if (ed.status !== 'active') to = setTimeout(autosave, 10000); }
+    leaveHooks.push(() => { clearTimeout(to); return autosave(); });
+    const beacon = () => { if (canAuto()) navigator.sendBeacon?.(form.action, new Blob([payload().toString()], { type: 'application/x-www-form-urlencoded' })); };
+    window.onpagehide = beacon;
+    // Предпросмотр (5.15)
+    $('[data-preview]', form).addEventListener('click', () => {
+      const img = $('[data-pv-img] img', form)?.src;
+      const opts = ed.params.map((p) => (isChoice(p.type)
+        ? `<div class="sz-pv-opt"><b>${esc(p.name)}${p.required ? ' *' : ''}</b><div>${p.variants.map((v) => `<span class="${v.default ? 'is-on' : ''}">${esc(v.name)}${Number(v.value) && !p.hide_price ? ` (${v.sign}${v.value}${v.mode === 'pct' ? '%' : ' ₽'})` : ''}</span>`).join('')}</div></div>`
+        : `<div class="sz-pv-opt"><b>${esc(p.name)}${p.required ? ' *' : ''}</b><input disabled placeholder="${esc(p.placeholder || '')}"></div>`)).join('');
+      openModal(`<h2 class="sz-h2">Предпросмотр</h2><div class="sz-pv">
+          <div class="sz-pv-media">${img ? `<img src="${img}" alt="">` : ''}</div>
+          <div><h3>${esc(val('title') || 'Название товара')}</h3><div class="sz-pv-price">${rub(buyerPrice())}</div>${opts}
+            <button type="button" class="sz-btn sz-btn-main sz-wide" data-pv-buy>Купить</button><p class="sz-muted" data-pv-note hidden>Это предпросмотр. Оплата недоступна.</p>
+            <div class="sz-pv-desc">${esc(val('description')).replace(/\n/g, '<br>') || '<span class="sz-muted">Описание пока пустое</span>'}</div></div></div>
+        <div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ink" data-modal-close>Закрыть</button></div>`, { wide: true });
+      $('[data-pv-buy]', mbody).addEventListener('click', () => { $('[data-pv-note]', mbody).hidden = false; });
+    });
+  }
+
+  // ---------- Чат (блок 7) ----------
+  function initChat() {
+    const conv = $('[data-sl-chat]');
+    const sc = $('[data-sc]');
+    if (sc) { sc.classList.toggle('side-off', store.get('reset:sc-side') === 'off'); $('[data-sc-side]')?.addEventListener('click', () => { const off = !sc.classList.contains('side-off'); sc.classList.toggle('side-off', off); store.set('reset:sc-side', off ? 'off' : 'on'); }); }
+    if (!conv) return;
+    const id = conv.dataset.slChat; const body = $('[data-chat-body]', conv); const formEl = $('[data-chat-form]', conv); const ta = formEl.elements.body;
+    const ph = JSON.parse(conv.dataset.ph || '{}');
+    const down = $('[data-chat-down]', conv); const downN = $('[data-down-n]', conv);
+    let last = Math.max(0, ...$$('[data-mid]', body).map((m) => Number(m.dataset.mid))); let unseen = 0; let busy = false;
+    const atBottom = () => body.scrollHeight - body.scrollTop - body.clientHeight < 60;
+    const toBottom = () => { body.scrollTop = body.scrollHeight; unseen = 0; down.hidden = true; downN.hidden = true; };
+    toBottom();
+    body.addEventListener('scroll', () => { if (atBottom()) { unseen = 0; down.hidden = true; downN.hidden = true; } else down.hidden = false; });
+    down.addEventListener('click', toBottom);
+    const lastDay = () => { const d = $$('[data-day]', body).pop(); return d ? d.dataset.day : ''; };
+    const setRead = (upTo) => $$('.msg-me[data-mid]', body).forEach((m) => { if (Number(m.dataset.mid) <= upTo) m.querySelector('.tick')?.classList.add('is-read'); });
+    async function poll() {
+      if (busy || document.hidden) return; busy = true;
+      try {
+        const r = await api(`/seller/api/messages/${encodeURIComponent(id)}?after=${last}&day=${encodeURIComponent(lastDay())}`, null, 'GET');
+        if (r.ok) {
+          if (r.html) {
+            const stick = atBottom(); $('[data-chat-empty]', body)?.remove();
+            body.insertAdjacentHTML('beforeend', r.html);
+            const fresh = $$('[data-mid]', body).filter((m) => Number(m.dataset.mid) > last);
+            fresh.forEach((m) => m.classList.add('is-new'));
+            last = Math.max(last, r.last);
+            if (stick) toBottom(); else { unseen += fresh.filter((m) => m.classList.contains('msg-them')).length; if (unseen) { downN.textContent = unseen; downN.hidden = false; } }
+          }
+          setRead(r.readUpTo);
+        }
+      } catch {} finally { busy = false; }
+    }
+    timers.push(setInterval(poll, 2500));
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 160)}px`; };
     ta.addEventListener('input', grow);
-    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
-    form.addEventListener('submit', async (e) => {
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); formEl.requestSubmit(); } });
+    formEl.addEventListener('submit', async (e) => {
       e.preventDefault();
       const text = ta.value.trim(); if (!text) return;
       ta.value = ''; grow();
-      try {
-        const r = await fetch(`/api/seller/messages/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: text }) });
-        const j = await r.json();
-        if (j.ok) { add(j.message); toBottom(true); } else ta.value = text;
-      } catch { ta.value = text; }
+      const r = await api(`/seller/api/messages/${encodeURIComponent(id)}`, { body: text }).catch(() => null);
+      if (!r?.ok) { ta.value = text; toast(r?.error === 'too_long' ? 'Сообщение длиннее 2000 символов' : 'Не отправилось. Попробуйте ещё раз', false); return; }
+      await poll(); toBottom();
     });
-    const poll = async () => {
-      if (my !== gen) return;
-      try {
-        const r = await fetch(`/api/seller/messages/${id}?after=${lastId()}`);
-        const j = await r.json();
-        if (j.ok && my === gen) {
-          const near = body.scrollHeight - body.scrollTop - body.clientHeight < 120;
-          j.messages.forEach(add);
-          readUpTo = j.readUpTo; paintRead();
-          if (j.messages.length && near) toBottom(true);
-        }
-      } catch {}
-      if (my === gen) setTimeout(poll, document.hidden ? 8000 : 2500);
+    // Скрипты: панель и Ctrl+Shift+1…9, подстановки {buyer_nick} и т. п.
+    const panel = $('[data-scripts]', conv);
+    const fill = (s) => s.replace(/\{(\w+)\}/g, (m, k) => ph[k] ?? m);
+    $('[data-scripts-btn]', conv).addEventListener('click', () => { panel.hidden = !panel.hidden; });
+    panel.addEventListener('click', (e) => { const b = e.target.closest('[data-script]'); if (b) { insertAt(ta, fill(b.dataset.script)); panel.hidden = true; grow(); } });
+    const onKey = (e) => {
+      if (!document.body.contains(conv)) return document.removeEventListener('keydown', onKey);
+      if (e.ctrlKey && e.shiftKey && /^Digit[1-9]$/.test(e.code)) { const b = $$('[data-script]', panel)[Number(e.code.slice(5)) - 1]; if (b) { e.preventDefault(); insertAt(ta, fill(b.dataset.script)); grow(); } }
     };
-    setTimeout(poll, 2500);
+    document.addEventListener('keydown', onKey);
+    // Поиск по переписке
+    const bar = $('[data-find-bar]', conv); const fin = $('[data-find-input]', conv); let hits = []; let hi = 0;
+    const show = () => { $$('.is-hit', body).forEach((x) => x.classList.remove('is-hit', 'is-cur')); hits.forEach((h) => h.classList.add('is-hit')); if (hits[hi]) { hits[hi].classList.add('is-cur'); hits[hi].scrollIntoView({ block: 'center' }); } $('[data-find-n]', conv).textContent = fin.value ? `${hits.length ? hi + 1 : 0} из ${hits.length}` : ''; };
+    $('[data-chat-find]', conv).addEventListener('click', () => { bar.hidden = !bar.hidden; if (!bar.hidden) fin.focus(); else { fin.value = ''; hits = []; show(); } });
+    fin.addEventListener('input', () => { const q = fin.value.trim().toLowerCase(); hits = q ? $$('.msg-b, .msg-sys', body).filter((m) => m.textContent.toLowerCase().includes(q)) : []; hi = hits.length - 1; show(); });
+    $('[data-find-prev]', conv).addEventListener('click', () => { if (hits.length) { hi = (hi - 1 + hits.length) % hits.length; show(); } });
+    $('[data-find-next]', conv).addEventListener('click', () => { if (hits.length) { hi = (hi + 1) % hits.length; show(); } });
   }
 
   function init() {
-    gen += 1;
-    const root = document.querySelector('[data-sl]');
-    if (!root) return;
-    editor(root);
-    chat(root, gen);
+    syncSegs(); syncDash(); fit(); charts(); initEditor(); initChat(); syncBulk();
+    const tm = $('[data-toast-msg]'); if (tm) toast(tm.dataset.toastMsg, tm.dataset.toastOk === '1');
   }
   init();
+  window.addEventListener('resize', fit);
 })();

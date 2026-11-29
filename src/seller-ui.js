@@ -1,0 +1,176 @@
+// Общие части кабинета продавца: отдельная зона со своим каркасом (ТЗ 3.6–3.11).
+// Левое меню во всю высоту у края экрана, шапка: баланс, уведомления, тема, меню аккаунта. Без каталога и поиска витрины.
+import { html, raw, formatPrice } from './html.js';
+import { logo } from './views.js';
+import { config } from './config.js';
+
+export const ico = (d, size = 18) => raw(`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`);
+export const I = {
+  dash: ico('<rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>'),
+  box: ico('<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'),
+  bag: ico('<path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
+  chat: ico('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'),
+  wallet: ico('<path d="M3 7a2 2 0 0 1 2-2h13v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M16 13.5h2"/>'),
+  store: ico('<path d="M4 9l1.5-5h13L20 9M4 9h16M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5 11v9h14v-9M10 20v-5h4v5"/>'),
+  plus: ico('<path d="M12 5v14M5 12h14"/>'),
+  search: ico('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', 16),
+  back: ico('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
+  ext: ico('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', 16),
+  key: ico('<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M16 7l3 3M14 9l2 2"/>'),
+  x: ico('<path d="M6 6l12 12M18 6L6 18"/>', 16),
+  img: ico('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>', 22),
+  send: ico('<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>', 20),
+  clock: ico('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 16),
+  check: ico('<path d="M5 12l5 5L20 7"/>', 16),
+  user: ico('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', 16),
+  chevD: ico('<path d="M6 9l6 6 6-6"/>', 16),
+  chevL: ico('<path d="M15 6l-6 6 6 6"/>', 16),
+  chevR: ico('<path d="M9 6l6 6-6 6"/>', 16),
+  bell: ico('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'),
+  menu: ico('<path d="M4 6h16M4 12h16M4 18h16"/>'),
+  side: ico('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>'),
+  dots: ico('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', 18),
+  copy: ico('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>', 14),
+  eye: ico('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', 16),
+  trash: ico('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', 16),
+  grip: ico('<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>', 16),
+  gear: ico('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>', 16),
+  out: ico('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>', 16),
+  heart: ico('<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>', 16),
+  msg: ico('<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>', 16),
+  bolt: ico('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', 16),
+  tag: ico('<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>', 16),
+  expand: ico('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>', 16),
+  shrink: ico('<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>', 16),
+  filter: ico('<path d="M3 5h18l-7 9v6l-4-2v-4z"/>', 16),
+  down: ico('<path d="M12 5v14M5 12l7 7 7-7"/>', 16),
+  star: ico('<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/>', 14),
+  info: ico('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>', 14),
+};
+
+export const rub = (n) => formatPrice(n ?? 0, 'RUB').replace(',00', '');
+const TZ = { timeZone: 'Europe/Moscow' };
+export const fmtDT = (t) => { const d = typeof t === 'number' ? t : Date.parse(t); return d ? new Date(d).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...TZ }) : '—'; };
+export const fmtD = (t) => { const d = typeof t === 'number' ? t : Date.parse(t); return d ? new Date(d).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', ...TZ }) : '—'; };
+export const timeShort = (ms) => {
+  if (!ms) return '';
+  const d = new Date(ms); const same = d.toLocaleDateString('ru-RU', TZ) === new Date().toLocaleDateString('ru-RU', TZ);
+  return d.toLocaleString('ru-RU', { ...(same ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short' }), ...TZ });
+};
+export const leftTime = (ms) => { const h = Math.max(0, Math.ceil(ms / 3_600_000)); return h >= 1 ? `${h} ч` : 'меньше часа'; };
+export const pill = (info) => html`<span class="st st-${info.tone}">${info.label}</span>`;
+export const thumb = (src, cls = 'sz-thumb') => html`<span class="${cls}">${src ? html`<img src="${src}" alt="" loading="lazy">` : I.box}</span>`;
+export const flash = (f) => (f ? html`<div class="sz-flash ${f.ok ? 'is-ok' : 'is-warn'}" role="status">${f.text}</div>` : '');
+export const tip = (text) => html`<button type="button" class="sz-tip" data-tip="${text}" aria-label="${text}">?</button>`;
+export const shortId = (id) => String(id || '').replace(/^[a-z]+_/, '').slice(0, 8).toUpperCase();
+export const copyId = (id, label = shortId(id)) => html`<button type="button" class="sz-id" data-copy="${id}" title="Скопировать ID">${label}${I.copy}</button>`;
+export const qs = (base, params, patch = {}) => {
+  const p = new URLSearchParams();
+  Object.entries({ ...params, ...patch }).forEach(([k, v]) => { [].concat(v ?? []).forEach((x) => { if (x !== '' && x !== null && x !== undefined) p.append(k, x); }); });
+  const s = p.toString();
+  return s ? `${base}?${s}` : base;
+};
+
+// Пагинация: «‹ 1 2 3 ›» + выбор размера страницы
+export function pager(base, params, data, sizes = [10, 20, 50, 100]) {
+  if (data.total <= Math.min(...sizes)) return '';
+  const pages = [];
+  for (let i = 1; i <= data.pages; i++) if (i === 1 || i === data.pages || Math.abs(i - data.page) <= 1) pages.push(i); else if (pages[pages.length - 1] !== '…') pages.push('…');
+  return html`<div class="sz-pager">
+    <a class="sz-pg ${data.page <= 1 ? 'is-off' : ''}" href="${qs(base, params, { page: data.page - 1 })}" aria-label="Назад">${I.chevL}</a>
+    ${pages.map((n) => (n === '…' ? html`<span class="sz-pg-gap">…</span>` : html`<a class="sz-pg ${n === data.page ? 'is-on' : ''}" href="${qs(base, params, { page: n })}">${n}</a>`))}
+    <a class="sz-pg ${data.page >= data.pages ? 'is-off' : ''}" href="${qs(base, params, { page: data.page + 1 })}" aria-label="Вперёд">${I.chevR}</a>
+    <form class="sz-pg-size" method="get" action="${base}">${Object.entries(params).filter(([k, v]) => k !== 'size' && k !== 'page' && v).map(([k, v]) => [].concat(v).map((x) => html`<input type="hidden" name="${k}" value="${x}">`))}
+      <select name="size" data-autosubmit aria-label="Строк на странице">${sizes.map((s) => html`<option value="${s}" ${data.size === s ? 'selected' : ''}>${s} на странице</option>`)}</select></form>
+  </div>`;
+}
+
+// Заголовок колонки с сортировкой в 3 клика: по возрастанию → по убыванию → по умолчанию
+export function sortTh(base, params, key, label, cls = '') {
+  const on = params.sort === key;
+  const next = !on ? { sort: key, dir: 'asc' } : params.dir === 'asc' ? { sort: key, dir: 'desc' } : { sort: '', dir: '' };
+  const hint = !on ? 'Сортировать по возрастанию' : params.dir === 'asc' ? 'Сортировать по убыванию' : 'Сбросить сортировку';
+  return html`<a class="sz-sort ${cls} ${on ? `is-${params.dir}` : ''}" href="${qs(base, params, { ...next, page: '' })}" title="${hint}">${label}<i aria-hidden="true"></i></a>`;
+}
+
+export const PERIOD_LABEL = { all: 'За всё время', today: 'Сегодня', yesterday: 'Вчера', d7: '7 дней', d30: '30 дней', m6: '6 месяцев', y1: 'Год' };
+export function periodSelect(params, name = 'period') {
+  return html`<select name="${name}" data-autosubmit aria-label="Период">${Object.entries(PERIOD_LABEL).map(([k, t]) => html`<option value="${k}" ${(params[name] || 'all') === k ? 'selected' : ''}>${t}</option>`)}</select>`;
+}
+
+// ---------- Каркас зоны продавца ----------
+const NAV = [
+  ['dashboard', '/seller', 'dash', 'Дашборд'],
+  ['products', '/seller/products', 'box', 'Товары'],
+  ['orders', '/seller/orders', 'bag', 'Заказы'],
+  ['chats', '/seller/chats', 'chat', 'Чаты'],
+  ['finance', '/seller/finance', 'wallet', 'Финансы'],
+];
+export function shell({ user, store, title, active, body, counts = {}, wide = false, bare = false }) {
+  const n = { orders: counts.toDeliver, chats: counts.unread };
+  const nick = user.name || user.nickname || user.email.split('@')[0];
+  return html`<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>${title} — ${config.brand} Seller</title>
+<script src="/static/theme.js"></script>
+<script>try{if(localStorage.getItem('reset:side')==='mini')document.documentElement.dataset.side='mini'}catch(e){}</script>
+<link rel="stylesheet" href="/static/styles.css">
+<link rel="stylesheet" href="/static/seller.css">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+</head>
+<body class="sz-body">
+<div class="sz" data-sl data-title="${title} — ${config.brand} Seller">
+  <aside class="sz-side" data-side aria-label="Меню кабинета продавца">
+    <a class="sz-logo" href="/seller" aria-label="Кабинет продавца">${logo('sz-logo-svg')}<span class="sz-logo-tag">Seller</span></a>
+    <nav class="sz-nav">
+      ${NAV.map(([key, href, icon, label]) => html`<a href="${href}" class="sz-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''} title="${label}">
+        ${I[icon]}<span class="sz-link-t">${label}</span>${n[key] ? html`<span class="sz-n">${n[key]}</span>` : ''}</a>`)}
+    </nav>
+    <div class="sz-side-foot">
+      <a href="/support?topic=seller" class="sz-link sz-link-sm" title="Поделиться мнением">${I.msg}<span class="sz-link-t">Поделиться мнением</span></a>
+      <button type="button" class="sz-link sz-link-sm sz-collapse" data-side-toggle title="Свернуть меню">${I.side}<span class="sz-link-t">Свернуть меню</span></button>
+    </div>
+  </aside>
+  <div class="sz-scrim" data-side-close></div>
+  <div class="sz-body-col">
+    <header class="sz-top">
+      <button type="button" class="sz-ibtn sz-burger" data-side-open aria-label="Меню">${I.menu}</button>
+      <div class="sz-top-title">${title}</div>
+      <div class="sz-top-r">
+        <a class="sz-bal" href="/seller/finance" title="Доступно к выводу">${I.wallet}<b>${rub(counts.available || 0)}</b></a>
+        <div class="sz-pop-wrap" data-pop>
+          <button type="button" class="sz-ibtn" data-pop-btn data-bell aria-label="Уведомления" aria-expanded="false">${I.bell}${counts.events ? html`<span class="sz-dot" data-bell-dot>${counts.events > 99 ? '99+' : counts.events}</span>` : ''}</button>
+          <div class="sz-pop sz-bell" data-bell-list><div class="sz-pop-h">Уведомления <a href="/seller/chats/notifications">Все</a></div><div data-bell-items><p class="sz-muted sz-pad">Загружаем…</p></div></div>
+        </div>
+        <button type="button" class="eclipse" data-sz-theme role="switch" aria-label="Тёмная тема" title="Светлая / тёмная тема"><span class="ec-track"><span class="ec-sun"></span><span class="ec-moon"></span></span></button>
+        <div class="sz-pop-wrap sz-acc" data-pop data-hover>
+          <button type="button" class="sz-acc-btn" data-pop-btn aria-label="Меню аккаунта" aria-expanded="false"><span class="sz-ava">${store.name.slice(0, 1).toUpperCase()}</span><span class="sz-acc-t"><b>${store.name}</b><small>${nick}</small></span>${I.chevD}</button>
+          <div class="sz-pop sz-acc-pop">
+            <div class="sz-acc-head"><span class="sz-ava">${store.name.slice(0, 1).toUpperCase()}</span><span><b>${store.name}</b><small>Магазин (Владелец)</small></span></div>
+            <a href="/seller/settings">${I.gear}Настройки кабинета</a>
+            <a href="/seller/settings?tab=store">${I.store}Настройки магазина</a>
+            <a href="/store/${store.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext}Магазин на сайте</a>
+            <a href="/account/purchases" data-no-spa>${I.bag}Мои покупки</a>
+            <a href="/" data-no-spa>${I.back}На витрину</a>
+            <form method="post" action="/logout" data-no-spa><button type="submit">${I.out}Выйти</button></form>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="sz-main ${wide ? 'is-wide' : ''} ${bare ? 'is-bare' : ''}" id="main">${body}</main>
+  </div>
+  <div class="sz-toast" data-toast role="status" aria-live="polite" hidden></div>
+</div>
+<div class="sz-modal" data-modal hidden><div class="sz-modal-card" role="dialog" aria-modal="true"><button type="button" class="sz-ibtn sz-modal-x" data-modal-close aria-label="Закрыть">${I.x}</button><div data-modal-body></div></div></div>
+<script src="/static/seller.js" defer></script>
+</body>
+</html>`;
+}
+
+export const pageHead = (title, right = '', sub = '') => html`<div class="sz-head"><div><h1 class="sz-h1">${title}</h1>${sub ? html`<p class="sz-sub">${sub}</p>` : ''}</div>${right ? html`<div class="sz-head-r">${right}</div>` : ''}</div>`;
+export const empty = (icon, title, text, action = '') => html`<div class="sz-card sz-empty">${icon}<b>${title}</b>${text ? html`<p>${text}</p>` : ''}${action}</div>`;

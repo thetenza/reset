@@ -1,6 +1,6 @@
-// Кабинет продавца (MVP 2, блоки 3–7 в объёме запуска): магазин, товары со складом ключей,
-// заказы и чаты с покупателями, баланс с удержанием 48 ч и заявки на вывод.
-// Оплата пока не подключена: на предпросмотре покупка проходит сразу (тестовая оплата).
+// Кабинет продавца (MVP 2, блоки 3–8 в объёме запуска): магазин, товары с параметрами и складом,
+// заказы (AUTO / MANUAL automatic_manual и full_manual), чаты с тегами, скриптами и автосообщениями,
+// баланс с удержанием 48 ч и заявки на вывод. Оплата пока не подключена: на предпросмотре покупка проходит сразу.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -8,9 +8,11 @@ import { db, now, newId, tx } from './db.js';
 import { config } from './config.js';
 
 export const FEE_PCT = Number(process.env.SELLER_FEE_PCT ?? 10); // комиссия площадки, %
-export const HOLD_MS = 48 * 3_600_000;                             // удержание после выдачи
+export const HOLD_MS = 48 * 3_600_000;                             // удержание после доставки
+export const SLA_MS = 24 * 3_600_000;                              // срок ручной выдачи
 export const PAYOUT_MIN = 1000;
 export const KEYS_PER_UPLOAD = 2000;
+const NEVER = 8.64e15;                                             // «ещё не доставлен» для удержания
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS stores (
@@ -22,7 +24,6 @@ CREATE TABLE IF NOT EXISTS stores (
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','blocked')),
   created_at INTEGER NOT NULL
 );
--- Товары продавцов (отдельно от витрины Digiseller, чтобы не трогать текущие товары)
 CREATE TABLE IF NOT EXISTS store_products (
   id TEXT PRIMARY KEY,
   store_id TEXT NOT NULL REFERENCES stores(id),
@@ -33,27 +34,25 @@ CREATE TABLE IF NOT EXISTS store_products (
   image TEXT,
   delivery_type TEXT NOT NULL DEFAULT 'auto' CHECK (delivery_type IN ('auto','manual')),
   price REAL NOT NULL DEFAULT 0,
-  variants TEXT NOT NULL DEFAULT '[]',      -- [{name, delta}]
-  fields TEXT NOT NULL DEFAULT '[]',        -- поля для покупателя [{label, required}]
-  instruction TEXT,                          -- инструкция покупателю после покупки
-  auto_message TEXT,                         -- автосообщение в чат после покупки
+  variants TEXT NOT NULL DEFAULT '[]',
+  fields TEXT NOT NULL DEFAULT '[]',
+  instruction TEXT,
+  auto_message TEXT,
   status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','active','paused','archived')),
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS store_products_store ON store_products(store_id, status);
--- Склад для автовыдачи: одна строка = один ключ/товар. После оплаты строка становится проданной.
 CREATE TABLE IF NOT EXISTS store_stock (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   product_id TEXT NOT NULL REFERENCES store_products(id),
-  variant TEXT,                              -- null = подходит для любого варианта
+  variant TEXT,                              -- null = общий склад; иначе «paramId:variantId» (раздельное содержимое)
   value TEXT NOT NULL,
   order_id TEXT,
   created_at INTEGER NOT NULL,
   sold_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS store_stock_free ON store_stock(product_id, sold_at);
--- Журнал операций баланса (без ручной правки): продажа (+, доступна после available_at), вывод (−), возврат вывода (+)
 CREATE TABLE IF NOT EXISTS store_ledger (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   store_id TEXT NOT NULL REFERENCES stores(id),
@@ -77,30 +76,123 @@ CREATE TABLE IF NOT EXISTS store_payouts (
   created_at INTEGER NOT NULL,
   processed_at INTEGER
 );
+-- 5.13.1.1: неизменяемая история цен
+CREATE TABLE IF NOT EXISTS store_price_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id TEXT NOT NULL,
+  scope TEXT NOT NULL,                       -- base | default_configuration
+  old_price REAL,
+  new_price REAL NOT NULL,
+  source TEXT NOT NULL,                      -- ui | bulk | system
+  actor_id TEXT,
+  changed_at INTEGER NOT NULL
+);
+-- 4.4.3: просмотры и переходы на оплату по дням (для дашборда)
+CREATE TABLE IF NOT EXISTS store_product_stats (
+  product_id TEXT NOT NULL,
+  day INTEGER NOT NULL,                      -- начало суток по МСК, мс
+  views INTEGER NOT NULL DEFAULT 0,
+  checkouts INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (product_id, day)
+);
+-- 7.8: теги-«тихие заметки» на покупателя (видны только продавцу)
+CREATE TABLE IF NOT EXISTS store_tags (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  store_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  color TEXT NOT NULL DEFAULT 'gray',
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS store_buyer_tags (
+  store_id TEXT NOT NULL,
+  buyer_id TEXT NOT NULL,
+  tag_id INTEGER NOT NULL,
+  PRIMARY KEY (store_id, buyer_id, tag_id)
+);
+-- 7.12: автосообщения и очередь отправки с задержкой
+CREATE TABLE IF NOT EXISTS store_automsgs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  store_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  products TEXT,                             -- null = все товары, иначе JSON-массив id
+  trigger TEXT NOT NULL,
+  body TEXT NOT NULL,
+  delay_mode TEXT NOT NULL DEFAULT 'now',    -- now | sec | min | hour
+  delay_value INTEGER NOT NULL DEFAULT 0,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  sort INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS store_automsg_queue (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  automsg_id INTEGER NOT NULL,
+  order_id TEXT NOT NULL,
+  send_at INTEGER NOT NULL,
+  sent_at INTEGER,
+  UNIQUE (automsg_id, order_id)
+);
+-- 7.15: скрипты (шаблоны ответов) по категориям
+CREATE TABLE IF NOT EXISTS store_scripts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  store_id TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'Общие',
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  sort INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+-- 3.12: уведомления продавца (колокольчик и псевдо-чат «Уведомления»)
+CREATE TABLE IF NOT EXISTS store_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  store_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  text TEXT,
+  order_id TEXT,
+  read_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS store_events_store ON store_events(store_id, id);
 `);
-{
-  const cols = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
-  if (!cols.includes('store_id')) db.exec('ALTER TABLE orders ADD COLUMN store_id TEXT');
-  if (!cols.includes('store_product_id')) db.exec('ALTER TABLE orders ADD COLUMN store_product_id TEXT');
-  db.exec('CREATE INDEX IF NOT EXISTS orders_store ON orders(store_id, created_at)');
-}
+const addCol = (t, c, def) => { if (!db.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`); };
+addCol('orders', 'store_id', 'TEXT');
+addCol('orders', 'store_product_id', 'TEXT');
+db.exec('CREATE INDEX IF NOT EXISTS orders_store ON orders(store_id, created_at)');
+addCol('store_products', 'params', "TEXT NOT NULL DEFAULT '[]'");
+addCol('store_products', 'i18n', "TEXT NOT NULL DEFAULT '{}'");
+addCol('store_products', 'manual_mode', "TEXT NOT NULL DEFAULT 'automatic_manual'");
+addCol('store_products', 'stock_mode', "TEXT NOT NULL DEFAULT 'unlimited'");
+addCol('store_products', 'stock_limit', 'INTEGER');
+addCol('store_products', 'low_stock_on', 'INTEGER NOT NULL DEFAULT 1');
+addCol('store_products', 'low_stock_n', 'INTEGER NOT NULL DEFAULT 10');
+addCol('order_messages', 'kind', 'TEXT');           // 'auto' — автосообщение продавца
+addCol('order_reviews', 'seller_reply', 'TEXT');
+addCol('order_reviews', 'seller_reply_at', 'INTEGER');
+addCol('users', 'name', 'TEXT');
 
-const parse = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
+const parse = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
 const clean = (v, max) => String(v ?? '').replace(/\r\n/g, '\n').trim().slice(0, max);
 const round2 = (n) => Math.round(n * 100) / 100;
+const num = (v) => round2(Number(String(v ?? '').replace(',', '.').replace(/\s/g, '')) || 0);
 export const net = (amount) => round2(amount * (1 - FEE_PCT / 100));
+const MSK = 3 * 3_600_000;
+export const dayStart = (t) => Math.floor((t + MSK) / 86_400_000) * 86_400_000 - MSK;
 
-export const DELIVERY = { auto: 'Автовыдача', manual: 'Вручную' };
-export const PSTATUS = { active: 'В продаже', draft: 'Черновик', paused: 'Приостановлен', archived: 'Архив' };
+export const DELIVERY = { auto: 'Автоматическая', manual: 'Ручная' };
+export const MANUAL_MODE = { automatic_manual: 'Автоподтверждение доставки', full_manual: 'Полностью ручная доставка' };
+export const PSTATUS = { active: 'В продаже', paused: 'Приостановлено', draft: 'Черновик', archived: 'Архив' };
+export const PARAM_TYPES = { select: 'Выпадающий список', radio: 'Радиокнопки', checkbox: 'Чекбоксы', input: 'Текстовое поле', textarea: 'Многострочное поле' };
 export const DEFAULT_INSTRUCTION = {
-  auto: 'Ключ — в блоке «Ваш товар» выше. Скопируйте его и активируйте в магазине платформы: «Активировать код» или «Погасить код». Если ключ не подошёл, напишите в чат заказа.',
-  manual: 'Продавец выполнит заказ и напишет в чат. Обычно это занимает до часа. Проверьте товар и подтвердите, что всё в порядке.',
+  auto: 'Товар будет выдан автоматически. Если возникли проблемы — напишите продавцу в чате заказа.',
+  manual: 'Продавец выполнит заказ вручную в течение 24 часов. При вопросах используйте чат или «Помощь с товаром».',
 };
-export const DEFAULT_AUTO_MESSAGE = 'Спасибо за покупку! Ваш товар — в блоке «Ваш товар» на странице заказа, там же инструкция. Если что-то не получится, напишите сюда.';
+export const TAG_COLORS = { gray: '#8a8f98', blue: '#2f6fe0', sky: '#2bb3e6', teal: '#14a39a', green: '#1f9d55', lime: '#7cb518', yellow: '#e0b100', orange: '#ff6a13', red: '#e03a3a', pink: '#e64a9a', violet: '#7c5cff', graphite: '#2b2b30' };
+export const TRIGGERS = { new_order: 'Пришёл новый заказ', first_message: 'Покупатель написал впервые', delivered: 'Заказ доставлен', review: 'Оставлен отзыв' };
 
 // ---------- Магазин ----------
 export const storeOf = (userId) => (userId ? db.prepare('SELECT * FROM stores WHERE owner_user_id = ?').get(userId) || null : null);
 export const storeBySlug = (slug) => db.prepare("SELECT * FROM stores WHERE slug = ? AND status = 'active'").get(String(slug || '')) || null;
+const storeById = (id) => db.prepare('SELECT * FROM stores WHERE id = ?').get(id);
 
 const translit = (s) => {
   const m = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sch', ы: 'y', э: 'e', ю: 'yu', я: 'ya' };
@@ -116,30 +208,51 @@ function uniqueSlug(table, base) {
 }
 
 const NAME_RE = /^[\p{L}\p{N} _.\-&!]{3,40}$/u;
+const NAME_ERR = 'Название: от 3 до 40 символов — буквы, цифры, пробел, точка, дефис.';
 export function createStore(userId, body) {
   if (storeOf(userId)) return { ok: true, store: storeOf(userId) };
   const name = clean(body.name, 40);
-  if (!NAME_RE.test(name)) return { ok: false, error: 'Название: от 3 до 40 символов — буквы, цифры, пробел, точка, дефис.' };
+  if (!NAME_RE.test(name)) return { ok: false, error: NAME_ERR };
   if (db.prepare('SELECT 1 FROM stores WHERE lower(name) = lower(?)').get(name)) return { ok: false, error: 'Магазин с таким названием уже есть. Попробуйте другое.' };
   if (!body.agree) return { ok: false, error: 'Нужно согласиться с правилами площадки.' };
   const id = newId('str');
-  db.prepare('INSERT INTO stores (id, owner_user_id, name, slug, about, created_at) VALUES (?,?,?,?,?,?)')
-    .run(id, userId, name, uniqueSlug('stores', translit(name) || 'shop'), clean(body.about, 500) || null, now());
+  tx(() => {
+    db.prepare('INSERT INTO stores (id, owner_user_id, name, slug, about, created_at) VALUES (?,?,?,?,?,?)')
+      .run(id, userId, name, uniqueSlug('stores', translit(name) || 'shop'), clean(body.about, 500) || null, now());
+    // стартовые автосообщение и скрипты, чтобы было с чего начать
+    db.prepare("INSERT INTO store_automsgs (store_id, name, products, trigger, body, delay_mode, delay_value, enabled, sort, created_at) VALUES (?, 'Спасибо за покупку', NULL, 'new_order', ?, 'now', 0, 1, 0, ?)")
+      .run(id, 'Спасибо за покупку! Товар и инструкция — на странице заказа, в блоке «Ваш товар». Если что-то не получится, напишите сюда.', now());
+    const sc = db.prepare('INSERT INTO store_scripts (store_id, category, title, body, sort, created_at) VALUES (?,?,?,?,?,?)');
+    sc.run(id, 'Общие', 'Приветствие', 'Здравствуйте, {buyer_nick}! Спасибо за заказ {order_id}. Сейчас всё проверю.', 0, now());
+    sc.run(id, 'Общие', 'Где ключ', 'Ключ находится на странице заказа в блоке «Ваш товар». Нажмите на значок глаза, чтобы его увидеть.', 1, now());
+    sc.run(id, 'Общие', 'Готово', 'Всё готово, проверьте, пожалуйста. Будем рады отзыву!', 2, now());
+  });
   return { ok: true, store: storeOf(userId) };
 }
 
 export function updateStore(store, body) {
   const name = clean(body.name, 40);
-  if (!NAME_RE.test(name)) return { ok: false, error: 'Название: от 3 до 40 символов — буквы, цифры, пробел, точка, дефис.' };
+  if (!NAME_RE.test(name)) return { ok: false, error: NAME_ERR };
   if (db.prepare('SELECT 1 FROM stores WHERE lower(name) = lower(?) AND id != ?').get(name, store.id)) return { ok: false, error: 'Магазин с таким названием уже есть.' };
   db.prepare('UPDATE stores SET name = ?, about = ? WHERE id = ?').run(name, clean(body.about, 500) || null, store.id);
   return { ok: true };
 }
+export function updateSellerProfile(userId, body) {
+  db.prepare('UPDATE users SET name = ? WHERE id = ?').run(clean(body.name, 60) || null, userId);
+  return { ok: true };
+}
+
+// ---------- Уведомления ----------
+export function event(storeId, kind, title, text = null, orderId = null) {
+  db.prepare('INSERT INTO store_events (store_id, kind, title, text, order_id, created_at) VALUES (?,?,?,?,?,?)').run(storeId, kind, title, text, orderId, now());
+}
+export const events = (store, limit = 50) => db.prepare('SELECT * FROM store_events WHERE store_id = ? ORDER BY id DESC LIMIT ?').all(store.id, limit);
+export const unreadEvents = (store) => db.prepare('SELECT COUNT(*) AS n FROM store_events WHERE store_id = ? AND read_at IS NULL').get(store.id).n;
+export const readAllEvents = (store) => db.prepare('UPDATE store_events SET read_at = ? WHERE store_id = ? AND read_at IS NULL').run(now(), store.id);
 
 // ---------- Картинки товаров ----------
 export const uploadsDir = path.join(path.dirname(config.dbPath), 'uploads');
 fs.mkdirSync(uploadsDir, { recursive: true });
-// Картинка приходит уже уменьшенной в браузере (data URL jpeg/webp/png, до ~1,5 МБ)
 function saveImage(dataUrl) {
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
   if (!m) return null;
@@ -150,66 +263,171 @@ function saveImage(dataUrl) {
   return `/u/${name}`;
 }
 
-// ---------- Товары ----------
-const toProduct = (r) => r && { ...r, variants: parse(r.variants, []), fields: parse(r.fields, []) };
+// ---------- Параметры и цена (5.13) ----------
+const PID = () => crypto.randomBytes(4).toString('hex');
+// Старые товары: варианты и поля → параметры
+function legacyParams(r) {
+  const out = [];
+  const v = parse(r.variants, []); const f = parse(r.fields, []);
+  if (v.length) out.push({ id: 'v', type: 'radio', name: 'Вариант', required: true, split: true, variants: v.map((x, i) => ({ id: String(i), name: x.name, default: i === 0, sign: x.delta < 0 ? '-' : '+', mode: 'sum', value: Math.abs(x.delta) })) });
+  f.forEach((x, i) => out.push({ id: `f${i}`, type: 'input', name: x.label, required: x.required, variants: [] }));
+  return out;
+}
+export function cleanParams(raw) {
+  const list = Array.isArray(raw) ? raw : [];
+  return list.slice(0, 20).map((p) => {
+    const type = PARAM_TYPES[p?.type] ? p.type : 'radio';
+    const choice = ['select', 'radio', 'checkbox'].includes(type);
+    let variants = choice ? (Array.isArray(p.variants) ? p.variants : []).slice(0, 50).map((v) => ({
+      id: /^[a-z0-9]{1,12}$/i.test(v?.id) ? v.id : PID(), name: clean(v?.name, 80), default: Boolean(v?.default),
+      sign: v?.sign === '-' ? '-' : '+', mode: v?.mode === 'pct' ? 'pct' : 'sum', value: Math.abs(num(v?.value)),
+      instruction: clean(v?.instruction, 5000) || null,
+    })).filter((v) => v.name) : [];
+    if (choice && type !== 'checkbox' && variants.length && variants.filter((v) => v.default).length !== 1) {
+      const first = variants.findIndex((v) => v.default); variants = variants.map((v, i) => ({ ...v, default: i === (first < 0 ? 0 : first) }));
+    }
+    return { id: /^[a-z0-9]{1,12}$/i.test(p?.id) ? p.id : PID(), type, name: clean(p?.name, 60), required: Boolean(p?.required), hide_price: Boolean(p?.hide_price),
+      split: Boolean(p?.split) && (type === 'radio' || type === 'select'), placeholder: choice ? null : clean(p?.placeholder, 120) || null, variants };
+  }).filter((p) => p.name && (!['select', 'radio', 'checkbox'].includes(p.type) || p.variants.length));
+}
+const delta = (base, v) => (v.sign === '-' ? -1 : 1) * (v.mode === 'pct' ? base * v.value / 100 : v.value);
+// selection: { paramId: variantId | [variantIds] | text }
+export function priceFor(p, selection = null) {
+  let sum = p.price;
+  for (const prm of p.params) {
+    if (!['select', 'radio', 'checkbox'].includes(prm.type)) continue;
+    const chosen = selection ? [].concat(selection[prm.id] ?? []) : prm.variants.filter((v) => v.default).map((v) => v.id);
+    prm.variants.filter((v) => chosen.includes(v.id)).forEach((v) => { sum += delta(p.price, v); });
+  }
+  return round2(sum);
+}
+export const minPrice = (p) => {
+  let sum = p.price;
+  for (const prm of p.params) {
+    if (!['select', 'radio', 'checkbox'].includes(prm.type)) continue;
+    const ds = prm.variants.map((v) => delta(p.price, v));
+    if (prm.type === 'checkbox') sum += ds.filter((d) => d < 0).reduce((a, b) => a + b, 0);
+    else if (ds.length) sum += Math.min(...ds);
+  }
+  return round2(sum);
+};
+const splitParam = (p) => p.params.find((x) => x.split);
+export const variantKey = (prm, v) => `${prm.id}:${v.id}`;
 
-export function stockStats(productId) {
-  const r = db.prepare('SELECT COUNT(*) AS total, SUM(sold_at IS NULL) AS free FROM store_stock WHERE product_id = ?').get(productId);
+// ---------- Товары ----------
+const toProduct = (r) => {
+  if (!r) return r;
+  const params = parse(r.params, []);
+  return { ...r, params: params.length ? params : legacyParams(r), i18n: parse(r.i18n, {}) };
+};
+
+export function stockStats(productId, variant) {
+  const r = variant === undefined
+    ? db.prepare('SELECT COUNT(*) AS total, SUM(sold_at IS NULL) AS free FROM store_stock WHERE product_id = ?').get(productId)
+    : db.prepare('SELECT COUNT(*) AS total, SUM(sold_at IS NULL) AS free FROM store_stock WHERE product_id = ? AND variant IS ?').get(productId, variant);
   const total = r.total || 0; const free = r.free || 0;
   return { total, free, sold: total - free };
 }
 const salesCount = (productId) => db.prepare("SELECT COUNT(*) AS n FROM orders WHERE store_product_id = ? AND status NOT IN ('refunded')").get(productId).n;
-
-export function products(storeId, { status = '', q = '' } = {}) {
-  let list = db.prepare('SELECT * FROM store_products WHERE store_id = ? ORDER BY updated_at DESC').all(storeId).map(toProduct);
-  const counts = { all: 0, active: 0, draft: 0, paused: 0, archived: 0 };
-  list.forEach((p) => { counts[p.status] += 1; if (p.status !== 'archived') counts.all += 1; });
-  list = PSTATUS[status] ? list.filter((p) => p.status === status) : list.filter((p) => p.status !== 'archived');
-  const needle = q.trim().toLowerCase();
-  if (needle) list = list.filter((p) => `${p.title} ${p.id}`.toLowerCase().includes(needle));
-  return { list: list.map((p) => ({ ...p, stock: stockStats(p.id), sales: salesCount(p.id) })), counts };
+// Остаток для списка и фильтров: число, null = безлимит
+export function stockLeft(p, stock = stockStats(p.id)) {
+  if (p.delivery_type === 'auto') return stock.free;
+  return p.stock_mode === 'limited' ? Math.max(0, p.stock_limit ?? 0) : null;
 }
+
+const SORTS = { price: 'price', sales: 'sales', stock: 'stock', created: 'created_at', title: 'title' };
+export function products(storeId, q = {}) {
+  const all = db.prepare('SELECT * FROM store_products WHERE store_id = ?').all(storeId).map(toProduct).map((p) => {
+    const stock = stockStats(p.id);
+    return { ...p, stock, left: stockLeft(p, stock), sales: salesCount(p.id), from: minPrice(p) };
+  });
+  const counts = { active: 0, paused: 0, draft: 0, archived: 0 };
+  all.forEach((p) => { counts[p.status] += 1; });
+  const tab = PSTATUS[q.tab] ? q.tab : 'active';
+  let list = all.filter((p) => p.status === tab);
+  if (q.type) list = list.filter((p) => p.delivery_type === q.type);
+  if (q.cat) list = list.filter((p) => p.category_id === q.cat);
+  const s = String(q.q || '').trim().toLowerCase();
+  if (s) list = list.filter((p) => p.title.toLowerCase().includes(s) || p.id.toLowerCase().startsWith(s) || p.id.slice(3).toLowerCase().startsWith(s));
+  if (q.pmin) list = list.filter((p) => p.from >= Number(q.pmin));
+  if (q.pmax) list = list.filter((p) => p.from <= Number(q.pmax));
+  const n = Number(q.sv);
+  const st = {
+    in: (p) => p.left === null || p.left > 0, out: (p) => p.left === 0, inf: (p) => p.left === null,
+    eq: (p) => p.left !== null && p.left === n, gt: (p) => p.left === null || p.left > n, ge: (p) => p.left === null || p.left >= n,
+    lt: (p) => p.left !== null && p.left < n, le: (p) => p.left !== null && p.left <= n,
+  }[q.stock];
+  if (st && (!['eq', 'gt', 'ge', 'lt', 'le'].includes(q.stock) || q.sv !== '')) list = list.filter(st);
+  const key = SORTS[q.sort];
+  if (key) {
+    const dir = q.dir === 'desc' ? -1 : 1;
+    const val = (p) => (key === 'stock' ? (p.left === null ? Infinity : p.left) : key === 'price' ? p.from : p[key]);
+    list.sort((a, b) => (val(a) > val(b) ? 1 : val(a) < val(b) ? -1 : 0) * dir);
+  } else list.sort((a, b) => b.created_at - a.created_at);
+  const size = [10, 20, 50, 100].includes(Number(q.size)) ? Number(q.size) : (q.view === 'cards' ? 10 : 20);
+  const pages = Math.max(1, Math.ceil(list.length / size));
+  const page = Math.min(pages, Math.max(1, Number(q.page) || 1));
+  return { list: list.slice((page - 1) * size, page * size), total: list.length, counts, page, pages, size, tab };
+}
+export const productOptions = (storeId) => db.prepare("SELECT id, title FROM store_products WHERE store_id = ? AND status != 'archived' ORDER BY title").all(storeId);
 
 export function productFor(store, id) {
   const p = toProduct(db.prepare('SELECT * FROM store_products WHERE id = ?').get(String(id || '')));
   if (!p) return { error: 404 };
   if (p.store_id !== store.id) return { error: 403 };
-  const free = db.prepare('SELECT id, variant, value, created_at FROM store_stock WHERE product_id = ? AND sold_at IS NULL ORDER BY id DESC LIMIT 200').all(p.id);
-  return { product: { ...p, stock: stockStats(p.id), sales: salesCount(p.id), freeKeys: free } };
+  const free = db.prepare('SELECT id, variant, value, created_at FROM store_stock WHERE product_id = ? AND sold_at IS NULL ORDER BY id DESC LIMIT 300').all(p.id);
+  const sp = splitParam(p);
+  const byVariant = sp ? Object.fromEntries(sp.variants.map((v) => [variantKey(sp, v), stockStats(p.id, variantKey(sp, v))])) : {};
+  const history = db.prepare('SELECT * FROM store_price_history WHERE product_id = ? ORDER BY id DESC LIMIT 20').all(p.id);
+  return { product: { ...p, stock: stockStats(p.id), byVariant, sales: salesCount(p.id), freeKeys: free, history, from: minPrice(p) } };
 }
 
-// Разбор формы редактора. Варианты и поля приходят строками: v_name[]/v_delta[], f_label[]/f_req[]
-const arr = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
+const CONTACT_RE = /(\+?\d[\d\s()-]{8,}\d)|([\w.+-]+@[\w-]+\.[\w.]+)|(t\.me\/|telegram\.me\/|wa\.me\/)/i;
+export function missing(p) {
+  const m = [];
+  if (!p.title || p.title.length < 3) m.push('название');
+  if (!p.category_id) m.push('категория');
+  if (!p.description) m.push('описание');
+  if (!(p.price >= 10)) m.push('цена от 10 ₽');
+  if (p.description && CONTACT_RE.test(p.description)) m.push('описание без контактов (телефон, почта, Telegram)');
+  if (p.params?.length && priceFor(p) < 10) m.push('цена базовой конфигурации от 10 ₽');
+  const sp = p.params && splitParam(p);
+  if (sp && p.delivery_type === 'manual' && sp.variants.some((v) => !v.instruction)) m.push('инструкция для каждого варианта');
+  return m;
+}
+
 function readForm(body) {
-  const names = arr(body.v_name); const deltas = arr(body.v_delta);
-  const variants = names.map((n, i) => ({ name: clean(n, 60), delta: round2(Number(String(deltas[i] ?? '0').replace(',', '.')) || 0) })).filter((v) => v.name).slice(0, 20);
-  const labels = arr(body.f_label); const reqs = arr(body.f_req);
-  const fields = labels.map((l, i) => ({ label: clean(l, 60), required: reqs[i] === '1' })).filter((f) => f.label).slice(0, 5);
+  const i18n = {};
+  for (const l of ['en', 'de']) {
+    const t = clean(body[`title_${l}`], 100); const d = clean(body[`description_${l}`], 5000); const ins = clean(body[`instruction_${l}`], 5000);
+    if (t || d || ins) i18n[l] = { title: t, description: d, instruction: ins };
+  }
   return {
     title: clean(body.title, 100),
     category_id: clean(body.category_id, 40) || null,
     description: clean(body.description, 5000),
     delivery_type: body.delivery_type === 'manual' ? 'manual' : 'auto',
-    price: round2(Number(String(body.price ?? '').replace(',', '.').replace(/\s/g, '')) || 0),
-    variants, fields,
+    manual_mode: body.manual_mode === 'full_manual' ? 'full_manual' : 'automatic_manual',
+    price: num(body.price),
+    params: cleanParams(parse(body.params_json, [])),
+    stock_mode: body.stock_mode === 'limited' ? 'limited' : 'unlimited',
+    stock_limit: Math.max(0, Math.floor(num(body.stock_limit))),
+    low_stock_on: body.low_stock_on ? 1 : 0,
+    low_stock_n: Math.max(1, Math.min(100000, Math.floor(num(body.low_stock_n)) || 10)),
     instruction: clean(body.instruction, 5000),
-    auto_message: clean(body.auto_message, 2000),
+    i18n,
   };
 }
 
-// Что не заполнено для публикации (кнопка «Опубликовать» работает только при полном товаре)
-export function missing(p) {
-  const m = [];
-  if (!p.title || p.title.length < 3) m.push('название');
-  if (!p.category_id) m.push('раздел');
-  if (!p.description) m.push('описание');
-  if (!(p.price >= 10)) m.push('цена от 10 ₽');
-  if (!p.instruction) m.push('инструкция покупателю');
-  if (p.variants.some((v) => p.price + v.delta < 10)) m.push('цена варианта от 10 ₽');
-  return m;
+function priceHistory(pid, oldP, newP, actor, source = 'ui') {
+  const t = now();
+  if (oldP && oldP.price !== newP.price) db.prepare("INSERT INTO store_price_history (product_id, scope, old_price, new_price, source, actor_id, changed_at) VALUES (?, 'base', ?, ?, ?, ?, ?)").run(pid, oldP.price, newP.price, source, actor, t);
+  const oldD = oldP ? priceFor(oldP) : null; const newD = priceFor(newP);
+  if (!oldP || oldD !== newD) db.prepare("INSERT INTO store_price_history (product_id, scope, old_price, new_price, source, actor_id, changed_at) VALUES (?, 'default_configuration', ?, ?, ?, ?, ?)").run(pid, oldD, newD, source, actor, t);
 }
 
-export function saveProduct(store, id, body) {
+// action: publish | save | draft | autosave
+export function saveProduct(store, id, body, actor) {
   const f = readForm(body);
   let existing = null;
   if (id) {
@@ -220,176 +438,384 @@ export function saveProduct(store, id, body) {
   const image = body.image_data ? saveImage(body.image_data) : null;
   const imageError = body.image_data && !image ? 'Картинка не подошла: нужен JPG, PNG или WebP до 1,5 МБ.' : null;
   const m = missing(f);
-  const wantPublish = body.action === 'publish';
-  // Неполный товар не может быть в продаже: сохраняется черновиком, данные не теряются
-  const status = m.length ? (existing && existing.status !== 'active' ? existing.status : 'draft') : wantPublish ? 'active' : existing?.status ?? 'draft';
-  const res = (pid) => {
-    if (body.keys && f.delivery_type === 'auto') addStock(store, pid, body.keys, body.keys_variant);
-    return { ok: true, id: pid, published: wantPublish && !m.length, missing: wantPublish ? m : [], imageError };
-  };
-  const vals = [f.title || 'Новый товар', f.category_id, f.description || null, f.delivery_type, f.price, JSON.stringify(f.variants), JSON.stringify(f.fields),
-    f.instruction || null, f.auto_message || null, status, now()];
-  if (existing) {
-    db.prepare(`UPDATE store_products SET title=?, category_id=?, description=?, delivery_type=?, price=?, variants=?, fields=?, instruction=?, auto_message=?, status=?, updated_at=?
-      ${image ? ', image = ?' : ''} WHERE id = ?`).run(...vals, ...(image ? [image] : []), existing.id);
-    return res(existing.id);
-  }
-  const pid = newId('sp');
-  db.prepare(`INSERT INTO store_products (title, category_id, description, delivery_type, price, variants, fields, instruction, auto_message, status, updated_at, id, store_id, slug, image, created_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(...vals, pid, store.id, uniqueSlug('store_products', `s-${translit(f.title) || 'tovar'}`), image, now());
-  return res(pid);
+  const action = ['publish', 'save', 'draft', 'autosave'].includes(body.action) ? body.action : 'save';
+  let status = existing?.status ?? 'draft';
+  if (action === 'draft') status = 'draft';
+  if (action === 'publish' && !m.length) status = 'active';
+  if (status === 'active' && m.length) status = 'draft'; // неполный товар не может продаваться
+  const vals = [f.title || 'Новый товар', f.category_id, f.description || null, f.delivery_type, f.price, JSON.stringify(f.params), f.instruction || null, status, now(),
+    f.manual_mode, f.stock_mode, f.stock_limit, f.low_stock_on, f.low_stock_n, JSON.stringify(f.i18n)];
+  let pid = existing?.id;
+  tx(() => {
+    if (existing) {
+      db.prepare(`UPDATE store_products SET title=?, category_id=?, description=?, delivery_type=?, price=?, params=?, instruction=?, status=?, updated_at=?,
+        manual_mode=?, stock_mode=?, stock_limit=?, low_stock_on=?, low_stock_n=?, i18n=? ${image ? ', image = ?' : ''} WHERE id = ?`).run(...vals, ...(image ? [image] : []), existing.id);
+    } else {
+      pid = newId('sp');
+      db.prepare(`INSERT INTO store_products (title, category_id, description, delivery_type, price, params, instruction, status, updated_at, manual_mode, stock_mode, stock_limit,
+        low_stock_on, low_stock_n, i18n, id, store_id, slug, image, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+        .run(...vals, pid, store.id, uniqueSlug('store_products', `s-${translit(f.title) || 'tovar'}`), image, now());
+    }
+    priceHistory(pid, existing, f, actor);
+  });
+  if (body.keys && f.delivery_type === 'auto') addStock(store, pid, body.keys, body.keys_variant);
+  return { ok: true, id: pid, status, published: action === 'publish' && !m.length, missing: action === 'publish' ? m : [], imageError, savedAt: now() };
 }
 
-export function setProductStatus(store, id, status) {
+// Действия над товаром (5.9) и массовые (5.10): ответ с причиной пропуска
+const STATUS_ACTIONS = { pause: 'paused', resume: 'active', archive: 'archived', draft: 'draft', restore: 'draft' };
+function applyAction(store, id, action, actor) {
   const r = productFor(store, id);
-  if (r.error) return { ok: false, error: r.error };
-  if (!['active', 'paused', 'archived', 'draft'].includes(status)) return { ok: false, error: 'bad_status' };
-  if (status === 'active') { const m = missing(r.product); if (m.length) return { ok: false, error: `Заполните: ${m.join(', ')}.` }; }
-  db.prepare('UPDATE store_products SET status = ?, updated_at = ? WHERE id = ?').run(status, now(), r.product.id);
-  return { ok: true };
+  if (r.error) return { result: 'error', reason: r.error === 404 ? 'товар не найден' : 'нет прав' };
+  const p = r.product;
+  if (action === 'delete') {
+    if (p.sales) return { result: 'skip', reason: 'есть заказы — перенесите в архив', title: p.title };
+    tx(() => { db.prepare('DELETE FROM store_stock WHERE product_id = ?').run(p.id); db.prepare('DELETE FROM store_products WHERE id = ?').run(p.id); });
+    return { result: 'ok', title: p.title };
+  }
+  if (action === 'duplicate') {
+    const nid = newId('sp');
+    db.prepare(`INSERT INTO store_products (id, store_id, slug, title, category_id, description, image, delivery_type, price, variants, fields, instruction, status, created_at, updated_at,
+      params, i18n, manual_mode, stock_mode, stock_limit, low_stock_on, low_stock_n) VALUES (?,?,?,?,?,?,?,?,?,'[]','[]',?, 'draft',?,?,?,?,?,?,?,?,?)`)
+      .run(nid, store.id, uniqueSlug('store_products', `${p.slug}-copy`), `${p.title} (копия)`.slice(0, 100), p.category_id, p.description, p.image, p.delivery_type, p.price,
+        p.instruction, now(), now(), JSON.stringify(p.params), JSON.stringify(p.i18n), p.manual_mode, p.stock_mode, p.stock_limit, p.low_stock_on, p.low_stock_n);
+    return { result: 'ok', id: nid, title: p.title };
+  }
+  const to = STATUS_ACTIONS[action];
+  if (!to) return { result: 'error', reason: 'неизвестное действие' };
+  if (p.status === to) return { result: 'skip', reason: 'уже в нужном статусе', title: p.title };
+  if (action === 'resume' && p.status !== 'paused') return { result: 'skip', reason: 'возобновить можно только приостановленный', title: p.title };
+  if (to === 'active') { const m = missing(p); if (m.length) return { result: 'skip', reason: `не заполнено: ${m.join(', ')}`, title: p.title }; }
+  db.prepare('UPDATE store_products SET status = ?, updated_at = ? WHERE id = ?').run(to, now(), p.id);
+  return { result: 'ok', title: p.title };
+}
+export function productAction(store, id, action, actor) { return applyAction(store, id, action, actor); }
+export function bulk(store, ids, action, actor) {
+  const rep = { ok: 0, skip: [], err: [] };
+  (Array.isArray(ids) ? ids : [ids]).filter(Boolean).slice(0, 500).forEach((id) => {
+    const r = applyAction(store, String(id), action, actor);
+    if (r.result === 'ok') rep.ok += 1; else (r.result === 'skip' ? rep.skip : rep.err).push({ id, title: r.title || id, reason: r.reason });
+  });
+  return rep;
+}
+export function publishProduct(store, id) {
+  const r = applyAction(store, id, 'resume_any');
+  return r;
 }
 
-// Загрузка ключей: по одному в строке, без пустых и без повторов внутри товара
 export function addStock(store, id, text, variant) {
   const r = productFor(store, id);
   if (r.error) return { ok: false, error: r.error };
-  const v = variant && r.product.variants.some((x) => x.name === variant) ? variant : null;
+  const sp = splitParam(r.product);
+  const v = sp && sp.variants.some((x) => variantKey(sp, x) === variant) ? variant : null;
   const lines = [...new Set(String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => l.slice(0, 1000)))];
-  if (!lines.length) return { ok: false, error: 'Добавьте хотя бы один ключ — по одному в строке.' };
+  if (!lines.length) return { ok: false, error: 'Добавьте хотя бы одну строку — по одной в строке.' };
   if (lines.length > KEYS_PER_UPLOAD) return { ok: false, error: `За раз можно загрузить до ${KEYS_PER_UPLOAD} строк.` };
   const has = new Set(db.prepare('SELECT value FROM store_stock WHERE product_id = ?').all(r.product.id).map((x) => x.value));
   const fresh = lines.filter((l) => !has.has(l));
+  const wasEmpty = r.product.stock.free === 0;
   tx(() => { const ins = db.prepare('INSERT INTO store_stock (product_id, variant, value, created_at) VALUES (?,?,?,?)'); fresh.forEach((l) => ins.run(r.product.id, v, l, now())); });
+  if (wasEmpty && fresh.length && r.product.status === 'active') event(store.id, 'product', `Товар снова в продаже: ${r.product.title}`, 'Склад пополнен — покупатели снова могут купить товар.');
   return { ok: true, added: fresh.length, skipped: lines.length - fresh.length };
 }
-
 export function removeStock(store, id, stockId) {
   const r = productFor(store, id);
   if (r.error) return { ok: false };
   db.prepare('DELETE FROM store_stock WHERE id = ? AND product_id = ? AND sold_at IS NULL').run(Number(stockId) || 0, r.product.id);
   return { ok: true };
 }
+export function clearStock(store, id, variant) {
+  const r = productFor(store, id);
+  if (r.error) return { ok: false };
+  if (variant) db.prepare('DELETE FROM store_stock WHERE product_id = ? AND variant = ? AND sold_at IS NULL').run(r.product.id, variant);
+  else db.prepare('DELETE FROM store_stock WHERE product_id = ? AND sold_at IS NULL').run(r.product.id);
+  return { ok: true };
+}
+export function stockExport(store, id) {
+  const r = productFor(store, id);
+  if (r.error) return null;
+  return db.prepare('SELECT value FROM store_stock WHERE product_id = ? AND sold_at IS NULL ORDER BY id').all(r.product.id).map((x) => x.value).join('\n');
+}
 
 // ---------- Товар на сайте и покупка ----------
 export function publicProduct(slug) {
   const p = toProduct(db.prepare('SELECT * FROM store_products WHERE slug = ?').get(String(slug || '')));
   if (!p) return null;
-  const store = db.prepare('SELECT * FROM stores WHERE id = ?').get(p.store_id);
-  return { ...p, store, stock: stockStats(p.id), sales: salesCount(p.id) };
+  const store = storeById(p.store_id);
+  const stock = stockStats(p.id);
+  return { ...p, store, stock, left: stockLeft(p, stock), sales: salesCount(p.id) };
 }
-
 export const storeProductsPublic = (storeId) => db.prepare("SELECT slug FROM store_products WHERE store_id = ? AND status = 'active' ORDER BY updated_at DESC").all(storeId).map((r) => publicProduct(r.slug));
 
-const freeFor = (pid, variant) => db.prepare('SELECT COUNT(*) AS n FROM store_stock WHERE product_id = ? AND sold_at IS NULL AND (variant IS NULL OR variant = ?)').get(pid, variant ?? '').n;
-export const isAvailable = (p) => p.status === 'active' && p.store?.status === 'active' && (p.delivery_type === 'manual' || p.stock.free > 0);
+const variantFree = (p, key) => db.prepare('SELECT COUNT(*) AS n FROM store_stock WHERE product_id = ? AND sold_at IS NULL AND (variant IS NULL OR variant = ?)').get(p.id, key).n;
+export const isAvailable = (p) => p.status === 'active' && p.store?.status === 'active' && (p.left === null || p.left > 0);
 
 // Вид товара для общей страницы товара (те же поля, что у товаров витрины)
 export function asResolved(p) {
-  const options = [];
-  if (p.variants.length) {
-    options.push({ id: 'v', label: 'Вариант', type: 'radio', required: true, comment: null,
-      variants: p.variants.map((v, i) => ({ id: String(i), text: v.name, modify: v.delta, modifyType: null, isDefault: i === 0 })) });
-  }
-  p.fields.forEach((f, i) => options.push({ id: `f${i}`, label: f.label, type: 'text', required: f.required, comment: null, variants: [] }));
-  const base = p.price;
+  const sp = splitParam(p);
+  const options = p.params.map((prm) => {
+    if (prm.type === 'input' || prm.type === 'textarea') return { id: prm.id, label: prm.name, type: 'text', required: prm.required, comment: prm.placeholder, variants: [] };
+    return { id: prm.id, label: prm.name, type: prm.type, required: prm.required || prm.type !== 'checkbox', comment: null,
+      variants: prm.variants.map((v) => {
+        const out = sp === prm && p.delivery_type === 'auto' && variantFree(p, variantKey(prm, v)) === 0;
+        return { id: v.id, text: `${v.name}${out ? ' — нет в наличии' : ''}`, modify: prm.hide_price ? 0 : (v.sign === '-' ? -v.value : v.value), modifyType: v.mode === 'pct' ? '%' : null, isDefault: v.default };
+      }) };
+  });
   return {
-    row: { id: p.id, slug: p.slug, title: p.title, short: null, description: p.description, limitations: null, delivery: p.delivery_type === 'auto' ? 'Автовыдача: товар придёт сразу после оплаты.' : 'Продавец выдаст товар вручную, обычно в течение часа.',
+    row: { id: p.id, slug: p.slug, title: p.title, short: null, description: p.description, limitations: null,
+      delivery: p.delivery_type === 'auto' ? 'Автоматическая выдача: товар придёт сразу после оплаты.' : 'Продавец выполнит заказ вручную, обычно в течение 24 часов.',
       instruction: null, images: p.image ? [p.image] : [], attrs: { Продавец: p.store?.name || '' }, kind: p.delivery_type === 'auto' ? 'Автовыдача' : 'Выдача продавцом',
       badge: null, category_id: p.category_id, visibility: p.status === 'active' ? 'visible' : 'hidden', created_at: p.created_at },
-    live: { price: base, currency: 'RUB', available: isAvailable(p), options, addInfo: '', images: [], stats: { sales: p.sales } },
+    live: { price: p.price, currency: 'RUB', available: isAvailable(p), options, addInfo: '', images: [], stats: { sales: p.sales } },
     state: p.status !== 'active' ? 'hidden' : isAvailable(p) ? 'available' : 'unavailable',
     title: p.title, images: p.image ? [p.image] : [], description: p.description, sales: p.sales < 1 ? null : p.sales, store: p.store,
   };
 }
 
-const message = (orderId, sender, body, t = now()) => db.prepare('INSERT INTO order_messages (order_id, sender, body, created_at) VALUES (?,?,?,?)').run(orderId, sender, body, t);
+export function trackView(productId) {
+  db.prepare('INSERT INTO store_product_stats (product_id, day, views) VALUES (?, ?, 1) ON CONFLICT(product_id, day) DO UPDATE SET views = views + 1').run(productId, dayStart(now()));
+}
+const trackCheckout = (productId) => db.prepare('INSERT INTO store_product_stats (product_id, day, checkouts) VALUES (?, ?, 1) ON CONFLICT(product_id, day) DO UPDATE SET checkouts = checkouts + 1').run(productId, dayStart(now()));
 
-// Покупка. Пока платёжка не подключена — только на предпросмотре: оплата считается прошедшей сразу.
+const message = (orderId, sender, body, t = now(), kind = null) => db.prepare('INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?,?,?,?,?)').run(orderId, sender, body, t, kind);
+
 export function checkout(user, slug, options = {}, shownPrice) {
   if (!user) return { status: 'error', message: 'Войдите, чтобы купить: вход по почте занимает полминуты.' };
+  const pre = publicProduct(slug);
+  if (pre) trackCheckout(pre.id);
   if (!config.demo) return { status: 'error', message: 'Оплата товаров продавцов откроется в ближайшее время.' };
-  return tx(() => {
+  const res = tx(() => {
     const p = publicProduct(slug);
     if (!p || p.status !== 'active') return { status: 'hidden', message: 'Товар снят с продажи.' };
     if (p.store.owner_user_id === user.id) return { status: 'error', message: 'Это ваш товар — купить его у себя нельзя. Проверьте покупку с другой почты.' };
-    let variant = null; let price = p.price;
-    if (p.variants.length) {
-      const v = p.variants[Number(options.v)];
-      if (!v) return { status: 'invalid', errors: { v: 'Выберите вариант' } };
-      variant = v.name; price = round2(p.price + v.delta);
+    const selection = {}; const errors = {}; const chosen = []; const fields = {};
+    for (const prm of p.params) {
+      const raw = options[prm.id];
+      if (prm.type === 'input' || prm.type === 'textarea') {
+        const val = clean(raw, 500);
+        if (prm.required && !val) errors[prm.id] = 'Заполните поле';
+        if (val) fields[prm.name] = val;
+        continue;
+      }
+      const ids = [].concat(raw ?? []).map(String).filter((id) => prm.variants.some((v) => v.id === id));
+      if (prm.type !== 'checkbox' && ids.length !== 1) { errors[prm.id] = 'Выберите вариант'; continue; }
+      if (prm.type === 'checkbox' && prm.required && !ids.length) { errors[prm.id] = 'Выберите хотя бы один'; continue; }
+      selection[prm.id] = prm.type === 'checkbox' ? ids : ids[0];
+      prm.variants.filter((v) => ids.includes(v.id)).forEach((v) => chosen.push({ param: prm.name, value: v.name, delta: round2(delta(p.price, v)) }));
     }
-    const fields = {}; const errors = {};
-    p.fields.forEach((f, i) => { const val = clean(options[`f${i}`], 500); if (f.required && !val) errors[`f${i}`] = 'Заполните поле'; if (val) fields[f.label] = val; });
     if (Object.keys(errors).length) return { status: 'invalid', errors };
+    const price = priceFor(p, selection);
     if (typeof shownPrice !== 'number' || Math.abs(price - shownPrice) > 0.009) {
       return { status: 'price_changed', price, currency: 'RUB', formatted: `${price} ₽`, message: `Цена изменилась: теперь ${price} ₽. Подтвердите, чтобы продолжить.` };
     }
+    const sp = splitParam(p);
+    const vKey = sp ? variantKey(sp, sp.variants.find((v) => v.id === selection[sp.id])) : null;
+    const instruction = (sp && p.delivery_type === 'manual' && sp.variants.find((v) => v.id === selection[sp.id])?.instruction) || p.instruction || DEFAULT_INSTRUCTION[p.delivery_type];
     let key = null;
     if (p.delivery_type === 'auto') {
-      key = db.prepare('SELECT id, value FROM store_stock WHERE product_id = ? AND sold_at IS NULL AND (variant IS NULL OR variant = ?) ORDER BY (variant IS NULL), id LIMIT 1').get(p.id, variant ?? '');
-      if (!key) return { status: 'unavailable', message: 'Товар закончился. Загляните позже.' };
+      key = vKey ? db.prepare('SELECT id, value FROM store_stock WHERE product_id = ? AND sold_at IS NULL AND (variant = ? OR variant IS NULL) ORDER BY (variant IS NULL), id LIMIT 1').get(p.id, vKey)
+        : db.prepare('SELECT id, value FROM store_stock WHERE product_id = ? AND sold_at IS NULL ORDER BY id LIMIT 1').get(p.id);
+      if (!key) return { status: 'unavailable', message: 'Этот вариант закончился. Выберите другой или загляните позже.' };
+    } else if (p.stock_mode === 'limited') {
+      if ((p.stock_limit ?? 0) < 1) return { status: 'unavailable', message: 'Товар закончился. Загляните позже.' };
+      db.prepare('UPDATE store_products SET stock_limit = stock_limit - 1 WHERE id = ?').run(p.id);
     }
     const t = now(); const iso = new Date(t).toISOString();
     const id = newId('ord');
-    const raw = { slug: p.slug, title: p.title, images: p.image ? [p.image] : [], store: p.store.name, store_slug: p.store.slug, variant, fields,
-      instruction: p.instruction, delivery: key ? { kind: 'key', value: key.value } : null,
-      snapshot: { title: p.title, price, description: p.description, instruction: p.instruction, delivery_type: p.delivery_type, variant, fee_pct: FEE_PCT } };
+    const variant = chosen.map((c) => c.value).join(', ') || null;
+    const raw = { slug: p.slug, title: p.title, images: p.image ? [p.image] : [], store: p.store.name, store_slug: p.store.slug, variant, options: chosen, fields,
+      instruction, delivery: key ? { kind: 'key', value: key.value } : null,
+      snapshot: { title: p.title, price, description: p.description, instruction, delivery_type: p.delivery_type, manual_mode: p.delivery_type === 'manual' ? p.manual_mode : null,
+        category_id: p.category_id, options: chosen, images: p.image ? [p.image] : [], fee_pct: FEE_PCT, variant_key: vKey } };
     db.prepare(`INSERT INTO orders (id, source, external_id, product_id, external_product_id, variant, amount, currency, status, refunded, paid_at, delivered_at, completed_at,
       user_id, linked_via, raw, created_at, updated_at, store_id, store_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(id, 'store', id, null, p.slug, variant, price, 'RUB', key ? 'delivered' : 'paid', 0, iso, key ? iso : null, null, user.id, 'checkout', JSON.stringify(raw), t, t, p.store.id, p.id);
+    db.prepare("INSERT INTO store_ledger (store_id, kind, amount, order_id, note, available_at, created_at) VALUES (?, 'sale', ?, ?, ?, ?, ?)")
+      .run(p.store.id, net(price), id, `Продажа, комиссия ${FEE_PCT}%`, key ? t + HOLD_MS : NEVER, t);
+    message(id, 'system', 'Заказ оплачен', t);
     if (key) {
       db.prepare('UPDATE store_stock SET sold_at = ?, order_id = ? WHERE id = ?').run(t, id, key.id);
-      addSale(p.store.id, id, price, t);
+      message(id, 'system', 'Автовыдача выполнена — товар на странице заказа', t + 1);
     }
-    message(id, 'system', key ? 'Заказ оплачен. Товар выдан автоматически — он на странице заказа.' : 'Заказ оплачен. Деньги зарезервированы, пока продавец не выполнит заказ.', t);
-    if (p.auto_message) message(id, 'seller', p.auto_message, t + 1);
-    return { status: 'redirect', payUrl: `/account/orders/${id}` };
+    event(p.store.id, 'order', `Новый заказ: ${p.title}`, `${price} ₽${variant ? ` · ${variant}` : ''}`, id);
+    const left = p.delivery_type === 'auto' ? p.stock.free - 1 : p.stock_mode === 'limited' ? (p.stock_limit ?? 1) - 1 : null;
+    if (left !== null && p.low_stock_on && left < p.low_stock_n) event(p.store.id, 'stock', left ? `Заканчивается: ${p.title}` : `Нет в наличии: ${p.title}`, `Осталось ${left} шт.`);
+    return { status: 'redirect', payUrl: `/account/orders/${id}`, orderId: id, storeId: p.store.id, productId: p.id, delivered: Boolean(key) };
   });
+  if (res.orderId) {
+    fireTrigger(res.storeId, res.productId, res.orderId, 'new_order');
+    if (res.delivered) fireTrigger(res.storeId, res.productId, res.orderId, 'delivered');
+  }
+  const { orderId, storeId, productId, delivered, ...out } = res;
+  return out;
 }
 
-function addSale(storeId, orderId, amount, t) {
-  if (db.prepare("SELECT 1 FROM store_ledger WHERE order_id = ? AND kind = 'sale'").get(orderId)) return; // без двойного начисления
-  db.prepare("INSERT INTO store_ledger (store_id, kind, amount, order_id, note, available_at, created_at) VALUES (?, 'sale', ?, ?, ?, ?, ?)")
-    .run(storeId, net(amount), orderId, `Продажа, комиссия ${FEE_PCT}%`, t + HOLD_MS, t);
+// ---------- Автосообщения (7.12) ----------
+const DELAY = { now: 0, sec: 1000, min: 60_000, hour: 3_600_000 };
+function fireTrigger(storeId, productId, orderId, trigger) {
+  const list = db.prepare('SELECT * FROM store_automsgs WHERE store_id = ? AND trigger = ? AND enabled = 1 ORDER BY sort, id').all(storeId, trigger);
+  const ins = db.prepare('INSERT OR IGNORE INTO store_automsg_queue (automsg_id, order_id, send_at) VALUES (?,?,?)');
+  list.forEach((a, i) => {
+    const prods = parse(a.products, null);
+    if (prods && !prods.includes(productId)) return;
+    ins.run(a.id, orderId, now() + (DELAY[a.delay_mode] || 0) * (a.delay_value || 0) + i);
+  });
+  sendDue();
+}
+export function sendDue() {
+  const due = db.prepare('SELECT q.id, q.order_id, a.body FROM store_automsg_queue q JOIN store_automsgs a ON a.id = q.automsg_id WHERE q.sent_at IS NULL AND q.send_at <= ? AND a.enabled = 1 ORDER BY q.send_at LIMIT 100').all(now());
+  due.forEach((d) => { message(d.order_id, 'seller', d.body, now(), 'auto'); db.prepare('UPDATE store_automsg_queue SET sent_at = ? WHERE id = ?').run(now(), d.id); });
+}
+const orderStore = (orderId) => db.prepare("SELECT store_id, store_product_id FROM orders WHERE id = ? AND source = 'store'").get(String(orderId || ''));
+// Хуки из кабинета покупателя
+export function onBuyerMessage(orderId) {
+  const o = orderStore(orderId); if (!o) return;
+  const n = db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender = 'buyer'").get(orderId).n;
+  if (n === 1) fireTrigger(o.store_id, o.store_product_id, orderId, 'first_message');
+}
+export function onReview(orderId) {
+  const o = orderStore(orderId); if (!o) return;
+  const r = db.prepare('SELECT rating FROM order_reviews WHERE order_id = ?').get(orderId);
+  event(o.store_id, 'review', `Новый отзыв: ${'★'.repeat(r?.rating || 0)}`, null, orderId);
+  fireTrigger(o.store_id, o.store_product_id, orderId, 'review');
 }
 
-// ---------- Заказы продавца ----------
+export const automsgs = (store) => db.prepare('SELECT * FROM store_automsgs WHERE store_id = ? ORDER BY sort, id').all(store.id).map((a) => ({ ...a, products: parse(a.products, null) }));
+export function saveAutomsg(store, id, body) {
+  const name = clean(body.name, 80); const text = clean(body.body, 3000);
+  const trigger = TRIGGERS[body.trigger] ? body.trigger : null;
+  if (!name || !text || !trigger) return { ok: false, error: 'Заполните название, триггер и текст.' };
+  const mode = DELAY[body.delay_mode] !== undefined ? body.delay_mode : 'now';
+  const value = mode === 'now' ? 0 : Math.floor(num(body.delay_value));
+  if (mode !== 'now' && !(value > 0)) return { ok: false, error: 'Задержка — целое положительное число.' };
+  const ids = [].concat(body.products ?? []).map(String);
+  const prods = body.scope === 'some' ? JSON.stringify(ids.filter((x) => db.prepare('SELECT 1 FROM store_products WHERE id = ? AND store_id = ?').get(x, store.id))) : null;
+  const enabled = body.enabled ? 1 : 0;
+  if (id) {
+    const a = db.prepare('SELECT * FROM store_automsgs WHERE id = ? AND store_id = ?').get(Number(id), store.id);
+    if (!a) return { ok: false, error: 'Автосообщение не найдено.' };
+    db.prepare('UPDATE store_automsgs SET name=?, products=?, trigger=?, body=?, delay_mode=?, delay_value=?, enabled=? WHERE id = ?').run(name, prods, trigger, text, mode, value, enabled, a.id);
+  } else {
+    const sort = db.prepare('SELECT COALESCE(MAX(sort), -1) + 1 AS s FROM store_automsgs WHERE store_id = ?').get(store.id).s;
+    db.prepare('INSERT INTO store_automsgs (store_id, name, products, trigger, body, delay_mode, delay_value, enabled, sort, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)').run(store.id, name, prods, trigger, text, mode, value, enabled, sort, now());
+  }
+  return { ok: true };
+}
+export function automsgAction(store, id, action) {
+  const a = db.prepare('SELECT * FROM store_automsgs WHERE id = ? AND store_id = ?').get(Number(id), store.id);
+  if (!a) return { ok: false };
+  if (action === 'toggle') db.prepare('UPDATE store_automsgs SET enabled = 1 - enabled WHERE id = ?').run(a.id);
+  if (action === 'delete') db.prepare('DELETE FROM store_automsgs WHERE id = ?').run(a.id);
+  if (action === 'duplicate') db.prepare('INSERT INTO store_automsgs (store_id, name, products, trigger, body, delay_mode, delay_value, enabled, sort, created_at) VALUES (?,?,?,?,?,?,?,0,?,?)')
+    .run(store.id, `${a.name} (копия)`.slice(0, 80), a.products, a.trigger, a.body, a.delay_mode, a.delay_value, a.sort + 1, now());
+  return { ok: true };
+}
+
+// ---------- Скрипты (7.15) ----------
+export const scripts = (store) => db.prepare('SELECT * FROM store_scripts WHERE store_id = ? ORDER BY category, sort, id').all(store.id);
+export function saveScript(store, id, body) {
+  const title = clean(body.title, 60); const text = clean(body.body, 2000); const category = clean(body.category, 40) || 'Общие';
+  if (!title || !text) return { ok: false, error: 'Заполните название и текст скрипта.' };
+  if (id) db.prepare('UPDATE store_scripts SET title = ?, body = ?, category = ? WHERE id = ? AND store_id = ?').run(title, text, category, Number(id), store.id);
+  else db.prepare('INSERT INTO store_scripts (store_id, category, title, body, sort, created_at) VALUES (?,?,?,?,(SELECT COALESCE(MAX(sort), -1) + 1 FROM store_scripts WHERE store_id = ?),?)').run(store.id, category, title, text, store.id, now());
+  return { ok: true };
+}
+export const deleteScript = (store, id) => db.prepare('DELETE FROM store_scripts WHERE id = ? AND store_id = ?').run(Number(id), store.id);
+
+// ---------- Заказы продавца (блок 6) ----------
 export const OSTATUS = {
-  paid: { label: 'Ждёт выдачи', tone: 'blue' },
-  delivered: { label: 'Выдан', tone: 'orange' },
+  paid: { label: 'Оплачен', tone: 'blue' },
+  delivered: { label: 'Доставлен', tone: 'orange' },
   completed: { label: 'Завершён', tone: 'green' },
-  dispute: { label: 'Спор', tone: 'red' },
+  dispute: { label: 'В споре', tone: 'red' },
+  refunding: { label: 'В процессе возврата', tone: 'red' },
   refunded: { label: 'Возврат', tone: 'gray' },
 };
 
-// Через 48 ч после выдачи заказ завершается сам (если не было спора)
-export function autoComplete() {
-  const lim = new Date(now() - HOLD_MS).toISOString();
-  db.prepare("UPDATE orders SET status = 'completed', completed_at = ?, updated_at = ? WHERE source = 'store' AND status = 'delivered' AND delivered_at <= ?")
-    .run(new Date().toISOString(), now(), lim);
+function setDelivered(o, t, source) {
+  db.prepare("UPDATE orders SET status = 'delivered', delivered_at = ?, updated_at = ? WHERE id = ? AND status = 'paid'").run(new Date(t).toISOString(), now(), o.id);
+  db.prepare("UPDATE store_ledger SET available_at = ? WHERE order_id = ? AND kind = 'sale'").run(t + HOLD_MS, o.id);
+  const raw = parse(o.raw, {}); raw.delivery_source = source;
+  db.prepare('UPDATE orders SET raw = ? WHERE id = ?').run(JSON.stringify(raw), o.id);
 }
+// Таймеры (5.14.3, K.5): automatic_manual → «Доставлен» через 24 ч после оплаты; через 48 ч после доставки → «Завершён»
+export function autoComplete() {
+  const t = now();
+  const due = db.prepare("SELECT * FROM orders WHERE source = 'store' AND status = 'paid' AND paid_at <= ?").all(new Date(t - SLA_MS).toISOString());
+  due.forEach((o) => {
+    const raw = parse(o.raw, {});
+    if (raw.snapshot?.delivery_type !== 'manual' || raw.snapshot?.manual_mode === 'full_manual') return;
+    const at = Date.parse(o.paid_at) + SLA_MS;
+    setDelivered(o, at, 'system_auto_delivered');
+    message(o.id, 'system', 'Заказ автоматически отмечен как доставленный', at);
+    fireTrigger(o.store_id, o.store_product_id, o.id, 'delivered');
+  });
+  const done = db.prepare("SELECT id, store_id FROM orders WHERE source = 'store' AND status = 'delivered' AND delivered_at <= ?").all(new Date(t - HOLD_MS).toISOString());
+  done.forEach((o) => {
+    db.prepare("UPDATE orders SET status = 'completed', completed_at = ?, updated_at = ? WHERE id = ?").run(new Date().toISOString(), t, o.id);
+    message(o.id, 'system', 'Заказ завершён', t);
+    event(o.store_id, 'finance', 'Деньги зачислены на баланс', null, o.id);
+  });
+  sendDue();
+}
+setInterval(() => { try { autoComplete(); } catch {} }, 15_000).unref();
 
-const buyerName = (u) => (u?.nickname || String(u?.email || 'Покупатель').split('@')[0]);
+const buyerName = (u, id) => u?.nickname || u?.name || `ID ${String(id || '').slice(4, 12)}`;
+const maskEmail = (e) => { const [a, d] = String(e || '').split('@'); return d ? `${a.slice(0, 1)}***@${d}` : ''; };
 function orderView(o) {
   const raw = parse(o.raw, {}) || {};
-  const u = db.prepare('SELECT email, nickname FROM users WHERE id = ?').get(o.user_id);
+  const u = db.prepare('SELECT email, nickname, name FROM users WHERE id = ?').get(o.user_id);
+  const rv = db.prepare('SELECT rating, text, created_at, seller_reply FROM order_reviews WHERE order_id = ?').get(o.id);
+  const deliveredT = o.delivered_at ? Date.parse(o.delivered_at) : null;
+  const snap = raw.snapshot || {};
   return {
-    id: o.id, number: o.id.slice(4).replace(/[-_]/g, '').slice(0, 8).toUpperCase(), title: raw.title || 'Товар', image: raw.images?.[0] || null,
-    variant: raw.variant, fields: raw.fields || {}, delivery: raw.delivery, amount: o.amount, net: net(o.amount), status: o.status,
+    id: o.id, number: o.id.slice(4).replace(/[-_]/g, '').slice(0, 8).toUpperCase(), title: raw.title || 'Товар', image: raw.images?.[0] || null, slug: raw.slug,
+    variant: raw.variant, options: raw.options || [], fields: raw.fields || {}, delivery: raw.delivery, deliverySource: raw.delivery_source || null,
+    amount: o.amount, fee: round2(o.amount - net(o.amount)), net: net(o.amount), status: o.status,
     statusInfo: OSTATUS[o.status] || { label: o.status, tone: 'gray' }, paidAt: o.paid_at, deliveredAt: o.delivered_at, completedAt: o.completed_at,
-    buyer: buyerName(u), productId: o.store_product_id, deliveryType: raw.snapshot?.delivery_type || 'auto', created: o.created_at,
+    buyerId: o.user_id, buyer: buyerName(u, o.user_id), buyerEmail: maskEmail(u?.email), productId: o.store_product_id,
+    deliveryType: snap.delivery_type || 'auto', manualMode: snap.manual_mode || null, created: o.created_at,
+    slaDue: o.paid_at ? Date.parse(o.paid_at) + SLA_MS : null, releaseAt: deliveredT ? deliveredT + HOLD_MS : null,
+    review: rv || null, instruction: raw.instruction || snap.instruction || null,
   };
 }
 
-export function orders(store, { status = '', q = '' } = {}) {
+const PERIODS = { all: null, today: 'today', yesterday: 'yesterday', d7: 7, d30: 30, m6: 182, y1: 365, d90: 90, d180: 180 };
+export function periodRange(key, from, to) {
+  const t = now(); const today = dayStart(t);
+  if (key === 'custom' && from && to) { const a = Date.parse(`${from}T00:00:00+03:00`); const b = Date.parse(`${to}T23:59:59+03:00`); if (a && b) return [a, b + 1]; }
+  if (key === 'today') return [today, t + 1];
+  if (key === 'yesterday') return [today - 86_400_000, today];
+  const d = PERIODS[key];
+  if (typeof d === 'number') return [today - (d - 1) * 86_400_000, t + 1];
+  return [0, t + 1];
+}
+
+export function orders(store, q = {}) {
   autoComplete();
-  let list = db.prepare('SELECT * FROM orders WHERE store_id = ? ORDER BY created_at DESC LIMIT 500').all(store.id).map(orderView);
-  const counts = { all: list.length, paid: 0, delivered: 0, completed: 0 };
-  list.forEach((o) => { if (counts[o.status] != null) counts[o.status] += 1; });
-  if (OSTATUS[status]) list = list.filter((o) => o.status === status);
-  const needle = q.trim().toLowerCase();
-  if (needle) list = list.filter((o) => `${o.title} ${o.number} ${o.buyer}`.toLowerCase().includes(needle));
-  return { list, counts };
+  const [a, b] = periodRange(q.period || 'all', q.from, q.to);
+  let list = db.prepare('SELECT * FROM orders WHERE store_id = ? AND created_at >= ? AND created_at < ? ORDER BY created_at DESC LIMIT 2000').all(store.id, a, b).map(orderView);
+  const unread = db.prepare("SELECT order_id, COUNT(*) AS n FROM order_messages WHERE sender = 'buyer' AND read_at IS NULL AND order_id IN (SELECT id FROM orders WHERE store_id = ?) GROUP BY order_id").all(store.id);
+  const um = Object.fromEntries(unread.map((x) => [x.order_id, x.n]));
+  list.forEach((o) => { o.unread = um[o.id] || 0; });
+  const counts = { all: list.length };
+  Object.keys(OSTATUS).forEach((k) => { counts[k] = list.filter((o) => o.status === k).length; });
+  if (q.product) list = list.filter((o) => o.productId === q.product);
+  if (OSTATUS[q.status]) list = list.filter((o) => o.status === q.status);
+  if (q.review === 'none') list = list.filter((o) => !o.review);
+  else if (/^[1-5]$/.test(q.review || '')) list = list.filter((o) => o.review?.rating === Number(q.review));
+  if (q.type === 'auto' || q.type === 'manual') list = list.filter((o) => o.deliveryType === q.type);
+  if (q.unread === '1') list = list.filter((o) => o.unread);
+  if (q.unread === '0') list = list.filter((o) => !o.unread);
+  const s = String(q.q || '').trim().toLowerCase();
+  if (s) list = list.filter((o) => `${o.number} ${o.id} ${o.productId} ${o.title} ${o.buyer} ${o.buyerId}`.toLowerCase().includes(s));
+  if (q.sort === 'amount') list.sort((x, y) => (q.dir === 'asc' ? x.amount - y.amount : y.amount - x.amount));
+  else if (q.sort === 'review') list.sort((x, y) => { const rx = x.review?.rating ?? -1; const ry = y.review?.rating ?? -1; if (rx < 0 || ry < 0) return ry - rx; return q.dir === 'asc' ? rx - ry : ry - rx; });
+  else if (q.dir === 'asc') list.reverse();
+  const size = [10, 20, 50, 100].includes(Number(q.size)) ? Number(q.size) : 20;
+  const pages = Math.max(1, Math.ceil(list.length / size));
+  const page = Math.min(pages, Math.max(1, Number(q.page) || 1));
+  return { list: list.slice((page - 1) * size, page * size), total: list.length, counts, page, pages, size };
 }
 
 export function orderFor(store, id) {
@@ -398,47 +824,88 @@ export function orderFor(store, id) {
   if (o.store_id !== store.id) return { error: 403 };
   return { order: orderView(o) };
 }
+export const buyerOrders = (store, buyerId, limit = 5) => db.prepare('SELECT * FROM orders WHERE store_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT ?').all(store.id, buyerId, limit).map(orderView);
 
-// Ручная выдача: текст или ключ уходит покупателю, заказ → «Выдан», деньги → «Ожидают зачисления»
-export function deliver(store, id, text) {
-  const value = clean(text, 5000);
-  if (!value) return { ok: false, error: 'Напишите, что получает покупатель: ключ, данные или результат.' };
+// full_manual: «Доставлено» → «Подтвердить» (идемпотентно)
+export function confirmDelivered(store, id) {
   return tx(() => {
     const r = orderFor(store, id);
     if (r.error) return { ok: false, error: r.error };
-    if (r.order.status !== 'paid') return { ok: false, error: 'Заказ уже выдан.' };
+    if (r.order.deliveryType !== 'manual' || r.order.manualMode !== 'full_manual') return { ok: false, error: 'Для этого заказа доставку отмечает система.' };
+    if (r.order.status !== 'paid') return { ok: true, already: true };
     const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(r.order.id);
-    const raw = parse(o.raw, {}) || {};
-    raw.delivery = { kind: /\s/.test(value) || value.length > 80 ? 'text' : 'key', value };
-    const t = now();
-    db.prepare("UPDATE orders SET status = 'delivered', delivered_at = ?, raw = ?, updated_at = ? WHERE id = ?").run(new Date(t).toISOString(), JSON.stringify(raw), t, o.id);
-    addSale(store.id, o.id, o.amount, t);
-    message(o.id, 'system', 'Продавец выдал товар — он на странице заказа. Проверьте и напишите, если что-то не так.', t);
+    setDelivered(o, now(), 'seller_confirmed');
+    message(o.id, 'system', 'Продавец подтвердил доставку');
+    fireTrigger(store.id, o.store_product_id, o.id, 'delivered');
     return { ok: true };
   });
 }
-
-// ---------- Чаты с покупателями (те же сообщения, что видит покупатель) ----------
-export function dialogs(store) {
-  const rows = db.prepare('SELECT * FROM orders WHERE store_id = ? ORDER BY created_at DESC LIMIT 300').all(store.id).map(orderView);
-  const last = db.prepare('SELECT sender, body, created_at FROM order_messages WHERE order_id = ? ORDER BY id DESC LIMIT 1');
-  const unread = db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender = 'buyer' AND read_at IS NULL");
-  return rows.map((o) => ({ ...o, last: last.get(o.id) || null, unread: unread.get(o.id).n }))
-    .sort((a, b) => (b.last?.created_at ?? b.created) - (a.last?.created_at ?? a.created));
+// Данные для покупателя (ключ, логин) — показываются в блоке «Ваш товар», статус не меняют
+export function setDeliveryData(store, id, text) {
+  const value = clean(text, 5000);
+  if (!value) return { ok: false, error: 'Напишите, что получает покупатель.' };
+  const r = orderFor(store, id);
+  if (r.error) return { ok: false, error: r.error };
+  const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(r.order.id);
+  const raw = parse(o.raw, {}); raw.delivery = { kind: /\s/.test(value) || value.length > 80 ? 'text' : 'key', value };
+  db.prepare('UPDATE orders SET raw = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(raw), now(), o.id);
+  message(o.id, 'system', 'Продавец добавил данные заказа — они на странице заказа');
+  return { ok: true };
+}
+export function replyReview(store, id, text) {
+  const r = orderFor(store, id);
+  if (r.error || !r.order.review) return { ok: false };
+  if (r.order.review.seller_reply) return { ok: false, error: 'Ответ уже оставлен.' };
+  db.prepare('UPDATE order_reviews SET seller_reply = ?, seller_reply_at = ? WHERE order_id = ?').run(clean(text, 1000) || null, now(), r.order.id);
+  return { ok: true };
 }
 
+// ---------- Теги (7.8) ----------
+export const tags = (store) => db.prepare('SELECT * FROM store_tags WHERE store_id = ? ORDER BY id').all(store.id);
+export const buyerTagIds = (store, buyerId) => db.prepare('SELECT tag_id FROM store_buyer_tags WHERE store_id = ? AND buyer_id = ?').all(store.id, buyerId).map((x) => x.tag_id);
+export function createTag(store, name, color) {
+  const n = clean(name, 24); if (!n) return { ok: false };
+  const id = Number(db.prepare('INSERT INTO store_tags (store_id, name, color, created_at) VALUES (?,?,?,?)').run(store.id, n, TAG_COLORS[color] ? color : 'gray', now()).lastInsertRowid);
+  return { ok: true, id };
+}
+export function toggleTag(store, buyerId, tagId) {
+  if (!db.prepare('SELECT 1 FROM store_tags WHERE id = ? AND store_id = ?').get(Number(tagId), store.id)) return { ok: false };
+  if (!db.prepare('SELECT 1 FROM orders WHERE store_id = ? AND user_id = ?').get(store.id, buyerId)) return { ok: false };
+  const has = db.prepare('SELECT 1 FROM store_buyer_tags WHERE store_id = ? AND buyer_id = ? AND tag_id = ?').get(store.id, buyerId, Number(tagId));
+  if (has) db.prepare('DELETE FROM store_buyer_tags WHERE store_id = ? AND buyer_id = ? AND tag_id = ?').run(store.id, buyerId, Number(tagId));
+  else db.prepare('INSERT INTO store_buyer_tags (store_id, buyer_id, tag_id) VALUES (?,?,?)').run(store.id, buyerId, Number(tagId));
+  return { ok: true, on: !has };
+}
+
+// ---------- Чаты (блок 7) ----------
+export function dialogs(store, q = {}) {
+  const rows = db.prepare('SELECT * FROM orders WHERE store_id = ? ORDER BY created_at DESC LIMIT 500').all(store.id).map(orderView);
+  const last = db.prepare('SELECT sender, body, created_at, kind FROM order_messages WHERE order_id = ? ORDER BY id DESC LIMIT 1');
+  const unread = db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender = 'buyer' AND read_at IS NULL");
+  const tagMap = {};
+  db.prepare('SELECT bt.buyer_id, t.* FROM store_buyer_tags bt JOIN store_tags t ON t.id = bt.tag_id WHERE bt.store_id = ?').all(store.id).forEach((t) => { (tagMap[t.buyer_id] ||= []).push(t); });
+  let list = rows.map((o) => ({ ...o, last: last.get(o.id) || null, unread: unread.get(o.id).n, tags: tagMap[o.buyerId] || [] }));
+  if (q.unread) list = list.filter((d) => d.unread);
+  if (OSTATUS[q.status]) list = list.filter((d) => d.status === q.status);
+  if (q.tag) list = list.filter((d) => d.tags.some((t) => String(t.id) === String(q.tag)));
+  if (q.tagged === 'yes') list = list.filter((d) => d.tags.length);
+  if (q.tagged === 'no') list = list.filter((d) => !d.tags.length);
+  if (q.period && q.period !== 'all') { const [a, b] = periodRange(q.period); list = list.filter((d) => { const t = d.last?.created_at ?? d.created; return t >= a && t < b; }); }
+  const key = (d) => d.last?.created_at ?? d.created;
+  list.sort((x, y) => (q.sort === 'old' ? key(x) - key(y) : key(y) - key(x)));
+  return list;
+}
 export const unreadTotal = (store) => (store ? db.prepare(`SELECT COUNT(*) AS n FROM order_messages m JOIN orders o ON o.id = m.order_id
   WHERE o.store_id = ? AND m.sender = 'buyer' AND m.read_at IS NULL`).get(store.id).n : 0);
 
-export function thread(store, orderId, afterId = 0) {
+export function thread(store, orderId, afterId = 0, { markRead = true } = {}) {
   const r = orderFor(store, orderId);
   if (r.error) return r;
-  db.prepare("UPDATE order_messages SET read_at = ? WHERE order_id = ? AND sender = 'buyer' AND read_at IS NULL").run(now(), r.order.id);
-  const messages = db.prepare('SELECT id, sender, body, created_at FROM order_messages WHERE order_id = ? AND id > ? ORDER BY id').all(r.order.id, Number(afterId) || 0);
+  if (markRead) db.prepare("UPDATE order_messages SET read_at = ? WHERE order_id = ? AND sender = 'buyer' AND read_at IS NULL").run(now(), r.order.id);
+  const messages = db.prepare('SELECT id, sender, body, created_at, kind FROM order_messages WHERE order_id = ? AND id > ? ORDER BY id').all(r.order.id, Number(afterId) || 0);
   const readUpTo = db.prepare("SELECT MAX(id) AS id FROM order_messages WHERE order_id = ? AND sender = 'seller' AND read_at IS NOT NULL").get(r.order.id).id || 0;
   return { order: r.order, messages, readUpTo };
 }
-
 export function reply(store, orderId, rawBody) {
   const body = String(rawBody || '').replace(/\r\n/g, '\n').trim();
   if (!body) return { ok: false, error: 'empty' };
@@ -446,10 +913,10 @@ export function reply(store, orderId, rawBody) {
   const r = orderFor(store, orderId);
   if (r.error) return { ok: false, error: r.error === 403 ? 'forbidden' : 'not_found' };
   const id = Number(message(r.order.id, 'seller', body).lastInsertRowid);
-  return { ok: true, message: db.prepare('SELECT id, sender, body, created_at FROM order_messages WHERE id = ?').get(id) };
+  return { ok: true, message: db.prepare('SELECT id, sender, body, created_at, kind FROM order_messages WHERE id = ?').get(id) };
 }
 
-// ---------- Финансы ----------
+// ---------- Финансы (блок 8) ----------
 export function balance(store) {
   const t = now();
   const q = (sql, ...a) => db.prepare(sql).get(store.id, ...a).s || 0;
@@ -457,17 +924,29 @@ export function balance(store) {
   const available = q('SELECT SUM(amount) AS s FROM store_ledger WHERE store_id = ? AND available_at <= ?', t);
   const withdrawn = q("SELECT SUM(amount) AS s FROM store_payouts WHERE store_id = ? AND status = 'paid'");
   const inPayout = q("SELECT SUM(amount) AS s FROM store_payouts WHERE store_id = ? AND status = 'pending'");
-  const nextAt = db.prepare("SELECT MIN(available_at) AS t FROM store_ledger WHERE store_id = ? AND kind = 'sale' AND available_at > ?").get(store.id, t).t;
-  return { pending: round2(pending), available: round2(available), withdrawn: round2(withdrawn), inPayout: round2(inPayout), nextAt };
+  const nextAt = db.prepare("SELECT MIN(available_at) AS t FROM store_ledger WHERE store_id = ? AND kind = 'sale' AND available_at > ? AND available_at < ?").get(store.id, t, NEVER).t;
+  return { pending: round2(pending), available: round2(available), frozen: 0, withdrawn: round2(withdrawn), inPayout: round2(inPayout), nextAt };
 }
-
-export const ledger = (store) => db.prepare('SELECT * FROM store_ledger WHERE store_id = ? ORDER BY id DESC LIMIT 100').all(store.id);
-export const payouts = (store) => db.prepare('SELECT * FROM store_payouts WHERE store_id = ? ORDER BY created_at DESC LIMIT 50').all(store.id);
+export const LEDGER_KIND = { sale_pending: 'Средства ожидают зачисления', sale: 'Средства поступили в баланс', payout: 'Вывод средств', payout_return: 'Возврат заявки на вывод' };
+export function ledger(store, q = {}) {
+  const [a, b] = periodRange(q.period || 'all', q.from, q.to);
+  const t = now();
+  let list = db.prepare('SELECT * FROM store_ledger WHERE store_id = ? AND created_at >= ? AND created_at < ? ORDER BY id DESC LIMIT 500').all(store.id, a, b)
+    .map((e) => ({ ...e, type: e.kind === 'sale' ? (e.available_at > t ? 'sale_pending' : 'sale') : e.kind }));
+  if (LEDGER_KIND[q.type]) list = list.filter((e) => e.type === q.type);
+  return list;
+}
+export function payouts(store, q = {}) {
+  const [a, b] = periodRange(q.period || 'all', q.from, q.to);
+  let list = db.prepare('SELECT * FROM store_payouts WHERE store_id = ? AND created_at >= ? AND created_at < ? ORDER BY created_at DESC LIMIT 200').all(store.id, a, b);
+  if (PAYOUT_STATUS[q.pstatus]) list = list.filter((p) => p.status === q.pstatus);
+  return list;
+}
 export const PAYOUT_METHODS = { card: 'Банковская карта РФ', sbp: 'СБП по номеру телефона', usdt: 'USDT (TRC-20)' };
-export const PAYOUT_STATUS = { pending: { label: 'В обработке', tone: 'blue' }, paid: { label: 'Выплачено', tone: 'green' }, rejected: { label: 'Отклонено', tone: 'gray' } };
+export const PAYOUT_STATUS = { pending: { label: 'В обработке', tone: 'blue' }, paid: { label: 'Выполнен', tone: 'green' }, rejected: { label: 'Отклонён', tone: 'gray' } };
 
 export function requestPayout(store, body) {
-  const amount = round2(Number(String(body.amount ?? '').replace(',', '.').replace(/\s/g, '')) || 0);
+  const amount = num(body.amount);
   const method = PAYOUT_METHODS[body.method] ? body.method : null;
   const details = clean(body.details, 120);
   if (!method) return { ok: false, error: 'Выберите способ получения.' };
@@ -480,12 +959,11 @@ export function requestPayout(store, body) {
     const id = newId('pay'); const t = now();
     db.prepare('INSERT INTO store_payouts (id, store_id, amount, method, details, created_at) VALUES (?,?,?,?,?,?)').run(id, store.id, amount, method, details, t);
     db.prepare("INSERT INTO store_ledger (store_id, kind, amount, payout_id, note, available_at, created_at) VALUES (?, 'payout', ?, ?, ?, ?, ?)")
-      .run(store.id, -amount, id, `Заявка на вывод: ${PAYOUT_METHODS[method]}`, t, t);
+      .run(store.id, -amount, id, PAYOUT_METHODS[method], t, t);
     return { ok: true };
   });
 }
 
-// Админка: выплата вручную или отклонение (деньги возвращаются на баланс)
 export const allPayouts = () => db.prepare(`SELECT p.*, s.name AS store_name, u.email FROM store_payouts p JOIN stores s ON s.id = p.store_id
   JOIN users u ON u.id = s.owner_user_id ORDER BY (p.status = 'pending') DESC, p.created_at DESC LIMIT 200`).all();
 export function processPayout(id, action, note) {
@@ -495,34 +973,80 @@ export function processPayout(id, action, note) {
     const t = now();
     if (action === 'paid') {
       db.prepare("UPDATE store_payouts SET status = 'paid', processed_at = ?, admin_note = ? WHERE id = ?").run(t, clean(note, 200) || null, p.id);
+      event(p.store_id, 'finance', `Вывод выполнен: ${p.amount} ₽`);
     } else {
       db.prepare("UPDATE store_payouts SET status = 'rejected', processed_at = ?, admin_note = ? WHERE id = ?").run(t, clean(note, 200) || null, p.id);
       db.prepare("INSERT INTO store_ledger (store_id, kind, amount, payout_id, note, available_at, created_at) VALUES (?, 'payout_return', ?, ?, ?, ?, ?)")
         .run(p.store_id, p.amount, p.id, 'Заявка отклонена, деньги вернулись на баланс', t, t);
+      event(p.store_id, 'finance', `Заявка на вывод отклонена: ${p.amount} ₽`, clean(note, 200) || null);
     }
     return { ok: true };
   });
 }
 
-// ---------- Дашборд ----------
-export function dashboard(store) {
-  autoComplete();
-  const since = now() - 30 * 86_400_000;
-  const s = db.prepare("SELECT COUNT(*) AS n, SUM(amount) AS sum FROM orders WHERE store_id = ? AND created_at >= ? AND status != 'refunded'").get(store.id, since);
-  const toDeliver = db.prepare("SELECT COUNT(*) AS n FROM orders WHERE store_id = ? AND status = 'paid'").get(store.id).n;
-  const empty = db.prepare(`SELECT COUNT(*) AS n FROM store_products p WHERE p.store_id = ? AND p.status = 'active' AND p.delivery_type = 'auto'
-    AND NOT EXISTS (SELECT 1 FROM store_stock k WHERE k.product_id = p.id AND k.sold_at IS NULL)`).get(store.id).n;
-  const productsTotal = db.prepare("SELECT COUNT(*) AS n FROM store_products WHERE store_id = ? AND status != 'archived'").get(store.id).n;
-  // продажи по дням за 14 дней — для маленького графика
-  const days = [];
-  for (let i = 13; i >= 0; i--) {
-    const d = new Date(now() - i * 86_400_000); d.setHours(0, 0, 0, 0);
-    const from = d.getTime(); const to = from + 86_400_000;
-    const r = db.prepare("SELECT SUM(amount) AS s FROM orders WHERE store_id = ? AND created_at >= ? AND created_at < ? AND status != 'refunded'").get(store.id, from, to);
-    days.push({ t: from, sum: r.s || 0 });
+// ---------- Дашборд (блок 4) ----------
+const DPERIODS = { today: 'Сегодня', d7: '7 дней', d30: '30 дней', m3: '3 месяца', m6: '6 месяцев', y1: 'Год' };
+export { DPERIODS };
+function dashRange(q) {
+  const t = now(); const today = dayStart(t);
+  if (/^\d{4}-\d{2}$/.test(q.month || '')) {
+    const [y, m] = q.month.split('-').map(Number);
+    const a = Date.UTC(y, m - 1, 1) - MSK; const b = Date.UTC(y, m, 1) - MSK;
+    return { a, b, prevA: Date.UTC(y, m - 2, 1) - MSK, prevB: a, gran: 'day', month: q.month };
   }
-  return { sales: s.n || 0, gmv: round2(s.sum || 0), toDeliver, empty, unread: unreadTotal(store), productsTotal, days,
-    recent: orders(store).list.slice(0, 5), balance: balance(store) };
+  const key = DPERIODS[q.period] ? q.period : 'd30';
+  const days = { d7: 7, d30: 30, m3: 91, m6: 182, y1: 365 }[key];
+  if (key === 'today') return { a: today, b: t + 1, prevA: today - 86_400_000, prevB: today, gran: 'hour', key };
+  const a = today - (days - 1) * 86_400_000; const len = t + 1 - a;
+  return { a, b: t + 1, prevA: a - len, prevB: a, gran: days <= 31 ? 'day' : days <= 182 ? 'week' : 'month', key };
+}
+function buckets(r) {
+  const out = [];
+  if (r.gran === 'hour') { for (let h = r.a; h < r.b; h += 3_600_000) out.push([h, h + 3_600_000]); return out; }
+  if (r.gran === 'day') { for (let d = r.a; d < r.b; d += 86_400_000) out.push([d, d + 86_400_000]); return out; }
+  if (r.gran === 'week') { for (let d = r.a; d < r.b; d += 7 * 86_400_000) out.push([d, Math.min(d + 7 * 86_400_000, r.b)]); return out; }
+  let d = new Date(r.a + MSK);
+  while (d.getTime() - MSK < r.b) {
+    const s = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - MSK; const e = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - MSK;
+    out.push([Math.max(s, r.a), Math.min(e, r.b)]); d = new Date(e + MSK);
+  }
+  return out;
+}
+export function dashboard(store, q = {}) {
+  autoComplete();
+  const r = dashRange(q);
+  const pids = [].concat(q.products ?? []).filter(Boolean).map(String);
+  const allP = productOptions(store.id);
+  const pf = pids.length ? `AND store_product_id IN (${pids.map(() => '?').join(',')})` : '';
+  const sf = pids.length ? `AND product_id IN (${pids.map(() => '?').join(',')})` : '';
+  const ord = (a, b) => db.prepare(`SELECT created_at, amount, store_product_id FROM orders WHERE store_id = ? AND created_at >= ? AND created_at < ? AND status != 'refunded' ${pf}`).all(store.id, a, b, ...pids);
+  const stat = (a, b) => db.prepare(`SELECT day, SUM(views) AS v, SUM(checkouts) AS c FROM store_product_stats WHERE product_id IN (SELECT id FROM store_products WHERE store_id = ?) ${sf}
+    AND day >= ? AND day < ? GROUP BY day`).all(store.id, ...pids, dayStart(a), b);
+  const sum = (rows, k) => rows.reduce((s, x) => s + (x[k] || 0), 0);
+  const cur = ord(r.a, r.b); const prev = ord(r.prevA, r.prevB);
+  const cs = stat(r.a, r.b); const ps = stat(r.prevA, r.prevB);
+  const m = (o, s) => { const views = sum(s, 'v'); const n = o.length; return { gmv: round2(sum(o, 'amount')), sales: n, views, checkouts: sum(s, 'c'), cr: views ? round2(n / views * 100) : null }; };
+  const c = m(cur, cs); const p = m(prev, ps);
+  const pct = (x, y) => (x == null || y == null ? null : y === 0 ? (x === 0 ? 0 : null) : round2((x - y) / y * 100));
+  const series = buckets(r).map(([a, b]) => {
+    const o = cur.filter((x) => x.created_at >= a && x.created_at < b);
+    const s = cs.filter((x) => x.day >= dayStart(a) && x.day < b);
+    const views = sum(s, 'v');
+    return { t: a, gmv: round2(sum(o, 'amount')), orders: o.length, checkouts: sum(s, 'c'), views, cr: views ? round2(o.length / views * 100) : null };
+  });
+  const byP = {};
+  cur.forEach((x) => { byP[x.store_product_id] = (byP[x.store_product_id] || 0) + x.amount; });
+  const titles = Object.fromEntries(allP.map((x) => [x.id, x.title]));
+  const top = Object.entries(byP).sort((x, y) => y[1] - x[1]);
+  const pie = top.slice(0, 5).map(([id, v]) => ({ label: titles[id] || 'Товар', value: round2(v), orders: cur.filter((x) => x.store_product_id === id).length }));
+  const rest = top.slice(5).reduce((s, x) => s + x[1], 0);
+  if (rest) pie.push({ label: 'Остальные', value: round2(rest), orders: 0 });
+  const toDeliver = db.prepare("SELECT COUNT(*) AS n FROM orders WHERE store_id = ? AND status = 'paid'").get(store.id).n;
+  const disputes = db.prepare("SELECT COUNT(*) AS n FROM orders WHERE store_id = ? AND status = 'dispute'").get(store.id).n;
+  const empty = db.prepare(`SELECT COUNT(*) AS n FROM store_products p WHERE p.store_id = ? AND p.status = 'active' AND ((p.delivery_type = 'auto'
+    AND NOT EXISTS (SELECT 1 FROM store_stock k WHERE k.product_id = p.id AND k.sold_at IS NULL)) OR (p.delivery_type = 'manual' AND p.stock_mode = 'limited' AND COALESCE(p.stock_limit, 0) <= 0))`).get(store.id).n;
+  return { range: r, cur: c, change: { gmv: pct(c.gmv, p.gmv), sales: pct(c.sales, p.sales), views: pct(c.views, p.views), cr: pct(c.cr, p.cr) },
+    series, pie, products: allP, selected: pids, attention: { toDeliver, disputes, unread: unreadTotal(store), empty }, balance: balance(store) };
 }
 
 // ---------- Журнал доступа продавца (заявка и входы в кабинет): IP, устройство, время ----------
@@ -531,7 +1055,7 @@ CREATE TABLE IF NOT EXISTS seller_access_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id TEXT NOT NULL,
   store_id TEXT,
-  event TEXT NOT NULL,          -- apply | apply_failed | enter
+  event TEXT NOT NULL,
   ip TEXT,
   user_agent TEXT,
   session TEXT,
@@ -543,7 +1067,6 @@ export function logAccess(req, event, storeId = null) {
   const ip = String(req.ip || '').slice(0, 64);
   const ua = String(req.headers['user-agent'] || '').slice(0, 300);
   const sess = String(req.user?.sid || '').slice(0, 16);
-  // вход в кабинет пишем один раз на сессию и IP за 6 часов, чтобы журнал не разрастался
   if (event === 'enter' && db.prepare('SELECT 1 FROM seller_access_log WHERE user_id = ? AND event = ? AND session = ? AND ip = ? AND created_at > ?')
     .get(req.user.id, event, sess, ip, now() - 6 * 3_600_000)) return;
   db.prepare('INSERT INTO seller_access_log (user_id, store_id, event, ip, user_agent, session, created_at) VALUES (?,?,?,?,?,?,?)')

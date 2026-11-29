@@ -135,6 +135,7 @@ app.get('/p/:slug', async (req, res) => {
     // товар продавца (кабинет продавца) — та же страница товара
     const sp = seller.publicProduct(req.params.slug);
     if (!sp || (sp.status !== 'active' && sp.store.owner_user_id !== req.user?.id)) return notFound(req, res, 'Товар не найден');
+    if (sp.status === 'active' && sp.store.owner_user_id !== req.user?.id) seller.trackView(sp.id);
     const p = seller.asResolved(sp);
     if (p.state === 'hidden') p.state = 'unavailable'; // владелец видит свой черновик
     const cat = sp.category_id ? catalog.getCategoryById(sp.category_id) : null;
@@ -272,6 +273,7 @@ app.get('/account/orders/:id', buyerOnly, (req, res) => {
 
 app.post('/account/orders/:id/review', buyerOnly, express.urlencoded({ extended: false, limit: '10kb' }), (req, res) => {
   const r = buyer.leaveReview(req.user.id, req.params.id, req.body.rating, req.body.text);
+  if (r.ok) seller.onReview(req.params.id);
   const back = safeNext(req.body.back, `/account/orders/${encodeURIComponent(req.params.id)}`);
   res.redirect(r.ok ? `${back}${back.includes('?') ? '&' : '?'}reviewed=1` : back);
 });
@@ -335,7 +337,9 @@ app.get('/api/messages/:id', (req, res) => {
 });
 app.post('/api/messages/:id', express.json({ limit: '16kb' }), (req, res) => {
   if (!req.user) return res.status(401).json({ ok: false, error: 'auth' });
-  res.json(buyer.sendMessage(req.user.id, req.params.id, req.body?.body));
+  const sent = buyer.sendMessage(req.user.id, req.params.id, req.body?.body);
+  if (sent.ok) seller.onBuyerMessage(req.params.id);
+  res.json(sent);
 });
 
 // «Стать продавцом», кабинет продавца, страница магазина, раздел «Продавцы» в админке
