@@ -218,13 +218,9 @@
     const form = $('[data-review-form]', rv);
     const stars = $$('[data-stars] button', rv);
     const box = $('[data-stars]', rv);
-    const label = $('[data-stars-label]', rv);
-    const words = ['', 'Плохо', 'Так себе', 'Нормально', 'Хорошо', 'Отлично'];
-    // Выбранная оценка — по клику (сплошные звёзды). Наведение — только подсказка и не меняет выбор.
+    // Выбранная оценка — по клику. Наведение только подсвечивает и не меняет выбор. Подписей к звёздам нет намеренно.
     const paint = (sel, hover = 0) => {
       stars.forEach((s, i) => { s.classList.toggle('on', i < sel); s.classList.toggle('pre', hover > 0 && i < hover); s.classList.toggle('dim', hover > 0 && i >= hover && i < sel); });
-      label.textContent = hover && hover !== sel ? `${words[hover]} — нажмите, чтобы выбрать` : words[sel];
-      label.classList.toggle('is-hint', Boolean(hover && hover !== sel));
     };
     stars.forEach((s) => {
       s.addEventListener('click', () => { form.rating.value = s.dataset.star; paint(+s.dataset.star); s.classList.add('pop'); setTimeout(() => s.classList.remove('pop'), 250); });
@@ -234,26 +230,30 @@
     const close = () => { rv.classList.remove('is-in'); document.documentElement.classList.remove('modal-open'); setTimeout(() => { rv.hidden = true; }, 220); };
     $$('[data-review-close]', rv).forEach((b) => b.addEventListener('click', close));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !rv.hidden) close(); });
-    $$('[data-quick-review]').forEach((box) => {
-      const btns = $$('button', box);
-      btns.forEach((b, i) => {
-        b.addEventListener('mouseenter', () => btns.forEach((x, j) => x.classList.toggle('on', j <= i)));
-        b.addEventListener('click', () => {
-          form.action = `/account/orders/${box.dataset.order}/review`;
-          form.back.value = box.dataset.back; form.rating.value = b.dataset.star; paint(+b.dataset.star);
-          $('[data-review-title]', rv).textContent = box.dataset.title;
-          rv.hidden = false; document.documentElement.classList.add('modal-open');
-          requestAnimationFrame(() => rv.classList.add('is-in')); form.text.focus();
-        });
-      });
-      box.addEventListener('mouseleave', () => btns.forEach((x) => x.classList.remove('on')));
+    // Быстрые звёзды (покупки, заказ, чат) — через делегирование: работают и в диалоге, открытом без перезагрузки
+    const quickBtns = (b) => $$('button', b.closest('[data-quick-review]'));
+    document.addEventListener('mouseover', (e) => {
+      const b = e.target.closest('[data-quick-review] button'); if (!b) return;
+      const all = quickBtns(b); const i = all.indexOf(b); all.forEach((x, j) => x.classList.toggle('on', j <= i));
+    });
+    document.addEventListener('mouseout', (e) => {
+      const box = e.target.closest('[data-quick-review]'); if (!box || box.contains(e.relatedTarget)) return;
+      $$('button', box).forEach((x) => x.classList.toggle('on', false));
+    });
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-quick-review] button'); if (!b) return;
+      const box = b.closest('[data-quick-review]');
+      form.action = `/account/orders/${box.dataset.order}/review`;
+      form.back.value = box.dataset.back; form.rating.value = b.dataset.star; paint(+b.dataset.star);
+      $('[data-review-title]', rv).textContent = box.dataset.title;
+      rv.hidden = false; document.documentElement.classList.add('modal-open');
+      requestAnimationFrame(() => rv.classList.add('is-in')); form.text.focus();
     });
   }
 
   // ---------- Выдача товара: скрыть/показать и копировать ----------
-  $$('[data-secret]').forEach((box) => {
-    box.classList.add('is-hidden');
-    $('[data-secret-toggle]', box).addEventListener('click', () => box.classList.toggle('is-hidden'));
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-secret-toggle]'); if (t) t.closest('[data-secret]').classList.toggle('is-shown');
   });
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-copy]'); if (!b) return;
@@ -261,71 +261,124 @@
   });
 })();
 
-// ---------- Сообщения: отправка без перезагрузки, новые сообщения, «печатает», галочки ----------
+// ---------- Сообщения: диалоги открываются без перезагрузки (как в Telegram), отправка, новые сообщения, «печатает», галочки ----------
 (() => {
-  const chat = document.querySelector('[data-chat]');
+  const wrap = document.querySelector('.chat');
   const search = document.querySelector('[data-dlg-search]');
   if (search) search.addEventListener('input', () => {
     const q = search.value.trim().toLowerCase();
     document.querySelectorAll('.dlg').forEach((d) => { d.hidden = q && !d.dataset.dlgText.includes(q); });
   });
-  if (!chat) return;
-  const id = chat.dataset.chat;
-  const body = chat.querySelector('[data-chat-body]');
-  const typing = chat.querySelector('[data-typing]');
-  const form = chat.querySelector('[data-chat-form]');
-  const ta = form.body;
-  let readUpTo = Number(chat.dataset.read) || 0;
-  const lastId = () => Math.max(0, ...[...body.querySelectorAll('[data-mid]')].map((x) => Number(x.dataset.mid)));
+  if (!wrap) return;
+  let gen = 0; // при смене диалога старый опрос останавливается
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const time = (ms) => new Date(ms).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
   const tick = '<span class="tick"><svg viewBox="0 0 18 12" width="18" height="12"><path class="t1" d="M1 6.5l3.2 3.2L11 2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path class="t2" d="M7.6 9.2l.5.5L15 2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
-  const toBottom = (smooth) => body.scrollTo({ top: body.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
-  const add = (m) => {
-    if (body.querySelector(`[data-mid="${m.id}"]`)) return;
-    body.querySelector('[data-chat-empty]')?.remove();
-    const el = document.createElement('div');
-    if (m.sender === 'system') { el.className = 'msg-sys'; el.textContent = m.body; }
-    else {
-      el.className = `msg ${m.sender === 'buyer' ? 'msg-me' : 'msg-them'} is-new`;
-      el.innerHTML = `<div class="msg-b">${esc(m.body)}<span class="msg-t">${time(m.created_at)}${m.sender === 'buyer' ? tick : ''}</span></div>`;
-    }
-    el.dataset.mid = m.id;
-    body.insertBefore(el, typing);
-  };
-  const paintRead = () => body.querySelectorAll('.msg-me').forEach((el) => el.querySelector('.tick')?.classList.toggle('is-read', Number(el.dataset.mid) <= readUpTo));
-  toBottom(false);
 
-  const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 140)}px`; };
-  ta.addEventListener('input', grow);
-  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const text = ta.value.trim(); if (!text) return;
-    ta.value = ''; grow();
-    try {
-      const r = await fetch(`/api/messages/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: text }) });
-      const j = await r.json();
-      if (j.ok) { add(j.message); toBottom(true); } else { ta.value = text; }
-    } catch { ta.value = text; }
-  });
-
-  const poll = async () => {
-    try {
-      const r = await fetch(`/api/messages/${id}?after=${lastId()}`);
-      const j = await r.json();
-      if (j.ok) {
-        const near = body.scrollHeight - body.scrollTop - body.clientHeight < 120;
-        j.messages.forEach(add);
-        readUpTo = j.readUpTo; paintRead();
-        typing.hidden = !j.typing;
-        if (j.messages.length || j.typing) { if (near) toBottom(true); }
-        document.querySelectorAll('[data-msg-count]').forEach((el) => { el.innerHTML = j.unread ? `<span class="acct-badge">${j.unread}</span>` : ''; });
+  const start = () => {
+    const chat = wrap.querySelector('[data-chat]');
+    const my = ++gen;
+    if (!chat) return;
+    const id = chat.dataset.chat;
+    const body = chat.querySelector('[data-chat-body]');
+    const typing = chat.querySelector('[data-typing]');
+    const form = chat.querySelector('[data-chat-form]');
+    const ta = form.body;
+    let readUpTo = Number(chat.dataset.read) || 0;
+    const lastId = () => Math.max(0, ...[...body.querySelectorAll('[data-mid]')].map((x) => Number(x.dataset.mid)));
+    const toBottom = (smooth) => body.scrollTo({ top: body.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+    const add = (m) => {
+      if (body.querySelector(`[data-mid="${m.id}"]`)) return;
+      const empty = body.querySelector('[data-chat-empty]'); if (empty) empty.outerHTML = '';
+      const el = document.createElement('div');
+      if (m.sender === 'system') { el.className = 'msg-sys'; el.textContent = m.body; }
+      else {
+        el.className = `msg ${m.sender === 'buyer' ? 'msg-me' : 'msg-them'} is-new`;
+        el.innerHTML = `<div class="msg-b">${esc(m.body)}<span class="msg-t">${time(m.created_at)}${m.sender === 'buyer' ? tick : ''}</span></div>`;
       }
-    } catch {}
-    setTimeout(poll, document.hidden ? 8000 : 2500);
+      el.dataset.mid = m.id;
+      body.insertBefore(el, typing);
+    };
+    const paintRead = () => body.querySelectorAll('.msg-me').forEach((el) => el.querySelector('.tick')?.classList.toggle('is-read', Number(el.dataset.mid) <= readUpTo));
+    toBottom(false);
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 140)}px`; };
+    ta.addEventListener('input', grow);
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = ta.value.trim(); if (!text) return;
+      ta.value = ''; grow();
+      try {
+        const r = await fetch(`/api/messages/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: text }) });
+        const j = await r.json();
+        if (j.ok) { add(j.message); toBottom(true); } else { ta.value = text; }
+      } catch { ta.value = text; }
+    });
+    const poll = async () => {
+      if (my !== gen) return;
+      try {
+        const r = await fetch(`/api/messages/${id}?after=${lastId()}`);
+        const j = await r.json();
+        if (my !== gen) return;
+        if (j.ok) {
+          const near = body.scrollHeight - body.scrollTop - body.clientHeight < 120;
+          j.messages.forEach(add);
+          readUpTo = j.readUpTo; paintRead();
+          typing.hidden = !j.typing;
+          if (j.messages.length || j.typing) { if (near) toBottom(true); }
+          document.querySelectorAll('[data-msg-count]').forEach((el) => { el.innerHTML = j.unread ? `<span class="acct-badge">${j.unread}</span>` : ''; });
+        }
+      } catch {}
+      setTimeout(poll, document.hidden ? 8000 : 2500);
+    };
+    setTimeout(poll, 2500);
   };
-  setTimeout(poll, 2500);
+
+  // Открыть диалог внутри раздела: подменяем только правую часть, страница не перезагружается
+  const open = async (href, push) => {
+    const conv = wrap.querySelector('.conv');
+    conv.classList.add('is-loading');
+    try {
+      const r = await fetch(href, { headers: { Accept: 'text/html' } });
+      if (!r.ok || r.redirected) throw new Error('nav');
+      const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      const next = doc.querySelector('.chat .conv');
+      if (!next) throw new Error('nav');
+      conv.replaceWith(next);
+      wrap.classList.toggle('has-active', Boolean(next.dataset.chat));
+      wrap.querySelectorAll('.dlg').forEach((d) => {
+        const on = d.getAttribute('href') === href;
+        d.classList.toggle('is-on', on);
+        if (on) { d.classList.toggle('is-unread', false); const n = d.querySelector('.acct-badge'); if (n) n.outerHTML = ''; }
+      });
+      if (push) history.pushState({ dlg: href }, '', href);
+      document.title = doc.title;
+      start();
+    } catch { location.href = href; }
+  };
+  wrap.addEventListener('click', (e) => {
+    const a = e.target.closest('a.dlg, a.conv-back');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    if (a.getAttribute('href') !== location.pathname) open(a.getAttribute('href'), true);
+  });
+  window.addEventListener('popstate', () => { if (location.pathname.startsWith('/account/messages')) open(location.pathname, false); });
+  start();
+})();
+
+// Настройки: тумблер «Скидки и акции» сохраняется сразу, без перезагрузки
+(() => {
+  document.querySelectorAll('[data-live-switch]').forEach((sw) => {
+    const saved = document.querySelector('[data-live-saved]');
+    sw.addEventListener('change', async () => {
+      const f = sw.form;
+      try {
+        const r = await fetch(f.action, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'fetch' }, body: new URLSearchParams(new FormData(f)) });
+        if (!r.ok) throw new Error();
+        if (saved) { saved.hidden = false; clearTimeout(sw.t); sw.t = setTimeout(() => { saved.hidden = true; }, 1800); }
+      } catch { sw.checked = !sw.checked; }
+    });
+  });
 })();
 
 // «Помощь с товаром»: кнопка поддержки загорается через 5 секунд — сначала прочитать текст
@@ -337,7 +390,7 @@
     btn.addEventListener('click', (e) => { if (btn.classList.contains('is-wait')) e.preventDefault(); });
     const start = () => {
       if (started) return; started = true;
-      let left = Number(btn.dataset.readFirst) || 5;
+      let left = Number(btn.dataset.readFirst) || 7;
       const tick = () => {
         if (left <= 0) { btn.classList.remove('is-wait'); btn.removeAttribute('aria-disabled'); btn.textContent = label; return; }
         btn.textContent = `Прочитайте текст · ${left}`; left -= 1; setTimeout(tick, 1000);

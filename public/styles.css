@@ -1629,17 +1629,7 @@ a.am-head:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
 .conv-body { background: none !important; }
 .protect-orange { --pc: #e0783f; }
 
-/* ===== правки 20: кабинет — меню вкладками сверху (вариант A), спокойные цвета переписки ===== */
-.acc { grid-template-columns: 1fr !important; gap: 14px; }
-.acc-side { position: static !important; display: flex !important; align-items: center; gap: 6px; padding: 6px !important; }
-.acc-user { display: none !important; }
-.acc-nav { display: flex !important; gap: 4px; flex: 1; overflow-x: auto; scrollbar-width: none; }
-.acc-nav .acc-link { width: auto; white-space: nowrap; padding: 9px 14px; }
-.acc-side > form { display: block !important; margin: 0; flex: none; }
-.acc-side .acc-out { margin: 0; padding: 9px 14px; }
-@media (max-width: 760px) { .acc-side .acc-out span { display: none; } }
-.chat { height: min(640px, calc(100vh - 240px)); }
-
+/* ===== правки 20: спокойные цвета переписки (вкладки сверху — вариант A — отменены в правках 22) ===== */
 /* Пузыри: входящие светло-серые, свои — лавандовые, время под пузырём */
 .msg { flex-direction: column; align-items: flex-start; margin-bottom: 16px; }
 .msg-me { align-items: flex-end; }
@@ -1670,3 +1660,124 @@ a.am-head:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
 :root[data-theme="dark"] .acc-btn-ink { background: #f3f2ef !important; color: #121212 !important; }
 :root[data-theme="dark"] .acc-btn-ink:hover { background: #fff !important; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .acc-btn-ink { background: #f3f2ef !important; color: #121212 !important; } }
+
+/* ===== правки 22: левое меню кабинета снова слева; «Сообщения» — узкая полоска иконок; отзыв без подписей; «Детали заказа» в чате ===== */
+/* Сообщения: меню кабинета сжимается до иконок, чтобы диалоги были слева, как в Telegram */
+@media (min-width: 981px) {
+  .acc-rail { grid-template-columns: 68px minmax(0, 1fr); gap: 16px; }
+  .acc-rail .acc-side { padding: 8px; }
+  .acc-rail .acc-user { justify-content: center; padding: 4px 0 10px; }
+  .acc-rail .acc-user > span { display: none; }
+  .acc-rail .acc-user .ava-lg { width: 40px; height: 40px; font-size: 1.05rem; }
+  .acc-rail .acc-link { position: relative; justify-content: center; padding: 12px 0; }
+  .acc-rail .acc-link > span:first-of-type { display: none; }
+  .acc-rail .acc-n { position: absolute; top: 4px; right: 6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px; display: grid; place-items: center; font-size: .68rem; color: #fff; background: #ff6a13; }
+}
+.chat { height: min(640px, calc(100vh - 200px)); }
+.msg-b { max-width: min(460px, 72%) !important; }
+.conv.is-loading { opacity: .55; transition: opacity .15s; }
+
+/* Окно отзыва: только звёзды, подпись поля и кнопка */
+.rv-box .stars-lg { margin: 6px auto 18px; }
+.rv-cap { font-size: .95rem; font-weight: 600; }
+.rv-cap em { margin-left: 4px; font-size: .85rem; font-weight: 400; }
+
+/* Звёзды: сочнее; в «Ожидают оценки» чуть крупнее */
+.stars button.on, .stars-view i.on { color: #ffb400 !important; }
+.stars-quick button.on { color: #ffb400 !important; }
+.rate-card .stars-quick button { padding: 3px; }
+
+/* Плашка оценки в чате: аккуратная карточка */
+.conv-rate { margin: 10px 14px 0; padding: 10px 12px 10px 10px; gap: 12px; flex-wrap: nowrap; border: 1px solid color-mix(in srgb, var(--text) 8%, transparent); border-radius: 16px; background: color-mix(in srgb, var(--text) 3%, var(--surface)); color: var(--text); }
+.conv-rate-ico { flex: none; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: #fff; background: linear-gradient(180deg, #ffc23d, #ff9f0a); }
+.conv-rate-ico svg { fill: currentColor; stroke: none; }
+.conv-rate-txt { flex: 1; display: grid; gap: 1px; line-height: 1.25; }
+.conv-rate-txt b { font-weight: 600; font-size: .93rem; }
+.conv-rate-txt small { color: var(--muted); font-size: .8rem; }
+.conv-rate .stars-quick { flex: none; }
+.conv-rate .stars-quick button { color: color-mix(in srgb, var(--text) 20%, transparent); }
+
+/* «Детали заказа» под перепиской */
+.conv-details { border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+.conv-details summary { display: flex; align-items: center; gap: 8px; padding: 10px 16px; cursor: pointer; list-style: none; font-weight: 600; font-size: .92rem; }
+.conv-details summary::-webkit-details-marker { display: none; }
+.conv-details summary > svg:first-child { color: var(--accent); }
+.conv-details summary > svg:last-child { margin-left: auto; transition: transform .2s; color: var(--muted); }
+.conv-details[open] summary > svg:last-child { transform: rotate(180deg); }
+.conv-details-hint { color: var(--muted); font-weight: 400; font-size: .84rem; }
+.conv-details-body { display: grid; gap: 12px; max-height: 240px; overflow-y: auto; padding: 0 16px 14px; animation: rise .2s ease; }
+.conv-details-body .ord-info { gap: 8px; font-size: .9rem; }
+.conv-details-more { justify-self: start; display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-size: .88rem; color: var(--accent); text-decoration: none; }
+.goods-how { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--text) 4%, transparent); font-size: .9rem; }
+.goods-how b { display: block; margin-bottom: 2px; }
+.goods-how p { margin: 0; color: var(--muted); }
+.secret:not(.is-shown) code { filter: blur(6px); user-select: none; }
+.secret.is-shown code { filter: none; user-select: text; }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Избранное: карточки обычного размера, как в каталоге */
+.acc-favs { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+@media (max-width: 1180px) { .acc-favs { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
+@media (max-width: 980px) { .acc-favs { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
+@media (max-width: 720px) { .acc-favs { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+
+/* Настройки: компактнее, тумблер рядом с текстом */
+.set-sec { max-width: 760px; }
+.switch-row { justify-content: flex-start; gap: 18px; }
+.switch-row > span { flex: 0 1 420px; }
+.set-note { display: flex; align-items: center; gap: 10px; }
+.set-saved { color: var(--good, #1f9d55); font-weight: 600; }
+
+/* ===== правки 23: плитки меню как в первой версии, меньше анимаций, подсказки в поиске ===== */
+/* Плитки: название слева сверху, большая 3D-иконка справа снизу; «Сообщения» — широкая плитка */
+.acct-pop .am-tiles { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+.acct-pop .am-tile { position: relative; display: block; height: 96px; padding: 12px 14px; border-radius: 18px; overflow: hidden; text-align: left; font-size: .93rem; font-weight: 500; }
+.acct-pop .am-tile i { position: absolute; right: -6px; bottom: -8px; width: 66px; height: 66px; transition: none; }
+.acct-pop .am-tile:hover i { transform: none; }
+.acct-pop .am-tile .acct-badge, .acct-pop .am-tile [data-fav-count] .acct-badge, .acct-pop .am-tile [data-msg-count] .acct-badge, .acct-pop .am-tile [data-guest-fav-count] { position: absolute; left: 14px; right: auto; top: auto; bottom: 12px; min-width: 22px; height: 22px; font-size: .74rem; }
+.acct-pop .am-tile-wide { grid-column: 1 / -1; height: 64px; display: flex; align-items: center; }
+.acct-pop .am-tile-wide i { width: 58px; height: 58px; right: 8px; bottom: 3px; }
+.acct-pop .am-tile-wide .acct-badge, .acct-pop .am-tile-wide [data-msg-count] .acct-badge { position: static !important; margin-left: 10px; }
+
+/* Без лишнего движения: карточки и пункты не прыгают, меняется только фон/обводка */
+.orow:hover, .pcard:hover, .rate-card:hover, .acc-card:hover, .am-row:hover, .am-tile:hover, .dlg:hover { transform: none !important; }
+.orow { transition: background .15s, box-shadow .15s !important; }
+.orow:hover { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 35%, transparent) !important; }
+.stars button:hover, .stars button.pre { transform: none !important; }
+
+/* Поиск в шапке: выпадающий список на ширину поля */
+.search { position: relative; }
+.sugg { position: absolute; left: -2px; right: -2px; top: calc(100% + 8px); z-index: 70; padding: 8px; border-radius: 18px; max-height: min(460px, 70vh); overflow-y: auto;
+  background: var(--surface); box-shadow: 0 18px 50px rgba(0, 0, 0, .16), 0 0 0 1px color-mix(in srgb, var(--text) 7%, transparent); animation: rise .16s ease; }
+:root[data-theme="dark"] .sugg { background: #1c1b21; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sugg { background: #1c1b21; } }
+.sugg-h { padding: 6px 10px 4px; font-size: .78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.sugg-row { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 12px; color: var(--text); text-decoration: none; font-size: .95rem; outline: none; }
+.sugg-row > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sugg-row small { color: var(--muted); font-size: .84rem; white-space: nowrap; }
+.sugg-row:hover, .sugg-row:focus-visible { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.sugg-img { width: 34px; height: 34px; border-radius: 9px; overflow: hidden; flex: none; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.sugg-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sugg-all { display: block; margin-top: 4px; padding: 10px; border-radius: 12px; text-align: center; font-weight: 600; font-size: .9rem; color: var(--accent); text-decoration: none; }
+.sugg-all:hover, .sugg-all:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); outline: none; }
+.sugg-none { padding: 18px 12px; text-align: center; color: var(--muted); font-size: .92rem; }
+.search input::-webkit-search-cancel-button { cursor: pointer; }
+
+/* Кабинет: длинная почта не вылезает, в узкой полоске «Сообщений» без профиля */
+.acc-user > span { min-width: 0; }
+.acc-user b, .acc-user small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 981px) { .acc-rail .acc-user { display: none; } .acc-rail .acc-side { top: 92px; } }
+.chat { height: min(640px, calc(100vh - 190px)); }
+/* Плитки меню (уточнение): светлые, название слева сверху, счётчик серым рядом, крупная 3D-иконка обрезана в правом нижнем углу */
+.acct-pop .am-tile { height: 74px; padding: 12px 14px; font-size: .95rem; background: color-mix(in srgb, var(--text) 5%, var(--surface)); box-shadow: none; }
+.acct-pop .am-tile > span:first-of-type { position: relative; z-index: 1; }
+.acct-pop .am-tile i { width: 78px; height: 78px; right: -14px; bottom: -24px; }
+.acct-pop .am-tile-wide { display: block; height: 58px; }
+.acct-pop .am-tile-wide i { width: 74px; height: 74px; right: 12px; bottom: -26px; }
+.acct-pop .am-tile .acct-badge, .acct-pop .am-tile [data-fav-count] .acct-badge, .acct-pop .am-tile [data-msg-count] .acct-badge, .acct-pop .am-tile [data-guest-fav-count], .acct-pop .am-tile-wide .acct-badge {
+  position: static !important; display: inline; min-width: 0; height: auto; margin-left: 5px; padding: 0; background: none !important; box-shadow: none !important; color: var(--muted) !important; font-size: .95rem; font-weight: 500; }
+.acct-pop .am-tile [data-guest-fav-count][hidden] { display: none; }
+.acc-side { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.acc-user > span { flex: 1; }
+@media (max-width: 640px) { .conv-details-hint { display: none; } }
+.acc-user .ava { flex: none; }

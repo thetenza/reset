@@ -110,6 +110,16 @@ app.get('/search', async (req, res) => {
   res.send(String(views.searchPage({ user: req.user, categories: req.cats, q, list: await catalog.search(q) })));
 });
 
+// Подсказки для поиска в шапке: категории и товары по текущему каталогу
+app.get('/api/suggest', async (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 80);
+  if (q.length < 2) return res.json({ categories: [], products: [] });
+  const low = q.toLowerCase();
+  const categories = req.cats.filter((c) => c.name.toLowerCase().includes(low)).slice(0, 4).map((c) => ({ name: c.name, slug: c.slug, theme: c.theme }));
+  const products = (await catalog.search(q)).slice(0, 6).map((p) => ({ title: p.title, slug: p.row.slug, image: p.images[0] || null, price: p.live ? p.live.price : null, currency: p.live?.currency || 'RUB' }));
+  res.set('Cache-Control', 'no-store').json({ categories, products });
+});
+
 app.get('/demo/cover/:n.svg', (req, res) => {
   const n = Number(req.params.n);
   if (!config.demo || !(n >= 1 && n <= 8)) return res.status(404).end();
@@ -274,6 +284,7 @@ app.post('/account/settings/profile', buyerOnly, express.urlencoded({ extended: 
 
 app.post('/account/settings/notifications', buyerOnly, express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
   buyer.updateNotifications(req.user.id, req.body);
+  if (req.get('x-requested-with') === 'fetch') return res.json({ ok: true });
   res.redirect('/account/settings?saved=notify#notify');
 });
 

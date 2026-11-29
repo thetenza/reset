@@ -88,6 +88,11 @@ const salesShort = (n) => (n == null ? null : n < 100 ? '<100 продаж' : `$
 const plural = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
 
 // ---------- Каркас ----------
+// Популярное в поиске — те же плитки, что на главной (config/tiles.json)
+function popularTiles() {
+  try { return JSON.parse(fs.readFileSync(path.join(config.root, 'config', 'tiles.json'), 'utf8')).slice(0, 8); } catch { return []; }
+}
+
 export function layout({ title, description, user, body, scripts = [], noindex = false, categories = [], q = '', theme = '', home = false, quicknav = true }) {
   return html`<!doctype html>
 <html lang="ru">
@@ -114,7 +119,14 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
       </div>
     </details>
     <form class="search" action="/search" method="get" role="search">
-      ${icon.search}<input type="search" name="q" value="${q}" placeholder="Найти игру, подписку или сервис" aria-label="Поиск товаров" minlength="2" maxlength="80">
+      ${icon.search}<input type="search" name="q" value="${q}" placeholder="Найти игру, подписку или сервис" aria-label="Поиск товаров" minlength="2" maxlength="80" autocomplete="off" spellcheck="false" data-sugg-input aria-controls="sugg" aria-expanded="false">
+      <div class="sugg" id="sugg" data-sugg hidden>
+        <div data-sugg-popular>
+          <div class="sugg-h">Популярное</div>
+          ${popularTiles().map((t) => html`<a class="sugg-row" href="${t.href}"><span class="sugg-img">${t.image ? html`<img src="${t.image}" alt="" loading="lazy">` : t.glyph}</span><span>${t.name}</span></a>`)}
+        </div>
+        <div data-sugg-live hidden></div>
+      </div>
     </form>
     <div class="head-right">
       <details class="region2" data-region>
@@ -613,7 +625,7 @@ const icoSupport = svgIcon('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 
 function accountMenu(user) {
   const c = user?.counts || {};
   const row = (href, ico, label, cls = '') => html`<a class="am-row ${cls}" href="${href}" role="menuitem">${ico}<span>${label}</span><span class="am-chev">${icon.chevR}</span></a>`;
-  const tile = (href, label, ico, n, extra = '') => html`<a class="am-tile" href="${href}" ${raw(extra)}><i>${ico}</i><span>${label}</span>${n}</a>`;
+  const tile = (href, label, ico, n, extra = '') => html`<a class="am-tile ${href === '/account/messages' ? 'am-tile-wide' : ''}" href="${href}" ${raw(extra)}><i>${ico}</i><span>${label}</span>${n}</a>`;
   return html`<div class="acct" data-acct>
     ${user ? html`<a href="/account/purchases" class="hb hb-login acct-btn" aria-haspopup="true">${avatar(user, 'ava-sm')}<span>Профиль</span>${c.messages ? html`<span class="hb-dot" aria-label="Есть непрочитанные сообщения"></span>` : ''}</a>`
       : html`<a href="/login" class="hb hb-login" data-auth-open aria-haspopup="true">${icon.user}<span>Войти</span></a>`}
@@ -623,8 +635,8 @@ function accountMenu(user) {
           <button type="button" class="am-login" data-auth-open>Войти</button>`}
       <div class="am-tiles">
         ${tile('/account/purchases', 'Заказы', ico3d.orders, user ? badge(c.purchases) : '', user ? '' : 'data-auth-open data-next="/account/purchases"')}
-        ${tile('/account/messages', 'Сообщения', ico3d.chat, user ? html`<span data-msg-count>${badge(c.messages)}</span>` : '', user ? '' : 'data-auth-open data-next="/account/messages"')}
         ${tile(user ? '/account/favorites' : '/favorites', 'Избранное', ico3d.heart, user ? html`<span data-fav-count>${badge(c.favorites)}</span>` : html`<span class="acct-badge" data-guest-fav-count hidden></span>`)}
+        ${tile('/account/messages', 'Сообщения', ico3d.chat, user ? html`<span data-msg-count>${badge(c.messages)}</span>` : '', user ? '' : 'data-auth-open data-next="/account/messages"')}
       </div>
       <nav class="am-list">
         ${row('/support', icoSupport, 'Поддержка')}
@@ -695,11 +707,9 @@ function reviewModal() {
     <h2 id="rv-title">Оцените покупку</h2>
     <p class="auth-sub" data-review-title></p>
     <div class="stars stars-lg" data-stars>${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-label="${n} из 5">${glyph('star', 30)}</button>`)}</div>
-    <div class="rv-label" data-stars-label>Отлично</div>
     <input type="hidden" name="rating" value="5">
     <input type="hidden" name="back" value="">
-    <div class="rv-optional">${glyph('star', 14)} Достаточно звёзд — комментарий можно не писать</div>
-    <label class="auth-field rv-field"><span class="rv-cap">Комментарий <em>по желанию</em></span><textarea name="text" rows="3" maxlength="2000" placeholder="Например: ключ пришёл сразу, всё работает"></textarea></label>
+    <label class="auth-field rv-field"><span class="rv-cap">Комментарий <em>необязательно</em></span><textarea name="text" rows="3" maxlength="2000" placeholder="Всё пришло и работает, рекомендую продавца"></textarea></label>
     <button class="auth-btn rv-send" type="submit"><span>Отправить оценку</span></button>
   </form>
 </div>`;
@@ -708,10 +718,10 @@ function reviewModal() {
 // Общий каркас кабинета: слева меню, справа содержимое
 function accountShell({ user, categories, title, active, body, scripts = [] }) {
   const c = user.counts || {};
-  const item = (key, href, ico, label, n) => html`<a href="${href}" class="acc-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''}>${ico}<span>${label}</span>${n ? html`<span class="acc-n">${n}</span>` : ''}</a>`;
+  const item = (key, href, ico, label, n) => html`<a href="${href}" title="${label}" class="acc-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''}>${ico}<span>${label}</span>${n ? html`<span class="acc-n">${n}</span>` : ''}</a>`;
   return layout({
     title, user, categories, noindex: true, scripts, quicknav: false,
-    body: html`<div class="wrap acc">
+    body: html`<div class="wrap acc ${active === 'messages' ? 'acc-rail' : ''}">
       <div class="acc-glow" aria-hidden="true"></div>
       <aside class="acc-side glass">
         <a class="acc-user" href="/account/settings">${avatar(user, 'ava-lg')}<span><b>${displayName(user)}</b><small>${user.email}</small></span></a>
@@ -722,7 +732,6 @@ function accountShell({ user, categories, title, active, body, scripts = [] }) {
           ${item('settings', '/account/settings', icon.gear, 'Настройки', 0)}
           ${user.isAdmin ? item('admin', '/admin', icon.admin, 'Админка', 0) : ''}
         </nav>
-        <form method="post" action="/logout"><button type="submit" class="acc-link acc-out">${icon.logout}<span>Выйти</span></button></form>
       </aside>
       <section class="acc-main">${body}</section>
     </div>`,
@@ -763,7 +772,7 @@ export function purchasesPage({ user, categories, list, awaiting, filters, flash
         <div class="rate-row">${awaiting.map((o) => html`<div class="rate-card glass">
           ${thumb(o, 'rate-img')}
           <div class="rate-body"><div class="rate-title">${o.title}</div>
-            <div class="stars stars-quick" data-quick-review data-order="${o.id}" data-title="${o.title}" data-back="/account/purchases">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-label="Оценить на ${n}">${glyph('star', 20)}</button>`)}</div></div>
+            <div class="stars stars-quick" data-quick-review data-order="${o.id}" data-title="${o.title}" data-back="/account/purchases">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-label="Оценить на ${n}">${glyph('star', 24)}</button>`)}</div></div>
         </div>`)}</div>
       </div>` : ''}
       ${total ? html`<form class="acc-tools" method="get" action="/account/purchases">
@@ -797,11 +806,9 @@ export function purchasesPage({ user, categories, list, awaiting, filters, flash
 
 // 2.11.1: тексты карточки защиты сделки по статусам
 function protection(o) {
-  const H48 = 48 * 3_600_000;
-  const until = o.deliveredAt ? Date.parse(o.deliveredAt) + H48 : null;
   const map = {
     paid: ['blue', 'Деньги зарезервированы', 'Продавец должен выполнить заказ в течение 24 часов. Деньги не уйдут продавцу, пока заказ не будет выполнен.'],
-    delivered: ['orange', 'Заказ доставлен. Средства защищены', `У вас есть 48 часов, чтобы проверить товар${until ? ` — до ${fmtDT(until)}` : ''}. Если что-то не так, откройте «Помощь с товаром».`],
+    delivered: ['orange', 'Заказ доставлен. Средства защищены', 'У вас есть 48 часов, чтобы проверить товар. Если что-то не так, откройте «Помощь с товаром».'],
     completed: ['green', 'Заказ завершён', 'Сделка закрыта, деньги переданы продавцу. Если возник вопрос — поддержка на связи.'],
     dispute: ['red', 'Средства временно заморожены', 'Идёт разбор спора. Деньги не уйдут продавцу до решения поддержки.'],
     refunding: ['red', 'Оформляется возврат', 'Деньги вернутся тем же способом, которым вы платили.'],
@@ -811,9 +818,22 @@ function protection(o) {
   return html`<div class="protect protect-${tone}"><span class="protect-ico">${icon.shield}</span><div><b>${head}</b><p>${text}</p></div></div>`;
 }
 
+// Выданный товар + инструкция: на странице заказа и в «Деталях заказа» под перепиской
+function goods(o) {
+  const delivered = ['delivered', 'completed', 'dispute'].includes(o.status);
+  if (o.source === 'digiseller') return html`<p class="muted">Товар выдан на странице Digiseller сразу после оплаты и продублирован в письме от Digiseller.</p>`;
+  if (!delivered || !o.delivery) return html`<p class="muted">Продавец готовит заказ. Как только товар будет выдан, он появится здесь, а мы пришлём письмо.</p>`;
+  const how = o.instruction ? html`<div class="goods-how"><b>Как активировать</b><p>${o.instruction}</p></div>` : '';
+  if (o.delivery.kind !== 'key') return html`<p>${o.delivery.value}</p>${how}`;
+  return html`<div class="secret" data-secret>
+      <code data-secret-value>${o.delivery.value}</code>
+      <button type="button" class="sec-btn" data-secret-toggle aria-label="Показать">${icon.eye}</button>
+      <button type="button" class="sec-btn" data-copy="${o.delivery.value}" aria-label="Скопировать">${icon.copy}</button>
+    </div>${how || html`<p class="small muted">Не передавайте ключ третьим лицам. Инструкция по активации — на странице товара.</p>`}`;
+}
+
 // 2.11: Страница заказа
 export function orderPage({ user, categories, o, reviewed }) {
-  const delivered = ['delivered', 'completed', 'dispute'].includes(o.status);
   const info = [
     ['Магазин', o.store],
     o.variant ? ['Вариант', o.variant] : null,
@@ -838,21 +858,13 @@ export function orderPage({ user, categories, o, reviewed }) {
 
           <div class="acc-card glass">
             <div class="acc-sub">${icon.key} Ваш товар</div>
-            ${o.source === 'digiseller' ? html`<p class="muted">Товар выдан на странице Digiseller сразу после оплаты и продублирован в письме от Digiseller.</p>`
-              : delivered && o.delivery ? html`
-                ${o.delivery.kind === 'key' ? html`<div class="secret" data-secret>
-                  <code data-secret-value>${o.delivery.value}</code>
-                  <button type="button" class="sec-btn" data-secret-toggle aria-label="Показать">${icon.eye}</button>
-                  <button type="button" class="sec-btn" data-copy="${o.delivery.value}" aria-label="Скопировать">${icon.copy}</button>
-                </div><p class="small muted">Не передавайте ключ третьим лицам. Инструкция по активации — на странице товара.</p>`
-                : html`<p>${o.delivery.value}</p>`}`
-              : html`<p class="muted">Продавец готовит заказ. Как только товар будет выдан, он появится здесь, а мы пришлём письмо.</p>`}
+            ${goods(o)}
           </div>
 
           <details class="acc-card glass ord-help">
             <summary>${icon.help} Помощь с товаром ${icon.chevD}</summary>
             <p class="muted small">Если товар не пришёл, не работает или не совпадает с описанием — напишите нам, разберёмся. Пока идёт проверка, деньги не уходят продавцу.</p>
-            <a class="acc-btn acc-btn-ink is-wait" href="/support?order=${o.id}" data-read-first="5" aria-disabled="true">Написать в поддержку</a>
+            <a class="acc-btn acc-btn-ink is-wait" href="/support?order=${o.id}" data-read-first="7" aria-disabled="true">Написать в поддержку</a>
           </details>
         </div>
 
@@ -866,7 +878,7 @@ export function orderPage({ user, categories, o, reviewed }) {
                 <div class="stars stars-quick stars-mid" data-quick-review data-order="${o.id}" data-title="${o.title}" data-back="/account/orders/${o.id}">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-label="Оценить на ${n}">${glyph('star', 26)}</button>`)}</div>`}
           </div>` : ''}
           <a class="acc-btn acc-btn-wide acc-btn-ghost ord-chat" href="/account/messages/${o.id}">${icon.chat} Написать продавцу</a>
-          ${o.slug ? html`<a class="acc-btn acc-btn-wide acc-btn-ink" href="/p/${o.slug}">Купить снова</a>` : ''}
+          ${o.slug ? html`<a class="acc-btn acc-btn-wide" href="/p/${o.slug}">Купить снова</a>` : ''}
         </div>
       </div>`,
   });
@@ -922,9 +934,8 @@ export function settingsPage({ user, categories, profile, sessions, saved, error
       <form class="acc-card glass set-sec" method="post" action="/account/settings/notifications" id="notify">
         <div class="acc-sub">${icon.bell} Уведомления</div>
         <label class="switch-row"><span><b>Скидки и акции</b><small>Иногда присылать письма о распродажах и новинках</small></span>
-          <input type="checkbox" name="marketing" value="1" ${profile.marketing_opt_in ? 'checked' : ''} data-autosubmit class="switch"></label>
-        <label class="switch-row is-fixed"><span><b>Заказы и сообщения</b><small>Письма об оплате, выдаче товара и ответах поддержки — всегда</small></span>
-          <input type="checkbox" checked disabled class="switch"></label>
+          <input type="checkbox" name="marketing" value="1" ${profile.marketing_opt_in ? 'checked' : ''} data-live-switch class="switch"></label>
+        <p class="small muted set-note">Письма о заказах и ответы поддержки приходят всегда. <span class="set-saved" data-live-saved hidden>Сохранено</span></p>
       </form>
 
       <div class="acc-card glass set-sec" id="security">
@@ -939,7 +950,6 @@ export function settingsPage({ user, categories, profile, sessions, saved, error
           ${sessions.length > 1 ? html`<form method="post" action="/account/sessions/revoke-others"><button class="acc-btn acc-btn-ghost" type="submit">Завершить другие сессии</button></form>` : ''}
           <form method="post" action="/logout-all"><button class="acc-btn acc-btn-danger" type="submit">Выйти со всех устройств</button></form>
         </div>
-        <p class="small muted"><a href="/docs/rules">Правила площадки</a> · <a href="/docs/privacy">Политика конфиденциальности</a></p>
       </div>`,
   });
 }
@@ -976,15 +986,29 @@ export function messagesPage({ user, categories, dialogs, active }) {
         ${statusPill(o)}
         <a class="acc-btn acc-btn-ghost conv-order" href="/account/orders/${o.id}">Заказ № ${o.number}</a>
       </header>
-      ${o.status === 'completed' ? html`<div class="conv-rate">
-        ${o.review ? html`<span>Ваша оценка</span>${starsView(o.review.rating)}`
-          : html`<span><b>Оставьте отзыв</b> — достаточно поставить звёзды</span>
-            <div class="stars stars-quick" data-quick-review data-order="${o.id}" data-title="${o.title}" data-back="/account/messages/${o.id}">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-label="Оценить на ${n}">${glyph('star', 22)}</button>`)}</div>`}
+      ${o.status === 'completed' ? html`<div class="conv-rate ${o.review ? 'is-done' : ''}">
+        <span class="conv-rate-ico">${glyph('star', 16)}</span>
+        ${o.review ? html`<span class="conv-rate-txt"><b>Спасибо за оценку</b></span>${starsView(o.review.rating)}`
+          : html`<span class="conv-rate-txt"><b>Как вам заказ?</b><small>Хватит одной оценки</small></span>
+            <div class="stars stars-quick" data-quick-review data-order="${o.id}" data-title="${o.title}" data-back="/account/messages/${o.id}">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-label="Оценить на ${n}">${glyph('star', 24)}</button>`)}</div>`}
       </div>` : ''}
       <div class="conv-body" data-chat-body>
         ${active.messages.length ? active.messages.map((m) => bubble(m, active.readUpTo)) : html`<div class="conv-empty" data-chat-empty>Напишите продавцу — вопрос по заказу, активации или выдаче. Переписка сохранится здесь.</div>`}
         <div class="typing" data-typing hidden><span></span><span></span><span></span></div>
       </div>
+      <details class="conv-details" ${active.messages.length ? '' : raw('open')}>
+        <summary>${icon.key} Детали заказа <span class="conv-details-hint">ключ, инструкция, сумма</span> ${icon.chevD}</summary>
+        <div class="conv-details-body">
+          ${goods(o)}
+          <dl class="ord-info">
+            <div><dt>Статус</dt><dd>${statusPill(o)}</dd></div>
+            <div><dt>Сумма</dt><dd>${price(o.amount, o.currency)}</dd></div>
+            ${o.variant ? html`<div><dt>Вариант</dt><dd>${o.variant}</dd></div>` : ''}
+            <div><dt>Оплачен</dt><dd>${fmtDT(o.paidAt)}</dd></div>
+          </dl>
+          <a class="conv-details-more" href="/account/orders/${o.id}">Открыть заказ ${icon.chevR}</a>
+        </div>
+      </details>
       <form class="conv-form" data-chat-form>
         <textarea name="body" rows="1" maxlength="2000" placeholder="Сообщение продавцу" aria-label="Сообщение" required></textarea>
         <button type="submit" class="conv-send" aria-label="Отправить">${glyph('send', 20)}</button>
