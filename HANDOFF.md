@@ -11,6 +11,12 @@
 - Не программист: инструкции — простыми шагами; итоги — коротко, по-русски
 - Инструкция по запуску на сервере (документ): https://claude.ai/artifact/EVN4WdtjrtmLWbm9wUVsUf
 
+## ТЗ и чек-лист (читать в первую очередь)
+- База знаний по ТЗ: `docs/spec/INDEX.md` → `docs/spec/CHECKLIST.md` → сжатые `docs/spec/mvp2-cabinets.md`, `docs/spec/mvp1-digiseller.md`.
+- Оригиналы ТЗ (MVP 1 и MVP 2) лежат в папке проекта `/mnt/project-files/spec/`; открывать только за деталями по номеру пункта.
+- После каждой фичи обновлять статус в `CHECKLIST.md`.
+- Выбран путь: MVP 2 (свои кабинеты и БД), приоритет сайт → покупатель → продавец → админка, кабинет поддержки последним.
+
 ## Стек
 Node.js 22 + Express, SQLite (`node:sqlite`), серверный рендер (`src/views.js`, тег-шаблоны с экранированием в `src/html.js`), без фреймворков на фронте.
 Файлы: `src/server.js` (маршруты), `src/catalog.js` (товары, демо-витрина), `src/digiseller.js` (API), `src/auth.js` (вход по коду на email), `src/orders.js`, `src/support.js`, `src/admin.js` (/admin), `src/sync.js` (отзывы/статистика), `public/styles.css` (все стили, правки дописываются в конец блоками «правки N»), `public/*.js`, `config/*.json` (баннеры, плитки, пополнение, главные товары, разделы).
