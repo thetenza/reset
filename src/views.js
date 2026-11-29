@@ -425,6 +425,7 @@ export function productPage({ p, cat, categories, reviews, user }) {
   const live = p.live;
   const states = {
     unavailable: html`<div class="notice notice-muted" role="status"><b>Товар закончился или временно недоступен.</b> Покупка сейчас невозможна. <a href="/support?product=${p.row.slug}">Спросить в поддержке</a></div>`,
+    vacation: html`<div class="notice notice-muted" role="status"><b>Магазин временно не работает (магазин в отпуске).</b>${p.vacationUntil ? ` Вернётся ${formatDate(new Date(p.vacationUntil).toISOString())}` : ''}${p.vacationNote ? html` ${p.vacationNote}` : ''}</div>`,
     error: html`<div class="notice notice-warn" role="alert"><b>Не удалось получить актуальную цену и наличие.</b> Покупка временно недоступна — попробуйте обновить страницу позже.</div>`,
   };
   const optionField = (o) => {
@@ -478,7 +479,7 @@ export function productPage({ p, cat, categories, reviews, user }) {
       <div class="meta-row">
         ${sold ? html`<span title="По данным Digiseller">${sold}</span>` : ''}
         ${reviews.length ? html`<a href="#reviews">${reviews.length} ${plural(reviews.length, 'отзыв', 'отзыва', 'отзывов')}</a>` : ''}
-        ${Object.entries(p.row.attrs || {}).map(([k, v]) => html`<span class="attr"><span class="muted">${k}:</span> ${v}</span>`)}
+        ${Object.entries(p.row.attrs || {}).map(([k, v]) => (k === 'Продавец' && p.store ? html`<a class="attr" href="/store/${p.store.slug}"><span class="muted">${k}:</span> ${v}</a>` : html`<span class="attr"><span class="muted">${k}:</span> ${v}</span>`))}
       </div>
       ${p.row.short ? html`<p class="lead-sm">${p.row.short}</p>` : ''}
       ${states[p.state] || ''}

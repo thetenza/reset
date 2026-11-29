@@ -172,6 +172,11 @@ addCol('order_messages', 'quote', 'TEXT');
 addCol('order_reviews', 'seller_reply', 'TEXT');
 addCol('order_reviews', 'seller_reply_at', 'INTEGER');
 addCol('users', 'name', 'TEXT');
+// Отпуск магазина (3.15): hard — покупка закрыта; delayed — покупать можно, выполнение в течение 12 ч после возвращения
+addCol('stores', 'vacation', 'INTEGER NOT NULL DEFAULT 0');
+addCol('stores', 'vacation_mode', "TEXT NOT NULL DEFAULT 'hard'");
+addCol('stores', 'vacation_until', 'INTEGER');
+addCol('stores', 'vacation_note', 'TEXT');
 
 const parse = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
 const clean = (v, max) => String(v ?? '').replace(/\r\n/g, '\n').trim().slice(0, max);
@@ -193,8 +198,19 @@ export const TAG_COLORS = { gray: '#8a8f98', blue: '#2f6fe0', sky: '#2bb3e6', te
 export const TRIGGERS = { new_order: 'Пришёл новый заказ', first_message: 'Покупатель написал впервые', delivered: 'Заказ доставлен', review: 'Оставлен отзыв' };
 
 // ---------- Магазин ----------
-export const storeOf = (userId) => (userId ? db.prepare('SELECT * FROM stores WHERE owner_user_id = ?').get(userId) || null : null);
-export const storeBySlug = (slug) => db.prepare("SELECT * FROM stores WHERE slug = ? AND status = 'active'").get(String(slug || '')) || null;
+// Отпуск сам выключается после даты окончания
+const vacEnd = () => db.prepare('UPDATE stores SET vacation = 0 WHERE vacation = 1 AND vacation_until IS NOT NULL AND vacation_until <= ?').run(now());
+export const storeOf = (userId) => { if (!userId) return null; vacEnd(); return db.prepare('SELECT * FROM stores WHERE owner_user_id = ?').get(userId) || null; };
+export const VACATION_MODE = { hard: 'Покупки закрыты', delayed: 'Покупать можно, выполню после возвращения' };
+export function updateVacation(store, body) {
+  const on = body.vacation ? 1 : 0;
+  const mode = body.vacation_mode === 'delayed' ? 'delayed' : 'hard';
+  let until = null;
+  if (body.vacation_until) { until = Date.parse(`${String(body.vacation_until).slice(0, 10)}T23:59:59+03:00`); if (!until) return { ok: false, error: 'Дата окончания указана неверно.' }; if (on && until <= now()) return { ok: false, error: 'Дата окончания должна быть в будущем.' }; }
+  db.prepare('UPDATE stores SET vacation = ?, vacation_mode = ?, vacation_until = ?, vacation_note = ? WHERE id = ?').run(on, mode, until, clean(body.vacation_note, 300) || null, store.id);
+  return { ok: true };
+}
+export const storeBySlug = (slug) => vacEnd() && db.prepare("SELECT * FROM stores WHERE slug = ? AND status = 'active'").get(String(slug || '')) || null;
 const storeById = (id) => db.prepare('SELECT * FROM stores WHERE id = ?').get(id);
 
 const translit = (s) => {
@@ -552,7 +568,10 @@ export function publicProduct(slug) {
 export const storeProductsPublic = (storeId) => db.prepare("SELECT slug FROM store_products WHERE store_id = ? AND status = 'active' ORDER BY updated_at DESC").all(storeId).map((r) => publicProduct(r.slug));
 
 const variantFree = (p, key) => db.prepare('SELECT COUNT(*) AS n FROM store_stock WHERE product_id = ? AND sold_at IS NULL AND (variant IS NULL OR variant = ?)').get(p.id, key).n;
-export const isAvailable = (p) => p.status === 'active' && p.store?.status === 'active' && (p.left === null || p.left > 0);
+export const onHardVacation = (store) => Boolean(store?.vacation) && store.vacation_mode !== 'delayed' && (!store.vacation_until || store.vacation_until > now());
+const onDelayedVacation = (store) => Boolean(store?.vacation) && store.vacation_mode === 'delayed' && (!store.vacation_until || store.vacation_until > now());
+const backDate = (store) => (store.vacation_until ? new Date(store.vacation_until).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' }) : null);
+export const isAvailable = (p) => p.status === 'active' && p.store?.status === 'active' && !onHardVacation(p.store) && (p.left === null || p.left > 0);
 
 // Вид товара для общей страницы товара (те же поля, что у товаров витрины)
 export function asResolved(p) {
@@ -567,11 +586,13 @@ export function asResolved(p) {
   });
   return {
     row: { id: p.id, slug: p.slug, title: p.title, short: null, description: p.description, limitations: null,
-      delivery: p.delivery_type === 'auto' ? 'Автоматическая выдача: товар придёт сразу после оплаты.' : 'Продавец выполнит заказ вручную, обычно в течение 24 часов.',
+      delivery: onDelayedVacation(p.store) && p.delivery_type === 'manual' ? `Магазин в отпуске${backDate(p.store) ? ` до ${backDate(p.store)}` : ''}: продавец выполнит заказ в течение 12 часов после возвращения.`
+        : p.delivery_type === 'auto' ? 'Автоматическая выдача: товар придёт сразу после оплаты.' : 'Продавец выполнит заказ вручную, обычно в течение 24 часов.',
       instruction: null, images: p.image ? [p.image] : [], attrs: { Продавец: p.store?.name || '' }, kind: p.delivery_type === 'auto' ? 'Автовыдача' : 'Выдача продавцом',
       badge: null, category_id: p.category_id, visibility: p.status === 'active' ? 'visible' : 'hidden', created_at: p.created_at },
     live: { price: p.price, currency: 'RUB', available: isAvailable(p), options, addInfo: '', images: [], stats: { sales: p.sales } },
-    state: p.status !== 'active' ? 'hidden' : isAvailable(p) ? 'available' : 'unavailable',
+    state: p.status !== 'active' ? 'hidden' : onHardVacation(p.store) ? 'vacation' : isAvailable(p) ? 'available' : 'unavailable',
+    vacationUntil: p.store?.vacation_until || null, vacationNote: p.store?.vacation_note || null,
     title: p.title, images: p.image ? [p.image] : [], description: p.description, sales: p.sales < 1 ? null : p.sales, store: p.store,
   };
 }
@@ -591,6 +612,7 @@ export function checkout(user, slug, options = {}, shownPrice) {
   const res = tx(() => {
     const p = publicProduct(slug);
     if (!p || p.status !== 'active') return { status: 'hidden', message: 'Товар снят с продажи.' };
+    if (onHardVacation(p.store)) return { status: 'unavailable', message: 'Магазин временно не работает (магазин в отпуске).' };
     if (p.store.owner_user_id === user.id) return { status: 'error', message: 'Это ваш товар — купить его у себя нельзя. Проверьте покупку с другой почты.' };
     const selection = {}; const errors = {}; const chosen = []; const fields = {};
     for (const prm of p.params) {
@@ -628,7 +650,7 @@ export function checkout(user, slug, options = {}, shownPrice) {
     const id = newId('ord');
     const variant = chosen.map((c) => c.value).join(', ') || null;
     const raw = { slug: p.slug, title: p.title, images: p.image ? [p.image] : [], store: p.store.name, store_slug: p.store.slug, variant, options: chosen, fields,
-      instruction, delivery: key ? { kind: 'key', value: key.value } : null,
+      instruction, delivery: key ? { kind: 'key', value: key.value } : null, delayed: !key && onDelayedVacation(p.store) ? true : undefined,
       snapshot: { title: p.title, price, description: p.description, instruction, delivery_type: p.delivery_type, manual_mode: p.delivery_type === 'manual' ? p.manual_mode : null,
         category_id: p.category_id, options: chosen, images: p.image ? [p.image] : [], fee_pct: FEE_PCT, variant_key: vKey } };
     db.prepare(`INSERT INTO orders (id, source, external_id, product_id, external_product_id, variant, amount, currency, status, refunded, paid_at, delivered_at, completed_at,
@@ -637,6 +659,7 @@ export function checkout(user, slug, options = {}, shownPrice) {
     db.prepare("INSERT INTO store_ledger (store_id, kind, amount, order_id, note, available_at, created_at) VALUES (?, 'sale', ?, ?, ?, ?, ?)")
       .run(p.store.id, net(price), id, `Продажа, комиссия ${FEE_PCT}%`, key ? t + HOLD_MS : NEVER, t);
     message(id, 'system', 'Заказ оплачен', t);
+    if (!key && onDelayedVacation(p.store)) message(id, 'system', `Магазин в отпуске${backDate(p.store) ? ` до ${backDate(p.store)}` : ''}. Продавец выполнит заказ в течение 12 часов после возвращения`, t + 1);
     if (key) {
       db.prepare('UPDATE store_stock SET sold_at = ?, order_id = ? WHERE id = ?').run(t, id, key.id);
       message(id, 'system', 'Автовыдача выполнена — товар на странице заказа', t + 1);
@@ -772,7 +795,7 @@ export function autoComplete() {
   const due = db.prepare("SELECT * FROM orders WHERE source = 'store' AND status = 'paid' AND paid_at <= ?").all(new Date(t - SLA_MS).toISOString());
   due.forEach((o) => {
     const raw = parse(o.raw, {});
-    if (raw.snapshot?.delivery_type !== 'manual' || raw.snapshot?.manual_mode === 'full_manual') return;
+    if (raw.snapshot?.delivery_type !== 'manual' || raw.snapshot?.manual_mode === 'full_manual' || raw.delayed) return; // отложенный заказ в отпуске сам не меняет статус
     const at = Date.parse(o.paid_at) + SLA_MS;
     setDelivered(o, at, 'system_auto_delivered');
     message(o.id, 'system', 'Заказ автоматически отмечен как доставленный', at);

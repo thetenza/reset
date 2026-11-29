@@ -7,7 +7,6 @@ import { layout, authGatePage, messagePage } from './views.js';
 import { listCategories } from './catalog.js';
 import * as S from './seller.js';
 import * as V from './seller-views.js';
-import { isFavStore } from './buyer.js';
 
 export const sellerRoutes = express.Router();
 const form = express.urlencoded({ extended: false, limit: '64kb' });
@@ -52,7 +51,7 @@ sellerRoutes.post('/seller/apply', form, (req, res) => {
 sellerRoutes.get('/store/:slug', (req, res) => {
   const store = S.storeBySlug(req.params.slug);
   if (!store) return notFound(req, res, 'Такого магазина нет.');
-  res.send(String(V.storePage({ user: req.user, categories: req.cats, store, list: S.storeProductsPublic(store.id), faved: req.user ? isFavStore(req.user.id, store.id) : false })));
+  res.send(String(V.storePage({ user: req.user, categories: req.cats, store, list: S.storeProductsPublic(store.id) })));
 });
 
 // ---------- Кабинет ----------
@@ -213,6 +212,7 @@ seller.get('/settings', (req, res) => {
 });
 const saved = (res, tab, r) => res.redirect(r.ok === false ? withFlash(`/seller/settings?tab=${tab}`, 'err', r.error || 'Не получилось.') : `/seller/settings?tab=${tab}&ok=saved`);
 seller.post('/settings/profile', form, (req, res) => saved(res, 'cabinet', S.updateSellerProfile(req.user.id, req.body)));
+seller.post('/settings/vacation', form, (req, res) => saved(res, 'store', S.updateVacation(req.store, req.body)));
 seller.post('/settings/store', form, (req, res) => saved(res, 'store', S.updateStore(req.store, req.body)));
 seller.post('/settings/automsgs', form, (req, res) => saved(res, 'automsgs', S.saveAutomsg(req.store, null, req.body)));
 seller.post('/settings/automsgs/:id', form, (req, res) => saved(res, 'automsgs', S.saveAutomsg(req.store, req.params.id, req.body)));

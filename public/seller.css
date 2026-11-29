@@ -601,3 +601,6 @@ kbd { font: 600 .7rem ui-monospace, monospace; padding: 1px 5px; border-radius: 
 .sc-side { overflow-x: hidden; }
 .sc-hist a { min-width: 0; } .sc-hist a span { flex: 1; min-width: 0; } .sc-hist a .st { flex: none; }
 .sc.side-open-panel .sc-side { display: block !important; position: fixed; z-index: 44; top: 61px; right: 0; bottom: 0; width: min(360px, 92vw); background: var(--sz-panel); box-shadow: -20px 0 60px rgba(0, 0, 0, .2); }
+.sz-vac { display: flex; align-items: center; gap: 10px; padding: 9px 24px; font-size: .88rem; background: color-mix(in srgb, #ff6a13 10%, var(--sz-bg)); border-bottom: 1px solid var(--sz-line); }
+.sz-vac a { margin-left: auto; font-weight: 600; }
+.sz-chk + .sz-field, .sz-form > .sz-chk { margin-top: 2px; }

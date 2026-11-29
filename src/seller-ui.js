@@ -162,6 +162,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
         </div>
       </div>
     </header>
+    ${store.vacation ? html`<div class="sz-vac">${I.clock}<span><b>Магазин в отпуске</b>${store.vacation_mode === 'delayed' ? ' — покупать можно, ручные заказы выполните после возвращения' : ' — покупки закрыты'}${store.vacation_until ? `, до ${new Date(store.vacation_until).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' })}` : ''}.</span><a href="/seller/settings?tab=store">Изменить</a></div>` : ''}
     <main class="sz-main ${wide ? 'is-wide' : ''} ${bare ? 'is-bare' : ''}" id="main">${body}</main>
   </div>
   <div class="sz-toast" data-toast role="status" aria-live="polite" hidden></div>
