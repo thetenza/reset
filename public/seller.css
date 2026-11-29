@@ -880,3 +880,52 @@ body.sz-body { zoom: 1; }
   .sz-side .sz-side-foot .sz-pop-wrap { position: static; }
   .sz-side .sz-pop { left: calc(100% + 22px); bottom: 0; }
 }
+
+/* ---------- Чаты v4: правило, метка «авто», галочки, детали заказа, уведомления ---------- */
+.sc-rule { display: flex; align-items: center; gap: 8px; align-self: center; max-width: 560px !important; margin: 4px auto 10px; padding: 7px 12px; border-radius: 10px; font-size: .76rem; color: var(--muted); background: var(--sz-soft); }
+.sc-rule svg { flex: none; width: 14px; height: 14px; }
+.sc .msg-t .sc-auto { display: inline-flex; margin: 0 4px 0 0; padding: 0 6px; height: 16px; align-items: center; border-radius: 99px; font-size: .64rem; font-weight: 650; letter-spacing: .02em; color: var(--muted); background: var(--sz-soft); }
+.sc .msg-me .tick.is-read { color: #6a55e0; filter: drop-shadow(0 0 3px rgba(106, 85, 224, .55)); }
+:root[data-theme="dark"] .sc .msg-me .tick.is-read { color: #a99bff; filter: drop-shadow(0 0 4px rgba(169, 155, 255, .6)); }
+.sc .msg-me .msg-t { opacity: 1; }
+/* тонкий переключатель «Доставлено» */
+.sc-sw-k { width: 28px; height: 16px; } .sc-sw-k::after { top: 2px; left: 2px; width: 12px; height: 12px; }
+.sc-sw.is-on .sc-sw-k::after { transform: translateX(12px); }
+.sc-ord-top { min-height: 24px; }
+.sc-acc-n { font-style: normal; font-size: .72rem; font-weight: 600; color: var(--muted); padding: 1px 7px; border-radius: 99px; background: var(--sz-soft); }
+.sc-hist { padding-bottom: 10px; }
+.sc-hist a { padding: 7px 9px; }
+.sc-hist a span { display: grid; } .sc-hist a b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; } .sc-hist a small { color: var(--muted); font-size: .72rem; }
+.sc-hist a.is-on { box-shadow: inset 2px 0 0 var(--accent); background: var(--sz-hover); }
+.sc-price dt b { color: var(--text); font-weight: 600; }
+.sc-price .sc-total { border-top: 1px solid var(--sz-line) !important; margin-top: 2px; } .sc-price .sc-total dt { color: var(--text); font-weight: 650; } .sc-price .sc-total dd { font-size: .92rem; }
+.sc-fields { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--sz-line); }
+.sc-clamp .sc-ins { margin: 0; }
+.sc-clamp.is-long:not(.is-open) .sc-ins { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.sc-more { margin-top: 4px; padding: 0; border: 0; background: none; font: inherit; font-size: .78rem; font-weight: 600; color: var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sc-dform textarea { border: 1px solid color-mix(in srgb, var(--text) 18%, transparent) !important; border-radius: 10px; padding: 8px 10px; background: var(--sz-panel); }
+.sc-dform textarea:focus { border-color: color-mix(in srgb, var(--text) 45%, transparent) !important; outline: none; }
+.sc-audit { margin-bottom: 8px; }
+.sc-tl { list-style: none; margin: 0 0 10px; padding: 8px 0 0 12px; border-top: 1px solid var(--sz-line); display: grid; gap: 8px; }
+.sc-tl li { position: relative; display: grid; font-size: .78rem; }
+.sc-tl li::before { content: ""; position: absolute; left: -12px; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.sc-tl li:not(:last-child)::after { content: ""; position: absolute; left: -10px; top: 14px; bottom: -10px; width: 2px; background: var(--sz-line); }
+.sc-tl time { font-size: .7rem; color: var(--muted); }
+/* уведомления по категориям */
+.sz-evt-g { padding: 6px 0 10px; border-bottom: 1px solid var(--sz-line); } .sz-evt-g:last-child { border-bottom: 0; }
+.sz-evt-g h3 { display: flex; align-items: center; gap: 8px; margin: 4px 10px 6px; font-size: .74rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.sz-evt-g h3 i { font-style: normal; padding: 0 6px; border-radius: 99px; background: var(--sz-soft); }
+.sz-evt-order .sz-evt-i { background: #fff4d6; color: #a86a00; } .sz-evt-review .sz-evt-i { background: #efeaff; color: #5b47d6; }
+.sz-evt-finance .sz-evt-i { background: #e6f6ec; color: #1f8a4c; }
+:root[data-theme="dark"] .sz-evt-order .sz-evt-i { background: rgba(255, 196, 0, .14); color: #ffcf5a; } :root[data-theme="dark"] .sz-evt-review .sz-evt-i { background: rgba(140, 120, 255, .16); color: #b5a8ff; } :root[data-theme="dark"] .sz-evt-finance .sz-evt-i { background: rgba(60, 200, 120, .14); color: #6fd59a; }
+.sz-evt.is-new { box-shadow: inset 2px 0 0 var(--accent); }
+.sz-evt.is-new .sz-evt-i { box-shadow: 0 0 0 2px var(--sz-panel), 0 0 0 3px var(--accent); }
+/* подсказки при наведении */
+.sz-hint { position: fixed; z-index: 90; pointer-events: none; max-width: 260px; padding: 6px 9px; border-radius: 8px; font-size: .74rem; line-height: 1.35; color: var(--bg); background: var(--text); box-shadow: 0 6px 18px rgba(0, 0, 0, .18); opacity: 0; transform: translateY(2px); transition: opacity .12s, transform .12s; }
+.sz-hint.is-on { opacity: 1; transform: none; }
+/* админка: чат с поддержкой */
+.sl-asup { margin: 0 0 14px; padding: 12px; border: 1px solid var(--line, #e5e5e5); border-radius: 12px; }
+.sl-asup.is-wait { border-color: var(--accent); }
+.sl-asup p { margin: 6px 0; padding: 6px 10px; border-radius: 10px; background: #f4f4f6; } .sl-asup p.support { background: #efeaff; }
+.sl-asup p small { display: block; color: #888; }
+.sc-price dt { max-width: none; flex: 1; min-width: 0; } .sc-price dd { flex: none; }

@@ -392,7 +392,7 @@
     const sc = $('[data-sc]');
     if (sc) { sc.classList.toggle('side-off', store.get('reset:sc-side') === 'off'); $$('[data-sc-side]').forEach((btn) => btn.addEventListener('click', () => { if (innerWidth <= 1100) { sc.classList.toggle('side-open-panel'); return; } const off = !sc.classList.contains('side-off'); sc.classList.toggle('side-off', off); store.set('reset:sc-side', off ? 'off' : 'on'); })); }
     if (!conv) return;
-    const id = conv.dataset.slChat; const body = $('[data-chat-body]', conv); const formEl = $('[data-chat-form]', conv); const ta = formEl.elements.body;
+    const apiUrl = conv.dataset.api; const body = $('[data-chat-body]', conv); const formEl = $('[data-chat-form]', conv); const ta = formEl.elements.body;
     const ph = JSON.parse(conv.dataset.ph || '{}');
     const down = $('[data-chat-down]', conv); const downN = $('[data-down-n]', conv);
     let last = Math.max(0, ...$$('[data-mid]', body).map((m) => Number(m.dataset.mid))); let unseen = 0; let busy = false;
@@ -406,7 +406,7 @@
     async function poll() {
       if (busy || document.hidden) return; busy = true;
       try {
-        const r = await api(`/seller/api/messages/${encodeURIComponent(id)}?after=${last}&day=${encodeURIComponent(lastDay())}`, null, 'GET');
+        const r = await api(`${apiUrl}?after=${last}&day=${encodeURIComponent(lastDay())}`, null, 'GET');
         if (r.ok) {
           if (r.html) {
             const stick = atBottom(); $('[data-chat-empty]', body)?.remove();
@@ -442,7 +442,7 @@
       e.preventDefault();
       const text = ta.value.trim(); const images = pics.slice(); if (!text && !images.length) return;
       ta.value = ''; grow(); pics = []; drawPics();
-      const r = await api(`/seller/api/messages/${encodeURIComponent(id)}`, { body: text, images }).catch(() => null);
+      const r = await api(apiUrl, { body: text, images }).catch(() => null);
       if (!r?.ok) { ta.value = text; pics = images; drawPics(); toast(r?.error === 'too_long' ? 'Сообщение длиннее 2000 символов' : r?.error === 'bad_image' ? 'Фото не подошло: нужен JPG, PNG, WebP или GIF' : 'Не отправилось. Попробуйте ещё раз', false); return; }
       await poll(); toBottom();
     });

@@ -7,6 +7,7 @@ import { layout, authGatePage, messagePage } from './views.js';
 import { listCategories } from './catalog.js';
 import * as auth from './auth.js';
 import * as S from './seller.js';
+import * as SUP from './seller-support.js';
 import { ensureDemoStore } from './seller-demo.js';
 import * as V from './seller-views.js';
 
@@ -150,7 +151,7 @@ seller.post('/orders/:id/reply', form, orderAct((req) => S.replyReview(req.store
 const CKEYS = ['unread', 'status', 'tag', 'tagged', 'period', 'sort'];
 const chatBase = (req) => {
   const params = pick(req.query, CKEYS);
-  return { ...base(req), params, dialogs: S.dialogs(req.store, params), tags: S.tags(req.store), scripts: S.scripts(req.store), eventsUnread: S.unreadEvents(req.store) };
+  return { ...base(req), params, dialogs: S.dialogs(req.store, params), tags: S.tags(req.store), scripts: S.scripts(req.store), eventsUnread: S.unreadEvents(req.store), supportInfo: { unread: SUP.supportUnread(req.store), last: SUP.supportLast(req.store) } };
 };
 seller.get('/chats', (req, res) => send(res, V.chatsPage(chatBase(req))));
 seller.get('/chats/notifications', (req, res) => {
@@ -159,6 +160,16 @@ seller.get('/chats/notifications', (req, res) => {
   S.readAllEvents(req.store);
   send(res, V.chatsPage({ ...b, events, eventsUnread: 0, counts: { ...b.counts, events: 0 } }));
 });
+seller.get('/chats/support', (req, res) => {
+  const support = SUP.supportThread(req.store);
+  const b = chatBase(req);
+  send(res, V.chatsPage({ ...b, support, supportInfo: { ...b.supportInfo, unread: 0 } }));
+});
+seller.get('/api/support', (req, res) => {
+  const t = SUP.supportThread(req.store, req.query.after);
+  res.json({ ok: true, html: String(html`${V.bubbles(t.messages, t.readUpTo, str(req.query.day, 40))}`), last: t.messages.at(-1)?.id || 0, readUpTo: t.readUpTo });
+});
+seller.post('/api/support', express.json({ limit: '8mb' }), (req, res) => res.json(SUP.supportSend(req.store, req.body?.body, req.body?.images)));
 seller.get('/chats/:id', (req, res) => {
   const t = S.thread(req.store, req.params.id);
   if (t.error === 404) return notFound(req, res, 'Такого чата нет.');
@@ -235,7 +246,7 @@ sellerRoutes.use('/admin/sellers', (req, res, next) => {
   next();
 });
 sellerRoutes.get('/admin/sellers', (req, res) => {
-  const pays = S.allPayouts(); const stores = S.allStores(); const log = S.accessLog(100);
+  const pays = S.allPayouts(); const stores = S.allStores(); const log = S.accessLog(100); const sup = SUP.supportThreads();
   res.send(String(layout({ title: 'Админка: продавцы', user: req.user, categories: req.cats, noindex: true, styles: ['/static/seller.css'],
     body: html`<div class="wrap page admin sl-admin">
       <nav class="toolbar"><a class="tool" href="/admin">Обзор</a><a class="tool" href="/admin/sellers">Продавцы</a></nav>
@@ -246,6 +257,10 @@ sellerRoutes.get('/admin/sellers', (req, res) => {
           <td>${p.status === 'pending' ? html`<form method="post" action="/admin/sellers/payouts/${p.id}" class="sl-aform">
             <input name="note" placeholder="Комментарий" maxlength="200"><button name="action" value="paid">Выплачено</button><button name="action" value="reject">Отклонить</button></form>` : ''}</td></tr>`)}
       </table>` : html`<p class="muted">Заявок нет.</p>`}
+      <h1>Чаты продавцов с поддержкой</h1>
+      ${sup.length ? sup.map((t) => html`<div class="sl-asup ${t.waiting ? 'is-wait' : ''}"><b>${t.name}</b>${t.waiting ? html` <small>ждёт ответа: ${t.waiting}</small>` : ''}
+        ${t.messages.map((m) => html`<p class="${m.sender}"><small>${dt(m.created_at)} · ${m.sender === 'support' ? 'Поддержка' : 'Продавец'}</small>${m.body}${m.images.length ? ` [фото: ${m.images.length}]` : ''}</p>`)}
+        <form method="post" action="/admin/sellers/support/${t.store_id}" class="sl-aform"><input name="body" placeholder="Ответ от поддержки" maxlength="2000" required><button>Ответить</button></form></div>`) : html`<p class="muted">Переписок нет.</p>`}
       <h1>Магазины</h1>
       ${stores.length ? html`<table class="sl-atable"><tr><th>Магазин</th><th>Владелец</th><th>Товаров в продаже</th><th>Заказов</th><th>Открыт</th></tr>
         ${stores.map((s) => html`<tr><td><a href="/store/${s.slug}">${s.name}</a></td><td>${s.email}</td><td>${s.active_products}</td><td>${s.orders_count}</td><td>${dt(s.created_at)}</td></tr>`)}</table>` : html`<p class="muted">Магазинов пока нет.</p>`}
@@ -255,6 +270,7 @@ sellerRoutes.get('/admin/sellers', (req, res) => {
           <td>${{ apply: 'Открыл магазин', apply_failed: 'Заявка с ошибкой', enter: 'Вход в кабинет' }[l.event] || l.event}</td><td><code>${l.ip}</code></td><td><small>${l.user_agent}</small></td></tr>`)}</table>` : html`<p class="muted">Записей нет.</p>`}
     </div>` })));
 });
+sellerRoutes.post('/admin/sellers/support/:id', form, (req, res) => { SUP.supportReply(req.params.id, req.body.body); res.redirect('/admin/sellers'); });
 sellerRoutes.post('/admin/sellers/payouts/:id', form, (req, res) => {
   S.processPayout(req.params.id, req.body.action === 'paid' ? 'paid' : 'reject', req.body.note);
   res.redirect('/admin/sellers');
