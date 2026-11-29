@@ -8,15 +8,27 @@
   const msg = document.getElementById('buy-message');
   const btn = document.getElementById('buy-btn');
   const storeKey = `reset:opts:${slug}`;
-  const fmt = (n) => new Intl.NumberFormat('ru-RU', { style: 'currency', currency, maximumFractionDigits: 2 }).format(n);
+  const fmt = (n) => new Intl.NumberFormat('ru-RU', { style: 'currency', currency, minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }).format(n);
 
   let confirmedPrice = null; // цена, которую пользователь подтвердил после изменения
   // Кнопка вида «Купить за 1 490 ₽»: префикс + цена
-  const basePrefix = (btn.firstChild?.textContent || 'Купить за').trim();
+  const short = btn.hasAttribute('data-short'); const out = document.querySelector('[data-price-out]');
+  const basePrefix = short ? 'Купить' : (btn.firstChild?.textContent || 'Купить за').trim();
   const setBtn = (prefix, text) => {
+    const t = text ?? fmt(confirmedPrice ?? price());
+    if (short) { btn.textContent = prefix.replace(/ за$/, ''); if (out) out.textContent = t; return; }
     btn.textContent = `${prefix} `;
-    const s = document.createElement('span'); s.id = 'total-price'; s.textContent = text ?? fmt(confirmedPrice ?? price()); btn.append(s);
+    const s = document.createElement('span'); s.id = 'total-price'; s.textContent = t; btn.append(s);
   };
+  // Калькулятор «плачу ↔ получу»
+  const calc = form.querySelector('[data-calc]');
+  const C = calc && { rate: Number(calc.dataset.rate), min: Number(calc.dataset.min), max: Number(calc.dataset.max), step: Number(calc.dataset.step) || 1,
+    pay: calc.querySelector('[data-calc-pay]'), get: calc.querySelector('[data-calc-get]'), hid: calc.querySelector('[data-opt]') };
+  const num = (v) => Number(String(v).replace(/\s/g, '').replace(',', '.'));
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const snap = (q) => Math.min(C.max, Math.max(C.min, Math.round(q / C.step) * C.step));
+  const qty = () => (C ? Number(C.hid.value) || C.min : 0);
+  const fromQty = (q, skip) => { C.hid.value = String(r2(q)); if (skip !== 'get') C.get.value = String(r2(q)); if (skip !== 'pay') C.pay.value = String(r2(q * C.rate)); };
   let idemKey = null;
   let idemFor = null;
 
@@ -32,12 +44,13 @@
   };
 
   const price = () => {
-    let p = base;
+    const base0 = C ? r2(qty() * C.rate) : base;
+    let p = base0;
     form.querySelectorAll('[data-opt]').forEach((el) => {
       const src = el.tagName === 'SELECT' ? el.selectedOptions[0] : el;
       if (!src || (el.type === 'radio' || el.type === 'checkbox') && !el.checked) return;
       const m = Number(src.dataset.modify || 0);
-      p += src.dataset.modifyType === '%' ? (base * m) / 100 : m;
+      p += src.dataset.modifyType === '%' ? (base0 * m) / 100 : m;
     });
     return Math.round(p * 100) / 100;
   };
@@ -77,6 +90,16 @@
     });
   } catch {}
 
+  if (C) {
+    fromQty(qty());
+    C.pay.addEventListener('input', () => { const v = num(C.pay.value); if (v > 0) fromQty(Math.min(C.max, Math.max(C.min, Math.floor(v / C.rate / C.step) * C.step)), 'pay'); });
+    C.get.addEventListener('input', () => { const v = num(C.get.value); if (v > 0) fromQty(Math.min(C.max, Math.max(C.min, v)), 'get'); });
+    [C.pay, C.get].forEach((el) => el.addEventListener('blur', () => fromQty(snap(qty()))));
+    calc.addEventListener('click', (e) => {
+      const pr = e.target.closest('[data-calc-preset]'); if (pr) { fromQty(snap(Number(pr.dataset.calcPreset) / C.rate)); form.dispatchEvent(new Event('input')); }
+      if (e.target.closest('[data-calc-swap]')) calc.classList.toggle('is-swapped');
+    });
+  }
   form.addEventListener('input', () => { confirmedPrice = null; show(''); update(); });
   update();
 

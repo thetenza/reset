@@ -186,7 +186,7 @@ export const dayStart = (t) => Math.floor((t + MSK) / 86_400_000) * 86_400_000 -
 export const DELIVERY = { auto: 'Автоматическая', manual: 'Ручная' };
 export const MANUAL_MODE = { automatic_manual: 'Автоподтверждение доставки', full_manual: 'Полностью ручная доставка' };
 export const PSTATUS = { active: 'В продаже', paused: 'Приостановлено', draft: 'Черновик', archived: 'Архив' };
-export const PARAM_TYPES = { select: 'Выпадающий список', radio: 'Радиокнопки', checkbox: 'Чекбоксы', input: 'Текстовое поле', textarea: 'Многострочное поле', number: 'Число' };
+export const PARAM_TYPES = { select: 'Выпадающий список', radio: 'Радиокнопки', checkbox: 'Чекбоксы', input: 'Текстовое поле', textarea: 'Многострочное поле', number: 'Число', qty: 'Калькулятор: плачу ↔ получу' };
 export const DEFAULT_INSTRUCTION = {
   auto: 'Товар будет выдан автоматически. Если возникли проблемы — напишите продавцу в чате заказа.',
   manual: 'Продавец выполнит заказ вручную в течение 24 часов. При вопросах используйте чат или «Помощь с товаром».',
@@ -293,23 +293,34 @@ export function cleanParams(raw) {
     if (choice && type !== 'checkbox' && variants.length && variants.filter((v) => v.default).length !== 1) {
       const first = variants.findIndex((v) => v.default); variants = variants.map((v, i) => ({ ...v, default: i === (first < 0 ? 0 : first) }));
     }
+    if (type === 'qty') {
+      const rate = Math.round(Math.abs(num(p?.rate)) * 10000) / 10000; const step = Math.abs(num(p?.step)) || 1;
+      const min = Math.max(step, Math.abs(num(p?.min)) || step); const max = Math.max(min, Math.abs(num(p?.max)) || min * 1000);
+      const presets = [].concat(p?.presets ?? []).map((x) => Math.round(Math.abs(num(x)))).filter((x) => x > 0).slice(0, 6);
+      return { id: okId(p?.id) ? p.id : PID(), type, name: clean(p?.name, 60) || 'Количество', required: true, hide_price: false, split: false, placeholder: null, variants: [],
+        unit: clean(p?.unit, 30) || 'шт.', rate, min, max, step, presets };
+    }
     return { id: okId(p?.id) ? p.id : PID(), type, name: clean(p?.name, 60), required: Boolean(p?.required), hide_price: Boolean(p?.hide_price),
       split: Boolean(p?.split) && (type === 'radio' || type === 'select'), placeholder: choice ? null : clean(p?.placeholder, 120) || null, variants };
-  }).filter((p) => p.name && (!['select', 'radio', 'checkbox'].includes(p.type) || p.variants.length));
+  }).filter((p) => p.name && (!['select', 'radio', 'checkbox'].includes(p.type) || p.variants.length) && (p.type !== 'qty' || p.rate > 0))
+    .filter((p, i, a) => p.type !== 'qty' || a.findIndex((x) => x.type === 'qty') === i);
 }
 const delta = (base, v) => (v.sign === '-' ? -1 : 1) * (v.mode === 'pct' ? base * v.value / 100 : v.value);
 // selection: { paramId: variantId | [variantIds] | text }
+export const calcParam = (p) => (p.params || []).find((x) => x.type === 'qty') || null;
+const baseFor = (p, selection) => { const c = calcParam(p); if (!c) return p.price; const q = selection && Number(selection[c.id]) > 0 ? Number(selection[c.id]) : c.min; return round2(q * c.rate); };
 export function priceFor(p, selection = null) {
-  let sum = p.price;
+  const base = baseFor(p, selection);
+  let sum = base;
   for (const prm of p.params) {
     if (!['select', 'radio', 'checkbox'].includes(prm.type)) continue;
     const chosen = selection ? [].concat(selection[prm.id] ?? []) : prm.variants.filter((v) => v.default).map((v) => v.id);
-    prm.variants.filter((v) => chosen.includes(v.id)).forEach((v) => { sum += delta(p.price, v); });
+    prm.variants.filter((v) => chosen.includes(v.id)).forEach((v) => { sum += delta(base, v); });
   }
   return round2(sum);
 }
 export const minPrice = (p) => {
-  let sum = p.price;
+  let sum = baseFor(p, null);
   for (const prm of p.params) {
     if (!['select', 'radio', 'checkbox'].includes(prm.type)) continue;
     const ds = prm.variants.map((v) => delta(p.price, v));
@@ -417,6 +428,7 @@ function readForm(body) {
     manual_mode: body.manual_mode === 'full_manual' ? 'full_manual' : 'automatic_manual',
     price: num(body.price),
     params: cleanParams(parse(body.params_json, [])),
+    ...(() => { const c = cleanParams(parse(body.params_json, [])).find((x) => x.type === 'qty'); return c ? { price: round2(c.min * c.rate) } : {}; })(),
     stock_mode: body.stock_mode === 'limited' ? 'limited' : 'unlimited',
     stock_limit: Math.max(0, Math.floor(num(body.stock_limit))),
     low_stock_on: body.low_stock_on ? 1 : 0,
@@ -561,6 +573,7 @@ export const isAvailable = (p) => p.status === 'active' && p.store?.status === '
 export function asResolved(p) {
   const sp = splitParam(p);
   const options = p.params.map((prm) => {
+    if (prm.type === 'qty') return { id: prm.id, label: prm.name, type: 'qty', required: true, comment: null, variants: [], unit: prm.unit, rate: prm.rate, min: prm.min, max: prm.max, step: prm.step, presets: prm.presets };
     if (prm.type === 'input' || prm.type === 'textarea' || prm.type === 'number') return { id: prm.id, label: prm.name, type: 'text', required: prm.required, comment: prm.placeholder || (prm.type === 'number' ? 'Только число' : null), variants: [] };
     return { id: prm.id, label: prm.name, type: prm.type, required: prm.required || prm.type !== 'checkbox', comment: null,
       variants: prm.variants.map((v) => {
@@ -598,6 +611,16 @@ export function checkout(user, slug, options = {}, shownPrice) {
     const selection = {}; const errors = {}; const chosen = []; const fields = {};
     for (const prm of p.params) {
       const raw = options[prm.id];
+      if (prm.type === 'qty') {
+        const q = Number(String(raw ?? '').replace(',', '.'));
+        const steps = q / prm.step;
+        if (!(q > 0)) { errors[prm.id] = 'Укажите количество'; continue; }
+        if (q < prm.min || q > prm.max) { errors[prm.id] = `От ${prm.min} до ${prm.max} ${prm.unit}`; continue; }
+        if (Math.abs(steps - Math.round(steps)) > 1e-6) { errors[prm.id] = `Шаг — ${prm.step} ${prm.unit}`; continue; }
+        selection[prm.id] = q;
+        chosen.push({ param: prm.name, value: `${q} ${prm.unit}`, delta: 0, qty: q });
+        continue;
+      }
       if (prm.type === 'input' || prm.type === 'textarea' || prm.type === 'number') {
         const val = clean(raw, 500);
         if (prm.required && !val) errors[prm.id] = 'Заполните поле';
@@ -609,9 +632,11 @@ export function checkout(user, slug, options = {}, shownPrice) {
       if (prm.type !== 'checkbox' && ids.length !== 1) { errors[prm.id] = 'Выберите вариант'; continue; }
       if (prm.type === 'checkbox' && prm.required && !ids.length) { errors[prm.id] = 'Выберите хотя бы один'; continue; }
       selection[prm.id] = prm.type === 'checkbox' ? ids : ids[0];
-      prm.variants.filter((v) => ids.includes(v.id)).forEach((v) => chosen.push({ param: prm.name, value: v.name, delta: round2(delta(p.price, v)) }));
+      prm.variants.filter((v) => ids.includes(v.id)).forEach((v) => chosen.push({ param: prm.name, value: v.name, delta: 0, _v: v }));
     }
     if (Object.keys(errors).length) return { status: 'invalid', errors };
+    const B = baseFor(p, selection);
+    chosen.forEach((c) => { if (c._v) { c.delta = round2(delta(B, c._v)); delete c._v; } });
     const price = priceFor(p, selection);
     if (typeof shownPrice !== 'number' || Math.abs(price - shownPrice) > 0.009) {
       return { status: 'price_changed', price, currency: 'RUB', formatted: `${price} ₽`, message: `Цена изменилась: теперь ${price} ₽. Подтвердите, чтобы продолжить.` };
@@ -706,6 +731,10 @@ export function onDispute(orderId) {
 export function repeatOptions(p, raw) {
   const options = {}; const sel = {};
   for (const prm of p.params) {
+    if (prm.type === 'qty') {
+      const q = (raw.options || []).find((x) => x.param === prm.name)?.qty;
+      if (!q) return null; options[prm.id] = q; sel[prm.id] = q; continue;
+    }
     if (prm.type === 'input' || prm.type === 'textarea' || prm.type === 'number') {
       const v = raw.fields?.[prm.name];
       if (v) options[prm.id] = v; else if (prm.required) return null;

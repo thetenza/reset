@@ -221,6 +221,15 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
             <label class="sz-chk" data-pf-choice><input type="checkbox" name="hide_price"><span>Скрыть цену варианта</span></label>
             <label class="sz-chk" data-pf-split><input type="checkbox" name="split"><span>Раздельное содержимое ${tip('Для каждого варианта свой склад (автовыдача) или своя инструкция (ручная выдача).')}</span></label>
           </div>
+          <div class="sz-pf-qty" data-pf-qty hidden>
+            <p class="sz-muted">Покупатель вводит сумму или количество — второе считается само. Цена товара = количество × цена за единицу.</p>
+            <div class="sz-row2"><label class="sz-field"><span>Что получает покупатель</span><input name="q_unit" maxlength="30" placeholder="Например, подписчиков или млн $"></label>
+              <label class="sz-field"><span>Цена за 1 единицу, ₽</span><input name="q_rate" inputmode="decimal" placeholder="0,9"></label></div>
+            <div class="sz-row3"><label class="sz-field"><span>Минимум</span><input name="q_min" inputmode="decimal" placeholder="100"></label>
+              <label class="sz-field"><span>Максимум</span><input name="q_max" inputmode="decimal" placeholder="100000"></label>
+              <label class="sz-field"><span>Шаг</span><input name="q_step" inputmode="decimal" placeholder="1"></label></div>
+            <label class="sz-field"><span>Быстрые суммы, ₽ <em>через запятую, до 6</em></span><input name="q_presets" placeholder="200, 500, 1000"></label>
+          </div>
           <label class="sz-field" data-pf-text><span>Подсказка в поле</span><input name="placeholder" maxlength="120" placeholder="Например, логин PSN"></label>
           <div class="sz-field" data-pf-choice><span>Варианты</span>
             <div class="sz-pf-vars" data-pf-vars></div>

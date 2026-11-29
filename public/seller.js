@@ -253,7 +253,7 @@
 
   // ---------- Редактор товара (5.11–5.16) ----------
   const CONTACT = /(\+?\d[\d\s()-]{8,}\d)|([\w.+-]+@[\w-]+\.[\w.]+)|(t\.me\/|telegram\.me\/|wa\.me\/)/i;
-  const TYPES = { select: 'Выпадающий список', radio: 'Радиокнопки', checkbox: 'Чекбоксы', input: 'Текстовое поле', textarea: 'Многострочное поле', number: 'Число' };
+  const TYPES = { select: 'Выпадающий список', radio: 'Радиокнопки', checkbox: 'Чекбоксы', input: 'Текстовое поле', textarea: 'Многострочное поле', number: 'Число', qty: 'Калькулятор: плачу ↔ получу' };
   const isChoice = (t) => ['select', 'radio', 'checkbox'].includes(t);
   const pid = () => Math.random().toString(36).slice(2, 10);
   let ed = null;
@@ -266,7 +266,8 @@
     const val = (n) => form.elements[n]?.value ?? '';
     const type = () => form.querySelector('[name=delivery_type]:checked')?.value || 'auto';
     const delta = (base, v) => (v.sign === '-' ? -1 : 1) * (v.mode === 'pct' ? base * (Number(v.value) || 0) / 100 : Number(v.value) || 0);
-    const buyerPrice = () => { const b = Number(String(val('price')).replace(',', '.')) || 0; let s = b; ed.params.forEach((p) => { if (isChoice(p.type)) p.variants.filter((v) => v.default).forEach((v) => { s += delta(b, v); }); }); return Math.round(s * 100) / 100; };
+    const calc = () => ed.params.find((p) => p.type === 'qty');
+    const buyerPrice = () => { const c = calc(); const b = c ? Math.round(c.min * c.rate * 100) / 100 : Number(String(val('price')).replace(',', '.')) || 0; let s = b; ed.params.forEach((p) => { if (isChoice(p.type)) p.variants.filter((v) => v.default).forEach((v) => { s += delta(b, v); }); }); return Math.round(s * 100) / 100; };
     // Шаги
     const steps = $$('[data-step]', form); const btns = $$('[data-step-btn]', form); let cur = 0; let max = Number($('[data-max]', form)?.dataset.max) || 0;
     // Галочка у шага — только когда шаг правда заполнен
@@ -286,6 +287,8 @@
       const desc = val('description');
       const contacts = $$('[data-contacts]', form).some((t) => CONTACT.test(t.value));
       $$('[data-contacts-warn]', form).forEach((w) => { w.hidden = !CONTACT.test(w.previousElementSibling?.querySelector('textarea')?.value || ''); });
+      const c = calc(); const pin = form.elements.price;
+      if (c) { pin.value = String(Math.round(c.min * c.rate * 100) / 100); pin.readOnly = true; pin.title = ''; pin.closest('label').dataset.tip = 'Считается калькулятором: минимум × цена за единицу'; } else if (pin.readOnly) { pin.readOnly = false; delete pin.closest('label').dataset.tip; }
       const need = { title: title.length >= 3, category: Boolean(val('category_id')), description: Boolean(desc.trim()) && !contacts, price: (Number(String(val('price')).replace(',', '.')) || 0) >= 10 && bp >= 10 };
       Object.entries(need).forEach(([k, ok]) => $(`[data-need-item="${k}"]`, form)?.classList.toggle('is-ok', ok));
       const pub = $('[data-publish]', form); const all = Object.values(need).every(Boolean);
@@ -335,7 +338,7 @@
     });
     // Параметры
     const listEl = $('[data-params-list]', form);
-    const summary = (p) => (isChoice(p.type) ? p.variants.map((v) => `${esc(v.name)}${v.default ? '*' : ''}${Number(v.value) ? ` (${v.sign}${v.value}${v.mode === 'pct' ? '%' : ' ₽'})` : ''}`).join(', ') : esc(p.placeholder || 'Покупатель вводит текст'));
+    const summary = (p) => (p.type === 'qty' ? `${p.rate} ₽ за 1 ${esc(p.unit)} · от ${p.min} до ${p.max}` : isChoice(p.type) ? p.variants.map((v) => `${esc(v.name)}${v.default ? '*' : ''}${Number(v.value) ? ` (${v.sign}${v.value}${v.mode === 'pct' ? '%' : ' ₽'})` : ''}`).join(', ') : esc(p.placeholder || 'Покупатель вводит текст'));
     const render = () => {
       hidden.value = JSON.stringify(ed.params);
       listEl.innerHTML = ed.params.length ? ed.params.map((p, i) => `<div class="sz-param" draggable="true" data-i="${i}">
@@ -361,7 +364,8 @@
       openModal(frag, { wide: true });
       const f = $('[data-param-form]', mbody);
       if (i >= 0) $('[data-pf-title]', f).textContent = 'Изменение параметра';
-      f.type.value = p.type; f.elements.name.value = p.name; f.required.checked = p.required; f.hide_price.checked = p.hide_price; f.split.checked = p.split; f.placeholder.value = p.placeholder || '';
+      f.type.value = p.type; f.elements.name.value = p.name;
+      f.q_unit.value = p.unit || ''; f.q_rate.value = p.rate || ''; f.q_min.value = p.min || ''; f.q_max.value = p.max || ''; f.q_step.value = p.step || ''; f.q_presets.value = (p.presets || []).join(', '); f.required.checked = p.required; f.hide_price.checked = p.hide_price; f.split.checked = p.split; f.placeholder.value = p.placeholder || '';
       const vars = $('[data-pf-vars]', f);
       const vrow = (v) => `<div class="sz-pf-var" data-v="${v.id}">
           <input name="v_name" value="${esc(v.name)}" maxlength="80" placeholder="Название варианта" aria-label="Название варианта">
@@ -375,7 +379,7 @@
       const draw = (list) => { vars.innerHTML = list.map(vrow).join(''); toggle(); };
       const toggle = () => {
         const t = f.type.value; const ch = isChoice(t);
-        $$('[data-pf-choice]', f).forEach((x) => { x.hidden = !ch; }); $('[data-pf-text]', f).hidden = ch;
+        $$('[data-pf-choice]', f).forEach((x) => { x.hidden = !ch; }); $('[data-pf-text]', f).hidden = ch || t === 'qty'; $('[data-pf-qty]', f).hidden = t !== 'qty'; f.required.closest('label').hidden = t === 'qty';
         $('[data-pf-split]', f).hidden = !(t === 'radio' || t === 'select'); if (!(t === 'radio' || t === 'select')) f.split.checked = false;
         $$('[data-v-ins]', f).forEach((x) => { x.hidden = !(f.split.checked && type() === 'manual'); });
         drawPv();
@@ -389,6 +393,11 @@
         if (t === 'radio') body = `<div class="pv-chips">${vs.map((v) => `<span class="${v.default ? 'is-on' : ''}">${esc(v.name)}${pr(v)}</span>`).join('') || '<em>Добавьте варианты</em>'}</div>`;
         else if (t === 'checkbox') body = `<div class="pv-checks">${vs.map((v) => `<span class="${v.default ? 'is-on' : ''}"><b></b>${esc(v.name)}${pr(v)}</span>`).join('') || '<em>Добавьте варианты</em>'}</div>`;
         else if (t === 'select') { const d = vs.find((v) => v.default) || vs[0]; body = `<div class="pv-select">${d ? `${esc(d.name)}${pr(d)}` : 'Добавьте варианты'}<span>▾</span></div>`; }
+        else if (t === 'qty') {
+          const n = (x) => Number(String(x).replace(',', '.')) || 0; const rate = n(f.q_rate.value); const mn = n(f.q_min.value) || 1; const unit = esc(f.q_unit.value.trim() || 'шт.');
+          const pre = f.q_presets.value.split(',').map(n).filter((x) => x > 0).slice(0, 6);
+          body = `<div class="pv-calc"><span><small>Заплачу, ₽</small>${rate ? Math.round(mn * rate * 100) / 100 : '—'}</span><i>⇄</i><span><small>Получу, ${unit}</small>${mn}</span></div>${pre.length ? `<div class="pv-chips">${pre.map((x) => `<span>${x} ₽</span>`).join('')}</div>` : ''}`;
+        }
         else body = `<div class="pv-input ${t === 'textarea' ? 'is-area' : ''}">${esc(f.placeholder.value.trim() || (t === 'number' ? '0' : 'Ответ покупателя'))}</div>`;
         pv.innerHTML = `<b class="pv-name">${nm}${req}</b>${body}`;
       };
@@ -402,8 +411,11 @@
       f.addEventListener('submit', (e) => {
         e.preventDefault();
         const err = $('[data-pf-err]', f); const t = f.type.value;
-        const out = { id: p.id, type: t, name: f.elements.name.value.trim(), required: f.required.checked, hide_price: f.hide_price.checked, split: f.split.checked, placeholder: isChoice(t) ? null : f.placeholder.value.trim() || null, variants: isChoice(t) ? readVars().filter((v) => v.name) : [] };
-        const bad = !out.name ? 'Укажите название параметра.' : isChoice(t) && !out.variants.length ? 'Добавьте хотя бы один вариант.'
+        const qn = (x) => Number(String(x).replace(',', '.')) || 0;
+        const out = { id: p.id, type: t, name: f.elements.name.value.trim(), required: t === 'qty' || f.required.checked, hide_price: f.hide_price.checked, split: f.split.checked, placeholder: isChoice(t) ? null : f.placeholder.value.trim() || null, variants: isChoice(t) ? readVars().filter((v) => v.name) : [] };
+        if (t === 'qty') Object.assign(out, { unit: f.q_unit.value.trim() || 'шт.', rate: qn(f.q_rate.value), step: qn(f.q_step.value) || 1, min: qn(f.q_min.value) || qn(f.q_step.value) || 1, max: qn(f.q_max.value), presets: f.q_presets.value.split(',').map(qn).filter((x) => x > 0).slice(0, 6) });
+        if (t === 'qty' && !(out.max >= out.min)) out.max = out.min * 1000;
+        const bad = !out.name ? 'Укажите название параметра.' : t === 'qty' && !(out.rate > 0) ? 'Укажите цену за 1 единицу.' : t === 'qty' && ed.params.some((x, k) => x.type === 'qty' && k !== i) ? 'Калькулятор может быть только один.' : isChoice(t) && !out.variants.length ? 'Добавьте хотя бы один вариант.'
           : isChoice(t) && t !== 'checkbox' && out.variants.filter((v) => v.default).length !== 1 ? 'Отметьте ровно один вариант «По умолчанию».'
           : out.split && type() === 'manual' && out.variants.some((v) => !v.instruction) ? 'Для раздельного содержимого заполните инструкцию у каждого варианта.'
           : out.split && ed.params.some((x, k) => x.split && k !== i) ? 'Раздельное содержимое может быть только у одного параметра.' : '';

@@ -987,3 +987,8 @@ body.sz-body { zoom: 1; }
 .sz-when-delay { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sz-chk.is-draft > span { color: var(--muted); } .sz-chk .sz-draft-tag { margin-left: 2px; }
 .sz-tip:hover::after, .sz-tip:focus::after, .sz-tip:hover::before, .sz-tip:focus::before { content: none !important; display: none !important; }
+.sz-row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sz-pf-qty { display: grid; gap: 4px; }
+.pv-calc { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; max-width: 460px; margin-bottom: 8px; }
+.pv-calc span { display: grid; padding: 8px 12px; border-radius: 12px; background: var(--sz-soft); font-weight: 600; } .pv-calc small { font-size: .7rem; font-weight: 500; color: var(--muted); }
+.pv-calc i { font-style: normal; color: var(--muted); }

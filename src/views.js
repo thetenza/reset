@@ -433,6 +433,18 @@ export function productPage({ p, cat, categories, reviews, user }) {
     const req = o.required ? raw(' <span class="req" aria-label="обязательно">*</span>') : '';
     const err = html`<span class="field-error" data-error-for="${o.id}" hidden></span>`;
     const mod = (v) => (v.modify ? ` (${v.modify > 0 ? '+' : ''}${v.modifyType === '%' ? `${v.modify}%` : formatPrice(v.modify, live.currency)})` : '');
+    if (o.type === 'qty') {
+      return html`<fieldset class="field pp-calc" data-calc data-rate="${o.rate}" data-min="${o.min}" data-max="${o.max}" data-step="${o.step}">
+        <legend class="label">${o.label}${req}</legend>
+        <div class="pp-calc-row">
+          <label class="pp-calc-in"><small>Заплачу, ₽</small><input inputmode="decimal" autocomplete="off" data-calc-pay aria-label="Заплачу, рублей"></label>
+          <button type="button" class="pp-calc-swap" data-calc-swap aria-label="Поменять местами">${raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>')}</button>
+          <label class="pp-calc-in"><small>Получу, ${o.unit}</small><input inputmode="decimal" autocomplete="off" data-calc-get aria-label="Получу, ${o.unit}"></label>
+        </div>
+        <input type="hidden" name="${name}" data-opt="${o.id}" value="${o.min}">
+        ${o.presets?.length ? html`<div class="pp-chips">${o.presets.map((x) => html`<button type="button" data-calc-preset="${x}">${formatPrice(x, live.currency).replace(/,00/, '')}</button>`)}</div>` : ''}
+        <span class="hint">От ${o.min} до ${o.max} ${o.unit}${o.step !== 1 ? `, шаг ${o.step}` : ''}</span>${err}</fieldset>`;
+    }
     if (o.type === 'text') {
       return html`<label class="field"><span class="label">${o.label}${req}</span>
         <input type="text" name="${name}" data-opt="${o.id}" ${o.required ? 'required' : ''} maxlength="500" autocomplete="off">
@@ -459,53 +471,61 @@ export function productPage({ p, cat, categories, reviews, user }) {
     ['guide', 'Инструкция', p.row.instruction || live?.addInfo],
   ].filter(([, , t]) => t);
   const sold = salesLabel(p.sales);
+  const own = Boolean(p.store?.slug);
+  const avg = reviews.length ? Math.round(reviews.reduce((n, r) => n + (Number(r.rating) || 0), 0) / reviews.length * 10) / 10 : 0;
+  const attrs = Object.entries(p.row.attrs || {}).filter(([k]) => k !== 'Продавец');
 
   return layout({
     title: p.title, description: p.row.short || undefined, user, categories, theme: cat?.theme,
     scripts: ['/static/product.js'],
     body: html`
-<div class="wrap product">
+<div class="wrap product pp">
   <nav class="crumbs small" aria-label="Навигация"><a href="/">Главная</a> › ${cat ? html`<a href="/c/${cat.slug}">${cat.name}</a> › ` : ''}<span>${p.title}</span></nav>
-  <div class="product-grid">
-    <div class="gallery">
+  <div class="pp-grid">
+    <div class="pp-cover">
       <div class="gallery-main">${p.images.length ? html`<img src="${p.images[0]}" alt="${p.title}" data-gallery-main>` : html`<span class="media-placeholder big">${mark()}</span>`}
         ${p.row.badge ? html`<span class="pbadge">${p.row.badge}</span>` : ''}</div>
       ${p.images.length > 1 ? html`<div class="thumbs">${p.images.map((src, i) => html`<button type="button" class="thumb ${i ? '' : 'is-on'}" data-thumb="${src}" aria-label="Изображение ${i + 1}"><img src="${src}" alt="" loading="lazy"></button>`)}</div>` : ''}
     </div>
 
-    <aside class="buybox" aria-label="Покупка">
-      ${p.row.kind ? html`<div class="pcard-kind">${p.row.kind}</div>` : ''}
+    <div class="pp-main">
+      ${p.row.kind ? html`<div class="pp-kind">${p.row.kind}</div>` : ''}
       <h1>${p.title}</h1>
-      <div class="meta-row">
-        ${sold ? html`<span title="По данным Digiseller">${sold}</span>` : ''}
+      ${avg || sold || reviews.length || attrs.length ? html`<div class="pp-meta">
+        ${avg ? html`<span class="pp-rate">★ ${String(avg).replace('.', ',')}</span>` : ''}
+        ${sold ? html`<span>${sold}</span>` : ''}
         ${reviews.length ? html`<a href="#reviews">${reviews.length} ${plural(reviews.length, 'отзыв', 'отзыва', 'отзывов')}</a>` : ''}
-        ${Object.entries(p.row.attrs || {}).map(([k, v]) => html`<span class="attr"><span class="muted">${k}:</span> ${k === 'Продавец' && p.store?.slug ? html`<a class="attr-store" href="/store/${p.store.slug}">${v}</a>` : v}</span>`)}
-      </div>
+        ${attrs.map(([k, v]) => html`<span><span class="muted">${k}:</span> ${v}</span>`)}
+      </div>` : ''}
       ${p.row.short ? html`<p class="lead-sm">${p.row.short}</p>` : ''}
       ${states[p.state] || ''}
-      ${live ? html`
-      <form id="buy-form" class="buy-form" data-slug="${p.row.slug}" data-base-price="${live.price}" data-currency="${live.currency}" novalidate>
+      ${live ? html`<form id="buy-form" class="buy-form pp-form" data-slug="${p.row.slug}" data-base-price="${live.price}" data-currency="${live.currency}" novalidate>
         ${live.options.map(optionField)}
-        <div id="buy-message" class="buy-message" role="status" aria-live="polite" hidden></div>
-        <button type="submit" class="btn btn-wide btn-big btn-dark btn-arrow btn-buy-main" id="buy-btn" ${canBuy ? '' : 'disabled'}>
-          ${p.state === 'available' ? html`Купить за <span id="total-price">${formatPrice(live.price, live.currency)}</span>` : html`Недоступно · <span id="total-price">${formatPrice(live.price, live.currency)}</span>`}
-        </button>
-        <p class="hint">Оплата и получение — на стороне Digiseller. Цена и наличие проверяются перед переходом.</p>
       </form>` : ''}
-      <ul class="trust small">
-        <li>${icon.shield} Платёж проходит через Digiseller</li>
-        <li>${icon.chat} <a href="/support?product=${p.row.slug}">Вопрос по товару — в поддержку</a></li>
+      ${tabs.length ? html`<section class="ptabs pp-tabs" data-tabs>
+        <div class="tablist" role="tablist">${tabs.map(([id, name], i) => html`<button type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${i === 0}" class="tab ${i === 0 ? 'is-on' : ''}" data-tab="${id}">${name}</button>`)}</div>
+        ${tabs.map(([id, , text], i) => html`<div role="tabpanel" id="panel-${id}" aria-labelledby="tab-${id}" class="tabpanel" ${i ? 'hidden' : ''}>${paragraphs(text)}</div>`)}
+      </section>` : ''}
+    </div>
+
+    <aside class="pp-buy" aria-label="Покупка">
+      <div class="pp-buy-card">
+        ${live ? html`<div class="pp-price" data-price-out>${formatPrice(live.price, live.currency).replace(/,00(?=\s)/, '')}</div>` : ''}
+        ${own ? html`<a class="pp-seller" href="/store/${p.store.slug}"><span class="pp-seller-ava">${String(p.store.name || 'S').slice(0, 1).toUpperCase()}</span><span><b>${p.store.name}</b><small>Продавец${avg ? ` · ★ ${String(avg).replace('.', ',')}` : ''}</small></span></a>` : ''}
+        ${live ? html`<div id="buy-message" class="buy-message" role="status" aria-live="polite" hidden></div>
+        <button type="submit" form="buy-form" class="btn btn-wide pp-buy-btn" id="buy-btn" data-short ${canBuy ? '' : 'disabled'}>${canBuy ? 'Купить' : 'Недоступно'}</button>` : ''}
+      </div>
+      <ul class="pp-trust">
+        ${own ? html`<li>${icon.shield}<span>Продавец получит деньги только через 48 часов после выдачи</span></li>
+          <li>${icon.chat}<span>Что-то не так — откройте спор в чате заказа, поддержка разберётся</span></li>`
+          : html`<li>${icon.shield}<span>Платёж проходит через Digiseller, цена проверяется перед оплатой</span></li>
+          <li>${icon.chat}<span><a href="/support?product=${p.row.slug}">Вопрос по товару — в поддержку</a></span></li>`}
       </ul>
     </aside>
   </div>
 
-  ${tabs.length ? html`<section class="ptabs" data-tabs>
-    <div class="tablist" role="tablist">${tabs.map(([id, name], i) => html`<button type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${i === 0}" class="tab ${i === 0 ? 'is-on' : ''}" data-tab="${id}">${name}</button>`)}</div>
-    ${tabs.map(([id, , text], i) => html`<div role="tabpanel" id="panel-${id}" aria-labelledby="tab-${id}" class="tabpanel" ${i ? 'hidden' : ''}>${paragraphs(text)}</div>`)}
-  </section>` : ''}
-
   <section class="pblock" id="reviews">
-    <div class="section-head"><h2>Отзывы</h2>${reviews.length ? html`<span class="muted small">Отзывы из Digiseller</span>` : ''}</div>
+    <div class="section-head"><h2>Отзывы${reviews.length ? html` <span class="muted">${reviews.length}</span>` : ''}</h2></div>
     ${reviews.length ? html`<ul class="reviews">${reviews.map((r) => reviewItem(r))}</ul>` : html`<p class="muted">Отзывов пока нет.</p>`}
   </section>
 </div>`,
