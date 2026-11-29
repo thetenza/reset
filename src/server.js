@@ -256,18 +256,42 @@ const str = (v, max = 80) => (typeof v === 'string' ? v.slice(0, max) : '');
 app.get('/account', buyerOnly, (req, res) => res.redirect('/account/purchases'));
 
 app.get('/account/purchases', buyerOnly, (req, res) => {
-  const filters = { q: str(req.query.q), status: str(req.query.status, 20), sort: str(req.query.sort, 20) || 'new' };
+  const filters = { q: str(req.query.q), status: str(req.query.status, 20), sort: str(req.query.sort, 20) || 'new',
+    from: str(req.query.from, 10), to: str(req.query.to, 10), store: str(req.query.store, 80) };
   const f = req.query.linked ? { ok: true, text: 'Покупка привязана к аккаунту.' }
     : req.query.error ? { ok: false, text: linkMessages[req.query.error] || 'Ошибка.' } : null;
   res.send(String(views.purchasesPage({ user: req.user, categories: req.cats, list: buyer.purchases(req.user.id, filters),
-    awaiting: buyer.awaitingReview(req.user.id), filters, flash: f, total: req.user.counts.purchases, digi: !config.demo })));
+    awaiting: buyer.awaitingReview(req.user.id), stores: buyer.purchaseStores(req.user.id), filters, flash: f, total: req.user.counts.purchases, digi: !config.demo })));
 });
 
 app.get('/account/orders/:id', buyerOnly, (req, res) => {
   const r = buyer.orderFor(req.user.id, req.params.id);
   if (r.error === 404) return notFound(req, res, 'Заказ не найден', 'Такого заказа нет. Все ваши заказы — в разделе «Покупки».');
   if (r.error === 403) return res.status(403).send(String(views.messagePage({ user: req.user, categories: req.cats, title: 'Нет доступа', text: 'Этот заказ оформлен с другого аккаунта.' })));
-  res.send(String(views.orderPage({ user: req.user, categories: req.cats, o: r.order, reviewed: req.query.reviewed === '1' })));
+  const notice = req.query.dispute === 'dispute' ? 'Спор открыт. Поддержка ответит на почту, деньги заморожены до решения.'
+    : req.query.dispute === 'refund' ? 'Запрос на возврат отправлен. Поддержка ответит на почту.' : '';
+  res.send(String(views.orderPage({ user: req.user, categories: req.cats, o: r.order, reviewed: req.query.reviewed === '1', help: buyer.helpActions(r.order), notice })));
+});
+
+// 2.10.4: Повторить покупку
+app.get('/account/orders/:id/repeat', buyerOnly, async (req, res) => {
+  const r = await buyer.repeatInfo(req.user.id, req.params.id, seller);
+  if (r.error === 404) return notFound(req, res, 'Заказ не найден');
+  if (r.error === 403) return res.status(403).send(String(views.messagePage({ user: req.user, categories: req.cats, title: 'Нет доступа', text: 'Этот заказ оформлен с другого аккаунта.' })));
+  res.send(String(views.repeatPage({ user: req.user, categories: req.cats, r })));
+});
+
+// 2.11.5: спор / запрос возврата — создаёт обращение в поддержку и замораживает деньги
+app.post('/account/orders/:id/dispute', buyerOnly, express.urlencoded({ extended: false, limit: '10kb' }), async (req, res) => {
+  const kind = req.body.kind === 'refund' ? 'refund' : 'dispute';
+  const r = buyer.openDispute(req.user.id, req.params.id, { kind, reason: req.body.reason, text: req.body.text });
+  const back = `/account/orders/${encodeURIComponent(req.params.id)}`;
+  if (!r.ok) return res.redirect(back);
+  try {
+    const t = await createTicket({ userId: req.user.id, email: req.user.email, orderId: r.order.id, message: r.text });
+    if (t.id) buyer.setDisputeTicket(r.order.id, t.id);
+  } catch { /* обращение сохранено в базе, доставка повторится из админки */ }
+  res.redirect(`${back}?dispute=${kind}`);
 });
 
 app.post('/account/orders/:id/review', buyerOnly, express.urlencoded({ extended: false, limit: '10kb' }), (req, res) => {
@@ -325,6 +349,7 @@ app.get('/account/messages/:id', buyerOnly, (req, res) => {
   if (t.error === 404) return notFound(req, res, 'Диалог не найден', 'Такого заказа нет. Все переписки — в разделе «Сообщения».');
   if (t.error === 403) return res.status(403).send(String(views.messagePage({ user: req.user, categories: req.cats, title: 'Нет доступа', text: 'Этот заказ оформлен с другого аккаунта.' })));
   req.user.counts = buyer.counts(req.user.id); // прочитанные уже не считаются
+  t.help = buyer.helpActions(t.order);
   res.send(String(views.messagesPage({ user: req.user, categories: req.cats, dialogs: buyer.dialogs(req.user.id), active: t })));
 });
 app.get('/api/messages/:id', (req, res) => {

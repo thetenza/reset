@@ -107,8 +107,15 @@ function toView(o) {
 const ORDER_SQL = `SELECT o.*, p.slug, p.title, p.images, p.instruction, r.rating, r.text AS review_text FROM orders o
   LEFT JOIN products p ON p.id = o.product_id LEFT JOIN order_reviews r ON r.order_id = o.id`;
 
-export function purchases(userId, { q = '', status = '', sort = 'new' } = {}) {
-  let list = db.prepare(`${ORDER_SQL} WHERE o.user_id = ? ORDER BY o.created_at DESC`).all(userId).map(toView);
+export function purchases(userId, { q = '', status = '', sort = 'new', from = '', to = '', store = '' } = {}) {
+  const unread = db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender = 'seller' AND read_at IS NULL");
+  let list = db.prepare(`${ORDER_SQL} WHERE o.user_id = ? ORDER BY o.created_at DESC`).all(userId).map((o) => ({ ...toView(o), unread: unread.get(o.id).n }));
+  // 2.10.3: диапазон дат (по дате оплаты, московское время) и магазин
+  const day = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? Date.parse(`${d}T00:00:00+03:00`) : null);
+  const f = day(from); const t = day(to);
+  if (f) list = list.filter((o) => Date.parse(o.paidAt) >= f);
+  if (t) list = list.filter((o) => Date.parse(o.paidAt) < t + 86_400_000);
+  if (store) list = list.filter((o) => o.store === store);
   const needle = q.trim().toLowerCase();
   if (needle) list = list.filter((o) => [o.title, o.store, o.number].some((x) => String(x || '').toLowerCase().includes(needle)));
   if (STATUS[status]) list = list.filter((o) => o.status === status);
@@ -117,6 +124,9 @@ export function purchases(userId, { q = '', status = '', sort = 'new' } = {}) {
   if (sort === 'price_asc') list.sort((a, b) => (a.amount ?? 0) - (b.amount ?? 0));
   return list;
 }
+
+// Магазины, где покупатель уже покупал — для фильтра (2.10.3)
+export const purchaseStores = (userId) => [...new Set(db.prepare(`${ORDER_SQL} WHERE o.user_id = ?`).all(userId).map((o) => toView(o).store))].sort();
 
 // «Ожидают оценки»: завершённые заказы без отзыва
 export const awaitingReview = (userId) =>
@@ -257,3 +267,82 @@ export function seedDemoMessages(userId) {
     }
   }));
 }
+
+// ---------- Повторить покупку (2.10.4): только тот же товар, магазин и вариант; без замен ----------
+// Возвращает данные для экрана «Повторная покупка». Оплату создаёт обычный /api/checkout.
+export async function repeatInfo(userId, orderId, seller) {
+  const r = orderFor(userId, orderId);
+  if (r.error) return r;
+  const o = r.order;
+  const base = { order: o, ok: false, reason: null, price: null, options: {}, slug: o.slug, available: false };
+  if (o.status !== 'completed') return { ...base, reason: 'not_completed' };
+  if (o.source === 'store') {
+    const raw = parse(db.prepare('SELECT raw FROM orders WHERE id = ?').get(o.id).raw, {});
+    const p = seller.publicProduct(raw.slug);
+    if (!p || p.status !== 'active' || p.store?.status !== 'active') return { ...base, reason: 'gone' };
+    const snap = raw.snapshot || {};
+    if (snap.delivery_type && snap.delivery_type !== p.delivery_type) return { ...base, reason: 'changed' };
+    const options = {}; let price = p.price;
+    if (raw.variant) {
+      const i = p.variants.findIndex((v) => v.name === raw.variant);
+      if (i < 0) return { ...base, reason: 'changed' };
+      options.v = String(i); price = Math.round((p.price + p.variants[i].delta) * 100) / 100;
+    } else if (p.variants.length) return { ...base, reason: 'changed' };
+    p.fields.forEach((f, i) => { if (raw.fields?.[f.label]) options[`f${i}`] = raw.fields[f.label]; });
+    const available = seller.isAvailable(p);
+    return { ...base, ok: true, slug: p.slug, price, options, available, deliveryType: p.delivery_type, image: p.image || o.image };
+  }
+  // Товары витрины (Digiseller): цена и наличие — из источника
+  const found = o.slug ? catalog.getRowBySlug(o.slug) : {};
+  if (!found.row) return { ...base, reason: 'gone' };
+  const p = await catalog.resolveProduct(found.row);
+  if (p.state === 'hidden') return { ...base, reason: 'gone' };
+  const price = p.live ? p.live.price : null;
+  return { ...base, ok: true, price, available: p.state === 'available', image: p.images?.[0] || o.image };
+}
+
+// ---------- Спор и запрос возврата (2.11.5): по матрице статусов ----------
+db.exec(`CREATE TABLE IF NOT EXISTS order_disputes (
+  order_id TEXT PRIMARY KEY REFERENCES orders(id),
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('dispute','refund')),
+  reason TEXT NOT NULL,
+  text TEXT,
+  prev_status TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  ticket_id TEXT,
+  created_at INTEGER NOT NULL
+)`);
+export const DISPUTE_REASONS = { not_received: 'Товар не пришёл', not_working: 'Не работает', mismatch: 'Не соответствует описанию', other: 'Другое' };
+const H24 = 24 * 3_600_000; const H48 = 48 * 3_600_000;
+// Какие действия доступны покупателю прямо сейчас
+export function helpActions(o) {
+  const d = db.prepare('SELECT * FROM order_disputes WHERE order_id = ?').get(o.id);
+  if (d) return { dispute: d };
+  const t = now();
+  const paidAt = o.paidAt ? Date.parse(o.paidAt) : 0;
+  const deliveredAt = o.deliveredAt ? Date.parse(o.deliveredAt) : 0;
+  return {
+    canDispute: o.status === 'delivered' && (!deliveredAt || t - deliveredAt < H48),
+    canRefund: o.status === 'paid' && paidAt && t - paidAt >= H24,
+    slaLeft: o.status === 'paid' && paidAt ? Math.max(0, H24 - (t - paidAt)) : 0,
+  };
+}
+export function openDispute(userId, orderId, { kind, reason, text }) {
+  const r = orderFor(userId, orderId);
+  if (r.error) return { ok: false, error: r.error };
+  const o = r.order; const a = helpActions(o);
+  if (a.dispute) return { ok: false, error: 'exists' };
+  if (!DISPUTE_REASONS[reason]) return { ok: false, error: 'reason' };
+  if (kind === 'dispute' ? !a.canDispute : kind === 'refund' ? !a.canRefund : true) return { ok: false, error: 'not_allowed' };
+  const body = String(text || '').trim().slice(0, 2000) || null;
+  const t = now();
+  tx(() => {
+    db.prepare('INSERT INTO order_disputes (order_id, user_id, kind, reason, text, prev_status, created_at) VALUES (?,?,?,?,?,?,?)').run(o.id, userId, kind, reason, body, o.status, t);
+    db.prepare("UPDATE orders SET status = 'dispute', updated_at = ? WHERE id = ?").run(t, o.id);
+    db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at) VALUES (?, 'system', ?, ?)")
+      .run(o.id, kind === 'dispute' ? 'По заказу открыт спор. Деньги заморожены до решения поддержки.' : 'Покупатель запросил возврат. Деньги заморожены до решения поддержки.', t);
+  });
+  return { ok: true, order: o, text: `${kind === 'dispute' ? 'Спор' : 'Запрос возврата'} по заказу № ${o.number}: ${DISPUTE_REASONS[reason]}${body ? `\n\n${body}` : ''}` };
+}
+export const setDisputeTicket = (orderId, ticketId) => db.prepare('UPDATE order_disputes SET ticket_id = ? WHERE order_id = ?').run(ticketId, orderId);

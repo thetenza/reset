@@ -588,6 +588,7 @@ const fmtDT = (d) => {
   if (!t || Number.isNaN(t)) return '';
   return new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
 };
+const fmtD = (d) => { const t = Date.parse(d); return t ? new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'Europe/Moscow' }) : ''; };
 const price = (n, c = 'RUB') => (n == null ? '' : formatPrice(n, c).replace(',00', ''));
 
 // 3D-иконки для плиток меню (свои, глянцевые)
@@ -770,9 +771,9 @@ function rateBox(o, back) {
 }
 
 // 2.10: Покупки
-export function purchasesPage({ user, categories, list, awaiting, filters, flash, total, digi }) {
+export function purchasesPage({ user, categories, list, awaiting, filters, flash, total, digi, stores = [] }) {
   const chips = [['', 'Все'], ['paid', 'Оплачен'], ['delivered', 'Доставлен'], ['completed', 'Завершён'], ['refunded', 'Возврат']];
-  const qs = (st) => { const p = new URLSearchParams(); if (filters.q) p.set('q', filters.q); if (st) p.set('status', st); if (filters.sort && filters.sort !== 'new') p.set('sort', filters.sort); const s = p.toString(); return s ? `?${s}` : ''; };
+  const qs = (st) => { const p = new URLSearchParams(); if (filters.q) p.set('q', filters.q); ['from', 'to', 'store'].forEach((k) => { if (filters[k]) p.set(k, filters[k]); }); if (st) p.set('status', st); if (filters.sort && filters.sort !== 'new') p.set('sort', filters.sort); const s = p.toString(); return s ? `?${s}` : ''; };
   return accountShell({
     user, categories, title: 'Покупки', active: 'purchases',
     body: html`
@@ -782,7 +783,7 @@ export function purchasesPage({ user, categories, list, awaiting, filters, flash
         <div class="acc-sub">Ожидают оценки <span class="count">${awaiting.length}</span></div>
         <div class="rate-row">${awaiting.map((o) => html`<div class="rate-card glass">
           ${thumb(o, 'rate-img')}
-          <div class="rate-body"><div class="rate-title">${o.title}</div>
+          <div class="rate-body"><a class="rate-title" href="/account/orders/${o.id}">${o.title}</a><div class="rate-meta">${o.store} · ${fmtD(o.paidAt)}</div>
             ${quickStars(o, '/account/purchases')}</div>
         </div>`)}</div>
       </div>` : ''}
@@ -792,15 +793,24 @@ export function purchasesPage({ user, categories, list, awaiting, filters, flash
         <label class="acc-select"><span class="visually-hidden">Сортировка</span><select name="sort" data-autosubmit>
           ${[['new', 'Сначала новые'], ['old', 'Сначала старые'], ['price_desc', 'Дороже'], ['price_asc', 'Дешевле']].map(([k, v]) => html`<option value="${k}" ${filters.sort === k ? 'selected' : ''}>${v}</option>`)}
         </select>${icon.chevD}</label>
+        <details class="acc-filter" ${filters.from || filters.to || filters.store ? raw('open') : ''}>
+          <summary class="acc-filter-btn">${svgIcon('<path d="M4 6h16M7 12h10M10 18h4"/>', 18)}<span>Фильтры</span>${filters.from || filters.to || filters.store ? html`<i class="acc-filter-dot"></i>` : ''}</summary>
+          <div class="acc-filter-pop">
+            <label><span>С даты</span><input type="date" name="from" value="${filters.from}"></label>
+            <label><span>По дату</span><input type="date" name="to" value="${filters.to}"></label>
+            ${stores.length > 1 ? html`<label><span>Магазин</span><select name="store"><option value="">Все магазины</option>${stores.map((n) => html`<option value="${n}" ${filters.store === n ? 'selected' : ''}>${n}</option>`)}</select></label>` : ''}
+            <div class="acc-filter-row"><button class="acc-btn" type="submit">Показать</button><a class="acc-btn acc-btn-ghost" href="/account/purchases">Сбросить</a></div>
+          </div>
+        </details>
       </form>
       <div class="acc-chips">${chips.map(([k, v]) => html`<a href="/account/purchases${qs(k)}" class="${filters.status === k ? 'is-on' : ''}">${v}</a>`)}</div>` : ''}
-      ${list.length ? html`<div class="olist">${list.map((o) => html`<a class="orow glass" href="/account/orders/${o.id}">
+      ${list.length ? html`<div class="olist">${list.map((o) => html`<div class="orow glass">
           ${thumb(o)}
-          <span class="o-main"><span class="o-title">${o.title}</span>
+          <span class="o-main"><a class="o-title o-link" href="/account/orders/${o.id}">${o.title}</a>
             <span class="o-meta">${o.store} · ${o.paidAt ? fmtDT(o.paidAt) : ''} · № ${o.number}</span></span>
           <span class="o-side"><span class="o-price">${price(o.amount, o.currency)}</span>${statusPill(o)}</span>
-          <span class="o-go">Детали заказа ${icon.chevR}</span>
-        </a>`)}</div>`
+          <span class="o-go">${o.status === 'completed' && o.slug ? html`<a class="o-repeat" href="/account/orders/${o.id}/repeat">Повторить покупку</a>` : ''}<span class="o-det">Детали заказа ${o.unread ? html`<i class="o-dot" aria-label="Есть непрочитанные сообщения"></i>` : ''}${icon.chevR}</span></span>
+        </div>`)}</div>`
         : html`<div class="acc-empty glass"><div class="empty-ico">${mark()}</div>
           ${total ? html`<b>Ничего не нашлось</b><p class="muted">Попробуйте изменить поиск или фильтр.</p><a class="acc-btn acc-btn-ghost" href="/account/purchases">Сбросить</a>`
             : html`<b>Здесь появятся ваши покупки</b><p class="muted">После оплаты заказ сразу окажется в этом разделе — с выдачей товара и статусом.</p><a class="acc-btn acc-btn-ink" href="/">Перейти к товарам</a>`}</div>`}
@@ -843,8 +853,36 @@ function goods(o) {
     </div>${how || html`<p class="small muted">Не передавайте ключ третьим лицам. Инструкция по активации — на странице товара.</p>`}`;
 }
 
+// 2.11.5: «Помощь с товаром» — поддержка, спор, запрос возврата (по статусу заказа)
+const REASONS = { not_received: 'Товар не пришёл', not_working: 'Не работает', mismatch: 'Не соответствует описанию', other: 'Другое' };
+function helpBlock(o, h = {}, cls = 'acc-card glass ord-help') {
+  const d = h.dispute;
+  return html`<details class="${cls}" ${d ? raw('open') : ''}>
+    <summary>${icon.help} Помощь с товаром ${icon.chevD}</summary>
+    ${d ? html`<div class="help-state">
+        <b>${d.kind === 'dispute' ? 'Спор открыт' : 'Запрос на возврат отправлен'}</b>
+        <p>Причина: ${REASONS[d.reason] || d.reason}. Поддержка разберётся и ответит на почту. Пока идёт разбор, деньги не уходят продавцу.</p>
+        <a class="help-link" href="/support?order=${o.id}">Дополнить обращение</a>
+      </div>`
+      : html`<p class="muted small">Если товар не пришёл, не работает или не совпадает с описанием, напишите нам. Пока идёт проверка, деньги не уходят продавцу.</p>
+        ${o.status === 'paid' ? html`<p class="small help-sla">Продавец должен выполнить заказ в течение 24 часов.${h.canRefund ? ' Срок прошёл, можно запросить возврат.' : ''}</p>` : ''}
+        <div class="help-actions">
+          <a class="acc-btn acc-btn-ink is-wait" href="/support?order=${o.id}" data-read-first="7" aria-disabled="true">Написать в поддержку</a>
+          ${h.canDispute ? html`<button type="button" class="help-link" data-help-open="dispute">Открыть спор</button>` : ''}
+          ${h.canRefund ? html`<button type="button" class="help-link" data-help-open="refund">Запросить возврат</button>` : ''}
+        </div>
+        ${h.canDispute || h.canRefund ? html`<form class="help-form" method="post" action="/account/orders/${o.id}/dispute" data-help-form hidden>
+          <input type="hidden" name="kind" value="dispute">
+          <b data-help-title>Открыть спор</b>
+          <div class="help-reasons" role="radiogroup" aria-label="Причина">${Object.entries(REASONS).map(([k, v], i) => html`<label><input type="radio" name="reason" value="${k}" ${i === 0 ? 'checked' : ''}><span>${v}</span></label>`)}</div>
+          <textarea name="text" rows="3" maxlength="2000" placeholder="Коротко опишите, что не так (необязательно)"></textarea>
+          <div class="help-row"><button class="acc-btn" type="submit">Отправить</button><button type="button" class="acc-btn acc-btn-ghost" data-help-cancel>Отмена</button></div>
+        </form>` : ''}`}
+  </details>`;
+}
+
 // 2.11: Страница заказа
-export function orderPage({ user, categories, o, reviewed }) {
+export function orderPage({ user, categories, o, reviewed, help = {}, notice = '' }) {
   const info = [
     ['Магазин', o.store],
     o.variant ? ['Вариант', o.variant] : null,
@@ -859,6 +897,7 @@ export function orderPage({ user, categories, o, reviewed }) {
       <a class="acc-back" href="/account/purchases">${icon.back} Покупки</a>
       <div class="ord-head"><h1 class="acc-h1">Заказ № ${o.number}</h1>${statusPill(o)}</div>
       ${reviewed ? html`<div class="notice notice-ok" role="status">Спасибо! Отзыв сохранён.</div>` : ''}
+      ${notice ? html`<div class="notice notice-ok" role="status">${notice}</div>` : ''}
       <div class="ord-grid">
         <div class="ord-col">
           <div class="acc-card glass ord-product">
@@ -872,11 +911,7 @@ export function orderPage({ user, categories, o, reviewed }) {
             ${goods(o)}
           </div>
 
-          <details class="acc-card glass ord-help">
-            <summary>${icon.help} Помощь с товаром ${icon.chevD}</summary>
-            <p class="muted small">Если товар не пришёл, не работает или не совпадает с описанием — напишите нам, разберёмся. Пока идёт проверка, деньги не уходят продавцу.</p>
-            <a class="acc-btn acc-btn-ink is-wait" href="/support?order=${o.id}" data-read-first="7" aria-disabled="true">Написать в поддержку</a>
-          </details>
+          ${helpBlock(o, help)}
         </div>
 
         <div class="ord-col">
@@ -884,8 +919,42 @@ export function orderPage({ user, categories, o, reviewed }) {
           <div class="acc-card glass"><dl class="ord-info">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl></div>
           ${o.status === 'completed' ? html`<div class="acc-card glass">${rateBox(o, `/account/orders/${o.id}`)}</div>` : ''}
           <a class="acc-btn acc-btn-wide acc-btn-ghost ord-chat" href="/account/messages/${o.id}">${icon.chat} Написать продавцу</a>
-          ${o.slug ? html`<a class="acc-btn acc-btn-wide" href="/p/${o.slug}">Купить снова</a>` : ''}
+          ${o.slug ? html`<a class="acc-btn acc-btn-wide" href="${o.status === 'completed' ? `/account/orders/${o.id}/repeat` : `/p/${o.slug}`}">Купить снова</a>` : ''}
         </div>
+      </div>`,
+  });
+}
+
+// 2.10.4: экран «Повторная покупка» — без замен и альтернатив, с проверкой цены
+export function repeatPage({ user, categories, r }) {
+  const o = r.order;
+  const msg = { not_completed: 'Повторить можно только завершённый заказ.', gone: 'Этот товар больше не продаётся.', changed: 'Условия товара изменились. Проверьте актуальное предложение.' }[r.reason];
+  const up = r.ok && r.price != null && r.price > o.amount + 0.009;
+  const down = r.ok && r.price != null && r.price < o.amount - 0.009;
+  return accountShell({
+    user, categories, title: 'Повторная покупка', active: 'purchases',
+    body: html`
+      <a class="acc-back" href="/account/orders/${o.id}">${icon.back} Заказ № ${o.number}</a>
+      <div class="rep glass">
+        <h1 class="acc-h1">Повторная покупка</h1>
+        <div class="rep-prod">${thumb(o, 'rep-img')}<div><b>${o.title}</b><small>${o.store}${o.variant ? ` · ${o.variant}` : ''}</small></div></div>
+        ${msg ? html`<div class="notice notice-warn">${msg}</div>
+            <div class="rep-actions">${r.reason === 'changed' && o.slug ? html`<a class="acc-btn" href="/p/${o.slug}">Открыть товар</a>` : ''}<a class="acc-btn acc-btn-ghost" href="/account/purchases">Отмена</a></div>`
+          : html`<dl class="ord-info rep-info">
+              ${o.variant ? html`<div><dt>Вариант</dt><dd>${o.variant}</dd></div>` : ''}
+              ${r.deliveryType ? html`<div><dt>Выдача</dt><dd>${r.deliveryType === 'auto' ? 'Автоматически, сразу после оплаты' : 'Продавец выдаёт вручную'}</dd></div>` : ''}
+              <div><dt>В прошлый раз</dt><dd>${price(o.amount, o.currency)}</dd></div>
+              <div><dt>Сейчас</dt><dd class="${up ? 'rep-up' : down ? 'rep-down' : ''}">${r.price != null ? price(r.price, o.currency) : 'уточняется'}</dd></div>
+              <div><dt>Наличие</dt><dd>${r.available ? 'В наличии' : 'Нет в наличии'}</dd></div>
+            </dl>
+            ${up ? html`<label class="rep-confirm"><input type="checkbox" data-rep-agree> <span>Цена изменилась. Подтверждаю новую цену ${price(r.price, o.currency)}</span></label>` : ''}
+            ${down ? html`<p class="small muted">Цена снизилась — вы заплатите ${price(r.price, o.currency)}.</p>` : ''}
+            <p class="small rep-err" data-rep-msg hidden></p>
+            <div class="rep-actions">
+              ${r.available ? html`<button type="button" class="acc-btn" data-rep-go data-slug="${r.slug}" data-price="${r.price ?? ''}" data-options="${JSON.stringify(r.options || {})}" ${up ? raw('disabled') : ''}>Продолжить оформление</button>`
+                : html`<a class="acc-btn acc-btn-ink" href="/p/${o.slug}">Уведомить о наличии</a>`}
+              <a class="acc-btn acc-btn-ghost" href="/account/orders/${o.id}">Отмена</a>
+            </div>`}
       </div>`,
   });
 }
@@ -1018,11 +1087,7 @@ export function messagesPage({ user, categories, dialogs, active }) {
         <div><dt>Оплачен</dt><dd>${fmtDT(o.paidAt)}</dd></div>
         ${o.deliveredAt ? html`<div><dt>Доставлен</dt><dd>${fmtDT(o.deliveredAt)}</dd></div>` : ''}
       </dl>
-      <details class="cp-sec cp-help">
-        <summary>${icon.help} Помощь с товаром ${icon.chevD}</summary>
-        <p class="muted small">Если товар не пришёл, не работает или не совпадает с описанием, напишите нам. Пока идёт проверка, деньги не уходят продавцу.</p>
-        <a class="acc-btn acc-btn-ink is-wait" href="/support?order=${o.id}" data-read-first="7" aria-disabled="true">Написать в поддержку</a>
-      </details>
+      ${helpBlock(o, active.help, 'cp-sec cp-help')}
       <a class="cp-more" href="/account/orders/${o.id}">Открыть страницу заказа ${icon.chevR}</a>
     </aside>` : html`<aside class="conv-panel" hidden></aside>`;
   return accountShell({

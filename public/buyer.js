@@ -412,3 +412,40 @@
   document.addEventListener('toggle', (e) => { if (e.target.open) e.target.querySelectorAll?.('[data-read-first]').forEach(start); }, true);
   document.querySelectorAll('[data-read-first]').forEach((b) => { if (!b.closest('details')) start(b); });
 })();
+
+// «Помощь с товаром»: форма спора / запроса возврата раскрывается на месте
+document.addEventListener('click', (e) => {
+  const open = e.target.closest('[data-help-open]');
+  if (open) {
+    const box = open.closest('details'); const f = box.querySelector('[data-help-form]');
+    const refund = open.dataset.helpOpen === 'refund';
+    f.kind.value = refund ? 'refund' : 'dispute';
+    f.querySelector('[data-help-title]').textContent = refund ? 'Запросить возврат' : 'Открыть спор';
+    f.hidden = false; box.querySelector('.help-actions').hidden = true; f.text.focus();
+    return;
+  }
+  const cancel = e.target.closest('[data-help-cancel]');
+  if (cancel) { const box = cancel.closest('details'); box.querySelector('[data-help-form]').hidden = true; box.querySelector('.help-actions').hidden = false; }
+});
+
+// «Повторная покупка»: подтверждение новой цены и переход к оплате через обычный checkout
+(() => {
+  const go = document.querySelector('[data-rep-go]');
+  if (!go) return;
+  const agree = document.querySelector('[data-rep-agree]');
+  const msg = document.querySelector('[data-rep-msg]');
+  if (agree) agree.addEventListener('change', () => { go.disabled = !agree.checked; });
+  const key = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/-/g, '');
+  let price = Number(go.dataset.price);
+  go.addEventListener('click', async () => {
+    go.disabled = true; msg.hidden = true;
+    try {
+      const r = await fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug: go.dataset.slug, options: JSON.parse(go.dataset.options || '{}'), shownPrice: price, idempotencyKey: `rep${key}` }) });
+      const j = await r.json();
+      if (j.status === 'redirect') { location.href = j.payUrl; return; }
+      if (j.status === 'price_changed') { price = j.price; msg.textContent = `${j.message}`; msg.hidden = false; go.textContent = `Подтвердить цену ${j.formatted}`; go.disabled = false; return; }
+      msg.textContent = j.message || 'Не получилось оформить. Откройте товар и попробуйте ещё раз.'; msg.hidden = false; go.disabled = false;
+    } catch { msg.textContent = 'Нет связи. Попробуйте ещё раз.'; msg.hidden = false; go.disabled = false; }
+  });
+})();

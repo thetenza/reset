@@ -45,3 +45,34 @@ test('сессии: максимум 3, четвёртая завершает с
   auth.revokeAllSessions(u);
   assert.equal(auth.listSessions(u).length, 0);
 });
+
+test('спор: только для доставленного заказа, один раз, чужой нельзя; деньги замораживаются', () => {
+  const a = user('d@x.ru'); const b = user('d2@x.ru');
+  buyer.seedDemoOrders(a);
+  const list = buyer.purchases(a);
+  const delivered = list.find((o) => o.status === 'delivered');
+  const done = list.find((o) => o.status === 'completed');
+  assert.equal(buyer.openDispute(a, done.id, { kind: 'dispute', reason: 'not_working' }).ok, false);
+  assert.equal(buyer.openDispute(b, delivered.id, { kind: 'dispute', reason: 'not_working' }).ok, false);
+  assert.equal(buyer.openDispute(a, delivered.id, { kind: 'dispute', reason: 'bad' }).ok, false);
+  assert.equal(buyer.openDispute(a, delivered.id, { kind: 'dispute', reason: 'not_working', text: 'ключ не активируется' }).ok, true);
+  assert.equal(buyer.openDispute(a, delivered.id, { kind: 'dispute', reason: 'not_working' }).error, 'exists');
+  assert.equal(buyer.orderFor(a, delivered.id).order.status, 'dispute');
+  // оплачен меньше 24 часов назад — возврат ещё нельзя
+  const paid = list.find((o) => o.status === 'paid');
+  assert.equal(buyer.helpActions(paid).canRefund, false);
+});
+
+test('повторить покупку: только завершённый заказ, без замен', async () => {
+  const a = user('r@x.ru');
+  buyer.seedDemoOrders(a);
+  const list = buyer.purchases(a);
+  const fakeSeller = { publicProduct: () => null, isAvailable: () => false };
+  const paid = list.find((o) => o.status === 'paid');
+  assert.equal((await buyer.repeatInfo(a, paid.id, fakeSeller)).reason, 'not_completed');
+  const done = list.find((o) => o.status === 'completed');
+  const r = await buyer.repeatInfo(a, done.id, fakeSeller);
+  assert.equal(r.ok, true);
+  assert.equal(r.slug, done.slug);
+  assert.equal((await buyer.repeatInfo(user('r2@x.ru'), done.id, fakeSeller)).error, 403);
+});
