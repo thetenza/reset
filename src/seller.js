@@ -268,6 +268,7 @@ function saveImage(dataUrl) {
 
 // ---------- Параметры и цена (5.13) ----------
 const PID = () => crypto.randomBytes(4).toString('hex');
+const okId = (v) => typeof v === 'string' && /^[a-z0-9]{1,12}$/i.test(v);
 // Старые товары: варианты и поля → параметры
 function legacyParams(r) {
   const out = [];
@@ -282,14 +283,14 @@ export function cleanParams(raw) {
     const type = PARAM_TYPES[p?.type] ? p.type : 'radio';
     const choice = ['select', 'radio', 'checkbox'].includes(type);
     let variants = choice ? (Array.isArray(p.variants) ? p.variants : []).slice(0, 50).map((v) => ({
-      id: /^[a-z0-9]{1,12}$/i.test(v?.id) ? v.id : PID(), name: clean(v?.name, 80), default: Boolean(v?.default),
+      id: okId(v?.id) ? v.id : PID(), name: clean(v?.name, 80), default: Boolean(v?.default),
       sign: v?.sign === '-' ? '-' : '+', mode: v?.mode === 'pct' ? 'pct' : 'sum', value: Math.abs(num(v?.value)),
       instruction: clean(v?.instruction, 5000) || null,
     })).filter((v) => v.name) : [];
     if (choice && type !== 'checkbox' && variants.length && variants.filter((v) => v.default).length !== 1) {
       const first = variants.findIndex((v) => v.default); variants = variants.map((v, i) => ({ ...v, default: i === (first < 0 ? 0 : first) }));
     }
-    return { id: /^[a-z0-9]{1,12}$/i.test(p?.id) ? p.id : PID(), type, name: clean(p?.name, 60), required: Boolean(p?.required), hide_price: Boolean(p?.hide_price),
+    return { id: okId(p?.id) ? p.id : PID(), type, name: clean(p?.name, 60), required: Boolean(p?.required), hide_price: Boolean(p?.hide_price),
       split: Boolean(p?.split) && (type === 'radio' || type === 'select'), placeholder: choice ? null : clean(p?.placeholder, 120) || null, variants };
   }).filter((p) => p.name && (!['select', 'radio', 'checkbox'].includes(p.type) || p.variants.length));
 }

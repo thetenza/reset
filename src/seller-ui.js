@@ -118,7 +118,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
 <meta name="robots" content="noindex">
 <title>${title} — ${config.brand} Seller</title>
 <script src="/static/theme.js"></script>
-<script>try{if(localStorage.getItem('reset:side')==='mini')document.documentElement.dataset.side='mini'}catch(e){}</script>
+<script src="/static/seller-head.js"></script>
 <link rel="stylesheet" href="/static/styles.css">
 <link rel="stylesheet" href="/static/seller.css">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">

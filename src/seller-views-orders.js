@@ -137,7 +137,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
           <span class="sc-dlg-m"><span class="sc-dlg-top"><b>${d.buyer}</b><time>${timeShort(d.last?.created_at || d.created)}</time></span>
             <span class="sc-dlg-t">№ ${d.number} · ${d.title}</span>
             <span class="sc-last">${d.last ? html`${d.last.sender === 'seller' ? 'Вы: ' : ''}${d.last.body}` : 'Нет сообщений'}</span>
-            ${d.tags.length ? html`<span class="sc-tags">${d.tags.slice(0, 3).map((t) => html`<i style="--c:${TAG_COLORS[t.color]}">${t.name}</i>`)}</span>` : ''}</span>
+            ${d.tags.length ? html`<span class="sc-tags">${d.tags.slice(0, 3).map((t) => html`<i class="tc-${t.color}">${t.name}</i>`)}</span>` : ''}</span>
           ${d.unread ? html`<span class="sz-n">${d.unread}</span>` : ''}
         </a>`) : html`<p class="sz-muted sz-pad">${filtered ? 'По фильтрам ничего нет.' : 'Здесь появятся чаты с покупателями — по одному на заказ.'}</p>`}
     </div>
@@ -177,10 +177,10 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
         <div class="sc-buyer"><span class="sc-ava sc-ava-l">${o.buyer.slice(0, 1).toUpperCase()}</span><span><b>${o.buyer}</b><small>${o.buyerEmail}</small></span></div>
         ${history.length > 1 ? html`<div class="sc-hist">${history.map((h) => html`<a href="${base}/${h.id}" class="${h.id === o.id ? 'is-on' : ''}"><span>№ ${h.number} · ${h.title}</span>${pill(h.statusInfo)}</a>`)}</div>` : html`<small class="sz-muted">Первая покупка в вашем магазине</small>`}</section>
       <section class="sc-sec"><div class="sc-sec-h">Теги <small>видите только вы</small></div>
-        <div class="sc-tagbox">${tags.map((t) => html`<button type="button" class="sc-tag ${mine.has(t.id) ? 'is-on' : ''}" style="--c:${TAG_COLORS[t.color]}" data-api="/seller/chats/${o.id}/tags/${t.id}" data-tag-toggle aria-pressed="${mine.has(t.id) ? 'true' : 'false'}">${t.name}</button>`)}</div>
+        <div class="sc-tagbox">${tags.map((t) => html`<button type="button" class="sc-tag tc-${t.color} ${mine.has(t.id) ? 'is-on' : ''}" data-api="/seller/chats/${o.id}/tags/${t.id}" data-tag-toggle aria-pressed="${mine.has(t.id) ? 'true' : 'false'}">${t.name}</button>`)}</div>
         <details class="sc-newtag"><summary>${I.plus} Новый тег</summary><form method="post" action="/seller/chats/${o.id}/tags" class="sc-tagform">
           <input name="name" maxlength="24" placeholder="Название" required aria-label="Название тега">
-          <div class="sc-colors">${Object.entries(TAG_COLORS).map(([k, c], i) => html`<label><input type="radio" name="color" value="${k}" ${i ? '' : 'checked'}><i style="--c:${c}" title="${k}"></i></label>`)}</div>
+          <div class="sc-colors">${Object.entries(TAG_COLORS).map(([k, c], i) => html`<label><input type="radio" name="color" value="${k}" ${i ? '' : 'checked'}><i class="tc-${k}" title="${k}"></i></label>`)}</div>
           <button class="sz-btn sz-btn-ink" type="submit">Создать и добавить</button></form></details></section>
       ${o.deliveryType === 'manual' && o.status === 'paid' ? html`<section class="sc-sec"><div class="sc-sec-h">Выдача</div>
         <form method="post" action="/seller/orders/${o.id}/data" class="sc-dform"><textarea name="value" rows="2" maxlength="5000" placeholder="Ключ или данные для входа — покупатель увидит их в блоке «Ваш товар»" aria-label="Данные заказа">${o.delivery?.value || ''}</textarea><button class="sz-btn sz-btn-line" type="submit">Сохранить данные</button></form>

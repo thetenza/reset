@@ -58,19 +58,18 @@ function lineChart(series, lines, gran, unit = '') {
   const xs = series.map((s, i) => (i % every === 0 || i === n - 1 ? `<text x="${x(i)}" y="${H - 8}" class="ch-ax" text-anchor="middle">${xLabel(s.t, gran)}</text>` : '')).join('');
   const paths = lines.map((l) => {
     const pts = series.map((s, i) => `${x(i).toFixed(1)},${y(s[l.key]).toFixed(1)}`).join(' ');
-    return `${l.fill ? `<polygon points="${x(0)},${y(0)} ${pts} ${x(n - 1)},${y(0)}" class="ch-fill" style="fill:${l.color}"/>` : ''}<polyline points="${pts}" class="ch-line" style="stroke:${l.color}"/>`;
+    return `${l.fill ? `<polygon points="${x(0)},${y(0)} ${pts} ${x(n - 1)},${y(0)}" class="ch-fill ch-f-${l.color}"/>` : ''}<polyline points="${pts}" class="ch-line ch-s-${l.color}"/>`;
   }).join('');
   const cols = series.map((s, i) => `<rect x="${x(i) - Math.max(step, 8) / 2}" y="${T}" width="${Math.max(step, 8)}" height="${H - T - B}" class="ch-hit" data-x="${x(i)}" data-label="${xLabel(s.t, gran)}" data-vals="${lines.map((l) => `${l.label}: ${s[l.key] == null ? '—' : nfmt(s[l.key])}${l.unit ?? unit}`).join('|')}"/>`).join('');
-  return raw(`<svg class="ch" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img">${grid}${xs}${paths}<line class="ch-cursor" x1="0" x2="0" y1="${T}" y2="${H - B}" hidden/>${cols}</svg>`);
+  return raw(`<svg class="ch" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img">${grid}${xs}${paths}<line class="ch-cursor" x1="0" x2="0" y1="${T}" y2="${H - B}"/>${cols}</svg>`);
 }
-const PIE_COLORS = ['var(--text)', '#ff6a13', '#8a8f98', '#7c5cff', '#c9c6c0', '#3a3a40'];
 function pieChart(pie) {
   const total = pie.reduce((s, p) => s + p.value, 0);
   if (!total) return html`<div class="ch-empty">Нет продаж за период</div>`;
   const C = 2 * Math.PI * 40; let off = 0;
-  const arcs = pie.map((p, i) => { const len = (p.value / total) * C; const a = `<circle r="40" cx="60" cy="60" fill="none" stroke="${PIE_COLORS[i]}" stroke-width="22" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)"><title>${p.label}: ${Math.round(p.value / total * 100)}%</title></circle>`; off += len; return a; }).join('');
+  const arcs = pie.map((p, i) => { const len = (p.value / total) * C; const a = `<circle r="40" cx="60" cy="60" fill="none" class="ch-s-p${i}" stroke-width="22" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)"><title>${p.label}: ${Math.round(p.value / total * 100)}%</title></circle>`; off += len; return a; }).join('');
   return html`<div class="ch-pie">${raw(`<svg viewBox="0 0 120 120" width="150" height="150">${arcs}</svg>`)}
-    <ul class="ch-legend">${pie.map((p, i) => html`<li><i style="background:${PIE_COLORS[i]}"></i><span>${p.label}</span><b>${Math.round(p.value / total * 100)}%</b></li>`)}</ul></div>`;
+    <ul class="ch-legend">${pie.map((p, i) => html`<li><i class="ch-b-p${i}"></i><span>${p.label}</span><b>${Math.round(p.value / total * 100)}%</b></li>`)}</ul></div>`;
 }
 
 const TIPS = {
@@ -134,10 +133,10 @@ export function dashboardPage({ user, store, d, counts, q }) {
         <div class="sz-attn-list">${att.map(([href, icon, t, n]) => html`<a href="${href}" class="${n ? 'is-hot' : ''}">${icon}<span>${t}</span><b>${n}</b></a>`)}</div>
       </section>
       <div class="ch-grid2" data-charts>
-        ${chart('gmv', 'Сумма продаж', lineChart(d.series, [{ key: 'gmv', label: 'Сумма', color: 'var(--text)', fill: true, unit: ' ₽' }], r.gran), html`Итого за период: <b>${rub(total('gmv'))}</b>`)}
-        ${chart('orders', 'Заказы', lineChart(d.series, [{ key: 'views', label: 'Просмотры', color: '#a9a5a0' }, { key: 'checkouts', label: 'Переходы на оплату', color: '#ff6a13' }, { key: 'orders', label: 'Заказы', color: 'var(--text)' }], r.gran),
-          html`<span class="ch-key"><i style="background:var(--text)"></i>Заказы ${nfmt(total('orders'))}</span><span class="ch-key"><i style="background:#ff6a13"></i>Переходы на оплату ${nfmt(total('checkouts'))}</span><span class="ch-key"><i style="background:#a9a5a0"></i>Просмотры ${nfmt(total('views'))}</span>`)}
-        ${chart('cr', 'Конверсия', lineChart(d.series, [{ key: 'cr', label: 'Конверсия', color: 'var(--text)', unit: '%' }], r.gran), html`Доля просмотров, которые закончились покупкой. За период: <b>${d.cur.cr === null ? '–' : `${nfmt(d.cur.cr)}%`}</b>`)}
+        ${chart('gmv', 'Сумма продаж', lineChart(d.series, [{ key: 'gmv', label: 'Сумма', color: 'c0', fill: true, unit: ' ₽' }], r.gran), html`Итого за период: <b>${rub(total('gmv'))}</b>`)}
+        ${chart('orders', 'Заказы', lineChart(d.series, [{ key: 'views', label: 'Просмотры', color: 'c2' }, { key: 'checkouts', label: 'Переходы на оплату', color: 'c1' }, { key: 'orders', label: 'Заказы', color: 'c0' }], r.gran),
+          html`<span class="ch-key"><i class="ch-b-c0"></i>Заказы ${nfmt(total('orders'))}</span><span class="ch-key"><i class="ch-b-c1"></i>Переходы на оплату ${nfmt(total('checkouts'))}</span><span class="ch-key"><i class="ch-b-c2"></i>Просмотры ${nfmt(total('views'))}</span>`)}
+        ${chart('cr', 'Конверсия', lineChart(d.series, [{ key: 'cr', label: 'Конверсия', color: 'c0', unit: '%' }], r.gran), html`Доля просмотров, которые закончились покупкой. За период: <b>${d.cur.cr === null ? '–' : `${nfmt(d.cur.cr)}%`}</b>`)}
         ${chart('pie', 'Распределение продаж', pieChart(d.pie), html`Топ-5 товаров по сумме продаж`)}
       </div>
       <div class="ch-tip" data-ch-tip hidden></div>`,

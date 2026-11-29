@@ -88,7 +88,10 @@
     if (conf && !(await confirmBox(conf))) return;
     const data = new URLSearchParams(new FormData(form, sub && sub.name ? sub : undefined));
     if (form.hasAttribute('data-bulk')) return bulkSubmit(form, data);
-    if ((form.method || 'get').toLowerCase() === 'get') { action.search = data.toString(); return load(action.href); }
+    if ((form.getAttribute('method') || 'get').toLowerCase() === 'get') {
+      const clean = new URLSearchParams([...data].filter(([, v]) => v !== ''));
+      action.search = clean.toString(); return load(action.href);
+    }
     if (form.hasAttribute('data-editor')) editorBeforeSubmit(form, data);
     load(action.href, { method: 'POST', body: data, push: true });
   });
@@ -180,7 +183,7 @@
     $$('[data-pick]').forEach((c) => c.closest('[data-row]')?.classList.toggle('is-sel', c.checked));
   }
   async function bulkSubmit(form, data) {
-    const r = await api(form.action, data).catch(() => null);
+    const r = await api(form.getAttribute('action'), data).catch(() => null);
     if (!r) return toast('Не получилось выполнить действие', false);
     const list = (title, items) => (items.length ? `<div class="sz-res-h">${title}: ${items.length}</div><ul class="sz-res">${items.map((x) => `<li><b>${esc(x.title)}</b> — ${esc(x.reason)}</li>`).join('')}</ul>` : '');
     openModal(`<h2 class="sz-h2">Результат операции</h2><p class="sz-res-ok">Успешно: <b>${r.ok}</b></p>${list('Пропущено', r.skip)}${list('Ошибки', r.err)}<div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ink" data-modal-close>Готово</button></div>`,
@@ -200,13 +203,13 @@
       const cur = svg.querySelector('.ch-cursor');
       svg.addEventListener('pointermove', (e) => {
         const hit = e.target.closest('.ch-hit'); if (!hit) return;
-        cur.removeAttribute('hidden'); cur.setAttribute('x1', hit.dataset.x); cur.setAttribute('x2', hit.dataset.x);
+        cur.classList.add('is-on'); cur.setAttribute('x1', hit.dataset.x); cur.setAttribute('x2', hit.dataset.x);
         tipEl.innerHTML = `<b>${esc(hit.dataset.label)}</b>${hit.dataset.vals.split('|').map((v) => `<span>${esc(v)}</span>`).join('')}`;
         tipEl.hidden = false;
         const x = Math.min(e.clientX + 14, innerWidth - tipEl.offsetWidth - 8);
         tipEl.style.left = `${x}px`; tipEl.style.top = `${e.clientY + 14}px`;
       });
-      svg.addEventListener('pointerleave', () => { tipEl.hidden = true; cur.setAttribute('hidden', ''); });
+      svg.addEventListener('pointerleave', () => { tipEl.hidden = true; cur.classList.remove('is-on'); });
     });
   }
 
@@ -345,15 +348,15 @@
     async function autosave() {
       if (!canAuto()) return;
       ed.dirty = false;
-      const r = await api(form.action, payload()).catch(() => null);
+      const r = await api(form.getAttribute('action'), payload()).catch(() => null);
       if (!r?.ok) { ed.dirty = true; return; }
-      if (!form.dataset.id) { form.dataset.id = r.id; form.action = r.url; history.replaceState({}, '', r.url); }
+      if (!form.dataset.id) { form.dataset.id = r.id; form.setAttribute('action', r.url); history.replaceState({}, '', r.url); }
       $('[data-img-data]', form).value = '';
       const s = $('[data-saved]', form); if (s) s.textContent = `Черновик сохранён в ${new Date(r.savedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
     }
     function schedule() { clearTimeout(to); if (ed.status !== 'active') to = setTimeout(autosave, 10000); }
     leaveHooks.push(() => { clearTimeout(to); return autosave(); });
-    const beacon = () => { if (canAuto()) navigator.sendBeacon?.(form.action, new Blob([payload().toString()], { type: 'application/x-www-form-urlencoded' })); };
+    const beacon = () => { if (canAuto()) navigator.sendBeacon?.(form.getAttribute('action'), new Blob([payload().toString()], { type: 'application/x-www-form-urlencoded' })); };
     window.onpagehide = beacon;
     // Предпросмотр (5.15)
     $('[data-preview]', form).addEventListener('click', () => {
@@ -375,7 +378,7 @@
   function initChat() {
     const conv = $('[data-sl-chat]');
     const sc = $('[data-sc]');
-    if (sc) { sc.classList.toggle('side-off', store.get('reset:sc-side') === 'off'); $('[data-sc-side]')?.addEventListener('click', () => { const off = !sc.classList.contains('side-off'); sc.classList.toggle('side-off', off); store.set('reset:sc-side', off ? 'off' : 'on'); }); }
+    if (sc) { sc.classList.toggle('side-off', store.get('reset:sc-side') === 'off'); $('[data-sc-side]')?.addEventListener('click', () => { if (innerWidth <= 1100) { sc.classList.toggle('side-open-panel'); return; } const off = !sc.classList.contains('side-off'); sc.classList.toggle('side-off', off); store.set('reset:sc-side', off ? 'off' : 'on'); }); }
     if (!conv) return;
     const id = conv.dataset.slChat; const body = $('[data-chat-body]', conv); const formEl = $('[data-chat-form]', conv); const ta = formEl.elements.body;
     const ph = JSON.parse(conv.dataset.ph || '{}');
