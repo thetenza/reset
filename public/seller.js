@@ -134,7 +134,7 @@
     if (ins) { const ta = ins.closest('form')?.querySelector('textarea'); if (ta) insertAt(ta, ins.dataset.insert); return; }
     const row = t.closest('.sz-click[data-href]');
     if (row && !t.closest('a, button, input, label, summary')) { load(row.dataset.href); return; }
-    if (t.closest('[data-chart-expand]')) { const c = t.closest('[data-chart]'); c.classList.toggle('is-expanded'); document.body.classList.toggle('sz-noscroll', c.classList.contains('is-expanded')); return; }
+    if (t.closest('[data-chart-expand]')) { const c = t.closest('[data-chart]'); if (c.classList.contains('is-expanded')) { c.classList.add('is-closing'); setTimeout(() => { c.classList.remove('is-expanded', 'is-closing'); document.body.classList.remove('sz-noscroll'); }, 170); } else { c.classList.add('is-expanded'); document.body.classList.add('sz-noscroll'); } return; }
     const dm = t.closest('[data-dash-mode] [data-mode]');
     if (dm) { store.set('reset:dash', dm.dataset.mode); syncDash(); return; }
     const lc = t.closest('[data-loc]');
@@ -199,19 +199,32 @@
   function fit() { $$('[data-fit]').forEach((el) => { el.style.fontSize = ''; let s = parseFloat(getComputedStyle(el).fontSize); while (el.scrollWidth > el.clientWidth && s > 14) { s -= 1; el.style.fontSize = `${s}px`; } }); }
   function charts() {
     const tipEl = $('[data-ch-tip]'); if (!tipEl) return;
+    const place = (e) => {
+      tipEl.hidden = false; tipEl.style.left = '0px'; tipEl.style.top = '0px';
+      const w = tipEl.offsetWidth; const h = tipEl.offsetHeight;
+      let x = e.clientX + 14; if (x + w > innerWidth - 8) x = e.clientX - w - 14;
+      let y = e.clientY + 14; if (y + h > innerHeight - 8) y = e.clientY - h - 14;
+      tipEl.style.left = `${Math.max(8, x)}px`; tipEl.style.top = `${Math.max(8, y)}px`;
+    };
     $$('svg.ch').forEach((svg) => {
       const cur = svg.querySelector('.ch-cursor');
       svg.addEventListener('pointermove', (e) => {
         const hit = e.target.closest('.ch-hit'); if (!hit) return;
         cur.classList.add('is-on'); cur.setAttribute('x1', hit.dataset.x); cur.setAttribute('x2', hit.dataset.x);
         tipEl.innerHTML = `<b>${esc(hit.dataset.label)}</b>${hit.dataset.vals.split('|').map((v) => `<span>${esc(v)}</span>`).join('')}`;
-        tipEl.hidden = false;
-        const x = Math.min(e.clientX + 14, innerWidth - tipEl.offsetWidth - 8);
-        tipEl.style.left = `${x}px`; tipEl.style.top = `${e.clientY + 14}px`;
+        place(e);
       });
       svg.addEventListener('pointerleave', () => { tipEl.hidden = true; cur.classList.remove('is-on'); });
     });
+    $$('.ch-pie svg').forEach((svg) => {
+      svg.addEventListener('pointermove', (e) => {
+        const arc = e.target.closest('[data-arc]'); if (!arc) { tipEl.hidden = true; return; }
+        tipEl.innerHTML = `<b>${esc(arc.dataset.pct)}</b><span>${esc(arc.dataset.arc)}</span>`; place(e);
+      });
+      svg.addEventListener('pointerleave', () => { tipEl.hidden = true; });
+    });
   }
+
 
   // ---------- Редактор товара (5.11–5.16) ----------
   const CONTACT = /(\+?\d[\d\s()-]{8,}\d)|([\w.+-]+@[\w-]+\.[\w.]+)|(t\.me\/|telegram\.me\/|wa\.me\/)/i;

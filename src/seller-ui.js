@@ -3,6 +3,7 @@
 import { html, raw, formatPrice } from './html.js';
 import { logo } from './views.js';
 import { config } from './config.js';
+import { RESET_PATH } from './logo.js';
 
 export const ico = (d, size = 18) => raw(`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`);
 export const I = {
@@ -129,39 +130,40 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
 <div class="sz" data-sl data-title="${title} — ${config.brand} Seller">
   <aside class="sz-side" data-side aria-label="Меню кабинета продавца">
     <div class="sz-side-top">
-      <a class="sz-logo" href="/seller" aria-label="Кабинет продавца">${logo('sz-logo-svg')}<span class="sz-logo-tag">Seller</span></a>
+      <a class="sz-logo" href="/seller" aria-label="Кабинет продавца">${logo('sz-logo-svg')}${raw(`<svg class="sz-mark" viewBox="0 0 1111 1282" aria-hidden="true"><path fill="currentColor" d="${RESET_PATH}"/></svg>`)}<span class="sz-logo-tag">Seller</span></a>
       <button type="button" class="sz-ibtn sz-collapse" data-side-toggle aria-label="Свернуть меню" title="Свернуть меню">${I.side}</button>
     </div>
+    <a class="sz-bal" href="/seller/finance" title="Доступно к выводу">${I.wallet}<span class="sz-bal-t"><small>Доступно к выводу</small><b>${rub(counts.available || 0)}</b></span></a>
     <nav class="sz-nav">
       ${NAV.map(([key, href, icon, label]) => html`<a href="${href}" class="sz-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''} title="${label}">
         ${I[icon]}<span class="sz-link-t">${label}</span>${n[key] ? html`<span class="sz-n">${n[key]}</span>` : ''}</a>`)}
     </nav>
+    <div class="sz-side-foot">
+      <div class="sz-foot-row">
+        <div class="sz-pop-wrap" data-pop>
+          <button type="button" class="sz-ibtn" data-pop-btn data-bell aria-label="Уведомления" title="Уведомления" aria-expanded="false">${I.bell}${counts.events ? html`<span class="sz-dot" data-bell-dot>${counts.events > 99 ? '99+' : counts.events}</span>` : ''}</button>
+          <div class="sz-pop sz-bell" data-bell-list><div class="sz-pop-h">Уведомления <a href="/seller/chats/notifications">Все</a></div><div data-bell-items><p class="sz-muted sz-pad">Загружаем…</p></div></div>
+        </div>
+        <button type="button" class="eclipse" data-sz-theme role="switch" aria-label="Тёмная тема" title="Светлая / тёмная тема"><span class="ec-track"><span class="ec-sun"></span><span class="ec-moon"></span></span></button>
+      </div>
+      <div class="sz-pop-wrap sz-acc" data-pop>
+        <button type="button" class="sz-acc-btn" data-pop-btn aria-label="Меню аккаунта" aria-expanded="false"><span class="sz-ava">${store.name.slice(0, 1).toUpperCase()}</span><span class="sz-acc-t"><b>${store.name}</b><small>${nick}</small></span>${I.chevD}</button>
+        <div class="sz-pop sz-acc-pop">
+          <div class="sz-acc-head"><span class="sz-ava">${store.name.slice(0, 1).toUpperCase()}</span><span><b>${store.name}</b><small>Магазин (Владелец)</small></span></div>
+          <a href="/seller/settings">${I.gear}Настройки</a>
+          <a href="/seller/settings?tab=store">${I.store}Настройки магазина</a>
+          <a href="/store/${store.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext}Магазин на сайте</a>
+          <a href="/account/purchases" data-no-spa>${I.bag}Мои покупки</a>
+          <form method="post" action="/logout" data-no-spa><button type="submit">${I.out}Выйти</button></form>
+        </div>
+      </div>
+    </div>
   </aside>
   <div class="sz-scrim" data-side-close></div>
   <div class="sz-body-col">
     <header class="sz-top">
       <button type="button" class="sz-ibtn sz-burger" data-side-open aria-label="Меню">${I.menu}</button>
       <div class="sz-top-title">${title}</div>
-      <div class="sz-top-r">
-        <a class="sz-bal" href="/seller/finance" title="Доступно к выводу">${I.wallet}<b>${rub(counts.available || 0)}</b></a>
-        <div class="sz-pop-wrap" data-pop>
-          <button type="button" class="sz-ibtn" data-pop-btn data-bell aria-label="Уведомления" aria-expanded="false">${I.bell}${counts.events ? html`<span class="sz-dot" data-bell-dot>${counts.events > 99 ? '99+' : counts.events}</span>` : ''}</button>
-          <div class="sz-pop sz-bell" data-bell-list><div class="sz-pop-h">Уведомления <a href="/seller/chats/notifications">Все</a></div><div data-bell-items><p class="sz-muted sz-pad">Загружаем…</p></div></div>
-        </div>
-        <button type="button" class="eclipse" data-sz-theme role="switch" aria-label="Тёмная тема" title="Светлая / тёмная тема"><span class="ec-track"><span class="ec-sun"></span><span class="ec-moon"></span></span></button>
-        <div class="sz-pop-wrap sz-acc" data-pop data-hover>
-          <button type="button" class="sz-acc-btn" data-pop-btn aria-label="Меню аккаунта" aria-expanded="false"><span class="sz-ava">${store.name.slice(0, 1).toUpperCase()}</span><span class="sz-acc-t"><b>${store.name}</b><small>${nick}</small></span>${I.chevD}</button>
-          <div class="sz-pop sz-acc-pop">
-            <div class="sz-acc-head"><span class="sz-ava">${store.name.slice(0, 1).toUpperCase()}</span><span><b>${store.name}</b><small>Магазин (Владелец)</small></span></div>
-            <a href="/seller/settings">${I.gear}Настройки кабинета</a>
-            <a href="/seller/settings?tab=store">${I.store}Настройки магазина</a>
-            <a href="/store/${store.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext}Магазин на сайте</a>
-            <a href="/account/purchases" data-no-spa>${I.bag}Мои покупки</a>
-            <a href="/" data-no-spa>${I.back}На витрину</a>
-            <form method="post" action="/logout" data-no-spa><button type="submit">${I.out}Выйти</button></form>
-          </div>
-        </div>
-      </div>
     </header>
     <main class="sz-main ${wide ? 'is-wide' : ''} ${bare ? 'is-bare' : ''}" id="main">${body}</main>
   </div>
@@ -169,6 +171,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
 </div>
 <div class="sz-modal" data-modal hidden><div class="sz-modal-card" role="dialog" aria-modal="true"><button type="button" class="sz-ibtn sz-modal-x" data-modal-close aria-label="Закрыть">${I.x}</button><div data-modal-body></div></div></div>
 <script src="/static/seller.js" defer></script>
+<script src="/static/seller-select.js" defer></script>
 </body>
 </html>`;
 }

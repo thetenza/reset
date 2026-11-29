@@ -5,6 +5,7 @@ import path from 'node:path';
 import { html } from './html.js';
 import { layout, authGatePage, messagePage } from './views.js';
 import { listCategories } from './catalog.js';
+import * as auth from './auth.js';
 import * as S from './seller.js';
 import { ensureDemoStore } from './seller-demo.js';
 import * as V from './seller-views.js';
@@ -206,12 +207,14 @@ seller.post('/finance/payout', form, (req, res) => {
 });
 
 // ---------- Настройки ----------
+seller.post('/settings/sessions/revoke', form, (req, res) => { auth.revokeSessionById(req.user.id, str(req.body.sid, 100)); res.redirect('/seller/settings?ok=saved'); });
+seller.post('/settings/sessions/others', form, (req, res) => { auth.revokeAllSessions(req.user.id, req.user.sid); res.redirect('/seller/settings?ok=saved'); });
 seller.get('/settings', (req, res) => {
   const tab = str(req.query.tab, 20) || 'cabinet';
   const id = Number(req.query.edit) || 0;
   const automsgs = S.automsgs(req.store); const scripts = S.scripts(req.store);
   const edit = id ? (tab === 'automsgs' ? automsgs : tab === 'scripts' ? scripts : []).find((x) => x.id === id) || null : null;
-  send(res, V.settingsPage({ ...base(req), tab, automsgs, scripts, productList: S.productOptions(req.store.id), edit, flash: flashOf(req) }));
+  send(res, V.settingsPage({ ...base(req), tab, automsgs, scripts, productList: S.productOptions(req.store.id), edit, flash: flashOf(req), sessions: auth.listSessions(req.user.id), sid: req.user.sid }));
 });
 const saved = (res, tab, r) => res.redirect(r.ok === false ? withFlash(`/seller/settings?tab=${tab}`, 'err', r.error || 'Не получилось.') : `/seller/settings?tab=${tab}&ok=saved`);
 seller.post('/settings/profile', form, (req, res) => saved(res, 'cabinet', S.updateSellerProfile(req.user.id, req.body)));

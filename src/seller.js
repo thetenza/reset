@@ -239,7 +239,7 @@ export function updateStore(store, body) {
   const name = clean(body.name, 40);
   if (!NAME_RE.test(name)) return { ok: false, error: NAME_ERR };
   if (db.prepare('SELECT 1 FROM stores WHERE lower(name) = lower(?) AND id != ?').get(name, store.id)) return { ok: false, error: 'Магазин с таким названием уже есть.' };
-  db.prepare('UPDATE stores SET name = ?, about = ? WHERE id = ?').run(name, clean(body.about, 500) || null, store.id);
+  db.prepare('UPDATE stores SET name = ?, about = ? WHERE id = ?').run(name, clean(body.about, 120) || null, store.id);
   return { ok: true };
 }
 export function updateSellerProfile(userId, body) {

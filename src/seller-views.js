@@ -1,5 +1,6 @@
 // Экраны кабинета продавца: «Стать продавцом», дашборд (блок 4), финансы (блок 8), настройки (3.11, 7.12, 7.15), публичный магазин.
 // Товары — seller-views-products.js, заказы и чаты — seller-views-orders.js.
+import { orderNo } from './db.js';
 import { html, raw } from './html.js';
 import { layout, productCard } from './views.js';
 import { config } from './config.js';
@@ -67,7 +68,7 @@ function pieChart(pie) {
   const total = pie.reduce((s, p) => s + p.value, 0);
   if (!total) return html`<div class="ch-empty">Нет продаж за период</div>`;
   const C = 2 * Math.PI * 40; let off = 0;
-  const arcs = pie.map((p, i) => { const len = (p.value / total) * C; const a = `<circle r="40" cx="60" cy="60" fill="none" class="ch-s-p${i}" stroke-width="22" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)"><title>${p.label}: ${Math.round(p.value / total * 100)}%</title></circle>`; off += len; return a; }).join('');
+  const arcs = pie.map((p, i) => { const len = (p.value / total) * C; const a = `<circle r="40" cx="60" cy="60" fill="none" class="ch-s-p${i}" stroke-width="22" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)" data-arc="${String(p.label).replace(/["<>&]/g, '')}" data-pct="${Math.round(p.value / total * 100)}%"></circle>`; off += len; return a; }).join('');
   return html`<div class="ch-pie">${raw(`<svg viewBox="0 0 120 120" width="150" height="150">${arcs}</svg>`)}
     <ul class="ch-legend">${pie.map((p, i) => html`<li><i class="ch-b-p${i}"></i><span>${p.label}</span><b>${Math.round(p.value / total * 100)}%</b></li>`)}</ul></div>`;
 }
@@ -146,7 +147,7 @@ export function dashboardPage({ user, store, d, counts, q }) {
 // ---------- Финансы (блок 8) ----------
 const FTIPS = {
   available: 'Деньги, которые можно вывести прямо сейчас.',
-  pending: `Деньги за выданные заказы. Через ${HOLD_MS / 3_600_000} ч после выдачи они переходят в баланс, если покупатель не открыл спор.`,
+  pending: `Деньги за выданные заказы. Через ${HOLD_MS / 3_600_000}\u00a0ч после выдачи они переходят в\u00a0баланс, если покупатель не\u00a0открыл спор.`,
   frozen: 'Деньги по заказам, где открыт спор, пока он не решён.',
   withdrawn: 'Сумма выполненных выплат за всё время.',
 };
@@ -163,7 +164,7 @@ export function financePage({ user, store, b, ledger, payouts, counts, flash: f,
       <div class="sz-kpis">
         ${card('available', 'Баланс', b.available, b.inPayout ? `В обработке вывод ${rub(b.inPayout)}` : `Вывод от ${rub(PAYOUT_MIN)}`,
           html`<button type="button" class="sz-btn sz-btn-main sz-kpi-btn" data-modal-open="payout" ${can ? '' : 'disabled'}>Вывести</button>`)}
-        ${card('pending', 'Ожидают зачисления', b.pending, b.nextAt ? `Ближайшее через ${leftTime(b.nextAt - now)}` : `${HOLD_MS / 3_600_000} ч после выдачи`)}
+        ${card('pending', 'К зачислению', b.pending, b.nextAt ? `Ближайшее через ${leftTime(b.nextAt - now)}` : `Через ${HOLD_MS / 3_600_000}\u00a0ч после выдачи`)}
         ${card('frozen', 'Заморожено', b.frozen, b.frozen ? 'По заказам в споре' : 'Споров нет')}
         ${card('withdrawn', 'Выведено', b.withdrawn, 'За всё время')}
       </div>
@@ -180,7 +181,7 @@ export function financePage({ user, store, b, ledger, payouts, counts, flash: f,
           ${ledger.map((e) => html`<div class="sz-tr">
             <span data-label="Дата">${fmtDT(e.created_at)}</span>
             <span data-label="Операция"><b>${LEDGER_KIND[e.type]}</b>${e.type === 'sale_pending' ? html`<small>${e.available_at > 8e15 ? 'Зачислим через 48 ч после выдачи' : `Зачислим через ${leftTime(e.available_at - now)}`}</small>` : e.note ? html`<small>${e.note}</small>` : ''}</span>
-            <span data-label="Заказ">${e.order_id ? html`<a href="/seller/orders?q=${e.order_id}">${e.order_id.slice(4, 12).toUpperCase()}</a>` : '—'}</span>
+            <span data-label="Заказ">${e.order_id ? html`<a href="/seller/orders?q=${e.order_id}">№ ${orderNo(e.order_id)}</a>` : '—'}</span>
             <span class="sz-r sz-sum ${e.amount < 0 ? 'is-neg' : ''}" data-label="Сумма">${e.amount > 0 ? '+' : '−'}${rub(Math.abs(e.amount))}</span></div>`)}
         </div>` : empty(I.wallet, 'Операций пока нет', 'После первой продажи здесь появится начисление.'))
       : (payouts.length ? html`<div class="sz-card sz-table sz-t-pay">
@@ -202,10 +203,11 @@ export function financePage({ user, store, b, ledger, payouts, counts, flash: f,
   });
 }
 
+const uaName = (ua = '') => { const u = String(ua); const os = /Windows/.test(u) ? 'Windows' : /Mac OS/.test(u) ? 'macOS' : /Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Linux/.test(u) ? 'Linux' : 'Устройство'; const br = /Edg\//.test(u) ? 'Edge' : /YaBrowser/.test(u) ? 'Яндекс Браузер' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'браузер'; return `${br}, ${os}`; };
 // ---------- Настройки (3.11): Кабинет · Магазин · Автосообщения · Скрипты ----------
 const DELAY_LABEL = { now: 'Сразу', sec: 'сек', min: 'мин', hour: 'ч' };
 const PLACEHOLDERS = [['{buyer_nick}', 'имя покупателя'], ['{order_id}', 'номер заказа'], ['{product_title}', 'название товара'], ['{store_name}', 'ваш магазин']];
-export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scripts, productList, edit }) {
+export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scripts, productList, edit, sessions = [], sid = '' }) {
   const tabs = [['cabinet', 'Кабинет'], ['store', 'Магазин'], ['automsgs', 'Автосообщения'], ['scripts', 'Скрипты']];
   const t = tabs.some(([k]) => k === tab) ? tab : 'cabinet';
   let body;
@@ -220,19 +222,20 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
       <div class="sz-card sz-form sz-narrow">
         <div class="sz-card-h">Внешний вид</div>
         <div class="sz-field"><span>Тема</span><div class="sz-seg" data-theme-seg>${[['system', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, l]) => html`<button type="button" data-theme-set="${k}">${l}</button>`)}</div></div>
-        <div class="sz-field"><span>Меню слева</span><div class="sz-seg" data-side-seg>${[['full', 'Развёрнуто'], ['mini', 'Только иконки']].map(([k, l]) => html`<button type="button" data-side-set="${k}">${l}</button>`)}</div></div>
       </div>
       <div class="sz-card sz-form sz-narrow">
         <div class="sz-card-h">Безопасность</div>
-        <p class="sz-muted">Вход по коду на почту. Активные сеансы и выход со всех устройств — в <a href="/account/settings" data-no-spa>настройках аккаунта</a>.</p>
+        <p class="sz-muted">Вход — по одноразовому коду на почту ${user.email}. Ниже — где сейчас открыт ваш аккаунт.</p>
+        <ul class="sz-sess">${sessions.map((x) => html`<li><span>${I.user}<span><b>${uaName(x.user_agent)}</b><small>${x.token_hash === sid ? 'Это устройство' : `Был активен ${fmtDT(x.last_seen_at || x.created_at)}`}</small></span></span>
+          ${x.token_hash === sid ? html`<i class="sz-sess-cur">Сейчас</i>` : html`<form method="post" action="/seller/settings/sessions/revoke"><input type="hidden" name="sid" value="${x.token_hash}"><button class="sz-btn sz-btn-ghost" type="submit">Выйти</button></form>`}</li>`)}</ul>
+        ${sessions.length > 1 ? html`<form method="post" action="/seller/settings/sessions/others" class="sz-form-foot"><button class="sz-btn sz-btn-line" type="submit">Выйти на всех других устройствах</button></form>` : ''}
       </div>`;
   } else if (t === 'store') {
     body = html`<form class="sz-card sz-form sz-narrow" method="post" action="/seller/settings/store">
         <div class="sz-card-h">Основное</div>
         <label class="sz-field"><span>Название магазина</span><input name="name" value="${store.name}" maxlength="40" required></label>
-        <label class="sz-field"><span>О магазине <em>по желанию</em></span><textarea name="about" rows="3" maxlength="500">${store.about || ''}</textarea></label>
+        <label class="sz-field"><span>Коротко о магазине <em>до 120 символов, 1–2 строки</em></span><textarea name="about" rows="2" maxlength="120" data-count placeholder="Например: ключи GTA VI и пополнение Steam за 5 минут">${store.about || ''}</textarea></label>
         <div class="sz-field"><span>Адрес магазина</span><div class="sz-ro"><a href="/store/${store.slug}" target="_blank" rel="noopener" data-no-spa>/store/${store.slug}</a></div></div>
-        <div class="sz-field"><span>Комиссия площадки</span><div class="sz-ro">${FEE_PCT}% с каждой продажи</div></div>
         <div class="sz-form-foot"><button class="sz-btn sz-btn-ink" type="submit">Сохранить</button></div>
       </form>`;
   } else if (t === 'automsgs') {

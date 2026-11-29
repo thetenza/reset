@@ -1,0 +1,52 @@
+// Свои выпадающие списки в стиле кабинета вместо системных <select>.
+// Настоящий <select> остаётся в форме (скрыт): значение, отправка и события change работают как раньше.
+(() => {
+  const chev = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  const tick = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let open = null;
+  const close = () => { if (!open) return; open.classList.remove('is-open'); open.querySelector('.sz-sel-btn').setAttribute('aria-expanded', 'false'); open = null; };
+  const label = (sel) => sel.options[sel.selectedIndex]?.text || '';
+  function refresh(w) { const sel = w.querySelector('select'); const t = w.querySelector('.sz-sel-t'); const l = label(sel); if (t.textContent !== l) t.textContent = l; if (w.classList.contains('is-disabled') !== sel.disabled) w.classList.toggle('is-disabled', sel.disabled); }
+  function build(sel) {
+    if (sel.closest('.sz-sel') || sel.multiple || sel.hasAttribute('data-native')) return;
+    const w = document.createElement('div'); w.className = 'sz-sel';
+    if (sel.name) w.dataset.name = sel.name;
+    sel.parentNode.insertBefore(w, sel); w.appendChild(sel);
+    sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+    w.insertAdjacentHTML('beforeend', `<button type="button" class="sz-sel-btn" aria-haspopup="listbox" aria-expanded="false" ${sel.getAttribute('aria-label') ? `aria-label="${esc(sel.getAttribute('aria-label'))}"` : ''}><span class="sz-sel-t"></span>${chev}</button><div class="sz-sel-pop" role="listbox"></div>`);
+    refresh(w);
+    sel.addEventListener('change', () => refresh(w));
+  }
+  function show(w) {
+    const sel = w.querySelector('select'); if (sel.disabled) return;
+    const pop = w.querySelector('.sz-sel-pop');
+    pop.innerHTML = [...sel.options].map((o, i) => `<button type="button" role="option" data-i="${i}" aria-selected="${o.selected}" ${o.disabled ? 'disabled' : ''}><span>${esc(o.text)}</span>${o.selected ? tick : ''}</button>`).join('');
+    close(); w.classList.add('is-open'); open = w; w.querySelector('.sz-sel-btn').setAttribute('aria-expanded', 'true');
+    const r = w.getBoundingClientRect(); w.classList.toggle('is-up', innerHeight - r.bottom < 260 && r.top > 260);
+    pop.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.sz-sel-btn');
+    if (btn) { const w = btn.closest('.sz-sel'); refresh(w); if (open === w) close(); else show(w); return; }
+    const opt = e.target.closest('.sz-sel-pop [data-i]');
+    if (opt) {
+      const w = opt.closest('.sz-sel'); const sel = w.querySelector('select');
+      sel.selectedIndex = Number(opt.dataset.i); refresh(w); close();
+      sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true }));
+      w.querySelector('.sz-sel-btn').focus(); return;
+    }
+    if (open && !e.target.closest('.sz-sel')) close();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && open) { const w = open; close(); w.querySelector('.sz-sel-btn').focus(); }
+    if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault(); const items = [...open.querySelectorAll('.sz-sel-pop [data-i]:not([disabled])')];
+      const i = items.indexOf(document.activeElement); const n = items[e.key === 'ArrowDown' ? Math.min(items.length - 1, i + 1) : Math.max(0, i - 1)]; n?.focus();
+    }
+  });
+  const scan = (root = document) => root.querySelectorAll('.sz select, [data-modal] select').forEach(build);
+  let t = 0;
+  new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => { scan(); document.querySelectorAll('.sz-sel').forEach(refresh); }, 30); }).observe(document.documentElement, { childList: true, subtree: true });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => scan()); else scan();
+})();
