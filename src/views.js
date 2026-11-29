@@ -786,11 +786,12 @@ export function purchasesPage({ user, categories, list, awaiting, filters, flash
       <h1 class="acc-h1">Покупки ${total ? html`<span class="count">${total}</span>` : ''}</h1>
       ${flash ? html`<div class="notice ${flash.ok ? 'notice-ok' : 'notice-warn'}" role="status">${flash.text}</div>` : ''}
       ${awaiting.length ? html`<div class="rate-strip">
-        <div class="acc-sub">Ожидают оценки <span class="count">${awaiting.length}</span></div>
-        <div class="rate-row">${awaiting.map((o) => html`<div class="rate-card glass">
-          ${thumb(o, 'rate-img')}
-          <div class="rate-body"><a class="rate-title" href="/account/orders/${o.id}">${o.title}</a><div class="rate-meta">${o.store} · ${fmtD(o.paidAt)}</div>
-            ${quickStars(o, '/account/purchases')}</div>
+        <div class="acc-sub">Ожидают оценки <span class="count" data-rate-count>${awaiting.length}</span></div>
+        <div class="rate-row">${awaiting.map((o) => html`<div class="rate-card glass" data-rate-card="${o.id}">
+          <button type="button" class="rate-x" data-rate-hide aria-label="Скрыть карточку" title="Скрыть">${icon.close}</button>
+          <div class="rate-top">${thumb(o, 'rate-img')}
+            <div class="rate-body"><a class="rate-title" href="/account/orders/${o.id}">${o.title}</a><div class="rate-meta">${o.store} · ${fmtD(o.paidAt)}</div></div></div>
+          <div class="rate-foot"><span class="rate-cap">Оцените заказ</span>${quickStars(o, '/account/purchases')}</div>
         </div>`)}</div>
       </div>` : ''}
       ${total ? html`<form class="acc-tools" method="get" action="/account/purchases">

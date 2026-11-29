@@ -2121,3 +2121,25 @@ a.am-head:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
   .acc-rail .msg-h1 { margin: 0 0 10px !important; font-size: 1.7rem; line-height: 1.15; }
 }
 @media (min-width: 761px) { .acc-rail .chat { min-height: 380px !important; } }
+
+/* правки 32: ровные карточки «Ожидают оценки» с крестиком; еле заметный ховер заказов */
+.rate-row { align-items: stretch !important; gap: 12px; }
+.rate-card { position: relative; display: flex !important; flex-direction: column; flex: 0 0 300px !important; width: 300px; gap: 10px; padding: 12px !important; transition: opacity .2s; }
+.rate-card[hidden] { display: none !important; }
+.rate-card.is-out { opacity: 0; }
+.rate-top { display: flex; gap: 12px; align-items: flex-start; padding-right: 18px; min-width: 0; }
+.rate-top .rate-img { width: 56px; height: 56px; }
+.rate-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rate-cap { font-size: .82rem; color: var(--muted); font-weight: 500; }
+.rate-foot .stars-quick svg { width: 22px; height: 22px; }
+.rate-card .rv-inline { margin-top: 0; }
+.rate-x { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border: 0; border-radius: 9px; display: grid; place-items: center; cursor: pointer; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--muted); opacity: 0; transition: opacity .15s; }
+.rate-x:hover, .rate-x:focus-visible { opacity: 1; }
+.rate-x svg { width: 14px; height: 14px; }
+@media (hover: none) { .rate-x { opacity: .7; } }
+.orow { transition: background-color .2s ease !important; }
+.orow:hover { background: color-mix(in srgb, var(--text) 1.5%, var(--surface)) !important; }
+.rate-row { align-items: flex-start !important; }
+.rate-card { align-items: stretch !important; }
+.rate-top { min-height: 60px; }
+.rate-card .rv-inline .rv-inline-row { justify-content: flex-end; }

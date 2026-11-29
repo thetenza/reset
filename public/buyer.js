@@ -616,3 +616,26 @@ document.addEventListener('input', (e) => {
   const fit = () => { if (window.innerWidth <= 760) { chat.style.removeProperty('--chat-h'); return; } const r = chat.getBoundingClientRect(); const z = (r.height / chat.offsetHeight) || 1; /* на сайте есть масштаб (zoom) */ chat.style.setProperty('--chat-h', `${Math.max(380, (window.innerHeight - (r.top + window.scrollY) - 14) / z)}px`); };
   fit(); window.addEventListener('resize', fit);
 })();
+
+// «Ожидают оценки»: крестик скрывает карточку; скрытые запоминаются в этом браузере
+(() => {
+  const KEY = 'reset-rate-hidden';
+  let hidden = [];
+  try { hidden = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch {}
+  const strip = document.querySelector('.rate-strip'); if (!strip) return;
+  const sync = () => {
+    const left = [...strip.querySelectorAll('[data-rate-card]')].filter((c) => !c.hidden).length;
+    const n = strip.querySelector('[data-rate-count]'); if (n) n.textContent = left || '';
+    strip.hidden = !left;
+  };
+  strip.querySelectorAll('[data-rate-card]').forEach((c) => { if (hidden.includes(c.dataset.rateCard)) c.hidden = true; });
+  sync();
+  strip.addEventListener('click', (e) => {
+    const x = e.target.closest('[data-rate-hide]'); if (!x) return;
+    const card = x.closest('[data-rate-card]');
+    card.classList.add('is-out');
+    setTimeout(() => { card.hidden = true; sync(); }, 200);
+    hidden = [...new Set([...hidden, card.dataset.rateCard])].slice(-200);
+    try { localStorage.setItem(KEY, JSON.stringify(hidden)); } catch {}
+  });
+})();
