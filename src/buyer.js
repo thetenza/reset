@@ -43,6 +43,29 @@ export function mergeFavorites(userId, slugs) {
   return { ok: true, favorites: favoriteSlugs(userId) };
 }
 
+// ---------- 2.12.3: избранные магазины ----------
+db.exec(`CREATE TABLE IF NOT EXISTS favorite_stores (
+  user_id TEXT NOT NULL, store_id TEXT NOT NULL, created_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, store_id))`);
+export const FAV_STORES_LIMIT = 100;
+export const isFavStore = (userId, storeId) => Boolean(db.prepare('SELECT 1 FROM favorite_stores WHERE user_id = ? AND store_id = ?').get(userId, storeId));
+export function toggleFavStore(userId, storeId, on) {
+  const store = db.prepare("SELECT id FROM stores WHERE id = ? AND status = 'active'").get(String(storeId || ''));
+  if (on) {
+    if (!store) return { ok: false, error: 'not_found' };
+    if (db.prepare('SELECT COUNT(*) AS n FROM favorite_stores WHERE user_id = ?').get(userId).n >= FAV_STORES_LIMIT) return { ok: false, error: 'limit' };
+    db.prepare('INSERT OR IGNORE INTO favorite_stores (user_id, store_id, created_at) VALUES (?,?,?)').run(userId, store.id, now());
+  } else {
+    db.prepare('DELETE FROM favorite_stores WHERE user_id = ? AND store_id = ?').run(userId, String(storeId || ''));
+  }
+  return { ok: true, on: Boolean(on) };
+}
+// Только активные магазины; заблокированный пропадает из списка, но запись остаётся
+export const favStores = (userId) => db.prepare(`SELECT s.id, s.name, s.slug, s.about,
+    (SELECT COUNT(*) FROM store_products p WHERE p.store_id = s.id AND p.status = 'active') AS products
+  FROM favorite_stores f JOIN stores s ON s.id = f.store_id AND s.status = 'active'
+  WHERE f.user_id = ? ORDER BY f.created_at DESC`).all(userId);
+
 // ---------- Профиль (2.16) ----------
 export const getProfile = (userId) => db.prepare('SELECT id, email, nickname, name, birthdate, gender, phone, marketing_opt_in, created_at FROM users WHERE id = ?').get(userId);
 
@@ -91,7 +114,9 @@ function toView(o) {
     slug,
     title: o.title || row?.title || raw.title || (o.external_product_id ? `Товар Digiseller ${o.external_product_id}` : 'Товар'),
     image: images[0] || null,
-    store: raw.store || config.brand,
+    store: raw.store || o.store_name || config.brand,
+    storeId: o.store_id || null,
+    storeSlug: o.store_slug || null,
     variant: raw.variant || null,
     amount: o.amount,
     currency: o.currency || 'RUB',
@@ -108,8 +133,9 @@ function toView(o) {
   };
 }
 
-const ORDER_SQL = `SELECT o.*, p.slug, p.title, p.images, p.instruction, r.rating, r.text AS review_text FROM orders o
-  LEFT JOIN products p ON p.id = o.product_id LEFT JOIN order_reviews r ON r.order_id = o.id`;
+const ORDER_SQL = `SELECT o.*, p.slug, p.title, p.images, p.instruction, r.rating, r.text AS review_text, st.slug AS store_slug, st.name AS store_name FROM orders o
+  LEFT JOIN products p ON p.id = o.product_id LEFT JOIN order_reviews r ON r.order_id = o.id
+  LEFT JOIN stores st ON st.id = o.store_id AND st.status = 'active'`;
 
 export function purchases(userId, { q = '', status = '', sort = 'new', from = '', to = '', store = '' } = {}) {
   const unread = db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender = 'seller' AND read_at IS NULL");

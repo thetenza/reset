@@ -902,7 +902,7 @@ export function orderPage({ user, categories, o, reviewed, help = {}, notice = '
         <div class="ord-col">
           <div class="acc-card glass ord-product">
             ${thumb(o, 'ord-img')}
-            <div><div class="o-title">${o.title}</div><div class="o-meta">${o.store}${o.variant ? ` · ${o.variant}` : ''}</div>
+            <div><div class="o-title">${o.title}</div><div class="o-meta">${o.storeSlug ? html`<a class="o-store" href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}</div>
               <div class="o-price">${price(o.amount, o.currency)}</div></div>
           </div>
 
@@ -959,19 +959,31 @@ export function repeatPage({ user, categories, r }) {
   });
 }
 
-// 2.12: Избранное (товары). Купить — прямо с карточки.
-export function accountFavoritesPage({ user, categories, list }) {
+// 2.12: Избранное — вкладки «Товары» (купить прямо с карточки) и «Магазины» (2.12.3)
+export function accountFavoritesPage({ user, categories, list, stores = [], tab = 'products' }) {
+  const tabs = html`<div class="acc-chips fav-tabs" role="tablist">
+    <a href="/account/favorites" role="tab" aria-selected="${tab === 'products'}" class="${tab === 'products' ? 'is-on' : ''}">Товары${list.length ? html` <i>${list.length}</i>` : ''}</a>
+    <a href="/account/favorites?tab=stores" role="tab" aria-selected="${tab === 'stores'}" class="${tab === 'stores' ? 'is-on' : ''}">Магазины${stores.length ? html` <i>${stores.length}</i>` : ''}</a></div>`;
+  const storesBody = stores.length ? html`<div class="fav-stores">${stores.map((st) => html`<div class="fav-store glass" data-fav-store-row>
+        <a class="fav-store-link" href="/store/${st.slug}"><span class="fav-store-ava">${st.name.slice(0, 1).toUpperCase()}</span>
+          <span class="fav-store-main"><b>${st.name}</b><small>${st.products ? `${st.products} ${plural(st.products, 'товар', 'товара', 'товаров')}` : 'Товары скоро появятся'}</small></span></a>
+        <button type="button" class="store-fav is-on is-icon" data-store-fav="${st.id}" aria-pressed="true" aria-label="Убрать из избранного" title="Убрать из избранного">${icon.heart}</button>
+      </div>`)}</div>`
+    : html`<div class="acc-empty glass"><div class="empty-ico">${mark()}</div><b>Магазинов пока нет</b>
+        <p class="muted">Откройте страницу магазина и нажмите «В избранное», чтобы быстро возвращаться к нему.</p></div>`;
   return accountShell({
     user, categories, title: 'Избранное', active: 'favorites',
     body: html`
-      <h1 class="acc-h1">Избранное <span class="count" data-fav-total>${list.length || ''}</span></h1>
+      <h1 class="acc-h1">Избранное</h1>
+      ${tabs}
+      ${tab === 'stores' ? storesBody : html`
       ${list.length ? html`
         <div class="acc-tools"><label class="acc-search">${icon.search}<input type="search" placeholder="Поиск по избранному" data-fav-search maxlength="80" aria-label="Поиск по избранному"></label></div>
         <div class="pgrid acc-favs" data-fav-grid>${list.map(productCard)}</div>
         <div class="acc-empty glass" data-fav-none hidden><b>Ничего не нашлось</b><p class="muted">Попробуйте другое название.</p></div>` : ''}
       <div class="acc-empty glass" data-fav-empty ${list.length ? raw('hidden') : ''}><div class="empty-ico">${mark()}</div>
         <b>Пока пусто</b><p class="muted">Нажимайте на сердечко у товаров — они появятся здесь, и купить их можно будет в один клик.</p>
-        <a class="acc-btn acc-btn-ink" href="/">Перейти к товарам</a></div>`,
+        <a class="acc-btn acc-btn-ink" href="/">Перейти к товарам</a></div>`}`,
   });
 }
 

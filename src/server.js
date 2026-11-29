@@ -304,7 +304,7 @@ app.get('/account/favorites', buyerOnly, async (req, res) => {
   const slugs = req.user.favs;
   const all = slugs.length ? (await catalog.categoryProducts(null)).list : [];
   const list = slugs.map((s) => all.find((p) => p.row.slug === s)).filter(Boolean);
-  res.send(String(views.accountFavoritesPage({ user: req.user, categories: req.cats, list })));
+  res.send(String(views.accountFavoritesPage({ user: req.user, categories: req.cats, list, stores: buyer.favStores(req.user.id), tab: req.query.tab === 'stores' ? 'stores' : 'products' })));
 });
 
 app.get('/account/settings', buyerOnly, (req, res) => {
@@ -371,6 +371,10 @@ app.use(sellerRoutes);
 app.post('/api/favorites', express.json({ limit: '4kb' }), (req, res) => {
   if (!req.user) return res.status(401).json({ ok: false, error: 'auth' });
   res.json(buyer.setFavorite(req.user.id, req.body?.slug, Boolean(req.body?.on)));
+});
+app.post('/api/favorite-stores', express.json({ limit: '2kb' }), (req, res) => {
+  if (!req.user) return res.status(401).json({ ok: false, error: 'auth' });
+  res.json(buyer.toggleFavStore(req.user.id, req.body?.storeId, Boolean(req.body?.on)));
 });
 app.post('/api/favorites/merge', express.json({ limit: '8kb' }), (req, res) => {
   if (!req.user) return res.status(401).json({ ok: false, error: 'auth' });

@@ -7,6 +7,7 @@ import { layout, authGatePage, messagePage } from './views.js';
 import { listCategories } from './catalog.js';
 import * as S from './seller.js';
 import * as V from './seller-views.js';
+import { isFavStore } from './buyer.js';
 
 export const sellerRoutes = express.Router();
 const form = express.urlencoded({ extended: false, limit: '20kb' });
@@ -41,7 +42,7 @@ sellerRoutes.post('/seller/apply', form, (req, res) => {
 sellerRoutes.get('/store/:slug', (req, res) => {
   const store = S.storeBySlug(req.params.slug);
   if (!store) return notFound(req, res, 'Такого магазина нет.');
-  res.send(String(V.storePage({ user: req.user, categories: req.cats, store, list: S.storeProductsPublic(store.id) })));
+  res.send(String(V.storePage({ user: req.user, categories: req.cats, store, list: S.storeProductsPublic(store.id), faved: req.user ? isFavStore(req.user.id, store.id) : false })));
 });
 
 // ---------- Кабинет ----------

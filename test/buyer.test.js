@@ -92,3 +92,20 @@ test('чат: фото и ответ цитатой; ответ только н�
   const m3 = buyer.sendMessage(a, o2.id, 'чужой ответ', { replyTo: m1.message.id, quote: 'x' });
   assert.equal(m3.message.reply_to, null);
 });
+
+test('избранные магазины: добавить, без дублей, заблокированный скрыт, несуществующий не добавить', async () => {
+  const seller = await import('../src/seller.js');
+  const owner = user('fs-owner@x.ru');
+  const st = seller.createStore(owner, { name: 'Тест Шоп', agree: true }).store;
+  const u = user('fs-buyer@x.ru');
+  assert.equal(buyer.toggleFavStore(u, st.id, true).ok, true);
+  buyer.toggleFavStore(u, st.id, true);
+  assert.equal(buyer.favStores(u).length, 1);
+  assert.equal(buyer.isFavStore(u, st.id), true);
+  assert.equal(buyer.toggleFavStore(u, 'str_nope', true).ok, false);
+  db.prepare("UPDATE stores SET status = 'blocked' WHERE id = ?").run(st.id);
+  assert.equal(buyer.favStores(u).length, 0);
+  db.prepare("UPDATE stores SET status = 'active' WHERE id = ?").run(st.id);
+  buyer.toggleFavStore(u, st.id, false);
+  assert.equal(buyer.favStores(u).length, 0);
+});

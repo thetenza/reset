@@ -532,3 +532,20 @@ document.addEventListener('click', (e) => {
     } catch { msg.textContent = 'Нет связи. Попробуйте ещё раз.'; msg.hidden = false; go.disabled = false; }
   });
 })();
+
+// 2.12.3: магазин в избранное (страница магазина и вкладка «Магазины»)
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-store-fav]'); if (!b || b.disabled) return;
+  const on = b.getAttribute('aria-pressed') !== 'true';
+  b.disabled = true;
+  try {
+    const r = await fetch('/api/favorite-stores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ storeId: b.dataset.storeFav, on }) });
+    const j = await r.json();
+    if (j.ok) {
+      b.setAttribute('aria-pressed', String(on)); b.classList.toggle('is-on', on);
+      const label = b.querySelector('span'); if (label) label.textContent = on ? 'В избранном' : 'В избранное';
+      const row = b.closest('[data-fav-store-row]'); if (row && !on) row.classList.add('is-gone');
+    }
+  } catch {}
+  b.disabled = false;
+});
