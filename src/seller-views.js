@@ -3,7 +3,7 @@
 import { html, raw } from './html.js';
 import { layout, productCard } from './views.js';
 import { config } from './config.js';
-import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, DPERIODS, asResolved, onHardVacation } from './seller.js';
+import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, DPERIODS, asResolved } from './seller.js';
 import { I, rub, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 export * from './seller-views-products.js';
@@ -128,10 +128,7 @@ export function dashboardPage({ user, store, d, counts, q }) {
         <a class="sz-btn sz-btn-ghost" href="/seller">Сбросить</a>
       </form>
       <div class="sz-kpis">${cards.map(([k, t, v]) => html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}${tip(TIPS[k])}</div><b class="sz-kpi-v" data-fit>${v}</b>${delta(d.change[k])}</div>`)}</div>
-      <section class="sz-card sz-attn">
-        <div class="sz-card-h">Требует внимания</div>
-        <div class="sz-attn-list">${att.map(([href, icon, t, n]) => html`<a href="${href}" class="${n ? 'is-hot' : ''}">${icon}<span>${t}</span><b>${n}</b></a>`)}</div>
-      </section>
+      <nav class="sz-attn" aria-label="Требует внимания"><span class="sz-attn-h">Требует внимания</span>${att.map(([href, icon, t, n]) => html`<a href="${href}" class="${n ? 'is-hot' : ''}">${icon}<span>${t}</span><b>${n}</b></a>`)}</nav>
       <div class="ch-grid2" data-charts>
         ${chart('gmv', 'Сумма продаж', lineChart(d.series, [{ key: 'gmv', label: 'Сумма', color: 'c0', fill: true, unit: ' ₽' }], r.gran), html`Итого за период: <b>${rub(total('gmv'))}</b>`)}
         ${chart('orders', 'Заказы', lineChart(d.series, [{ key: 'views', label: 'Просмотры', color: 'c2' }, { key: 'checkouts', label: 'Переходы на оплату', color: 'c1' }, { key: 'orders', label: 'Заказы', color: 'c0' }], r.gran),
@@ -234,19 +231,6 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
         <div class="sz-field"><span>Адрес магазина</span><div class="sz-ro"><a href="/store/${store.slug}" target="_blank" rel="noopener" data-no-spa>/store/${store.slug}</a></div></div>
         <div class="sz-field"><span>Комиссия площадки</span><div class="sz-ro">${FEE_PCT}% с каждой продажи</div></div>
         <div class="sz-form-foot"><button class="sz-btn sz-btn-ink" type="submit">Сохранить</button></div>
-      </form>
-      <form class="sz-card sz-form sz-narrow" method="post" action="/seller/settings/vacation">
-        <div class="sz-card-h">Отпуск магазина ${store.vacation ? pill({ label: 'Включён', tone: 'orange' }) : ''}</div>
-        <label class="sz-chk"><input type="checkbox" name="vacation" value="1" ${store.vacation ? 'checked' : ''}><span>Магазин в отпуске</span></label>
-        <div class="sz-field"><span>Что видят покупатели</span>
-          <div class="sz-choice">
-            <label><input type="radio" name="vacation_mode" value="hard" ${store.vacation_mode !== 'delayed' ? 'checked' : ''}><span><b>Покупки закрыты</b><small>Товары видны, но купить нельзя. На странице товара: «Магазин временно не работает».</small></span></label>
-            <label><input type="radio" name="vacation_mode" value="delayed" ${store.vacation_mode === 'delayed' ? 'checked' : ''}><span><b>Покупать можно</b><small>Заказы с ручной выдачей вы выполните в течение 12 часов после возвращения. Ключи со склада выдаются сразу.</small></span></label>
-          </div></div>
-        <label class="sz-field"><span>Вернусь <em>по желанию — отпуск выключится сам</em></span><input type="date" name="vacation_until" value="${store.vacation_until ? new Date(store.vacation_until + 3 * 3_600_000).toISOString().slice(0, 10) : ''}" class="sz-w200"></label>
-        <label class="sz-field"><span>Сообщение покупателям <em>по желанию</em></span><input name="vacation_note" maxlength="300" value="${store.vacation_note || ''}" placeholder="Например, вернусь после праздников"></label>
-        <small class="sz-muted">Через 24 часа после оплаты покупатель может попросить возврат через поддержку, даже если магазин в отпуске.</small>
-        <div class="sz-form-foot"><button class="sz-btn sz-btn-main" type="submit">Сохранить отпуск</button></div>
       </form>`;
   } else if (t === 'automsgs') {
     const a = edit || { trigger: 'new_order', delay_mode: 'now', delay_value: 0, enabled: 1, products: null };
@@ -306,13 +290,11 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
 
 // ---------- Публичная страница магазина ----------
 export function storePage({ user, categories, store, list }) {
-  const vac = onHardVacation(store) || (store.vacation && (!store.vacation_until || store.vacation_until > Date.now()));
   return layout({
     title: store.name, user, categories, styles: ['/static/seller.css'],
     body: html`<div class="wrap sl-public">
       <div class="sl-pub-head glass"><span class="sl-ava sl-ava-lg">${store.name.slice(0, 1).toUpperCase()}</span>
         <div><h1>${store.name}</h1>${store.about ? html`<p class="muted">${store.about}</p>` : ''}<small class="muted">На ${config.brand} с ${new Date(store.created_at).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}</small></div></div>
-      ${vac ? html`<div class="notice notice-muted" role="status"><b>Магазин в отпуске${store.vacation_until ? ` до ${new Date(store.vacation_until).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' })}` : ''}.</b> ${store.vacation_mode === 'delayed' ? 'Заказы с ручной выдачей продавец выполнит после возвращения.' : 'Покупки временно недоступны.'}${store.vacation_note ? ` ${store.vacation_note}` : ''}</div>` : ''}
       ${list.length ? html`<div class="pgrid">${list.map((p) => productCard(asResolved(p)))}</div>` : html`<p class="muted">Товары скоро появятся.</p>`}
     </div>`,
   });

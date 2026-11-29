@@ -333,7 +333,7 @@ const MSG_COLS = 'id, sender, body, created_at, read_at, images, reply_to, quote
 const msgView = (m) => ({ ...m, images: m.images ? parse(m.images, []) : [] });
 export const CHAT_IMAGES_MAX = 4;
 // Фото приходит уже уменьшенным в браузере (data URL jpeg/webp/png, до ~1,5 МБ); хранится рядом с картинками товаров
-function saveChatImage(dataUrl, maxBytes = 1_500_000) {
+export function saveChatImage(dataUrl, maxBytes = 1_500_000) {
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
   if (!m) return null;
   const buf = Buffer.from(m[2], 'base64');

@@ -1,5 +1,6 @@
 // Заказы продавца (блок 6) и чаты (блок 7): список с фильтрами и быстрым просмотром, чат в 3 колонки с тегами, скриптами и уведомлениями.
 import { html, raw } from './html.js';
+import { config } from './config.js';
 import { OSTATUS, TAG_COLORS, FEE_PCT, SLA_MS, HOLD_MS } from './seller.js';
 import { I, rub, fmtDT, timeShort, leftTime, pill, thumb, flash, copyId, qs, pager, sortTh, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
@@ -19,7 +20,7 @@ function timers(o) {
   return out;
 }
 
-function orderInfo(o, { full = true } = {}) {
+function orderInfo(o, { full = true, withTimers = true } = {}) {
   return html`<dl class="sz-dl">
     <div><dt>Заказ</dt><dd>${copyId(o.id, `№ ${o.number}`)}</dd></div>
     <div><dt>Статус</dt><dd>${pill(o.statusInfo)}</dd></div>
@@ -35,8 +36,9 @@ function orderInfo(o, { full = true } = {}) {
     ${o.completedAt ? html`<div><dt>Завершён</dt><dd>${fmtDT(o.completedAt)}</dd></div>` : ''}
     ${full && o.delivery ? html`<div><dt>Выдано</dt><dd><code class="sz-code">${o.delivery.value}</code></dd></div>` : ''}
   </dl>
-  ${timers(o).map(([t, v]) => html`<div class="sz-timer">${I.clock}<span><b>${t}.</b> ${v}</span></div>`)}`;
+  ${withTimers ? timerList(o) : ''}`;
 }
+const timerList = (o) => timers(o).map(([t, v]) => html`<div class="sz-timer">${I.clock}<span><b>${t}.</b> ${v}</span></div>`);
 
 // ---------- Заказы ----------
 export function ordersPage({ user, store, data, params, counts, productList, view }) {
@@ -45,13 +47,12 @@ export function ordersPage({ user, store, data, params, counts, productList, vie
   const filtered = ['product', 'status', 'review', 'type', 'unread', 'q'].some((k) => params[k]) || (params.period && params.period !== 'all');
   const tabs = [['', 'Все', data.counts.all], ['paid', 'Оплачен', data.counts.paid], ['delivered', 'Доставлен', data.counts.delivered], ['completed', 'Завершён', data.counts.completed], ['dispute', 'В споре', data.counts.dispute]];
   const row = (o) => html`<div class="sz-tr sz-click ${view?.id === o.id ? 'is-sel' : ''}" data-href="/seller/chats/${o.id}">
-      <span data-label="Заказ"><b>№ ${o.number}</b><small>${fmtDT(o.created)}</small></span>
+      <span data-label="Заказ" class="sz-ord-n"><b>№ ${o.number}</b><small>${fmtDT(o.created)}</small></span>
       <a class="sz-prod" href="/seller/chats/${o.id}">${thumb(o.image)}<span><b>${o.title}</b>${o.variant ? html`<small>${o.variant}</small>` : ''}</span></a>
       <span data-label="Покупатель">${o.buyer}</span>
       <span class="sz-num" data-label="Сумма"><b>${rub(o.amount)}</b><small>вам ${rub(o.net)}</small></span>
       <span data-label="Статус">${pill(o.statusInfo)}</span>
       <span data-label="Отзыв">${o.review ? stars(o.review.rating) : html`<span class="sz-muted">—</span>`}</span>
-      <span data-label="Выдача"><small>${typeLabel(o)}</small></span>
       <span class="sz-acts">${o.unread ? html`<span class="sz-n" title="Непрочитанные">${o.unread}</span>` : ''}<a class="sz-ibtn" href="${qs(base, params, { view: o.id })}" title="Быстрый просмотр" aria-label="Быстрый просмотр">${I.eye}</a></span>
     </div>`;
   return shell({
@@ -63,15 +64,18 @@ export function ordersPage({ user, store, data, params, counts, productList, vie
         <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${params.q || ''}" placeholder="Номер заказа, ID товара, покупатель" data-debounce aria-label="Поиск заказов"></label>
         ${periodSelect(params)}
         <select name="product" data-autosubmit aria-label="Товар"><option value="">Все товары</option>${productList.map((p) => html`<option value="${p.id}" ${params.product === p.id ? 'selected' : ''}>${p.title}</option>`)}</select>
-        <select name="review" data-autosubmit aria-label="Отзыв"><option value="">Любой отзыв</option><option value="none" ${params.review === 'none' ? 'selected' : ''}>Без отзыва</option>${[5, 4, 3, 2, 1].map((n) => html`<option value="${n}" ${params.review === String(n) ? 'selected' : ''}>${'★'.repeat(n)}</option>`)}</select>
-        <select name="type" data-autosubmit aria-label="Тип выдачи"><option value="">Любая выдача</option><option value="auto" ${params.type === 'auto' ? 'selected' : ''}>Автоматическая</option><option value="manual" ${params.type === 'manual' ? 'selected' : ''}>Ручная</option></select>
-        <select name="unread" data-autosubmit aria-label="Сообщения"><option value="">Все сообщения</option><option value="1" ${params.unread === '1' ? 'selected' : ''}>Есть непрочитанные</option><option value="0" ${params.unread === '0' ? 'selected' : ''}>Всё прочитано</option></select>
+        <details class="sz-dd sz-dd-r"><summary class="sz-btn sz-btn-line ${['review', 'type', 'unread'].some((k) => params[k]) ? 'is-on' : ''}">${I.filter} Ещё фильтры</summary>
+          <div class="sz-dd-pop sz-adv">
+            <select name="review" data-autosubmit aria-label="Отзыв"><option value="">Любой отзыв</option><option value="none" ${params.review === 'none' ? 'selected' : ''}>Без отзыва</option>${[5, 4, 3, 2, 1].map((n) => html`<option value="${n}" ${params.review === String(n) ? 'selected' : ''}>${'★'.repeat(n)}</option>`)}</select>
+            <select name="type" data-autosubmit aria-label="Тип выдачи"><option value="">Любая выдача</option><option value="auto" ${params.type === 'auto' ? 'selected' : ''}>Автоматическая</option><option value="manual" ${params.type === 'manual' ? 'selected' : ''}>Ручная</option></select>
+            <select name="unread" data-autosubmit aria-label="Сообщения"><option value="">Все сообщения</option><option value="1" ${params.unread === '1' ? 'selected' : ''}>Есть непрочитанные</option><option value="0" ${params.unread === '0' ? 'selected' : ''}>Всё прочитано</option></select>
+          </div></details>
         ${filtered ? html`<a class="sz-btn sz-btn-ghost" href="${base}">Сбросить</a>` : ''}
       </form>
       <div class="sz-bar"><nav class="sz-tabs">${tabs.map(([k, t, n]) => html`<a href="${qs(base, P, { status: k, view: '' })}" class="${(params.status || '') === k ? 'is-on' : ''}">${t}<i>${n}</i></a>`)}</nav><span class="sz-muted">Результат: ${data.total}</span></div>
       <div class="sz-olay ${view ? 'has-view' : ''}">
         ${data.list.length ? html`<div class="sz-card sz-table sz-t-ord">
-            <div class="sz-tr sz-th">${sortTh(base, P, 'date', 'Заказ')}<span>Товар</span><span>Покупатель</span>${sortTh(base, P, 'amount', 'Сумма', 'sz-num')}<span>Статус</span>${sortTh(base, P, 'review', 'Отзыв')}<span>Выдача</span><span></span></div>
+            <div class="sz-tr sz-th">${sortTh(base, P, 'date', 'Заказ')}<span>Товар</span><span>Покупатель</span>${sortTh(base, P, 'amount', 'Сумма', 'sz-num')}<span>Статус</span>${sortTh(base, P, 'review', 'Отзыв')}<span></span></div>
             ${data.list.map(row)}</div>`
           : filtered ? empty(I.search, 'Ничего не найдено', 'Измените фильтры или период.', html`<a class="sz-btn sz-btn-ink" href="${base}">Сбросить фильтры</a>`)
             : empty(I.bag, 'Заказов пока нет', 'Новые заказы появятся здесь сразу после оплаты.')}
@@ -130,14 +134,14 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
       </div>
     </form>
     <div class="sc-items">
-      <a class="sc-dlg sc-pin ${events ? 'is-on' : ''}" href="${base}/notifications"><span class="sc-ava sc-ava-sys">${I.bell}</span>
-        <span class="sc-dlg-m"><span class="sc-dlg-top"><b>Уведомления</b></span><span class="sc-last">Заказы, отзывы, склад и выплаты</span></span>${eventsUnread ? html`<span class="sz-n">${eventsUnread}</span>` : ''}</a>
+      <a class="sc-dlg sc-pin" href="/support?topic=seller" data-no-spa><span class="sc-ava sc-ava-sys">${config.brand.slice(0, 1)}</span>
+        <span class="sc-dlg-m"><span class="sc-dlg-top"><b>Поддержка ${config.brand}</b></span><span class="sc-last">Заказы, выплаты, правила площадки</span></span></a>
       ${dialogs.length ? dialogs.map((d) => html`<a class="sc-dlg ${o && o.id === d.id ? 'is-on' : ''} ${d.unread ? 'is-unread' : ''}" href="${base}/${d.id}" data-dlg-text="${`${d.title} ${d.buyer} ${d.number}`.toLowerCase()}">
           ${thumb(d.image, 'sc-ava')}
           <span class="sc-dlg-m"><span class="sc-dlg-top"><b>${d.buyer}</b><time>${timeShort(d.last?.created_at || d.created)}</time></span>
             <span class="sc-dlg-t">№ ${d.number} · ${d.title}</span>
             <span class="sc-last">${d.last ? html`${d.last.sender === 'seller' ? 'Вы: ' : ''}${d.last.body}` : 'Нет сообщений'}</span>
-            ${d.tags.length ? html`<span class="sc-tags">${d.tags.slice(0, 3).map((t) => html`<i class="tc-${t.color}">${t.name}</i>`)}</span>` : ''}</span>
+            ${d.tags.length ? html`<span class="sc-tags">${d.tags.slice(0, 3).map((t) => html`<i class="tc-${t.color}" title="Тег: ${t.name}">${t.name}</i>`)}</span>` : ''}</span>
           ${d.unread ? html`<span class="sz-n">${d.unread}</span>` : ''}
         </a>`) : html`<p class="sz-muted sz-pad">${filtered ? 'По фильтрам ничего нет.' : 'Здесь появятся чаты с покупателями — по одному на заказ.'}</p>`}
     </div>
@@ -162,41 +166,48 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
       <div class="sc-body" data-chat-body>${active.messages.length ? bubbles(active.messages, active.readUpTo) : html`<div class="sc-empty" data-chat-empty>Сообщений пока нет.</div>`}</div>
       <button type="button" class="sc-down" data-chat-down hidden aria-label="Вниз">${I.down}<span class="sz-n" data-down-n hidden></span></button>
       <div class="sc-scripts" data-scripts hidden>
-        <div class="sc-scripts-h"><b>Скрипты</b><a href="/seller/settings?tab=scripts">Настроить</a></div>
-        ${scripts.length ? scripts.map((s, i) => html`<button type="button" data-script="${s.body}"><b>${s.title}</b>${i < 9 ? html`<kbd>Ctrl+Shift+${i + 1}</kbd>` : ''}<small>${s.body}</small></button>`) : html`<p class="sz-muted sz-pad">Скриптов пока нет.</p>`}
+        <div class="sc-scripts-h"><b>Быстрые ответы</b><a href="/seller/settings?tab=scripts">Настроить</a></div>
+        ${scripts.length ? scripts.map((s, i) => html`<button type="button" data-script="${s.body}"><b>${s.title}</b>${i < 9 ? html`<kbd>Ctrl+Shift+${i + 1}</kbd>` : ''}<small>${s.body}</small></button>`) : html`<p class="sz-muted sz-pad">Быстрых ответов пока нет.</p>`}
       </div>
       <form class="sc-form" data-chat-form>
-        <button type="button" class="sz-ibtn" data-scripts-btn aria-label="Скрипты" title="Скрипты (Ctrl+Shift+1…9)">${I.bolt}</button>
-        <textarea name="body" rows="1" maxlength="2000" placeholder="Сообщение покупателю" aria-label="Сообщение" required></textarea>
+        <button type="button" class="sz-ibtn" data-attach-btn aria-label="Прикрепить фото" title="Прикрепить фото">${I.clip}</button>
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden data-attach-input>
+        <button type="button" class="sz-ibtn" data-scripts-btn aria-label="Быстрые ответы" title="Быстрые ответы (Ctrl+Shift+1…9)">${I.quick}</button>
+        <div class="sc-attach" data-attach-list hidden></div>
+        <textarea name="body" rows="1" maxlength="2000" placeholder="Сообщение покупателю" aria-label="Сообщение"></textarea>
         <button type="submit" class="sc-send" aria-label="Отправить">${I.send}</button>
       </form>
     </section>`;
     const mine = new Set(buyerTags);
-    side = html`<aside class="sc-side" data-sc-panel>
-      <section class="sc-sec"><div class="sc-sec-h">Покупатель</div>
-        <div class="sc-buyer"><span class="sc-ava sc-ava-l">${o.buyer.slice(0, 1).toUpperCase()}</span><span><b>${o.buyer}</b><small>${o.buyerEmail}</small></span></div>
-        ${history.length > 1 ? html`<div class="sc-hist">${history.map((h) => html`<a href="${base}/${h.id}" class="${h.id === o.id ? 'is-on' : ''}"><span>№ ${h.number} · ${h.title}</span>${pill(h.statusInfo)}</a>`)}</div>` : html`<small class="sz-muted">Первая покупка в вашем магазине</small>`}</section>
-      <section class="sc-sec"><div class="sc-sec-h">Теги <small>видите только вы</small></div>
-        <div class="sc-tagbox">${tags.map((t) => html`<button type="button" class="sc-tag tc-${t.color} ${mine.has(t.id) ? 'is-on' : ''}" data-api="/seller/chats/${o.id}/tags/${t.id}" data-tag-toggle aria-pressed="${mine.has(t.id) ? 'true' : 'false'}">${t.name}</button>`)}</div>
-        <details class="sc-newtag"><summary>${I.plus} Новый тег</summary><form method="post" action="/seller/chats/${o.id}/tags" class="sc-tagform">
-          <input name="name" maxlength="24" placeholder="Название" required aria-label="Название тега">
-          <div class="sc-colors">${Object.entries(TAG_COLORS).map(([k, c], i) => html`<label><input type="radio" name="color" value="${k}" ${i ? '' : 'checked'}><i class="tc-${k}" title="${k}"></i></label>`)}</div>
-          <button class="sz-btn sz-btn-ink" type="submit">Создать и добавить</button></form></details></section>
-      ${o.deliveryType === 'manual' && o.status === 'paid' ? html`<section class="sc-sec"><div class="sc-sec-h">Выдача</div>
-        <form method="post" action="/seller/orders/${o.id}/data" class="sc-dform"><textarea name="value" rows="2" maxlength="5000" placeholder="Ключ или данные для входа — покупатель увидит их в блоке «Ваш товар»" aria-label="Данные заказа">${o.delivery?.value || ''}</textarea><button class="sz-btn sz-btn-line" type="submit">Сохранить данные</button></form>
-        ${o.manualMode === 'full_manual' ? html`<form method="post" action="/seller/orders/${o.id}/delivered" data-confirm="Подтвердить, что заказ выполнен? После этого начнётся отсчёт 48 часов до зачисления денег.">
-            <button class="sz-btn sz-btn-main sz-wide" type="submit">${I.check} Доставлено</button></form>`
-          : html`<small class="sz-muted">Режим автоподтверждения: заказ отметится доставленным сам через 24 часа после оплаты.</small>`}</section>` : ''}
-      <section class="sc-sec"><div class="sc-sec-h">Заказ</div>${orderInfo(o)}</section>
-      ${o.instruction ? html`<section class="sc-sec"><div class="sc-sec-h">Инструкция покупателю</div><p class="sc-ins">${o.instruction}</p></section>` : ''}
-      <section class="sc-sec"><div class="sc-sec-h">Отзыв</div>
-        ${o.review ? html`${stars(o.review.rating)}${o.review.text ? html`<p class="sc-ins">${o.review.text}</p>` : ''}
+    const manual = o.deliveryType === 'manual';
+    const done = ['delivered', 'completed'].includes(o.status);
+    const sw = (on, label, attrs = '') => html`<span class="sc-sw ${on ? 'is-on' : ''}"><span class="sc-sw-t">${label}</span><span class="sc-sw-k" ${raw(attrs)}></span></span>`;
+    const deliveredCtl = done ? html`<span class="sc-swrap" title="Заказ отмечен доставленным">${sw(true, 'Доставлено')}</span>`
+      : manual && o.status === 'paid' && o.manualMode === 'full_manual' ? html`<form method="post" action="/seller/orders/${o.id}/delivered" class="sc-swrap" data-confirm="Подтвердить, что заказ выполнен? После этого начнётся отсчёт 48 часов до зачисления денег."><button type="submit" class="sc-sw" role="switch" aria-checked="false" title="Отметить заказ доставленным"><span class="sc-sw-t">Доставлено</span><span class="sc-sw-k"></span></button></form>`
+      : manual && o.status === 'paid' ? html`<span class="sc-swrap is-off" title="Режим автоподтверждения: заказ отметится доставленным сам через 24 часа после оплаты">${sw(false, 'Доставлено')}</span>` : '';
+    const goodsRows = [...Object.entries(o.fields).map(([k, v]) => [k, v]), ...(o.delivery?.value ? [['Выдано', o.delivery.value]] : [])];
+    side = html`<aside class="sc-side" data-sc-panel aria-label="Заказ">
+      <div class="sc-side-h"><b>${copyId(o.id, `№ ${o.number}`)}</b>${deliveredCtl}</div>
+      <div class="sc-prod">${thumb(o.image, 'sc-prod-img')}<div><a href="${o.slug ? `/p/${o.slug}` : '#'}" target="_blank" rel="noopener" data-no-spa>${o.title}</a><span>${o.options.map((x) => x.value).join(' · ')}${o.options.length ? ' · ' : ''}${rub(o.amount)}</span></div></div>
+      ${timerList(o)}
+      ${goodsRows.length ? html`<section class="sc-box"><div class="sc-box-h">${I.key} Содержимое</div>${goodsRows.map(([k, v]) => html`<div class="sc-good"><span><small>${k}</small><code>${v}</code></span><button type="button" class="sz-ibtn" data-copy="${v}" aria-label="Скопировать ${k}" title="Скопировать">${I.copy}</button></div>`)}</section>` : ''}
+      <section class="sc-box">
+        <div class="sc-buyer"><span class="sc-ava sc-ava-s">${o.buyer.slice(0, 1).toUpperCase()}</span><span><b>${o.buyer}</b><small>${history.length > 1 ? `${history.length} ${history.length < 5 ? 'заказа' : 'заказов'} в магазине` : 'Первая покупка'}</small></span></div>
+        <div class="sc-tagbox" aria-label="Теги покупателя (видите только вы)">${tags.map((t) => html`<button type="button" class="sc-tag tc-${t.color} ${mine.has(t.id) ? 'is-on' : ''}" data-api="/seller/chats/${o.id}/tags/${t.id}" data-tag-toggle aria-pressed="${mine.has(t.id) ? 'true' : 'false'}">${t.name}</button>`)}
+          <details class="sc-newtag"><summary aria-label="Новый тег" title="Новый тег">${I.plus}</summary><form method="post" action="/seller/chats/${o.id}/tags" class="sc-tagform">
+            <input name="name" maxlength="24" placeholder="Название тега" required aria-label="Название тега">
+            <div class="sc-colors">${Object.entries(TAG_COLORS).map(([k, c], i) => html`<label><input type="radio" name="color" value="${k}" ${i ? '' : 'checked'}><i class="tc-${k}" title="${k}"></i></label>`)}</div>
+            <button class="sz-btn sz-btn-ink" type="submit">Добавить</button></form></details></div>
+      </section>
+      <details class="sc-acc"><summary>${I.info} О заказе ${I.chevD}</summary>${orderInfo(o, { full: false, withTimers: false })}</details>
+      ${history.length > 1 ? html`<details class="sc-acc"><summary>${I.bag} Другие заказы покупателя ${I.chevD}</summary><div class="sc-hist">${history.map((h) => html`<a href="${base}/${h.id}" class="${h.id === o.id ? 'is-on' : ''}"><span>№ ${h.number} · ${h.title}</span>${pill(h.statusInfo)}</a>`)}</div></details>` : ''}
+      ${o.instruction ? html`<details class="sc-acc"><summary>${I.msg} Инструкция покупателю ${I.chevD}</summary><p class="sc-ins">${o.instruction}</p></details>` : ''}
+      ${o.review ? html`<details class="sc-acc" open><summary>${I.star} Отзыв ${stars(o.review.rating)} ${I.chevD}</summary>${o.review.text ? html`<p class="sc-ins">${o.review.text}</p>` : ''}
           ${o.review.seller_reply ? html`<div class="sc-reply"><small>Ваш ответ</small><p>${o.review.seller_reply}</p></div>`
-            : html`<form method="post" action="/seller/orders/${o.id}/reply" class="sc-dform"><textarea name="text" rows="2" maxlength="1000" placeholder="Ответ на отзыв (один раз)" aria-label="Ответ на отзыв" required></textarea><button class="sz-btn sz-btn-line" type="submit">Ответить</button></form>`}`
-          : html`<small class="sz-muted">${o.status === 'completed' ? 'Покупатель ещё не оставил отзыв.' : 'Отзыв можно оставить после завершения заказа.'}</small>`}</section>
+            : html`<form method="post" action="/seller/orders/${o.id}/reply" class="sc-dform"><textarea name="text" rows="2" maxlength="1000" placeholder="Ответ на отзыв (один раз)" aria-label="Ответ на отзыв" required></textarea><button class="sz-btn sz-btn-line" type="submit">Ответить</button></form>`}</details>` : ''}
     </aside>`;
   } else {
-    center = html`<section class="sc-conv sc-placeholder"><div class="sc-empty">${I.chat}<b>Выберите чат</b><span>Слева — переписки по каждому заказу и уведомления магазина.</span></div></section>`;
+    center = html`<section class="sc-conv sc-placeholder"><div class="sc-empty">${I.chat}<b>Выберите чат</b><span>Слева — переписки по каждому заказу. Уведомления — в колокольчике сверху.</span></div></section>`;
   }
   return shell({
     user, store, counts, title: 'Чаты', active: 'chats', bare: true,

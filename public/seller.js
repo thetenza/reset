@@ -239,8 +239,6 @@
     // Живые поля
     const sync = () => {
       const title = val('title').trim();
-      $('[data-crumb]').textContent = title || 'Новый товар';
-      $('[data-pv-title]', form).textContent = title || 'Название товара';
       const bp = buyerPrice();
       $('[data-pv-price]', form).textContent = rub(bp); $('[data-pv-buyer]', form).textContent = rub(bp); $('[data-pv-net]', form).textContent = rub(bp * (1 - fee / 100));
       const desc = val('description');
@@ -412,12 +410,26 @@
     const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 160)}px`; };
     ta.addEventListener('input', grow);
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); formEl.requestSubmit(); } });
+    // Фото: скрепка, до 4 штук, до 1,5 МБ каждое
+    let pics = [];
+    const attList = $('[data-attach-list]', conv); const attIn = $('[data-attach-input]', conv);
+    const drawPics = () => { attList.hidden = !pics.length; attList.innerHTML = pics.map((u, i) => `<span><img src="${u}" alt=""><button type="button" data-pic-x="${i}" aria-label="Убрать фото">×</button></span>`).join(''); };
+    $('[data-attach-btn]', conv).addEventListener('click', () => attIn.click());
+    attIn.addEventListener('change', async () => {
+      for (const f of [...attIn.files]) {
+        if (pics.length >= 4) { toast('Не больше 4 фото в сообщении', false); break; }
+        if (f.size > 1_500_000) { toast('Фото больше 1,5 МБ — уменьшите его', false); continue; }
+        pics.push(await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); }));
+      }
+      attIn.value = ''; drawPics(); ta.focus();
+    });
+    attList.addEventListener('click', (e) => { const x = e.target.closest('[data-pic-x]'); if (x) { pics.splice(Number(x.dataset.picX), 1); drawPics(); } });
     formEl.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const text = ta.value.trim(); if (!text) return;
-      ta.value = ''; grow();
-      const r = await api(`/seller/api/messages/${encodeURIComponent(id)}`, { body: text }).catch(() => null);
-      if (!r?.ok) { ta.value = text; toast(r?.error === 'too_long' ? 'Сообщение длиннее 2000 символов' : 'Не отправилось. Попробуйте ещё раз', false); return; }
+      const text = ta.value.trim(); const images = pics.slice(); if (!text && !images.length) return;
+      ta.value = ''; grow(); pics = []; drawPics();
+      const r = await api(`/seller/api/messages/${encodeURIComponent(id)}`, { body: text, images }).catch(() => null);
+      if (!r?.ok) { ta.value = text; pics = images; drawPics(); toast(r?.error === 'too_long' ? 'Сообщение длиннее 2000 символов' : r?.error === 'bad_image' ? 'Фото не подошло: нужен JPG, PNG, WebP или GIF' : 'Не отправилось. Попробуйте ещё раз', false); return; }
       await poll(); toBottom();
     });
     // Скрипты: панель и Ctrl+Shift+1…9, подстановки {buyer_nick} и т. п.

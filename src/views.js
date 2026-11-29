@@ -426,7 +426,6 @@ export function productPage({ p, cat, categories, reviews, user }) {
   const live = p.live;
   const states = {
     unavailable: html`<div class="notice notice-muted" role="status"><b>Товар закончился или временно недоступен.</b> Покупка сейчас невозможна. <a href="/support?product=${p.row.slug}">Спросить в поддержке</a></div>`,
-    vacation: html`<div class="notice notice-muted" role="status"><b>Магазин временно не работает (магазин в отпуске).</b>${p.vacationUntil ? ` Вернётся ${formatDate(new Date(p.vacationUntil).toISOString())}` : ''}${p.vacationNote ? html` ${p.vacationNote}` : ''}</div>`,
     error: html`<div class="notice notice-warn" role="alert"><b>Не удалось получить актуальную цену и наличие.</b> Покупка временно недоступна — попробуйте обновить страницу позже.</div>`,
   };
   const optionField = (o) => {

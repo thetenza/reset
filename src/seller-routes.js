@@ -186,8 +186,8 @@ seller.get('/api/messages/:id', (req, res) => {
   const prevDay = str(req.query.day, 40);
   res.json({ ok: true, html: String(html`${V.bubbles(t.messages, t.readUpTo, prevDay)}`), last: t.messages.at(-1)?.id || 0, readUpTo: t.readUpTo, unread: S.unreadTotal(req.store) });
 });
-seller.post('/api/messages/:id', express.json({ limit: '16kb' }), (req, res) => {
-  const r = S.reply(req.store, req.params.id, req.body?.body);
+seller.post('/api/messages/:id', express.json({ limit: '8mb' }), (req, res) => {
+  const r = S.reply(req.store, req.params.id, req.body?.body, req.body?.images);
   if (!r.ok) return res.json(r);
   res.json({ ok: true, id: r.message.id });
 });
@@ -212,7 +212,6 @@ seller.get('/settings', (req, res) => {
 });
 const saved = (res, tab, r) => res.redirect(r.ok === false ? withFlash(`/seller/settings?tab=${tab}`, 'err', r.error || 'Не получилось.') : `/seller/settings?tab=${tab}&ok=saved`);
 seller.post('/settings/profile', form, (req, res) => saved(res, 'cabinet', S.updateSellerProfile(req.user.id, req.body)));
-seller.post('/settings/vacation', form, (req, res) => saved(res, 'store', S.updateVacation(req.store, req.body)));
 seller.post('/settings/store', form, (req, res) => saved(res, 'store', S.updateStore(req.store, req.body)));
 seller.post('/settings/automsgs', form, (req, res) => saved(res, 'automsgs', S.saveAutomsg(req.store, null, req.body)));
 seller.post('/settings/automsgs/:id', form, (req, res) => saved(res, 'automsgs', S.saveAutomsg(req.store, req.params.id, req.body)));

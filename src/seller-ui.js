@@ -38,6 +38,8 @@ export const I = {
   out: ico('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>', 16),
   heart: ico('<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>', 16),
   msg: ico('<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>', 16),
+  clip: ico('<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>'),
+  quick: ico('<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12.5h5"/>'),
   bolt: ico('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', 16),
   tag: ico('<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>', 16),
   expand: ico('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>', 16),
@@ -126,15 +128,14 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
 <body class="sz-body">
 <div class="sz" data-sl data-title="${title} — ${config.brand} Seller">
   <aside class="sz-side" data-side aria-label="Меню кабинета продавца">
-    <a class="sz-logo" href="/seller" aria-label="Кабинет продавца">${logo('sz-logo-svg')}<span class="sz-logo-tag">Seller</span></a>
+    <div class="sz-side-top">
+      <a class="sz-logo" href="/seller" aria-label="Кабинет продавца">${logo('sz-logo-svg')}<span class="sz-logo-tag">Seller</span></a>
+      <button type="button" class="sz-ibtn sz-collapse" data-side-toggle aria-label="Свернуть меню" title="Свернуть меню">${I.side}</button>
+    </div>
     <nav class="sz-nav">
       ${NAV.map(([key, href, icon, label]) => html`<a href="${href}" class="sz-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''} title="${label}">
         ${I[icon]}<span class="sz-link-t">${label}</span>${n[key] ? html`<span class="sz-n">${n[key]}</span>` : ''}</a>`)}
     </nav>
-    <div class="sz-side-foot">
-      <a href="/support?topic=seller" class="sz-link sz-link-sm" title="Поделиться мнением">${I.msg}<span class="sz-link-t">Поделиться мнением</span></a>
-      <button type="button" class="sz-link sz-link-sm sz-collapse" data-side-toggle title="Свернуть меню">${I.side}<span class="sz-link-t">Свернуть меню</span></button>
-    </div>
   </aside>
   <div class="sz-scrim" data-side-close></div>
   <div class="sz-body-col">
@@ -162,7 +163,6 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
         </div>
       </div>
     </header>
-    ${store.vacation ? html`<div class="sz-vac">${I.clock}<span><b>Магазин в отпуске</b>${store.vacation_mode === 'delayed' ? ' — покупать можно, ручные заказы выполните после возвращения' : ' — покупки закрыты'}${store.vacation_until ? `, до ${new Date(store.vacation_until).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' })}` : ''}.</span><a href="/seller/settings?tab=store">Изменить</a></div>` : ''}
     <main class="sz-main ${wide ? 'is-wide' : ''} ${bare ? 'is-bare' : ''}" id="main">${body}</main>
   </div>
   <div class="sz-toast" data-toast role="status" aria-live="polite" hidden></div>
