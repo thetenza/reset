@@ -109,3 +109,20 @@ test('избранные магазины: добавить, без дублей
   buyer.toggleFavStore(u, st.id, false);
   assert.equal(buyer.favStores(u).length, 0);
 });
+
+test('удаление аккаунта: нужно слово, мешают открытые заказы, стирает данные и сессии', () => {
+  const u = user('del@x.ru');
+  db.prepare("UPDATE users SET nickname = 'Ник', phone = '+79000000000' WHERE id = ?").run(u);
+  buyer.setFavorite(u, 'demo-1', true);
+  auth.createSession(u, 'ua');
+  assert.equal(buyer.deleteAccount(u, { confirm: 'да' }).ok, false);
+  db.prepare("INSERT INTO orders (id, user_id, source, external_id, status, amount, currency, created_at, updated_at) VALUES ('ord_del1', ?, 'store', 'del1', 'paid', 10, 'RUB', 0, 0)").run(u);
+  assert.equal(buyer.deleteAccount(u, { confirm: 'удалить' }).ok, false);
+  db.prepare("UPDATE orders SET status = 'completed' WHERE id = 'ord_del1'").run();
+  assert.equal(buyer.deleteAccount(u, { confirm: 'удалить' }).ok, true);
+  const row = db.prepare('SELECT email, nickname, phone, deleted_at FROM users WHERE id = ?').get(u);
+  assert.ok(row.deleted_at && !row.nickname && !row.phone && row.email.endsWith('@deleted.invalid'));
+  assert.equal(buyer.favoriteSlugs(u).length, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND revoked_at IS NULL').get(u).n, 0);
+  assert.equal(db.prepare("SELECT user_id FROM orders WHERE id = 'ord_del1'").get().user_id, u);
+});

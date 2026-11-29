@@ -1993,3 +1993,21 @@ a.am-head:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
 @media (max-width: 640px) { .sl-pub-head { flex-wrap: wrap; } .store-fav:not(.is-icon) { margin-left: 0; } }
 .store-fav.is-icon.is-on svg path { fill: currentColor; }
 .fav-store-ava { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: #15161a; color: #fff; font-weight: 800; font-size: 1.1rem; }
+
+/* правки 28: аватар и удаление аккаунта */
+.ava-img { background: #e9ecf1 !important; overflow: hidden; }
+.ava-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ava-xl { width: 72px; height: 72px; font-size: 1.8rem; }
+.set-ava { display: flex; align-items: center; gap: 16px; margin: 4px 0 16px; }
+.set-ava-main { display: grid; gap: 2px; min-width: 0; }
+.set-ava-main small { color: var(--muted); }
+.set-ava-btns { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.set-ava-up { cursor: pointer; padding: 8px 14px; }
+.set-ava-err { color: var(--bad) !important; }
+.set-del { margin-top: 18px; border-top: 1px solid var(--line, rgba(0,0,0,.08)); padding-top: 14px; }
+.set-del summary { cursor: pointer; color: var(--muted); font-weight: 600; font-size: .92rem; list-style: none; width: max-content; }
+.set-del summary::-webkit-details-marker { display: none; }
+.set-del summary:hover { color: var(--bad); }
+.set-del p { margin: 10px 0; }
+.set-del-form { display: grid; gap: 10px; max-width: 420px; }
+.set-del-form .acc-btn:disabled { opacity: .45; cursor: not-allowed; }

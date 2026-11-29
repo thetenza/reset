@@ -66,6 +66,52 @@ export const favStores = (userId) => db.prepare(`SELECT s.id, s.name, s.slug, s.
   FROM favorite_stores f JOIN stores s ON s.id = f.store_id AND s.status = 'active'
   WHERE f.user_id = ? ORDER BY f.created_at DESC`).all(userId);
 
+// ---------- 2.16: аватар (загрузка и удаление) ----------
+// Картинка приходит уже обрезанной в браузере (квадрат 256 px, jpeg), храним как фото товаров
+const dropUpload = (url) => {
+  const m = /^\/u\/([0-9a-f]{24}\.(?:jpg|png|webp))$/.exec(String(url || ''));
+  if (m) fs.rm(path.join(uploadsDir, m[1]), { force: true }, () => {});
+};
+export function setAvatar(userId, dataUrl) {
+  const old = db.prepare('SELECT avatar FROM users WHERE id = ?').get(userId)?.avatar;
+  if (!dataUrl) {
+    db.prepare('UPDATE users SET avatar = NULL WHERE id = ?').run(userId);
+    dropUpload(old);
+    return { ok: true, avatar: null };
+  }
+  const url = saveChatImage(dataUrl, 300_000);
+  if (!url) return { ok: false, error: 'Не получилось загрузить фото. Подойдёт JPG, PNG или WebP.' };
+  db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(url, userId);
+  dropUpload(old);
+  return { ok: true, avatar: url };
+}
+
+// ---------- 2.16: удаление аккаунта ----------
+// Заказы остаются (учёт и споры), личные данные стираются, все входы завершаются.
+// Нельзя удалить, пока есть незавершённые заказы или свой магазин.
+const OPEN_STATUSES = ['paid', 'delivered', 'dispute'];
+export function deletionBlockers(userId) {
+  const open = db.prepare(`SELECT COUNT(*) AS n FROM orders WHERE user_id = ? AND status IN (${OPEN_STATUSES.map(() => '?').join(',')})`).get(userId, ...OPEN_STATUSES).n;
+  const store = db.prepare('SELECT 1 FROM stores WHERE owner_user_id = ?').get(userId);
+  return { openOrders: open, hasStore: Boolean(store) };
+}
+export function deleteAccount(userId, { confirm } = {}) {
+  if (String(confirm || '').trim().toUpperCase() !== 'УДАЛИТЬ') return { ok: false, error: 'Чтобы удалить аккаунт, введите слово УДАЛИТЬ.' };
+  const b = deletionBlockers(userId);
+  if (b.hasStore) return { ok: false, error: 'У вас есть магазин. Сначала закройте его через поддержку.' };
+  if (b.openOrders) return { ok: false, error: 'Есть незавершённые заказы. Дождитесь их завершения и попробуйте снова.' };
+  const old = db.prepare('SELECT avatar FROM users WHERE id = ?').get(userId)?.avatar;
+  tx(() => {
+    db.prepare(`UPDATE users SET email = ?, nickname = NULL, name = NULL, birthdate = NULL, gender = NULL, phone = NULL,
+      avatar = NULL, marketing_opt_in = 0, deleted_at = ? WHERE id = ?`).run(`deleted-${userId}@deleted.invalid`, now(), userId);
+    db.prepare('DELETE FROM favorites WHERE user_id = ?').run(userId);
+    db.prepare('DELETE FROM favorite_stores WHERE user_id = ?').run(userId);
+    db.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(now(), userId);
+  });
+  dropUpload(old);
+  return { ok: true };
+}
+
 // ---------- Профиль (2.16) ----------
 export const getProfile = (userId) => db.prepare('SELECT id, email, nickname, name, birthdate, gender, phone, marketing_opt_in, created_at FROM users WHERE id = ?').get(userId);
 
@@ -263,11 +309,11 @@ const MSG_COLS = 'id, sender, body, created_at, read_at, images, reply_to, quote
 const msgView = (m) => ({ ...m, images: m.images ? parse(m.images, []) : [] });
 export const CHAT_IMAGES_MAX = 4;
 // Фото приходит уже уменьшенным в браузере (data URL jpeg/webp/png, до ~1,5 МБ); хранится рядом с картинками товаров
-function saveChatImage(dataUrl) {
+function saveChatImage(dataUrl, maxBytes = 1_500_000) {
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
   if (!m) return null;
   const buf = Buffer.from(m[2], 'base64');
-  if (!buf.length || buf.length > 1_500_000) return null;
+  if (!buf.length || buf.length > maxBytes) return null;
   const name = `${crypto.randomBytes(12).toString('hex')}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`;
   fs.writeFileSync(path.join(uploadsDir, name), buf);
   return `/u/${name}`;
@@ -280,7 +326,7 @@ export function sendMessage(userId, orderId, rawBody, extra = {}) {
   if (body.length > MSG_MAX) return { ok: false, error: 'too_long' };
   const r = orderFor(userId, orderId);
   if (r.error) return { ok: false, error: r.error === 403 ? 'forbidden' : 'not_found' };
-  const saved = imgs.map(saveChatImage);
+  const saved = imgs.map((u) => saveChatImage(u));
   if (saved.some((x) => !x)) return { ok: false, error: 'bad_image' };
   // Ответ — только на сообщение этого же заказа; цитата — до 300 символов
   const replyTo = Number(extra.replyTo) || null;
