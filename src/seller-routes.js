@@ -6,6 +6,7 @@ import { html } from './html.js';
 import { layout, authGatePage, messagePage } from './views.js';
 import { listCategories } from './catalog.js';
 import * as S from './seller.js';
+import { ensureDemoStore } from './seller-demo.js';
 import * as V from './seller-views.js';
 
 export const sellerRoutes = express.Router();
@@ -37,6 +38,7 @@ sellerRoutes.get('/u/:file', (req, res) => {
 // ---------- «Стать продавцом»: только из своего аккаунта ----------
 sellerRoutes.get('/sell', (req, res) => {
   if (req.user?.store) return res.redirect('/seller');
+  if (req.user && ensureDemoStore(req.user)) return res.redirect('/seller'); // DEMO: на предпросмотре сразу в кабинет
   res.send(String(V.becomeSellerPage({ user: req.user, categories: req.cats })));
 });
 sellerRoutes.post('/seller/apply', form, (req, res) => {
@@ -59,6 +61,7 @@ const seller = express.Router();
 sellerRoutes.use('/seller', seller);
 seller.use((req, res, next) => {
   if (!req.user) return gate(req, res);
+  if (!req.user.store) req.user.store = ensureDemoStore(req.user); // DEMO: база предпросмотра стирается при деплое
   if (!req.user.store) return res.redirect('/sell');
   if (req.user.store.status !== 'active') return forbidden(req, res, 'Магазин заблокирован. Напишите в поддержку.');
   req.store = req.user.store;

@@ -127,8 +127,11 @@ export function dashboardPage({ user, store, d, counts, q }) {
         </div>
         <a class="sz-btn sz-btn-ghost" href="/seller">Сбросить</a>
       </form>
-      <div class="sz-kpis">${cards.map(([k, t, v]) => html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}${tip(TIPS[k])}</div><b class="sz-kpi-v" data-fit>${v}</b>${delta(d.change[k])}</div>`)}</div>
-      <nav class="sz-attn" aria-label="Требует внимания"><span class="sz-attn-h">Требует внимания</span>${att.map(([href, icon, t, n]) => html`<a href="${href}" class="${n ? 'is-hot' : ''}">${icon}<span>${t}</span><b>${n}</b></a>`)}</nav>
+      <div class="sz-dtop">
+  <div class="sz-kpis">${cards.map(([k, t, v]) => html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}${tip(TIPS[k])}</div><b class="sz-kpi-v" data-fit>${v}</b>${delta(d.change[k])}</div>`)}</div>
+        <section class="sz-card sz-attn2" aria-label="Требует внимания"><div class="sz-card-h">Требует внимания</div>
+          ${att.map(([href, icon, t, n]) => html`<a href="${href}" class="${n ? 'is-hot' : ''}">${icon}<span>${t}</span><b>${n}</b></a>`)}</section>
+      </div>
       <div class="ch-grid2" data-charts>
         ${chart('gmv', 'Сумма продаж', lineChart(d.series, [{ key: 'gmv', label: 'Сумма', color: 'c0', fill: true, unit: ' ₽' }], r.gran), html`Итого за период: <b>${rub(total('gmv'))}</b>`)}
         ${chart('orders', 'Заказы', lineChart(d.series, [{ key: 'views', label: 'Просмотры', color: 'c2' }, { key: 'checkouts', label: 'Переходы на оплату', color: 'c1' }, { key: 'orders', label: 'Заказы', color: 'c0' }], r.gran),

@@ -230,8 +230,8 @@
     const delta = (base, v) => (v.sign === '-' ? -1 : 1) * (v.mode === 'pct' ? base * (Number(v.value) || 0) / 100 : Number(v.value) || 0);
     const buyerPrice = () => { const b = Number(String(val('price')).replace(',', '.')) || 0; let s = b; ed.params.forEach((p) => { if (isChoice(p.type)) p.variants.filter((v) => v.default).forEach((v) => { s += delta(b, v); }); }); return Math.round(s * 100) / 100; };
     // Шаги
-    const steps = $$('[data-step]', form); const btns = $$('[data-step-btn]', form); let cur = 0;
-    const go = (i) => { cur = Math.max(0, Math.min(steps.length - 1, i)); steps.forEach((s, k) => { s.hidden = k !== cur; }); btns.forEach((b, k) => b.classList.toggle('is-on', k === cur)); $('[data-step-prev]', form).hidden = cur === 0; $('[data-step-next]', form).hidden = cur === steps.length - 1; };
+    const steps = $$('[data-step]', form); const btns = $$('[data-step-btn]', form); let cur = 0; let max = Number($('[data-max]', form)?.dataset.max) || 0;
+    const go = (i) => { cur = Math.max(0, Math.min(steps.length - 1, i)); max = Math.max(max, cur); steps.forEach((s, k) => { s.hidden = k !== cur; }); btns.forEach((b, k) => { b.classList.toggle('is-on', k === cur); b.classList.toggle('is-done', k <= max && max > 0); b.classList.toggle('is-line', k + 1 <= max); }); $('[data-step-prev]', form).hidden = cur === 0; $('[data-step-next]', form).hidden = cur === steps.length - 1; };
     btns.forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.stepBtn))));
     $('[data-step-prev]', form).addEventListener('click', () => go(cur - 1));
     $('[data-step-next]', form).addEventListener('click', () => go(cur + 1));
@@ -239,6 +239,7 @@
     // Живые поля
     const sync = () => {
       const title = val('title').trim();
+      const pvt = $('[data-pv-title]', form); if (pvt) pvt.textContent = title || 'Название товара';
       const bp = buyerPrice();
       $('[data-pv-price]', form).textContent = rub(bp); $('[data-pv-buyer]', form).textContent = rub(bp); $('[data-pv-net]', form).textContent = rub(bp * (1 - fee / 100));
       const desc = val('description');
@@ -376,7 +377,7 @@
   function initChat() {
     const conv = $('[data-sl-chat]');
     const sc = $('[data-sc]');
-    if (sc) { sc.classList.toggle('side-off', store.get('reset:sc-side') === 'off'); $('[data-sc-side]')?.addEventListener('click', () => { if (innerWidth <= 1100) { sc.classList.toggle('side-open-panel'); return; } const off = !sc.classList.contains('side-off'); sc.classList.toggle('side-off', off); store.set('reset:sc-side', off ? 'off' : 'on'); }); }
+    if (sc) { sc.classList.toggle('side-off', store.get('reset:sc-side') === 'off'); $$('[data-sc-side]').forEach((btn) => btn.addEventListener('click', () => { if (innerWidth <= 1100) { sc.classList.toggle('side-open-panel'); return; } const off = !sc.classList.contains('side-off'); sc.classList.toggle('side-off', off); store.set('reset:sc-side', off ? 'off' : 'on'); })); }
     if (!conv) return;
     const id = conv.dataset.slChat; const body = $('[data-chat-body]', conv); const formEl = $('[data-chat-form]', conv); const ta = formEl.elements.body;
     const ph = JSON.parse(conv.dataset.ph || '{}');
@@ -435,8 +436,18 @@
     // Скрипты: панель и Ctrl+Shift+1…9, подстановки {buyer_nick} и т. п.
     const panel = $('[data-scripts]', conv);
     const fill = (s) => s.replace(/\{(\w+)\}/g, (m, k) => ph[k] ?? m);
-    $('[data-scripts-btn]', conv).addEventListener('click', () => { panel.hidden = !panel.hidden; });
-    panel.addEventListener('click', (e) => { const b = e.target.closest('[data-script]'); if (b) { insertAt(ta, fill(b.dataset.script)); panel.hidden = true; grow(); } });
+    // «/» в начале сообщения открывает быстрые ответы, дальше — фильтр по названию
+    const slash = () => {
+      const m = /^\/(.*)$/s.exec(ta.value); panel.hidden = !m;
+      if (m) { const q = m[1].trim().toLowerCase(); $$('[data-script]', panel).forEach((b) => { b.hidden = Boolean(q) && !b.textContent.toLowerCase().includes(q); }); }
+    };
+    ta.addEventListener('input', slash);
+    ta.addEventListener('keydown', (e) => {
+      if (panel.hidden) return;
+      if (e.key === 'Escape') { panel.hidden = true; return; }
+      if (e.key === 'Enter' && !e.shiftKey) { const b = $$('[data-script]', panel).find((x) => !x.hidden); if (b) { e.preventDefault(); e.stopImmediatePropagation(); ta.value = fill(b.dataset.script); panel.hidden = true; grow(); } }
+    }, true);
+    panel.addEventListener('click', (e) => { const b = e.target.closest('[data-script]'); if (b) { if (ta.value.startsWith('/')) ta.value = ''; insertAt(ta, fill(b.dataset.script)); panel.hidden = true; grow(); ta.focus(); } });
     const onKey = (e) => {
       if (!document.body.contains(conv)) return document.removeEventListener('keydown', onKey);
       if (e.ctrlKey && e.shiftKey && /^Digit[1-9]$/.test(e.code)) { const b = $$('[data-script]', panel)[Number(e.code.slice(5)) - 1]; if (b) { e.preventDefault(); insertAt(ta, fill(b.dataset.script)); grow(); } }

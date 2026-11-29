@@ -167,6 +167,8 @@ CREATE TABLE IF NOT EXISTS ticket_replies (
 
 export const now = () => Date.now();
 export const newId = (prefix) => `${prefix}_${crypto.randomBytes(9).toString('base64url')}`;
+// Номер заказа для людей: только цифры, 9 знаков, всегда одинаковый для одного id
+export const orderNo = (id) => { let h = 2166136261; for (const c of String(id)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return String(100000000 + (h % 900000000)); };
 export const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
 export function tx(fn) {

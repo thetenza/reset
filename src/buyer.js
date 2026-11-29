@@ -1,5 +1,5 @@
 // Кабинет покупателя (MVP 2, блок 2): избранное, покупки, страница заказа, отзыв, профиль.
-import { db, now, newId, tx } from './db.js';
+import { db, now, newId, tx, orderNo } from './db.js';
 import { config } from './config.js';
 import * as catalog from './catalog.js';
 import fs from 'node:fs';
@@ -155,7 +155,7 @@ function toView(o) {
   const images = o.images ? parse(o.images, []) : row?.images || raw.images || [];
   return {
     id: o.id,
-    number: o.source === 'digiseller' ? o.external_id : o.id.slice(4).replace(/[-_]/g, '').slice(0, 8).toUpperCase(),
+    number: o.source === 'digiseller' ? o.external_id : orderNo(o.id),
     source: o.source,
     slug,
     title: o.title || row?.title || raw.title || (o.external_product_id ? `Товар Digiseller ${o.external_product_id}` : 'Товар'),

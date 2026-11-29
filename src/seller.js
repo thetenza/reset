@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { saveChatImage, CHAT_IMAGES_MAX } from './buyer.js';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { db, now, newId, tx } from './db.js';
+import { db, now, newId, tx, orderNo } from './db.js';
 import { config } from './config.js';
 
 export const FEE_PCT = Number(process.env.SELLER_FEE_PCT ?? 10); // комиссия площадки, %
@@ -799,7 +799,7 @@ function orderView(o) {
   const deliveredT = o.delivered_at ? Date.parse(o.delivered_at) : null;
   const snap = raw.snapshot || {};
   return {
-    id: o.id, number: o.id.slice(4).replace(/[-_]/g, '').slice(0, 8).toUpperCase(), title: raw.title || 'Товар', image: raw.images?.[0] || null, slug: raw.slug,
+    id: o.id, number: orderNo(o.id), title: raw.title || 'Товар', image: raw.images?.[0] || null, slug: raw.slug,
     variant: raw.variant, options: raw.options || [], fields: raw.fields || {}, delivery: raw.delivery, deliverySource: raw.delivery_source || null,
     amount: o.amount, fee: round2(o.amount - net(o.amount)), net: net(o.amount), status: o.status,
     statusInfo: OSTATUS[o.status] || { label: o.status, tone: 'gray' }, paidAt: o.paid_at, deliveredAt: o.delivered_at, completedAt: o.completed_at,

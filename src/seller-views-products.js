@@ -112,7 +112,7 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
       ${flash(f)}
       <form method="post" action="${isNew ? '/seller/products/new' : `/seller/products/${p.id}/edit`}" class="sz-editor" data-editor data-fee="${FEE_PCT}" data-status="${p.status}" data-id="${p.id || ''}" novalidate>
         <div class="sz-ed-main">
-          <nav class="sz-steps" role="tablist">${['Основное', 'Цена и параметры', 'Выдача'].map((t, i) => html`<button type="button" role="tab" class="${i ? '' : 'is-on'}" data-step-btn="${i}"><span>${i + 1}</span>${t}</button>`)}</nav>
+          <nav class="sz-steps sz-prog" role="tablist" data-max="${isNew ? 0 : 2}">${['Основное', 'Цена и параметры', 'Выдача'].map((t, i, a) => html`<button type="button" role="tab" class="${i ? '' : 'is-on'}" data-step-btn="${i}"><span class="sz-pn">${raw(`<em>${i + 1}</em>`)}${I.check}</span><b>${t}</b>${i < a.length - 1 ? raw('<i class="sz-pl"></i>') : ''}</button>`)}</nav>
 
           <section class="sz-card sz-step" data-step="0">
             <div class="sz-field"><span>Категория</span>
@@ -192,9 +192,10 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
         </div>
 
         <aside class="sz-ed-side">
+          <div class="sz-ed-side-h">Карточка товара</div>
           <div class="sz-card sz-ed-panel">
             <div class="sz-ed-st">${isNew ? pill({ label: 'Новый', tone: 'gray' }) : pill({ label: PSTATUS[p.status], tone: PTONE[p.status] })}<small class="sz-muted" data-saved>${isNew ? 'Ещё не сохранён' : `Последнее сохранение: ${fmtDT(p.updated_at)}`}</small></div>
-            <div class="sz-ed-pv"><div class="sz-pv-img" data-pv-img>${p.image ? html`<img src="${p.image}" alt="">` : I.img}</div><div><span data-pv-price>${rub(buyerPrice)}</span><small>${catName || ''}</small></div></div>
+            <div class="sz-ed-pv"><div class="sz-pv-img" data-pv-img>${p.image ? html`<img src="${p.image}" alt="">` : I.img}</div><div><b data-pv-title>${isNew ? 'Название товара' : p.title}</b><span data-pv-price>${rub(buyerPrice)}</span><small>${catName || ''}</small></div></div>
             <ul class="sz-need" data-need>${[['title', 'Название'], ['category', 'Категория'], ['description', 'Описание без контактов'], ['price', 'Цена от 10 ₽']].map(([k, t]) => html`<li data-need-item="${k}" class="${m.some((x) => x.startsWith(t.toLowerCase().split(' ')[0])) ? '' : 'is-ok'}">${I.check}${t}</li>`)}</ul>
             <button class="sz-btn sz-btn-main sz-wide" type="submit" name="action" value="publish" data-publish>${p.status === 'active' ? 'Сохранить и оставить в продаже' : 'Опубликовать'}</button>
             ${p.status === 'active' ? '' : html`<button class="sz-btn sz-btn-ink sz-wide" type="submit" name="action" value="save">Сохранить изменения</button>`}
