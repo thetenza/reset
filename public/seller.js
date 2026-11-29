@@ -34,6 +34,31 @@
   modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('[data-modal-close]')) closeModal(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeModal(); closePops(); } });
 
+  // Окно «Когда отправить» (автосообщения)
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-when]'); if (!btn) return;
+    const form = btn.closest('form'); const tpl = $('[data-when-tpl]'); if (!tpl) return;
+    openModal(tpl.content.cloneNode(true));
+    const f = $('[data-when-form]', mbody); const el = (n) => form.elements[n];
+    const pick = (n, v) => { const r = f.querySelector(`[name=${n}][value="${v}"]`) || f.querySelector(`[name=${n}]`); r.checked = true; };
+    const mode0 = el('delay_mode').value === 'sec' ? 'min' : el('delay_mode').value;
+    pick('w_trigger', el('trigger').value); pick('w_mode', mode0); pick('w_rule', el('time_rule').value);
+    f.w_value.value = Number(el('delay_value').value) || '';
+    const sync = () => { f.w_value.hidden = f.querySelector('[name=w_mode]:checked').value === 'now'; };
+    f.addEventListener('change', sync); sync();
+    f.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const mode = f.querySelector('[name=w_mode]:checked').value; const n = Math.floor(Number(f.w_value.value));
+      if (mode !== 'now' && !(n > 0)) { const er = $('[data-when-err]', f); er.textContent = 'Укажите задержку целым числом больше нуля.'; er.hidden = false; return; }
+      el('trigger').value = f.querySelector('[name=w_trigger]:checked').value; el('delay_mode').value = mode; el('delay_value').value = mode === 'now' ? 0 : n;
+      el('time_rule').value = f.querySelector('[name=w_rule]:checked').value;
+      const tl = f.querySelector('[name=w_trigger]:checked').nextElementSibling.textContent;
+      const d = mode === 'now' ? 'сразу' : `через ${n} ${mode === 'min' ? 'мин' : 'ч'}`;
+      const r = { night: ', только ночью', offhours: ', в нерабочее время' }[el('time_rule').value] || '';
+      $('[data-when-text]', form).textContent = `${tl} → ${d}${r}`;
+      closeModal();
+    });
+  });
   async function api(url, body, method = 'POST') {
     const r = await fetch(url, { method, headers: { Accept: 'application/json', ...(body && !(body instanceof URLSearchParams) ? { 'Content-Type': 'application/json' } : {}) }, body: body ? (body instanceof URLSearchParams ? body : JSON.stringify(body)) : undefined, credentials: 'same-origin' });
     return r.json();
@@ -228,7 +253,7 @@
 
   // ---------- Редактор товара (5.11–5.16) ----------
   const CONTACT = /(\+?\d[\d\s()-]{8,}\d)|([\w.+-]+@[\w-]+\.[\w.]+)|(t\.me\/|telegram\.me\/|wa\.me\/)/i;
-  const TYPES = { select: 'Выпадающий список', radio: 'Радиокнопки', checkbox: 'Чекбоксы', input: 'Текстовое поле', textarea: 'Многострочное поле' };
+  const TYPES = { select: 'Выпадающий список', radio: 'Радиокнопки', checkbox: 'Чекбоксы', input: 'Текстовое поле', textarea: 'Многострочное поле', number: 'Число' };
   const isChoice = (t) => ['select', 'radio', 'checkbox'].includes(t);
   const pid = () => Math.random().toString(36).slice(2, 10);
   let ed = null;
@@ -244,7 +269,10 @@
     const buyerPrice = () => { const b = Number(String(val('price')).replace(',', '.')) || 0; let s = b; ed.params.forEach((p) => { if (isChoice(p.type)) p.variants.filter((v) => v.default).forEach((v) => { s += delta(b, v); }); }); return Math.round(s * 100) / 100; };
     // Шаги
     const steps = $$('[data-step]', form); const btns = $$('[data-step-btn]', form); let cur = 0; let max = Number($('[data-max]', form)?.dataset.max) || 0;
-    const go = (i) => { cur = Math.max(0, Math.min(steps.length - 1, i)); max = Math.max(max, cur); steps.forEach((s, k) => { s.hidden = k !== cur; }); btns.forEach((b, k) => { b.classList.toggle('is-on', k === cur); b.classList.toggle('is-done', k <= max && max > 0); b.classList.toggle('is-line', k + 1 <= max); }); $('[data-step-prev]', form).hidden = cur === 0; $('[data-step-next]', form).hidden = cur === steps.length - 1; };
+    // Галочка у шага — только когда шаг правда заполнен
+    let stepOk = [false, false, false];
+    const paint = () => btns.forEach((b, k) => { b.classList.toggle('is-on', k === cur); b.classList.toggle('is-done', stepOk[k]); b.classList.toggle('is-line', stepOk[k]); });
+    const go = (i) => { cur = Math.max(0, Math.min(steps.length - 1, i)); steps.forEach((s, k) => { s.hidden = k !== cur; }); paint(); $('[data-step-prev]', form).hidden = cur === 0; $('[data-step-next]', form).hidden = cur === steps.length - 1; };
     btns.forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.stepBtn))));
     $('[data-step-prev]', form).addEventListener('click', () => go(cur - 1));
     $('[data-step-next]', form).addEventListener('click', () => go(cur + 1));
@@ -266,8 +294,26 @@
       $$('[data-only]', form).forEach((el) => { el.hidden = el.dataset.only !== t; });
       const ins = $('[data-ins]', form); if (ins) ins.placeholder = ins.dataset[t === 'auto' ? 'defaultAuto' : 'defaultManual'];
       const kc = $('[data-keys-count]', form); const ki = $('[data-keys-input]', form);
-      if (kc && ki) { const n = ki.value.split('\n').filter((l) => l.trim()).length; kc.textContent = n ? `Строк к загрузке: ${n}` : ''; }
+      const kn = ki ? ki.value.split('\n').filter((l) => l.trim()).length : 0;
+      if (kc) kc.textContent = kn ? `Строк к загрузке: ${kn}` : '';
+      const lim = form.querySelector('[name=stock_mode]:checked')?.value === 'limited';
+      stepOk = [need.title && need.category && need.description, need.price,
+        t === 'auto' ? (Number(form.dataset.stockFree) || 0) + kn > 0 : !lim || (Number(val('stock_limit')) || 0) > 0];
+      paint();
     };
+    const kf = $('[data-keys-file]', form);
+    if (kf) kf.addEventListener('change', async () => {
+      const file = kf.files[0]; kf.value = ''; if (!file) return;
+      if (file.size > 2_000_000) { toast('Файл больше 2 МБ — разделите его', false); return; }
+      const text = await file.text(); const csv = /\.csv$/i.test(file.name);
+      let lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (csv) lines = lines.map((l) => l.split(/[;,\t]/)[0].replace(/^"|"$/g, '').trim()).filter(Boolean);
+      if (lines.length && /^(key|keys|code|ключ|ключи|код|login)$/i.test(lines[0])) lines.shift();
+      const ki = $('[data-keys-input]', form);
+      ki.value = [ki.value.trim(), ...lines].filter(Boolean).join('\n');
+      ki.dispatchEvent(new Event('input', { bubbles: true }));
+      toast(`Добавлено строк из файла: ${lines.length}`, true);
+    });
     form.addEventListener('input', () => { ed.dirty = true; sync(); schedule(); });
     form.addEventListener('change', () => { ed.dirty = true; sync(); schedule(); });
     $$('[data-count]', form).forEach(counter);
@@ -332,7 +378,21 @@
         $$('[data-pf-choice]', f).forEach((x) => { x.hidden = !ch; }); $('[data-pf-text]', f).hidden = ch;
         $('[data-pf-split]', f).hidden = !(t === 'radio' || t === 'select'); if (!(t === 'radio' || t === 'select')) f.split.checked = false;
         $$('[data-v-ins]', f).forEach((x) => { x.hidden = !(f.split.checked && type() === 'manual'); });
+        drawPv();
       };
+      const pv = $('[data-pf-pv]', f);
+      const drawPv = () => {
+        const t = f.type.value; const nm = esc(f.elements.name.value.trim() || 'Название параметра'); const req = f.required.checked ? '<i>*</i>' : '';
+        const vs = readVars().filter((v) => v.name);
+        const pr = (v) => (f.hide_price.checked || !v.value ? '' : ` <small>${v.sign === '-' ? '−' : '+'}${v.value}${v.mode === 'pct' ? '%' : ' ₽'}</small>`);
+        let body = '';
+        if (t === 'radio') body = `<div class="pv-chips">${vs.map((v) => `<span class="${v.default ? 'is-on' : ''}">${esc(v.name)}${pr(v)}</span>`).join('') || '<em>Добавьте варианты</em>'}</div>`;
+        else if (t === 'checkbox') body = `<div class="pv-checks">${vs.map((v) => `<span class="${v.default ? 'is-on' : ''}"><b></b>${esc(v.name)}${pr(v)}</span>`).join('') || '<em>Добавьте варианты</em>'}</div>`;
+        else if (t === 'select') { const d = vs.find((v) => v.default) || vs[0]; body = `<div class="pv-select">${d ? `${esc(d.name)}${pr(d)}` : 'Добавьте варианты'}<span>▾</span></div>`; }
+        else body = `<div class="pv-input ${t === 'textarea' ? 'is-area' : ''}">${esc(f.placeholder.value.trim() || (t === 'number' ? '0' : 'Ответ покупателя'))}</div>`;
+        pv.innerHTML = `<b class="pv-name">${nm}${req}</b>${body}`;
+      };
+      f.addEventListener('input', drawPv); f.addEventListener('change', drawPv);
       draw(p.variants.length ? p.variants : [{ id: pid(), name: '', default: true, sign: '+', mode: 'sum', value: 0 }]);
       f.type.addEventListener('change', () => draw(readVars()));
       f.split.addEventListener('change', toggle);

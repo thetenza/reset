@@ -29,9 +29,12 @@ export function productsPage({ user, store, data, params, counts, cats, flash: f
   const filtered = params.q || params.type || params.cat || params.pmin || params.pmax || params.stock;
   const catName = Object.fromEntries(cats.map((c) => [c.id, c.name]));
   const emptyText = { active: 'В продаже пока ничего нет. Опубликуйте товар из черновиков или создайте новый.', paused: 'Приостановленных товаров нет.', draft: 'У вас пока нет черновиков. Начните создавать товар — черновик сохранится автоматически.', archived: 'Архив пуст.' };
-  const row = (p) => html`<div class="sz-tr" data-row>
+  const titleLink = (p) => (p.status === 'active' && p.slug
+    ? html`<a class="sz-plink" href="/p/${p.slug}" target="_blank" rel="noopener" data-no-spa data-tip="Открыть на сайте">${p.title}</a>`
+    : html`<a class="sz-plink" href="/seller/products/${p.id}/edit">${p.title}</a>`);
+  const row = (p) => html`<div class="sz-tr ${p.status === 'draft' ? 'is-draft' : ''}" data-row>
       <span class="sz-cb"><input type="checkbox" name="ids" value="${p.id}" form="bulk" data-pick aria-label="Выбрать"></span>
-      <a class="sz-prod" href="/seller/products/${p.id}/edit">${thumb(p.image)}<span><b>${p.title}</b><small>${catName[p.category_id] || 'Без категории'}</small></span></a>
+      <span class="sz-prod"><a href="/seller/products/${p.id}/edit" aria-label="Редактировать">${thumb(p.image)}</a><span><b>${titleLink(p)}</b><small>${p.status === 'draft' ? html`<i class="sz-draft-tag">Черновик</i>` : ''}${catName[p.category_id] || 'Без категории'}</small></span></span>
       <span data-label="Выдача">${DELIVERY[p.delivery_type]}${p.delivery_type === 'manual' ? html`<small>${p.manual_mode === 'full_manual' ? 'Полностью ручная' : 'Автоподтверждение'}</small>` : ''}</span>
       <span class="sz-num" data-label="Цена">${priceCell(p)}</span>
       <span class="sz-num" data-label="Продажи">${p.sales}</span>
@@ -41,10 +44,10 @@ export function productsPage({ user, store, data, params, counts, cats, flash: f
       <span class="sz-dates" data-label="Создан / обновлён"><small>${fmtD(p.created_at)}</small><small>${fmtD(p.updated_at)}</small></span>
       <span class="sz-acts">${rowMenu(p)}</span>
     </div>`;
-  const card = (p) => html`<div class="sz-pcard" data-row>
+  const card = (p) => html`<div class="sz-pcard ${p.status === 'draft' ? 'is-draft' : ''}" data-row>
       <span class="sz-cb"><input type="checkbox" name="ids" value="${p.id}" form="bulk" data-pick aria-label="Выбрать"></span>
       <a class="sz-pcard-img" href="/seller/products/${p.id}/edit">${thumb(p.image, 'sz-thumb sz-thumb-lg')}</a>
-      <div class="sz-pcard-main"><a href="/seller/products/${p.id}/edit"><b>${p.title}</b></a>
+      <div class="sz-pcard-main"><b>${titleLink(p)}</b>
         <small>${DELIVERY[p.delivery_type]} · ${catName[p.category_id] || 'Без категории'} · обновлён ${fmtD(p.updated_at)}</small>
         <div class="sz-pcard-meta"><span>${priceCell(p)}</span><span>Продажи: ${p.sales}</span><span>Остаток: ${stockCell(p)}</span>${copyId(p.id)}</div></div>
       ${pill({ label: PSTATUS[p.status], tone: PTONE[p.status] })}${rowMenu(p)}
@@ -110,9 +113,9 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
     body: html`
       <nav class="sz-crumbs" aria-label="Навигация"><a href="/seller/products">${I.chevL} Все товары</a></nav>
       ${flash(f)}
-      <form method="post" action="${isNew ? '/seller/products/new' : `/seller/products/${p.id}/edit`}" class="sz-editor" data-editor data-fee="${FEE_PCT}" data-status="${p.status}" data-id="${p.id || ''}" novalidate>
+      <form method="post" action="${isNew ? '/seller/products/new' : `/seller/products/${p.id}/edit`}" class="sz-editor" data-editor data-stock-free="${p.stock?.free || 0}" data-fee="${FEE_PCT}" data-status="${p.status}" data-id="${p.id || ''}" novalidate>
         <div class="sz-ed-main">
-          <nav class="sz-steps sz-prog" role="tablist" data-max="${isNew ? 0 : 2}">${['Основное', 'Цена и параметры', 'Выдача'].map((t, i, a) => html`<button type="button" role="tab" class="${i ? '' : 'is-on'}" data-step-btn="${i}"><span class="sz-pn">${raw(`<em>${i + 1}</em>`)}${I.check}</span><b>${t}</b>${i < a.length - 1 ? raw('<i class="sz-pl"></i>') : ''}</button>`)}</nav>
+          <nav class="sz-steps sz-prog" role="tablist" data-max="${isNew ? 0 : 2}">${['Основное', 'Цена и параметры', 'Выдача'].map((t, i, a) => html`<button type="button" role="tab" class="${i ? '' : 'is-on'}" data-step-btn="${i}"><span class="sz-pb"><span class="sz-pn">${raw(`<em>${i + 1}</em>`)}${I.check}</span><b>${t}</b></span>${i < a.length - 1 ? raw('<i class="sz-pl"></i>') : ''}</button>`)}</nav>
 
           <section class="sz-card sz-step" data-step="0">
             <div class="sz-field"><span>Категория</span>
@@ -148,7 +151,7 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
               <div class="sz-seg"><label><input type="radio" name="stock_mode" value="unlimited" ${p.stock_mode !== 'limited' ? 'checked' : ''}><span>Без ограничений ∞</span></label><label><input type="radio" name="stock_mode" value="limited" ${p.stock_mode === 'limited' ? 'checked' : ''}><span>Ограничено</span></label></div>
               <input name="stock_limit" value="${p.stock_limit ?? ''}" inputmode="numeric" placeholder="Сколько штук можно продать" class="sz-w200"></div>
             <div class="sz-field" data-only="auto" ${type === 'auto' ? '' : 'hidden'}><span>Количество</span>
-              <div class="sz-ro">Считается по складу: загружено ${p.stock?.total || 0} · доступно <b>${p.stock?.free || 0}</b> · продано ${p.stock?.sold || 0}. Пополнить — на шаге «Выдача».</div></div>
+              <div class="sz-ro">Считается по складу: загружено ${p.stock?.total || 0} · доступно <b>${p.stock?.free || 0}</b> · продано ${p.stock?.sold || 0}. Пополнить — на шаге «Выдача».</div></div>
             <label class="sz-chk"><input type="checkbox" name="low_stock_on" value="1" ${p.low_stock_on !== 0 ? 'checked' : ''}><span>Уведомить, когда останется меньше</span><input name="low_stock_n" value="${p.low_stock_n || 10}" inputmode="numeric" class="sz-w80" aria-label="Порог"><span>шт.</span></label>
 
             <div class="sz-field"><span>Параметры ${tip('Варианты товара (издание, срок, регион) и поля, которые заполняет покупатель. Порядок здесь = порядок на странице товара.')}</span>
@@ -168,10 +171,11 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
               <textarea name="${l === 'ru' ? 'instruction' : `instruction_${l}`}" rows="5" maxlength="5000" data-count="5000" ${l === 'ru' ? raw(`data-default-auto="${DEFAULT_INSTRUCTION.auto}" data-default-manual="${DEFAULT_INSTRUCTION.manual}" placeholder="${DEFAULT_INSTRUCTION[type]}" data-ins`) : ''}>${l === 'ru' ? p.instruction || '' : loc(l, 'instruction')}</textarea></label>`)}
 
             <div data-only="auto" ${type === 'auto' ? '' : 'hidden'}>
-              <div class="sz-card-h">${I.key} Склад ${!isNew ? html`<span class="sz-kstat">Загружено ${p.stock.total} · Доступно <b>${p.stock.free}</b> · Продано ${p.stock.sold}</span>` : ''}</div>
+              <div class="sz-card-h">${I.key} Склад ${!isNew ? html`<span class="sz-kstat">Загружено ${p.stock.total} · Доступно <b>${p.stock.free}</b> · Продано ${p.stock.sold}</span>` : ''}</div>
               ${sp ? html`<div class="sz-vstock">${sp.variants.map((v) => { const s = p.byVariant?.[variantKey(sp, v)] || { free: 0 }; return html`<span class="${s.free ? '' : 'is-out'}">${v.name}: <b>${s.free}</b>${s.free ? '' : ' — нет в наличии'}</span>`; })}</div>` : ''}
               <label class="sz-field"><span>Добавить строки</span><small class="sz-muted">Одна строка = один товар (ключ, логин:пароль, ссылка). Повторы пропустим. До ${KEYS_PER_UPLOAD} строк за раз.</small>
-                <textarea name="keys" rows="5" placeholder="XXXX-XXXX-XXXX&#10;YYYY-YYYY-YYYY" spellcheck="false" class="sz-mono" data-keys-input></textarea><small class="sz-muted" data-keys-count></small></label>
+                <textarea name="keys" rows="5" placeholder="XXXX-XXXX-XXXX&#10;YYYY-YYYY-YYYY" spellcheck="false" class="sz-mono" data-keys-input></textarea></label>
+              <div class="sz-keys-file"><label class="sz-btn sz-btn-line">${I.clip} Загрузить из файла<input type="file" accept=".txt,.csv,text/plain,text/csv" hidden data-keys-file></label><small class="sz-muted">.txt — строка = товар; .csv — берём первый столбец</small><small class="sz-keys-n" data-keys-count></small></div>
               ${sp ? html`<label class="sz-field sz-inline"><span>Для варианта «${sp.name}»</span><select name="keys_variant"><option value="">Любой вариант</option>${variantKeys.map(([k, n]) => html`<option value="${k}">${n}</option>`)}</select></label>` : ''}
               ${p.freeKeys?.length ? html`<details class="sz-klist"><summary>Строки в наличии (${p.stock.free}) ${I.chevD}</summary>
                 <div class="sz-klist-acts"><a href="/seller/products/${p.id}/stock.txt" data-no-spa download>Скачать .txt</a>
@@ -221,6 +225,7 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
           <div class="sz-field" data-pf-choice><span>Варианты</span>
             <div class="sz-pf-vars" data-pf-vars></div>
             <button type="button" class="sz-btn sz-btn-line" data-pf-var-add>${I.plus} Вариант</button></div>
+          <div class="sz-pf-pv"><span class="sz-pf-pv-h">${I.eye} Так увидит покупатель</span><div data-pf-pv></div></div>
           <p class="sz-err" data-pf-err hidden></p>
           <div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button type="submit" class="sz-btn sz-btn-main">Сохранить параметр</button></div>
         </form>

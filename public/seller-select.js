@@ -56,16 +56,16 @@
   let tip = null; let cur = null;
   const hide = () => { cur = null; tip?.classList.remove('is-on'); };
   document.addEventListener('pointerover', (e) => {
-    const el = e.target.closest?.('[data-tip]'); if (!el || el === cur) { if (!el) hide(); return; }
+    const el = e.target.closest?.('[data-tip], .sz [data-copy]'); if (!el || el === cur) { if (!el) hide(); return; }
     cur = el;
     if (!tip) { tip = document.createElement('div'); tip.className = 'sz-hint'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
-    tip.textContent = el.dataset.tip;
+    tip.textContent = el.dataset.tip || 'Скопировать';
     const r = el.getBoundingClientRect(); const w = tip.offsetWidth; const h = tip.offsetHeight;
     let x = r.left + r.width / 2 - w / 2; x = Math.max(8, Math.min(innerWidth - w - 8, x));
     let y = r.top - h - 8; if (y < 8) y = r.bottom + 8;
     tip.style.left = `${x}px`; tip.style.top = `${y}px`; tip.classList.add('is-on');
   });
-  document.addEventListener('pointerdown', hide); addEventListener('scroll', hide, true);
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.sz-tip')) hide(); }); addEventListener('scroll', hide, true);
   // «Показать полностью» для длинных текстов
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-clamp]'); if (!b) return;

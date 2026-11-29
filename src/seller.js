@@ -166,6 +166,7 @@ addCol('store_products', 'stock_mode', "TEXT NOT NULL DEFAULT 'unlimited'");
 addCol('store_products', 'stock_limit', 'INTEGER');
 addCol('store_products', 'low_stock_on', 'INTEGER NOT NULL DEFAULT 1');
 addCol('store_products', 'low_stock_n', 'INTEGER NOT NULL DEFAULT 10');
+addCol('store_automsgs', 'time_rule', "TEXT NOT NULL DEFAULT 'any'"); // any | night | offhours
 addCol('order_messages', 'kind', 'TEXT');           // 'auto' — автосообщение продавца
 addCol('order_messages', 'images', 'TEXT');         // фото покупателя (кабинет покупателя)
 addCol('order_messages', 'reply_to', 'INTEGER');
@@ -185,7 +186,7 @@ export const dayStart = (t) => Math.floor((t + MSK) / 86_400_000) * 86_400_000 -
 export const DELIVERY = { auto: 'Автоматическая', manual: 'Ручная' };
 export const MANUAL_MODE = { automatic_manual: 'Автоподтверждение доставки', full_manual: 'Полностью ручная доставка' };
 export const PSTATUS = { active: 'В продаже', paused: 'Приостановлено', draft: 'Черновик', archived: 'Архив' };
-export const PARAM_TYPES = { select: 'Выпадающий список', radio: 'Радиокнопки', checkbox: 'Чекбоксы', input: 'Текстовое поле', textarea: 'Многострочное поле' };
+export const PARAM_TYPES = { select: 'Выпадающий список', radio: 'Радиокнопки', checkbox: 'Чекбоксы', input: 'Текстовое поле', textarea: 'Многострочное поле', number: 'Число' };
 export const DEFAULT_INSTRUCTION = {
   auto: 'Товар будет выдан автоматически. Если возникли проблемы — напишите продавцу в чате заказа.',
   manual: 'Продавец выполнит заказ вручную в течение 24 часов. При вопросах используйте чат или «Помощь с товаром».',
@@ -375,7 +376,7 @@ export function products(storeId, q = {}) {
   const page = Math.min(pages, Math.max(1, Number(q.page) || 1));
   return { list: list.slice((page - 1) * size, page * size), total: list.length, counts, page, pages, size, tab };
 }
-export const productOptions = (storeId) => db.prepare("SELECT id, title FROM store_products WHERE store_id = ? AND status != 'archived' ORDER BY title").all(storeId);
+export const productOptions = (storeId) => db.prepare("SELECT id, title, status FROM store_products WHERE store_id = ? AND status != 'archived' ORDER BY status = 'draft', title").all(storeId);
 
 export function productFor(store, id) {
   const p = toProduct(db.prepare('SELECT * FROM store_products WHERE id = ?').get(String(id || '')));
@@ -560,7 +561,7 @@ export const isAvailable = (p) => p.status === 'active' && p.store?.status === '
 export function asResolved(p) {
   const sp = splitParam(p);
   const options = p.params.map((prm) => {
-    if (prm.type === 'input' || prm.type === 'textarea') return { id: prm.id, label: prm.name, type: 'text', required: prm.required, comment: prm.placeholder, variants: [] };
+    if (prm.type === 'input' || prm.type === 'textarea' || prm.type === 'number') return { id: prm.id, label: prm.name, type: 'text', required: prm.required, comment: prm.placeholder || (prm.type === 'number' ? 'Только число' : null), variants: [] };
     return { id: prm.id, label: prm.name, type: prm.type, required: prm.required || prm.type !== 'checkbox', comment: null,
       variants: prm.variants.map((v) => {
         const out = sp === prm && p.delivery_type === 'auto' && variantFree(p, variantKey(prm, v)) === 0;
@@ -597,9 +598,10 @@ export function checkout(user, slug, options = {}, shownPrice) {
     const selection = {}; const errors = {}; const chosen = []; const fields = {};
     for (const prm of p.params) {
       const raw = options[prm.id];
-      if (prm.type === 'input' || prm.type === 'textarea') {
+      if (prm.type === 'input' || prm.type === 'textarea' || prm.type === 'number') {
         const val = clean(raw, 500);
         if (prm.required && !val) errors[prm.id] = 'Заполните поле';
+        else if (val && prm.type === 'number' && !/^\d+([.,]\d+)?$/.test(val)) errors[prm.id] = 'Введите число';
         if (val) fields[prm.name] = val;
         continue;
       }
@@ -658,12 +660,21 @@ export function checkout(user, slug, options = {}, shownPrice) {
 
 // ---------- Автосообщения (7.12) ----------
 const DELAY = { now: 0, sec: 1000, min: 60_000, hour: 3_600_000 };
+export const TIME_RULES = { any: 'В любое время', night: 'Только ночью (23:00–8:00)', offhours: 'Только в нерабочее время (до 10:00, после 19:00 и в выходные)' };
+const mskNow = () => { const d = new Date(Date.now() + 3 * 3_600_000); return { h: d.getUTCHours(), wd: d.getUTCDay() }; };
+const timeOk = (rule) => {
+  const { h, wd } = mskNow();
+  if (rule === 'night') return h >= 23 || h < 8;
+  if (rule === 'offhours') return wd === 0 || wd === 6 || h < 10 || h >= 19;
+  return true;
+};
 function fireTrigger(storeId, productId, orderId, trigger) {
   const list = db.prepare('SELECT * FROM store_automsgs WHERE store_id = ? AND trigger = ? AND enabled = 1 ORDER BY sort, id').all(storeId, trigger);
   const ins = db.prepare('INSERT OR IGNORE INTO store_automsg_queue (automsg_id, order_id, send_at) VALUES (?,?,?)');
   list.forEach((a, i) => {
     const prods = parse(a.products, null);
     if (prods && !prods.includes(productId)) return;
+    if (!timeOk(a.time_rule)) return;
     ins.run(a.id, orderId, now() + (DELAY[a.delay_mode] || 0) * (a.delay_value || 0) + i);
   });
   sendDue();
@@ -695,7 +706,7 @@ export function onDispute(orderId) {
 export function repeatOptions(p, raw) {
   const options = {}; const sel = {};
   for (const prm of p.params) {
-    if (prm.type === 'input' || prm.type === 'textarea') {
+    if (prm.type === 'input' || prm.type === 'textarea' || prm.type === 'number') {
       const v = raw.fields?.[prm.name];
       if (v) options[prm.id] = v; else if (prm.required) return null;
       continue;
@@ -721,13 +732,14 @@ export function saveAutomsg(store, id, body) {
   const ids = [].concat(body.products ?? []).map(String);
   const prods = body.scope === 'some' ? JSON.stringify(ids.filter((x) => db.prepare('SELECT 1 FROM store_products WHERE id = ? AND store_id = ?').get(x, store.id))) : null;
   const enabled = body.enabled ? 1 : 0;
+  const rule = TIME_RULES[body.time_rule] ? body.time_rule : 'any';
   if (id) {
     const a = db.prepare('SELECT * FROM store_automsgs WHERE id = ? AND store_id = ?').get(Number(id), store.id);
     if (!a) return { ok: false, error: 'Автосообщение не найдено.' };
-    db.prepare('UPDATE store_automsgs SET name=?, products=?, trigger=?, body=?, delay_mode=?, delay_value=?, enabled=? WHERE id = ?').run(name, prods, trigger, text, mode, value, enabled, a.id);
+    db.prepare('UPDATE store_automsgs SET name=?, products=?, trigger=?, body=?, delay_mode=?, delay_value=?, enabled=?, time_rule=? WHERE id = ?').run(name, prods, trigger, text, mode, value, enabled, rule, a.id);
   } else {
     const sort = db.prepare('SELECT COALESCE(MAX(sort), -1) + 1 AS s FROM store_automsgs WHERE store_id = ?').get(store.id).s;
-    db.prepare('INSERT INTO store_automsgs (store_id, name, products, trigger, body, delay_mode, delay_value, enabled, sort, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)').run(store.id, name, prods, trigger, text, mode, value, enabled, sort, now());
+    db.prepare('INSERT INTO store_automsgs (store_id, name, products, trigger, body, delay_mode, delay_value, enabled, sort, created_at, time_rule) VALUES (?,?,?,?,?,?,?,?,?,?,?)').run(store.id, name, prods, trigger, text, mode, value, enabled, sort, now(), rule);
   }
   return { ok: true };
 }
