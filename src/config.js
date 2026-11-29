@@ -14,7 +14,9 @@ if (fs.existsSync(envFile)) {
 }
 
 const env = (k, d = '') => (process.env[k] ?? d).trim();
-const isProd = env('NODE_ENV') === 'production';
+// На Render (предпросмотр) сайт работает как локальный: демо-витрина, без обязательных боевых настроек
+const isPreview = env('PREVIEW') === '1' || env('RENDER') === 'true';
+const isProd = env('NODE_ENV') === 'production' && !isPreview;
 
 // S.3: лимиты авторизации берутся из действующих требований RESET.
 // В production их обязательно задать явно; dev-значения — только для локальной разработки.
