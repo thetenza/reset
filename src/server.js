@@ -308,7 +308,7 @@ app.get('/account/favorites', buyerOnly, async (req, res) => {
   const slugs = req.user.favs;
   const all = slugs.length ? (await catalog.categoryProducts(null)).list : [];
   const list = slugs.map((s) => all.find((p) => p.row.slug === s)).filter(Boolean);
-  res.send(String(views.accountFavoritesPage({ user: req.user, categories: req.cats, list, stores: buyer.favStores(req.user.id), tab: req.query.tab === 'stores' ? 'stores' : 'products' })));
+  res.send(String(views.accountFavoritesPage({ user: req.user, categories: req.cats, list })));
 });
 
 app.get('/account/settings', buyerOnly, (req, res) => {

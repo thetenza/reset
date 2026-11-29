@@ -34,6 +34,7 @@ const icon = {
   sun: svgIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>', 18),
   moon: svgIcon('<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>', 18),
   shield: svgIcon('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>', 22),
+  lock: svgIcon('<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', 20),
   sort: svgIcon('<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>', 18),
   filter: svgIcon('<path d="M4 6h16M7 12h10M10 18h4"/>', 18),
   bag: svgIcon('<path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', 18),
@@ -479,7 +480,7 @@ export function productPage({ p, cat, categories, reviews, user }) {
       <div class="meta-row">
         ${sold ? html`<span title="По данным Digiseller">${sold}</span>` : ''}
         ${reviews.length ? html`<a href="#reviews">${reviews.length} ${plural(reviews.length, 'отзыв', 'отзыва', 'отзывов')}</a>` : ''}
-        ${Object.entries(p.row.attrs || {}).map(([k, v]) => (k === 'Продавец' && p.store ? html`<a class="attr" href="/store/${p.store.slug}"><span class="muted">${k}:</span> ${v}</a>` : html`<span class="attr"><span class="muted">${k}:</span> ${v}</span>`))}
+        ${Object.entries(p.row.attrs || {}).map(([k, v]) => html`<span class="attr"><span class="muted">${k}:</span> ${k === 'Продавец' && p.store?.slug ? html`<a class="attr-store" href="/store/${p.store.slug}">${v}</a>` : v}</span>`)}
       </div>
       ${p.row.short ? html`<p class="lead-sm">${p.row.short}</p>` : ''}
       ${states[p.state] || ''}
@@ -630,7 +631,8 @@ const icoSupport = svgIcon('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 
 function accountMenu(user) {
   const c = user?.counts || {};
   const row = (href, ico, label, cls = '') => html`<a class="am-row ${cls}" href="${href}" role="menuitem">${ico}<span>${label}</span><span class="am-chev">${icon.chevR}</span></a>`;
-  const tile = (href, label, ico, n, extra = '') => html`<a class="am-tile" href="${href}" ${raw(extra)}><i>${ico}</i><span>${label}</span>${n}</a>`;
+  // Счётчик — в одной строке с названием («Избранное 3»), серым
+  const tile = (href, label, ico, n, extra = '') => html`<a class="am-tile" href="${href}" ${raw(extra)}><i>${ico}</i><span class="am-tile-label">${label}${n}</span></a>`;
   return html`<div class="acct" data-acct>
     ${user ? html`<a href="/account/purchases" class="hb hb-login acct-btn" aria-haspopup="true">${avatar(user, 'ava-sm')}<span>Профиль</span>${c.messages ? html`<span class="hb-dot" aria-label="Есть непрочитанные сообщения"></span>` : ''}</a>`
       : html`<a href="/login" class="hb hb-login" data-auth-open aria-haspopup="true">${icon.user}<span>Войти</span></a>`}
@@ -731,9 +733,9 @@ function accountShell({ user, categories, title, active, body, scripts = [] }) {
       <aside class="acc-side glass">
         <a class="acc-user" href="/account/settings">${avatar(user, 'ava-lg')}<span><b>${displayName(user)}</b><small>${user.email}</small></span></a>
         <nav class="acc-nav" aria-label="Кабинет">
-          ${item('purchases', '/account/purchases', icon.bag, 'Покупки', c.purchases)}
+          ${item('purchases', '/account/purchases', icon.bag, 'Покупки', 0)}
           ${item('messages', '/account/messages', icon.chat, 'Сообщения', c.messages)}
-          ${item('favorites', '/account/favorites', icon.heart, 'Избранное', c.favorites)}
+          ${item('favorites', '/account/favorites', icon.heart, 'Избранное', 0)}
           ${item('settings', '/account/settings', icon.gear, 'Настройки', 0)}
           ${user.isAdmin ? item('admin', '/admin', icon.admin, 'Админка', 0) : ''}
         </nav>
@@ -839,9 +841,13 @@ const PROTECT = {
   refunded: ['gray', 'Деньги возвращены', 'Возврат по заказу выполнен.'],
 };
 // Компактная строка защиты сделки для панели в «Сообщениях»: по нажатию раскрывается пояснение
-function protectLine(o) {
-  const [tone, head, text] = PROTECT[o.status] || PROTECT.paid;
-  return html`<details class="protect-line protect-${tone}"><summary><span class="protect-dot"></span><b>${head}</b>${icon.chevD}</summary><p>${text}</p></details>`;
+// Один спокойный стиль для всех статусов (решение Arthur 29.11): меняется только текст
+function statusCard(o, help) {
+  const [, head, text] = PROTECT[o.status] || PROTECT.paid;
+  return html`<section class="cp-status">
+    <div class="cp-safe">${icon.lock}<div><b>${head}</b><p>${text}</p></div></div>
+    ${helpBlock(o, help, 'cp-help cp-help-row')}
+  </section>`;
 }
 
 // 2.11.1: тексты карточки защиты сделки по статусам
@@ -990,31 +996,19 @@ export function repeatPage({ user, categories, r }) {
   });
 }
 
-// 2.12: Избранное — вкладки «Товары» (купить прямо с карточки) и «Магазины» (2.12.3)
-export function accountFavoritesPage({ user, categories, list, stores = [], tab = 'products' }) {
-  const tabs = html`<div class="acc-chips fav-tabs" role="tablist">
-    <a href="/account/favorites" role="tab" aria-selected="${tab === 'products'}" class="${tab === 'products' ? 'is-on' : ''}">Товары${list.length ? html` <i>${list.length}</i>` : ''}</a>
-    <a href="/account/favorites?tab=stores" role="tab" aria-selected="${tab === 'stores'}" class="${tab === 'stores' ? 'is-on' : ''}">Магазины${stores.length ? html` <i>${stores.length}</i>` : ''}</a></div>`;
-  const storesBody = stores.length ? html`<div class="fav-stores">${stores.map((st) => html`<div class="fav-store glass" data-fav-store-row>
-        <a class="fav-store-link" href="/store/${st.slug}"><span class="fav-store-ava">${st.name.slice(0, 1).toUpperCase()}</span>
-          <span class="fav-store-main"><b>${st.name}</b><small>${st.products ? `${st.products} ${plural(st.products, 'товар', 'товара', 'товаров')}` : 'Товары скоро появятся'}</small></span></a>
-        <button type="button" class="store-fav is-on is-icon" data-store-fav="${st.id}" aria-pressed="true" aria-label="Убрать из избранного" title="Убрать из избранного">${icon.heart}</button>
-      </div>`)}</div>`
-    : html`<div class="acc-empty glass"><div class="empty-ico">${mark()}</div><b>Магазинов пока нет</b>
-        <p class="muted">Откройте страницу магазина и нажмите «В избранное», чтобы быстро возвращаться к нему.</p></div>`;
+// 2.12: Избранное (товары). Купить — прямо с карточки. Вкладку «Магазины» пока не показываем (решение Arthur 29.11).
+export function accountFavoritesPage({ user, categories, list }) {
   return accountShell({
     user, categories, title: 'Избранное', active: 'favorites',
     body: html`
-      <h1 class="acc-h1">Избранное</h1>
-      ${tabs}
-      ${tab === 'stores' ? storesBody : html`
+      <h1 class="acc-h1">Избранное <span class="count" data-fav-total>${list.length || ''}</span></h1>
       ${list.length ? html`
         <div class="acc-tools"><label class="acc-search">${icon.search}<input type="search" placeholder="Поиск по избранному" data-fav-search maxlength="80" aria-label="Поиск по избранному"></label></div>
         <div class="pgrid acc-favs" data-fav-grid>${list.map(productCard)}</div>
         <div class="acc-empty glass" data-fav-none hidden><b>Ничего не нашлось</b><p class="muted">Попробуйте другое название.</p></div>` : ''}
       <div class="acc-empty glass" data-fav-empty ${list.length ? raw('hidden') : ''}><div class="empty-ico">${mark()}</div>
         <b>Пока пусто</b><p class="muted">Нажимайте на сердечко у товаров — они появятся здесь, и купить их можно будет в один клик.</p>
-        <a class="acc-btn acc-btn-ink" href="/">Перейти к товарам</a></div>`}`,
+        <a class="acc-btn acc-btn-ink" href="/">Перейти к товарам</a></div>`,
   });
 }
 
@@ -1106,7 +1100,7 @@ export function messagesPage({ user, categories, dialogs, active }) {
   const o = active?.order;
   const firstSeller = active?.messages.find((m) => m.sender === 'seller')?.id;
   const list = html`<aside class="dlg-list">
-    <label class="acc-search dlg-search">${icon.search}<input type="search" placeholder="Поиск по диалогам" data-dlg-search aria-label="Поиск по диалогам"></label>
+    <label class="acc-search dlg-search">${icon.search}<input type="search" placeholder="Поиск" data-dlg-search aria-label="Поиск по диалогам"></label>
     <div class="dlg-items">${dialogs.length ? dialogs.map((d) => html`<a class="dlg ${o && o.id === d.id ? 'is-on' : ''} ${d.unread ? 'is-unread' : ''}" href="/account/messages/${d.id}" data-dlg-text="${`${d.title} ${d.store} ${d.number}`.toLowerCase()}">
         ${thumb(d, 'dlg-img')}
         <span class="dlg-main"><span class="dlg-top"><b>${d.store}</b><time>${timeShort(d.last?.created_at)}</time></span>
@@ -1119,7 +1113,7 @@ export function messagesPage({ user, categories, dialogs, active }) {
       <header class="conv-head">
         <a class="conv-back" href="/account/messages" aria-label="Все диалоги">${icon.back}</a>
         ${thumb(o, 'dlg-img')}
-        <div class="conv-info"><b>${o.store}</b><span>${o.title} · ${price(o.amount, o.currency)}</span></div>
+        <div class="conv-info">${o.storeSlug ? html`<a class="conv-store" href="/store/${o.storeSlug}"><b>${o.store}</b></a>` : html`<b>${o.store}</b>`}<span>${o.title} · ${price(o.amount, o.currency)}</span></div>
         ${statusPill(o)}
         <button type="button" class="acc-btn acc-btn-ghost conv-order" data-panel-toggle aria-label="Детали заказа">${icon.key} <span>Детали заказа</span></button>
       </header>
@@ -1142,10 +1136,9 @@ export function messagesPage({ user, categories, dialogs, active }) {
         <b>Детали заказа</b>
         <button type="button" class="cp-x" data-panel-toggle aria-label="Скрыть">${icon.close}</button>
       </div>
-      ${protectLine(o)}
+      ${statusCard(o, active.help)}
       <section class="cp-sec cp-goods"><div class="cp-cap">${icon.key} Ваш товар</div>${goods(o)}</section>
       ${canRate(o) ? html`<section class="cp-sec">${rateBox(o, `/account/messages/${o.id}`)}</section>` : ''}
-      ${helpBlock(o, active.help, 'cp-sec cp-help')}
       <details class="cp-sec cp-help cp-about">
         <summary>${icon.info || icon.help} О заказе ${icon.chevD}</summary>
         <dl class="ord-info">

@@ -2080,3 +2080,32 @@ a.am-head:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
 /* Покупки: при наведении только лёгкая смена фона */
 .orow:hover { box-shadow: none !important; background: color-mix(in srgb, var(--text) 3%, var(--surface)) !important; }
 .acc-main, .rate-strip { min-width: 0; }
+
+/* правки 30: плитки меню ниже, счётчик в строку, иконки крупнее и видны целиком */
+.acct-pop { width: 372px !important; }
+.acct-pop .am-tile { height: 88px !important; overflow: hidden; }
+.acct-pop .am-tile > .am-tile-label { position: absolute !important; left: 12px; top: 11px; right: 8px; display: flex !important; align-items: baseline; gap: 5px; white-space: nowrap; font-size: .88rem; }
+.acct-pop .am-tile > .am-tile-label .acct-badge, .acct-pop .am-tile > .am-tile-label [data-fav-count] .acct-badge, .acct-pop .am-tile > .am-tile-label [data-msg-count] .acct-badge, .acct-pop .am-tile > .am-tile-label [data-guest-fav-count] { display: inline !important; position: static !important; margin: 0 !important; padding: 0 !important; background: none !important; min-width: 0 !important; height: auto !important; font-size: .84rem !important; font-weight: 500 !important; color: var(--muted) !important; opacity: 1 !important; box-shadow: none !important; }
+.acct-pop .am-tile > .am-tile-label [data-guest-fav-count][hidden] { display: none !important; }
+.acct-pop .am-tile i { width: 58px !important; height: 58px !important; right: 4px !important; bottom: 3px !important; }
+@media (max-width: 640px) { .acct-pop .am-tile > .am-tile-label { font-size: .82rem; } }
+/* Статус сделки: одна спокойная лавандовая плашка для всех статусов + строка «Помощь с товаром» */
+.cp-status { display: grid; gap: 4px; padding: 8px; border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 7%, transparent); }
+.cp-safe { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: #ececfb; color: #17171a; }
+.cp-safe svg { flex: none; width: 18px; height: 18px; margin-top: 2px; }
+.cp-safe b { display: block; font-size: .92rem; font-weight: 700; }
+.cp-safe p { margin: 3px 0 0; font-size: .85rem; line-height: 1.4; color: #3d3d48; }
+:root[data-theme="dark"] .cp-safe { background: #26263a; color: #f0f0f6; } :root[data-theme="dark"] .cp-safe p { color: #c4c4d4; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cp-safe { background: #26263a; color: #f0f0f6; } :root:not([data-theme="light"]) .cp-safe p { color: #c4c4d4; } }
+.cp-help-row { padding: 4px 8px 6px; }
+.cp-help-row summary { font-weight: 500 !important; padding: 6px 0; }
+.cp-help-row summary > svg:first-child { color: var(--text) !important; }
+/* Карточка защиты на странице заказа — тоже без смены цвета по статусу */
+.protect, .protect-blue, .protect-orange, .protect-green, .protect-red, .protect-gray { --pc: #5a5a72 !important; background: #ececfb !important; box-shadow: none !important; }
+:root[data-theme="dark"] .protect { background: #26263a !important; }
+/* Поиск по диалогам — тихая компактная строка */
+.dlg-search { margin: 8px 10px 4px !important; min-height: 34px !important; height: 34px; border-radius: 10px !important; background: color-mix(in srgb, var(--text) 4%, transparent) !important; box-shadow: none !important; border: 0 !important; }
+.dlg-search input { font-size: .86rem !important; }
+.dlg-search svg { width: 15px; height: 15px; opacity: .55; }
+.conv-store { color: inherit; text-decoration: none; } .conv-store:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.attr-store { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--text) 30%, transparent); }
