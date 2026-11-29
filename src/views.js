@@ -844,7 +844,7 @@ function goods(o) {
   const delivered = ['delivered', 'completed', 'dispute'].includes(o.status);
   if (o.source === 'digiseller') return html`<p class="muted">Товар выдан на странице Digiseller сразу после оплаты и продублирован в письме от Digiseller.</p>`;
   if (!delivered || !o.delivery) return html`<p class="muted">Продавец готовит заказ. Как только товар будет выдан, он появится здесь, а мы пришлём письмо.</p>`;
-  const how = o.instruction ? html`<div class="goods-how"><b>Как активировать</b><p>${o.instruction}</p></div>` : '';
+  const how = o.instruction ? html`<div class="goods-how" data-instr><b>Инструкция</b><p>${o.instruction}</p></div>` : '';
   if (o.delivery.kind !== 'key') return html`<p>${o.delivery.value}</p>${how}`;
   return html`<div class="secret" data-secret>
       <code data-secret-value>${o.delivery.value}</code>
@@ -1037,12 +1037,14 @@ const timeShort = (ms) => {
   return d.toLocaleString('ru-RU', { ...opts, timeZone: 'Europe/Moscow' });
 };
 const ticks = (m, readUpTo) => (m.sender !== 'buyer' ? '' : html`<span class="tick ${m.id <= readUpTo ? 'is-read' : ''}" aria-label="${m.id <= readUpTo ? 'Прочитано' : 'Отправлено'}">${raw('<svg viewBox="0 0 18 12" width="18" height="12"><path class="t1" d="M1 6.5l3.2 3.2L11 2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path class="t2" d="M7.6 9.2l.5.5L15 2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')}</span>`);
-const bubble = (m, readUpTo) => (m.sender === 'system'
+// Пузырь: цитата (клик — к исходному сообщению), фото, текст; в первом сообщении продавца — «Показать инструкцию» (2.11.8)
+const bubble = (m, readUpTo, opt = {}) => (m.sender === 'system'
   ? html`<div class="msg-sys" data-mid="${m.id}">${m.body}</div>`
-  : html`<div class="msg ${m.sender === 'buyer' ? 'msg-me' : 'msg-them'}" data-mid="${m.id}"><div class="msg-b">${m.body}<span class="msg-t">${timeShort(m.created_at)}${ticks(m, readUpTo)}</span></div></div>`);
+  : html`<div class="msg ${m.sender === 'buyer' ? 'msg-me' : 'msg-them'}" data-mid="${m.id}"><div class="msg-b">${m.reply_to ? html`<button type="button" class="msg-q" data-goto="${m.reply_to}">${m.quote || 'Сообщение'}</button>` : ''}${m.images?.length ? html`<span class="msg-imgs n${Math.min(m.images.length, 4)}">${m.images.map((u) => html`<a href="${u}" target="_blank" rel="noopener" data-img-open><img src="${u}" alt="Фото" loading="lazy"></a>`)}</span>` : ''}${m.body ? html`<span class="msg-text">${m.body}</span>` : ''}<span class="msg-t">${timeShort(m.created_at)}${ticks(m, readUpTo)}</span></div>${opt.instr ? html`<button type="button" class="msg-instr" data-show-instr>${icon.key} Показать инструкцию</button>` : ''}</div>`);
 
 export function messagesPage({ user, categories, dialogs, active }) {
   const o = active?.order;
+  const firstSeller = active?.messages.find((m) => m.sender === 'seller')?.id;
   const list = html`<aside class="dlg-list">
     <label class="acc-search dlg-search">${icon.search}<input type="search" placeholder="Поиск по диалогам" data-dlg-search aria-label="Поиск по диалогам"></label>
     <div class="dlg-items">${dialogs.length ? dialogs.map((d) => html`<a class="dlg ${o && o.id === d.id ? 'is-on' : ''} ${d.unread ? 'is-unread' : ''}" href="/account/messages/${d.id}" data-dlg-text="${`${d.title} ${d.store} ${d.number}`.toLowerCase()}">
@@ -1062,11 +1064,14 @@ export function messagesPage({ user, categories, dialogs, active }) {
         <button type="button" class="acc-btn acc-btn-ghost conv-order" data-panel-toggle aria-label="Детали заказа">${icon.key} <span>Детали заказа</span></button>
       </header>
       <div class="conv-body" data-chat-body>
-        ${active.messages.length ? active.messages.map((m) => bubble(m, active.readUpTo)) : html`<div class="conv-empty" data-chat-empty>Напишите продавцу — вопрос по заказу, активации или выдаче. Переписка сохранится здесь.</div>`}
+        ${active.messages.length ? active.messages.map((m) => bubble(m, active.readUpTo, { instr: o.instruction && m.id === firstSeller })) : html`<div class="conv-empty" data-chat-empty>Напишите продавцу — вопрос по заказу, активации или выдаче. Переписка сохранится здесь.</div>`}
         <div class="typing" data-typing hidden><span></span><span></span><span></span></div>
       </div>
+      <div class="conv-reply" data-reply hidden><span class="conv-reply-bar"></span><span class="conv-reply-text"><b>Ответ</b><span data-reply-text></span></span><button type="button" class="cp-x" data-reply-cancel aria-label="Отменить ответ">${icon.close}</button></div>
+      <div class="conv-files" data-files hidden></div>
       <form class="conv-form" data-chat-form>
-        <textarea name="body" rows="1" maxlength="2000" placeholder="Сообщение продавцу" aria-label="Сообщение" required></textarea>
+        <label class="conv-attach" title="Прикрепить фото (до 4)"><input type="file" accept="image/jpeg,image/png,image/webp" multiple data-attach hidden>${svgIcon('<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>', 20)}<span class="visually-hidden">Прикрепить фото</span></label>
+        <textarea name="body" rows="1" maxlength="2000" placeholder="Сообщение продавцу" aria-label="Сообщение"></textarea>
         <button type="submit" class="conv-send" aria-label="Отправить">${glyph('send', 20)}</button>
       </form>
     </section>`

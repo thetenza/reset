@@ -2,6 +2,10 @@
 import { db, now, newId, tx } from './db.js';
 import { config } from './config.js';
 import * as catalog from './catalog.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { uploadsDir } from './seller.js';
 
 const SLUG = /^[a-z0-9-]{1,64}$/;
 const FAV_LIMIT = 500;
@@ -210,7 +214,7 @@ export function thread(userId, orderId, afterId = 0) {
   const r = orderFor(userId, orderId);
   if (r.error) return r;
   db.prepare("UPDATE order_messages SET read_at = ? WHERE order_id = ? AND sender != 'buyer' AND read_at IS NULL").run(now(), r.order.id);
-  const messages = db.prepare('SELECT id, sender, body, created_at, read_at FROM order_messages WHERE order_id = ? AND id > ? ORDER BY id').all(r.order.id, Number(afterId) || 0);
+  const messages = db.prepare(`SELECT ${MSG_COLS} FROM order_messages WHERE order_id = ? AND id > ? ORDER BY id`).all(r.order.id, Number(afterId) || 0).map(msgView);
   const readUpTo = db.prepare("SELECT MAX(id) AS id FROM order_messages WHERE order_id = ? AND sender = 'buyer' AND read_at IS NOT NULL").get(r.order.id).id || 0;
   return { order: r.order, messages, readUpTo, typing: (typingUntil.get(r.order.id) || 0) > now() };
 }
@@ -222,13 +226,42 @@ const DEMO_REPLIES = [
   'Спасибо, что выбрали нас! Будем рады отзыву после проверки товара.',
 ];
 
-export function sendMessage(userId, orderId, rawBody) {
+// 2.11.3: текст и до 4 фото в одном сообщении; ответ и ответ цитатой
+{
+  const cols = db.prepare('PRAGMA table_info(order_messages)').all().map((c) => c.name);
+  if (!cols.includes('images')) db.exec('ALTER TABLE order_messages ADD COLUMN images TEXT');
+  if (!cols.includes('reply_to')) db.exec('ALTER TABLE order_messages ADD COLUMN reply_to INTEGER');
+  if (!cols.includes('quote')) db.exec('ALTER TABLE order_messages ADD COLUMN quote TEXT');
+}
+const MSG_COLS = 'id, sender, body, created_at, read_at, images, reply_to, quote';
+const msgView = (m) => ({ ...m, images: m.images ? parse(m.images, []) : [] });
+export const CHAT_IMAGES_MAX = 4;
+// Фото приходит уже уменьшенным в браузере (data URL jpeg/webp/png, до ~1,5 МБ); хранится рядом с картинками товаров
+function saveChatImage(dataUrl) {
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
+  if (!m) return null;
+  const buf = Buffer.from(m[2], 'base64');
+  if (!buf.length || buf.length > 1_500_000) return null;
+  const name = `${crypto.randomBytes(12).toString('hex')}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`;
+  fs.writeFileSync(path.join(uploadsDir, name), buf);
+  return `/u/${name}`;
+}
+export function sendMessage(userId, orderId, rawBody, extra = {}) {
   const body = String(rawBody || '').replace(/\r\n/g, '\n').trim();
-  if (!body) return { ok: false, error: 'empty' };
+  const imgs = Array.isArray(extra.images) ? extra.images.slice(0, CHAT_IMAGES_MAX + 1) : [];
+  if (imgs.length > CHAT_IMAGES_MAX) return { ok: false, error: 'too_many_images' };
+  if (!body && !imgs.length) return { ok: false, error: 'empty' };
   if (body.length > MSG_MAX) return { ok: false, error: 'too_long' };
   const r = orderFor(userId, orderId);
   if (r.error) return { ok: false, error: r.error === 403 ? 'forbidden' : 'not_found' };
-  const id = Number(db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at) VALUES (?, 'buyer', ?, ?)").run(r.order.id, body, now()).lastInsertRowid);
+  const saved = imgs.map(saveChatImage);
+  if (saved.some((x) => !x)) return { ok: false, error: 'bad_image' };
+  // Ответ — только на сообщение этого же заказа; цитата — до 300 символов
+  const replyTo = Number(extra.replyTo) || null;
+  const target = replyTo ? db.prepare('SELECT id FROM order_messages WHERE id = ? AND order_id = ?').get(replyTo, r.order.id) : null;
+  const quote = target ? String(extra.quote || '').trim().slice(0, 300) || null : null;
+  const id = Number(db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, images, reply_to, quote) VALUES (?, 'buyer', ?, ?, ?, ?, ?)")
+    .run(r.order.id, body, now(), saved.length ? JSON.stringify(saved) : null, target ? target.id : null, quote).lastInsertRowid);
   // Предпросмотр: продавца ещё нет — «магазин» читает и отвечает сам, чтобы было видно, как работает чат
   // У заказов из магазинов продавцов отвечает настоящий продавец (кабинет продавца)
   if (config.demo && r.order.source !== 'store') {
@@ -243,7 +276,7 @@ export function sendMessage(userId, orderId, rawBody) {
       typingUntil.delete(oid);
     }, 3700);
   }
-  return { ok: true, message: db.prepare('SELECT id, sender, body, created_at, read_at FROM order_messages WHERE id = ?').get(id) };
+  return { ok: true, message: msgView(db.prepare(`SELECT ${MSG_COLS} FROM order_messages WHERE id = ?`).get(id)) };
 }
 
 // Пример переписки для предпросмотра

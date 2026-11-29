@@ -76,3 +76,19 @@ test('повторить покупку: только завершённый з�
   assert.equal(r.slug, done.slug);
   assert.equal((await buyer.repeatInfo(user('r2@x.ru'), done.id, fakeSeller)).error, 403);
 });
+
+test('чат: фото и ответ цитатой; ответ только на сообщение своего заказа', () => {
+  const a = user('c@x.ru');
+  buyer.seedDemoOrders(a);
+  const [o1, o2] = buyer.purchases(a);
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const m1 = buyer.sendMessage(a, o1.id, '', { images: [png] });
+  assert.equal(m1.ok, true);
+  assert.match(m1.message.images[0], /^\/u\/[a-f0-9]{24}\.png$/);
+  assert.equal(buyer.sendMessage(a, o1.id, 'x', { images: [png, png, png, png, png] }).ok, false);
+  assert.equal(buyer.sendMessage(a, o1.id, 'x', { images: ['data:text/html;base64,AAAA'] }).ok, false);
+  const m2 = buyer.sendMessage(a, o1.id, 'ответ', { replyTo: m1.message.id, quote: 'Фото' });
+  assert.equal(m2.message.reply_to, m1.message.id);
+  const m3 = buyer.sendMessage(a, o2.id, 'чужой ответ', { replyTo: m1.message.id, quote: 'x' });
+  assert.equal(m3.message.reply_to, null);
+});

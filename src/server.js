@@ -358,9 +358,10 @@ app.get('/api/messages/:id', (req, res) => {
   if (t.error) return res.status(t.error).json({ ok: false });
   res.json({ ok: true, messages: t.messages, readUpTo: t.readUpTo, typing: t.typing, unread: buyer.unreadTotal(req.user.id) });
 });
-app.post('/api/messages/:id', express.json({ limit: '16kb' }), (req, res) => {
+app.post('/api/messages/:id', express.json({ limit: '8mb' }), (req, res) => {
   if (!req.user) return res.status(401).json({ ok: false, error: 'auth' });
-  res.json(buyer.sendMessage(req.user.id, req.params.id, req.body?.body));
+  const b = req.body || {};
+  res.json(buyer.sendMessage(req.user.id, req.params.id, b.body, { images: b.images, replyTo: b.replyTo, quote: b.quote }));
 });
 
 // «Стать продавцом», кабинет продавца, страница магазина, раздел «Продавцы» в админке

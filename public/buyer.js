@@ -306,7 +306,9 @@
       if (m.sender === 'system') { el.className = 'msg-sys'; el.textContent = m.body; }
       else {
         el.className = `msg ${m.sender === 'buyer' ? 'msg-me' : 'msg-them'} is-new`;
-        el.innerHTML = `<div class="msg-b">${esc(m.body)}<span class="msg-t">${time(m.created_at)}${m.sender === 'buyer' ? tick : ''}</span></div>`;
+        const q = m.reply_to ? `<button type="button" class="msg-q" data-goto="${m.reply_to}">${esc(m.quote || 'Сообщение')}</button>` : '';
+        const im = m.images?.length ? `<span class="msg-imgs n${Math.min(m.images.length, 4)}">${m.images.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Фото"></a>`).join('')}</span>` : '';
+        el.innerHTML = `<div class="msg-b">${q}${im}${m.body ? `<span class="msg-text">${esc(m.body)}</span>` : ''}<span class="msg-t">${time(m.created_at)}${m.sender === 'buyer' ? tick : ''}</span></div>`;
       }
       el.dataset.mid = m.id;
       body.insertBefore(el, typing);
@@ -316,15 +318,52 @@
     const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 140)}px`; };
     ta.addEventListener('input', grow);
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+    // Фото: до 4, уменьшаем в браузере до 1600 px (jpeg), показываем превью с крестиком
+    const filesBox = chat.querySelector('[data-files]');
+    const attach = chat.querySelector('[data-attach]');
+    let files = [];
+    const paintFiles = () => {
+      filesBox.hidden = !files.length;
+      filesBox.innerHTML = files.map((u, i) => `<span class="conv-file"><img src="${u}" alt=""><button type="button" data-file-del="${i}" aria-label="Убрать фото">×</button></span>`).join('');
+    };
+    const shrink = (file) => new Promise((ok, fail) => {
+      // CSP разрешает картинки только data: — читаем файл через FileReader, а не blob-ссылку
+      const rd = new FileReader();
+      rd.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+          const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          ok(c.toDataURL('image/jpeg', 0.82));
+        };
+        img.onerror = fail; img.src = rd.result;
+      };
+      rd.onerror = fail; rd.readAsDataURL(file);
+    });
+    attach.addEventListener('change', async () => {
+      for (const f of [...attach.files]) { if (files.length >= 4) break; try { files.push(await shrink(f)); } catch {} }
+      attach.value = ''; paintFiles(); ta.focus();
+    });
+    filesBox.addEventListener('click', (e) => { const b = e.target.closest('[data-file-del]'); if (b) { files.splice(Number(b.dataset.fileDel), 1); paintFiles(); } });
+    // Ответ и ответ цитатой
+    const replyBox = chat.querySelector('[data-reply]');
+    let reply = null;
+    chat.setReply = (mid, quote) => {
+      reply = { replyTo: mid, quote };
+      replyBox.querySelector('[data-reply-text]').textContent = quote; replyBox.hidden = false; ta.focus();
+    };
+    replyBox.querySelector('[data-reply-cancel]').addEventListener('click', () => { reply = null; replyBox.hidden = true; });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const text = ta.value.trim(); if (!text) return;
-      ta.value = ''; grow();
+      const text = ta.value.trim(); if (!text && !files.length) return;
+      const payload = { body: text, images: files, ...(reply || {}) };
+      ta.value = ''; grow(); const keepFiles = files; files = []; paintFiles(); reply = null; replyBox.hidden = true;
       try {
-        const r = await fetch(`/api/messages/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: text }) });
+        const r = await fetch(`/api/messages/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         const j = await r.json();
-        if (j.ok) { add(j.message); toBottom(true); } else { ta.value = text; }
-      } catch { ta.value = text; }
+        if (j.ok) { add(j.message); toBottom(true); } else { ta.value = text; files = keepFiles; paintFiles(); }
+      } catch { ta.value = text; files = keepFiles; paintFiles(); }
     });
     const poll = async () => {
       if (my !== gen) return;
@@ -377,6 +416,50 @@
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     e.preventDefault();
     if (a.getAttribute('href') !== location.pathname) open(a.getAttribute('href'), true);
+  });
+  // ПКМ по сообщению: «Скопировать», «Ответить», «Ответить цитатой» (если выделен фрагмент этого сообщения)
+  const menu = document.createElement('div');
+  menu.className = 'ctx'; menu.hidden = true; menu.setAttribute('role', 'menu');
+  document.body.append(menu);
+  const hideMenu = () => { menu.hidden = true; };
+  let ctxMsg = null; let ctxSel = '';
+  wrap.addEventListener('contextmenu', (e) => {
+    const b = e.target.closest('.conv-body .msg-b'); if (!b) return;
+    e.preventDefault();
+    ctxMsg = b.closest('[data-mid]');
+    const sel = window.getSelection(); ctxSel = sel && !sel.isCollapsed && b.contains(sel.anchorNode) ? sel.toString().trim() : '';
+    menu.innerHTML = `<button type="button" data-ctx="copy">Скопировать</button><button type="button" data-ctx="reply">Ответить</button>${ctxSel ? '<button type="button" data-ctx="quote">Ответить цитатой</button>' : ''}`;
+    menu.hidden = false;
+    const x = Math.min(e.clientX, window.innerWidth - menu.offsetWidth - 8); const y = Math.min(e.clientY, window.innerHeight - menu.offsetHeight - 8);
+    menu.style.left = `${x}px`; menu.style.top = `${y}px`;
+  });
+  const textOf = (m) => m.querySelector('.msg-text')?.textContent.trim() || (m.querySelector('.msg-imgs') ? 'Фото' : '');
+  menu.addEventListener('click', async (e) => {
+    const a = e.target.closest('[data-ctx]'); if (!a || !ctxMsg) return;
+    const chat = wrap.querySelector('[data-chat]');
+    if (a.dataset.ctx === 'copy') { try { await navigator.clipboard.writeText(ctxSel || textOf(ctxMsg)); toast('Скопировано'); } catch {} }
+    if (a.dataset.ctx === 'reply') chat?.setReply(Number(ctxMsg.dataset.mid), textOf(ctxMsg).slice(0, 120));
+    if (a.dataset.ctx === 'quote') chat?.setReply(Number(ctxMsg.dataset.mid), ctxSel.slice(0, 300));
+    hideMenu();
+  });
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target)) hideMenu(); });
+  document.addEventListener('scroll', hideMenu, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideMenu(); });
+  const flash = (el) => { el.classList.remove('is-flash'); void el.offsetWidth; el.classList.add('is-flash'); };
+  const toast = (t) => { const n = document.createElement('div'); n.className = 'toast'; n.textContent = t; document.body.append(n); setTimeout(() => n.classList.add('is-out'), 1200); setTimeout(() => { n.outerHTML = ''; }, 1600); };
+  wrap.addEventListener('click', (e) => {
+    const q = e.target.closest('[data-goto]');
+    if (q) {
+      const m = wrap.querySelector(`.conv-body [data-mid="${q.dataset.goto}"]`); const body = wrap.querySelector('.conv-body');
+      if (m && body) { body.scrollTo({ top: m.offsetTop - body.clientHeight / 3, behavior: 'smooth' }); flash(m.querySelector('.msg-b') || m); }
+      return;
+    }
+    if (e.target.closest('[data-show-instr]')) {
+      if (window.innerWidth <= 1200) wrap.classList.add('panel-off'); else wrap.classList.remove('panel-off');
+      const box = wrap.querySelector('.conv-panel [data-instr]');
+      const panel = wrap.querySelector('.conv-panel');
+      if (box && panel) { panel.scrollTo({ top: box.offsetTop - 80, behavior: 'smooth' }); flash(box); }
+    }
   });
   window.addEventListener('popstate', () => { if (location.pathname.startsWith('/account/messages')) open(location.pathname, false); });
   start();
