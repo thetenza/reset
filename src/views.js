@@ -782,14 +782,14 @@ export function purchasesPage({ user, categories, list, awaiting, filters, flash
           <span class="o-go">Детали заказа ${icon.chevR}</span>
         </a>`)}</div>`
         : html`<div class="acc-empty glass"><div class="empty-ico">${mark()}</div>
-          ${total ? html`<b>Ничего не нашлось</b><p class="muted">Попробуйте изменить поиск или фильтр.</p><a class="acc-btn" href="/account/purchases">Сбросить</a>`
-            : html`<b>Здесь появятся ваши покупки</b><p class="muted">После оплаты заказ сразу окажется в этом разделе — с выдачей товара и статусом.</p><a class="acc-btn" href="/">Перейти к товарам</a>`}</div>`}
+          ${total ? html`<b>Ничего не нашлось</b><p class="muted">Попробуйте изменить поиск или фильтр.</p><a class="acc-btn acc-btn-ghost" href="/account/purchases">Сбросить</a>`
+            : html`<b>Здесь появятся ваши покупки</b><p class="muted">После оплаты заказ сразу окажется в этом разделе — с выдачей товара и статусом.</p><a class="acc-btn acc-btn-ink" href="/">Перейти к товарам</a>`}</div>`}
       ${digi ? html`<details class="acc-card glass acc-link-buy">
         <summary>Купили на Digiseller до входа? Привяжите покупку ${icon.chevD}</summary>
         <p class="small muted">Введите уникальный код, который Digiseller показал после оплаты (он также есть в письме о покупке).</p>
         <form method="post" action="/account/link" class="acc-inline">
           <input type="text" name="code" placeholder="Уникальный код" required maxlength="32" autocomplete="off" aria-label="Уникальный код">
-          <button class="acc-btn" type="submit">Привязать</button>
+          <button class="acc-btn acc-btn-ink" type="submit">Привязать</button>
         </form>
       </details>` : ''}`,
   });
@@ -852,7 +852,7 @@ export function orderPage({ user, categories, o, reviewed }) {
           <details class="acc-card glass ord-help">
             <summary>${icon.help} Помощь с товаром ${icon.chevD}</summary>
             <p class="muted small">Если товар не пришёл, не работает или не совпадает с описанием — напишите нам, разберёмся. Пока идёт проверка, деньги не уходят продавцу.</p>
-            <a class="acc-btn is-wait" href="/support?order=${o.id}" data-read-first="5" aria-disabled="true">Написать в поддержку</a>
+            <a class="acc-btn acc-btn-ink is-wait" href="/support?order=${o.id}" data-read-first="5" aria-disabled="true">Написать в поддержку</a>
           </details>
         </div>
 
@@ -866,7 +866,7 @@ export function orderPage({ user, categories, o, reviewed }) {
                 <div class="stars stars-quick stars-mid" data-quick-review data-order="${o.id}" data-title="${o.title}" data-back="/account/orders/${o.id}">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-label="Оценить на ${n}">${glyph('star', 26)}</button>`)}</div>`}
           </div>` : ''}
           <a class="acc-btn acc-btn-wide acc-btn-ghost ord-chat" href="/account/messages/${o.id}">${icon.chat} Написать продавцу</a>
-          ${o.slug ? html`<a class="acc-btn acc-btn-wide" href="/p/${o.slug}">Купить снова</a>` : ''}
+          ${o.slug ? html`<a class="acc-btn acc-btn-wide acc-btn-ink" href="/p/${o.slug}">Купить снова</a>` : ''}
         </div>
       </div>`,
   });
@@ -884,7 +884,7 @@ export function accountFavoritesPage({ user, categories, list }) {
         <div class="acc-empty glass" data-fav-none hidden><b>Ничего не нашлось</b><p class="muted">Попробуйте другое название.</p></div>` : ''}
       <div class="acc-empty glass" data-fav-empty ${list.length ? raw('hidden') : ''}><div class="empty-ico">${mark()}</div>
         <b>Пока пусто</b><p class="muted">Нажимайте на сердечко у товаров — они появятся здесь, и купить их можно будет в один клик.</p>
-        <a class="acc-btn" href="/">Перейти к товарам</a></div>`,
+        <a class="acc-btn acc-btn-ink" href="/">Перейти к товарам</a></div>`,
   });
 }
 
