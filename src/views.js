@@ -273,7 +273,7 @@ ${banners.length ? html`<section class="wrap hero" data-hero aria-roledescriptio
         <span class="tp2-lbl">Баланс <span data-tab-name>${topup[0].name}</span></span>
         <div class="tp2-line">
           <label class="tp2-input tp2-grow"><input type="text" inputmode="numeric" name="amount" value="${topup[0].chips?.[1] ?? 1000}" autocomplete="off" aria-label="Сумма"></label>
-          <label class="tp2-input tp2-cur"><select name="currency" data-currency aria-label="Валюта"></select></label>
+          <div class="tp2-input tp2-cur cdd" data-cdd><button type="button" class="cdd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Валюта"><span data-cdd-label></span><svg class="cdd-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="cdd-pop" role="listbox" aria-label="Валюта" hidden><div class="cdd-cap" data-cdd-cap>Регион</div><div class="cdd-list" data-cdd-list></div></div><select name="currency" data-currency hidden tabindex="-1" aria-hidden="true"></select></div>
         </div>
       </div>
       <div class="tp-chips tp2-chips" data-chips></div>
