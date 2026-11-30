@@ -199,6 +199,7 @@ seller.post('/chats/:id/tags/:tid', (req, res) => {
   if (r.error) return res.status(404).json({ ok: false });
   res.json(S.toggleTag(req.store, r.order.buyerId, req.params.tid));
 });
+seller.get('/api/live', (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ ok: true, ...S.live(req.store, req.query.ev, req.query.msg) }); });
 seller.get('/api/events', (req, res) => {
   const list = S.events(req.store, 12);
   S.readAllEvents(req.store);

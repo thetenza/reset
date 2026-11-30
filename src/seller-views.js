@@ -4,7 +4,7 @@ import { orderNo } from './db.js';
 import { html, raw } from './html.js';
 import { layout, productCard } from './views.js';
 import { config } from './config.js';
-import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, NOTIFY, DPERIODS, asResolved } from './seller.js';
+import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, NOTIFY, NOTIFY_FMT, DPERIODS, asResolved } from './seller.js';
 import { I, rub, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 export * from './seller-views-products.js';
@@ -232,6 +232,8 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
       <form class="sz-card sz-form sz-narrow" id="notify" method="post" action="/seller/settings/notify">
         <div class="sz-card-h">Уведомления <span class="sz-muted">что показывать в колокольчике</span></div>
         <div class="sz-nlist">${Object.entries(NOTIFY).map(([k, l]) => html`<label class="sz-nrow"><span class="sz-evt-i sz-evt-c-${k}">${I[{ order: 'bag', dispute: 'info', refund: 'refund', review: 'star', stock: 'box', support: 'chat', finance: 'wallet', credit: 'wallet' }[k]]}</span><span>${l}</span><input type="checkbox" class="sz-tgl" name="n_${k}" value="1" ${notify[k] ? 'checked' : ''} data-notify></label>`)}</div>
+        <div class="sz-card-h sz-nfmt-h">Как сообщать</div>
+        <div class="sz-nlist">${Object.entries(NOTIFY_FMT).map(([k, l]) => html`<label class="sz-nrow"><span class="sz-evt-i">${I[k === 'push' ? 'bell' : 'ads']}</span><span>${l}<small class="sz-muted">${k === 'push' ? 'Карточка в углу экрана, пока кабинет открыт' : 'Короткий сигнал при новом заказе или сообщении'}</small></span><input type="checkbox" class="sz-tgl" name="n_${k}" value="1" ${notify[k] ? 'checked' : ''} data-notify></label>`)}</div>
       </form>
       <div class="sz-card sz-form sz-narrow">
         <div class="sz-card-h">Безопасность</div>

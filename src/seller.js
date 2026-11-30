@@ -258,10 +258,11 @@ export function updateSellerProfile(userId, body) {
 
 // ---------- Уведомления ----------
 export const NOTIFY = { order: 'Новые заказы', dispute: 'Споры', refund: 'Возвраты', review: 'Отзывы', stock: 'Остатки товаров', support: 'Ответы поддержки', finance: 'Выводы средств', credit: 'Зачисления на баланс' };
-const NOTIFY_DEF = { order: 1, dispute: 1, refund: 1, review: 1, stock: 1, support: 1, finance: 1, credit: 0 };
+const NOTIFY_DEF = { order: 1, dispute: 1, refund: 1, review: 1, stock: 1, support: 1, finance: 1, credit: 0, push: 1, sound: 1 };
+export const NOTIFY_FMT = { push: 'Всплывающие уведомления', sound: 'Звук' };
 export const notifyPrefs = (store) => ({ ...NOTIFY_DEF, ...parse(store?.notify, {}) });
 export function setNotify(store, body) {
-  const prefs = Object.fromEntries(Object.keys(NOTIFY).map((k) => [k, body[`n_${k}`] ? 1 : 0]));
+  const prefs = Object.fromEntries([...Object.keys(NOTIFY), ...Object.keys(NOTIFY_FMT)].map((k) => [k, body[`n_${k}`] ? 1 : 0]));
   db.prepare('UPDATE stores SET notify = ? WHERE id = ?').run(JSON.stringify(prefs), store.id);
   return { ok: true };
 }
@@ -273,6 +274,20 @@ export function event(storeId, kind, title, text = null, orderId = null) {
 }
 export const events = (store, limit = 50, kind = '') => (kind ? db.prepare('SELECT * FROM store_events WHERE store_id = ? AND kind IN (SELECT value FROM json_each(?)) ORDER BY id DESC LIMIT ?').all(store.id, JSON.stringify(kind === 'stock' ? ['stock', 'product'] : kind === 'finance' ? ['finance', 'credit'] : [kind]), limit)
   : db.prepare('SELECT * FROM store_events WHERE store_id = ? ORDER BY id DESC LIMIT ?').all(store.id, limit));
+// Живые уведомления (3.12.1): новые события и сообщения покупателей после курсоров
+export function live(store, evAfter, msgAfter) {
+  const maxEv = db.prepare('SELECT MAX(id) AS id FROM store_events WHERE store_id = ?').get(store.id).id || 0;
+  const maxMsg = db.prepare("SELECT MAX(m.id) AS id FROM order_messages m JOIN orders o ON o.id = m.order_id WHERE o.store_id = ? AND m.sender = 'buyer'").get(store.id).id || 0;
+  const fresh = evAfter != null && msgAfter != null;
+  const ev = fresh ? db.prepare('SELECT id, kind, title, text, order_id, created_at FROM store_events WHERE store_id = ? AND id > ? ORDER BY id LIMIT 5').all(store.id, Number(evAfter) || 0) : [];
+  const msgs = fresh ? db.prepare(`SELECT m.id, m.order_id, m.body, m.images, m.created_at FROM order_messages m JOIN orders o ON o.id = m.order_id
+    WHERE o.store_id = ? AND m.sender = 'buyer' AND m.id > ? ORDER BY m.id LIMIT 5`).all(store.id, Number(msgAfter) || 0) : [];
+  const prefs = notifyPrefs(store);
+  return { ev: maxEv, msg: maxMsg, push: prefs.push, sound: prefs.sound,
+    items: [...ev.map((e) => ({ kind: e.kind, title: e.title, text: e.text || '', link: e.order_id ? `/seller/chats/${e.order_id}` : '/seller/chats/notifications', at: e.created_at })),
+      ...msgs.map((m) => ({ kind: 'chat', order: m.order_id, title: `Сообщение по заказу № ${orderNo(m.order_id)}`, text: m.body || (m.images ? 'Фото' : ''), link: `/seller/chats/${m.order_id}`, at: m.created_at }))],
+    counts: { orders: newOrders(store), chats: unreadTotal(store), events: unreadEvents(store) } };
+}
 export const unreadEvents = (store) => db.prepare('SELECT COUNT(*) AS n FROM store_events WHERE store_id = ? AND read_at IS NULL').get(store.id).n;
 export const readAllEvents = (store) => db.prepare('UPDATE store_events SET read_at = ? WHERE store_id = ? AND read_at IS NULL').run(now(), store.id);
 

@@ -135,3 +135,53 @@ document.addEventListener('change', (e) => {
   document.addEventListener('change', (e) => { const f = find(e); if (f) paint(f); });
   new MutationObserver(() => { document.querySelectorAll('[data-ad-form]:not([data-painted])').forEach((f) => { f.dataset.painted = '1'; paint(f); }); }).observe(document.body, { childList: true, subtree: true });
 })();
+
+// Живые уведомления (3.12.1): карточка в углу, звук, счётчики в меню и на колокольчике
+(() => {
+  if (!document.querySelector('.sz-side')) return;
+  let cur = null; let box = null; let ctx = null;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const beep = () => {
+    try {
+      ctx ||= new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator(); const g = ctx.createGain(); const t = ctx.currentTime;
+      o.type = 'sine'; o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1320, t + 0.09);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.3);
+    } catch {}
+  };
+  const push = (it) => {
+    if (!box) { box = document.createElement('div'); box.className = 'sz-pushes'; box.setAttribute('aria-live', 'polite'); document.body.append(box); }
+    const n = document.createElement('a'); n.className = 'sz-push'; n.href = it.link; n.style.setProperty('--d', '7000ms');
+    n.innerHTML = `<span class="sz-push-h"><b>${esc(it.title)}</b><time>сейчас</time></span>${it.text ? `<span class="sz-push-t">${esc(it.text.slice(0, 140))}</span>` : ''}<button type="button" class="sz-push-x" aria-label="Закрыть">×</button><i class="sz-push-bar"></i>`;
+    const out = () => { n.classList.add('is-out'); setTimeout(() => n.remove(), 250); };
+    n.querySelector('.sz-push-x').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); out(); });
+    n.querySelector('.sz-push-bar').addEventListener('animationend', out);
+    n.addEventListener('click', () => setTimeout(out, 50));
+    box.prepend(n); while (box.children.length > 3) box.lastElementChild.remove();
+  };
+  const badge = (sel, v) => {
+    const a = document.querySelector(sel); if (!a) return;
+    let s = a.querySelector('.sz-n'); if (!v) { s?.remove(); return; }
+    if (!s) { s = document.createElement('span'); s.className = 'sz-n'; a.append(s); } s.textContent = v;
+  };
+  const dot = (v) => {
+    const b = document.querySelector('[data-bell]'); if (!b) return; let d = b.querySelector('[data-bell-dot]');
+    if (!v) { d?.remove(); return; } if (!d) { d = document.createElement('span'); d.className = 'sz-dot'; d.dataset.bellDot = ''; b.append(d); } d.textContent = v > 9 ? '9+' : v;
+  };
+  async function tick() {
+    if (document.hidden) return;
+    try {
+      const r = await fetch(`/seller/api/live${cur ? `?ev=${cur.ev}&msg=${cur.msg}` : ''}`, { credentials: 'same-origin' }).then((x) => x.json());
+      if (!r?.ok) return;
+      const open = document.querySelector('[data-sl-chat]')?.dataset.slChat;
+      const items = cur ? r.items.filter((it) => !(it.kind === 'chat' && it.order === open)) : [];
+      cur = { ev: r.ev, msg: r.msg };
+      if (items.length) { if (r.push) items.slice(-3).forEach(push); if (r.sound) beep(); }
+      badge('.sz-link[href="/seller/orders"]', r.counts.orders); badge('.sz-link[href="/seller/chats"]', r.counts.chats);
+      if (!document.querySelector('[data-pop].is-open [data-bell-list]')) dot(r.counts.events);
+    } catch {}
+  }
+  tick(); setInterval(tick, 12000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+})();
