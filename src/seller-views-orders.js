@@ -30,7 +30,7 @@ function orderInfo(o, { full = true, withTimers = true } = {}) {
     ${Object.entries(o.fields).map(([k, v]) => html`<div><dt>${k}</dt><dd><button type="button" class="sz-id" data-copy="${v}">${v}${I.copy}</button></dd></div>`)}
     <div><dt>Выдача</dt><dd>${typeLabel(o)}</dd></div>
     <div><dt>Сумма</dt><dd>${rub(o.amount)}</dd></div>
-    <div><dt>Комиссия ${FEE_PCT}%</dt><dd>−${rub(o.fee)}</dd></div>
+    <div><dt>Комиссия ${o.feePct ?? FEE_PCT}%</dt><dd>−${rub(o.fee)}</dd></div>
     <div><dt>Ваша выручка</dt><dd><b>${rub(o.net)}</b></dd></div>
     <div><dt>Оплачен</dt><dd>${fmtDT(o.paidAt)}</dd></div>
     ${o.deliveredAt ? html`<div><dt>Доставлен</dt><dd>${fmtDT(o.deliveredAt)}${o.deliverySource === 'system_auto_delivered' ? html`<small>автоматически</small>` : ''}</dd></div>` : ''}
@@ -168,7 +168,7 @@ function historyBox(o, events = []) {
           <div><dt>Оплачен</dt><dd>${fmtDT(o.paidAt)}</dd></div>
           ${o.deliveredAt ? html`<div><dt>Доставлен</dt><dd>${fmtDT(o.deliveredAt)}${o.deliverySource === 'system_auto_delivered' ? html`<small>автоматически</small>` : ''}</dd></div>` : ''}
           ${o.completedAt ? html`<div><dt>Завершён</dt><dd>${fmtDT(o.completedAt)}</dd></div>` : ''}
-          <div><dt>Комиссия ${FEE_PCT}%</dt><dd>−${rub(o.fee)}</dd></div>
+          <div><dt>Комиссия ${o.feePct ?? FEE_PCT}%</dt><dd>−${rub(o.fee)}</dd></div>
           <div><dt>Ваша выручка</dt><dd><b>${rub(o.net)}</b></dd></div>
         </dl>
         ${events.length ? html`<ol class="sc-tl">${events.map((m) => html`<li><span>${m.body}</span><time>${fmtDT(m.created_at)}</time></li>`)}</ol>` : ''}

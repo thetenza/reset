@@ -7,6 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, now, newId, tx, orderNo } from './db.js';
 import { config } from './config.js';
+import { setting } from './settings.js';
 import { moneySum as adMoney, moneyRows as adRows } from './seller-ads.js';
 
 export const FEE_PCT = Number(process.env.SELLER_FEE_PCT ?? 10); // комиссия площадки, %
@@ -188,7 +189,17 @@ const parse = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; }
 const clean = (v, max) => String(v ?? '').replace(/\r\n/g, '\n').trim().slice(0, max);
 const round2 = (n) => Math.round(n * 100) / 100;
 const num = (v) => round2(Number(String(v ?? '').replace(',', '.').replace(/\s/g, '')) || 0);
-export const net = (amount) => round2(amount * (1 - FEE_PCT / 100));
+export const net = (amount, pct = FEE_PCT) => round2(amount * (1 - pct / 100));
+// Комиссия продажи (12.10): своя у магазина → у категории → у родительской категории → по умолчанию из настроек
+export function feeFor(store, categoryId) {
+  if (store?.fee_pct != null) return store.fee_pct;
+  const c = categoryId ? db.prepare('SELECT fee_pct, parent_id FROM categories WHERE id = ?').get(categoryId) : null;
+  if (c?.fee_pct != null) return c.fee_pct;
+  const parent = c?.parent_id ? db.prepare('SELECT fee_pct FROM categories WHERE id = ?').get(c.parent_id) : null;
+  if (parent?.fee_pct != null) return parent.fee_pct;
+  const d = Number(setting('seller_fee_pct'));
+  return Number.isFinite(d) ? d : FEE_PCT;
+}
 const MSK = 3 * 3_600_000;
 export const dayStart = (t) => Math.floor((t + MSK) / 86_400_000) * 86_400_000 - MSK;
 
@@ -724,17 +735,17 @@ export function checkout(user, slug, options = {}, shownPrice) {
       db.prepare('UPDATE store_products SET stock_limit = stock_limit - 1 WHERE id = ?').run(p.id);
     }
     const t = now(); const iso = new Date(t).toISOString();
-    const id = newId('ord');
+    const id = newId('ord'); const fee = feeFor(p.store, p.category_id);
     const variant = chosen.map((c) => c.value).join(', ') || null;
     const raw = { slug: p.slug, title: p.title, images: p.image ? [p.image] : [], store: p.store.name, store_slug: p.store.slug, variant, options: chosen, fields,
       instruction, delivery: key ? { kind: 'key', value: key.value } : null,
       snapshot: { title: p.title, price, description: p.description, instruction, delivery_type: p.delivery_type, manual_mode: p.delivery_type === 'manual' ? p.manual_mode : null,
-        category_id: p.category_id, options: chosen, images: p.image ? [p.image] : [], fee_pct: FEE_PCT, variant_key: vKey } };
+        category_id: p.category_id, options: chosen, images: p.image ? [p.image] : [], fee_pct: fee, variant_key: vKey } };
     db.prepare(`INSERT INTO orders (id, source, external_id, product_id, external_product_id, variant, amount, currency, status, refunded, paid_at, delivered_at, completed_at,
       user_id, linked_via, raw, created_at, updated_at, store_id, store_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(id, 'store', id, null, p.slug, variant, price, 'RUB', key ? 'delivered' : 'paid', 0, iso, key ? iso : null, null, user.id, 'checkout', JSON.stringify(raw), t, t, p.store.id, p.id);
     db.prepare("INSERT INTO store_ledger (store_id, kind, amount, order_id, note, available_at, created_at) VALUES (?, 'sale', ?, ?, ?, ?, ?)")
-      .run(p.store.id, net(price), id, `Продажа, комиссия ${FEE_PCT}%`, key ? t + HOLD_MS : NEVER, t);
+      .run(p.store.id, net(price, fee), id, `Продажа, комиссия ${fee}%`, key ? t + HOLD_MS : NEVER, t);
     message(id, 'system', 'Заказ оплачен', t);
     if (key) {
       db.prepare('UPDATE store_stock SET sold_at = ?, order_id = ? WHERE id = ?').run(t, id, key.id);
@@ -905,7 +916,7 @@ setInterval(() => { try { autoComplete(); } catch {} }, 15_000).unref();
 
 const buyerName = (u, id) => u?.nickname || u?.name || `ID ${String(id || '').slice(4, 12)}`;
 const maskEmail = (e) => { const [a, d] = String(e || '').split('@'); return d ? `${a.slice(0, 1)}***@${d}` : ''; };
-function orderView(o) {
+export function orderView(o) {
   const raw = parse(o.raw, {}) || {};
   const u = db.prepare('SELECT email, nickname, name FROM users WHERE id = ?').get(o.user_id);
   const rv = db.prepare('SELECT rating, text, created_at, seller_reply, seller_reply_edits FROM order_reviews WHERE order_id = ?').get(o.id);
@@ -914,7 +925,7 @@ function orderView(o) {
   return {
     id: o.id, number: orderNo(o.id), title: raw.title || 'Товар', image: raw.images?.[0] || null, slug: raw.slug,
     variant: raw.variant, options: raw.options || [], fields: raw.fields || {}, delivery: raw.delivery, deliverySource: raw.delivery_source || null,
-    amount: o.amount, fee: round2(o.amount - net(o.amount)), net: net(o.amount), status: o.status,
+    amount: o.amount, feePct: snap.fee_pct ?? FEE_PCT, fee: round2(o.amount - net(o.amount, snap.fee_pct ?? FEE_PCT)), net: net(o.amount, snap.fee_pct ?? FEE_PCT), status: o.status,
     statusInfo: OSTATUS[o.status] || { label: o.status, tone: 'gray' }, paidAt: o.paid_at, deliveredAt: o.delivered_at, completedAt: o.completed_at,
     buyerId: o.user_id, buyer: buyerName(u, o.user_id), buyerEmail: maskEmail(u?.email), productId: o.store_product_id, refundAmount: o.refund_amount ?? null,
     dispute: db.prepare('SELECT kind, reason, text, created_at FROM order_disputes WHERE order_id = ?').get(o.id) || null,
@@ -992,7 +1003,7 @@ export function sellerRefund(store, id, reason, amountRaw = '') {
     if (r.error) return { ok: false, error: r.error };
     const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(r.order.id);
     if (o.refund_amount != null || !['paid', 'delivered', 'completed', 'dispute'].includes(o.status)) return { ok: false, error: 'По этому заказу возврат уже оформлен.' };
-    const total = Number(o.amount);
+    const total = Number(o.amount); const fpct = (parse(o.raw, {})?.snapshot?.fee_pct) ?? FEE_PCT;
     const amt = amountRaw === '' ? total : Math.round(Number(String(amountRaw).replace(',', '.').replace(/\s/g, '')) * 100) / 100;
     if (!(amt > 0) || amt > total) return { ok: false, error: `Сумма возврата — от 1 до ${total} ₽.` };
     const full = amt >= total;
@@ -1001,9 +1012,9 @@ export function sellerRefund(store, id, reason, amountRaw = '') {
     // Выручка ещё не зачислена (ждёт 48 ч, спор или ручная выдача) — уменьшаем её; уже на балансе — списываем с баланса
     const sale = db.prepare("SELECT * FROM store_ledger WHERE order_id = ? AND kind = 'sale'").get(o.id);
     const pendingSale = sale && sale.available_at > now();
-    if (pendingSale) db.prepare('UPDATE store_ledger SET amount = ? WHERE id = ?').run(round2(Math.max(0, sale.amount - net(amt))), sale.id);
+    if (pendingSale) db.prepare('UPDATE store_ledger SET amount = ? WHERE id = ?').run(round2(Math.max(0, sale.amount - net(amt, fpct))), sale.id);
     db.prepare('INSERT INTO store_refunds (store_id, order_id, amount, note, created_at, from_pending) VALUES (?,?,?,?,?,?)')
-      .run(store.id, o.id, -net(amt), `${full ? 'Возврат' : 'Частичный возврат'} ${amt} ₽ покупателю${pendingSale ? ' — из суммы к зачислению' : ''}`, now(), pendingSale ? 1 : 0);
+      .run(store.id, o.id, -net(amt, fpct), `${full ? 'Возврат' : 'Частичный возврат'} ${amt} ₽ покупателю${pendingSale ? ' — из суммы к зачислению' : ''}`, now(), pendingSale ? 1 : 0);
     const why = clean(reason, 300);
     const part = full ? `возврат ${amt} ₽` : `частичный возврат ${amt} ₽ из ${total} ₽`;
     message(o.id, 'system', `Продавец оформил ${part}${why ? `: ${why}` : ''}. Деньги вернутся покупателю тем же способом, которым он платил`);
@@ -1013,7 +1024,7 @@ export function sellerRefund(store, id, reason, amountRaw = '') {
 }
 // L13: поддержка отмечает, что деньги отправлены покупателю через платёжную систему
 export function completeRefund(orderId) {
-  const o = db.prepare('SELECT * FROM orders WHERE id = ? AND store_id IS NOT NULL').get(String(orderId || ''));
+  const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(String(orderId || ''));
   if (!o || o.refund_amount == null || o.refund_sent_at) return { ok: false, error: 'Заказ не ждёт возврата.' };
   db.prepare('UPDATE orders SET refund_sent_at = ? WHERE id = ?').run(now(), o.id);
   message(o.id, 'system', `Поддержка отправила покупателю ${o.refund_amount} ₽`);
@@ -1332,6 +1343,7 @@ CREATE TABLE IF NOT EXISTS seller_access_log (
 CREATE INDEX IF NOT EXISTS seller_access_user ON seller_access_log(user_id, created_at);
 `);
 export function logAccess(req, event, storeId = null) {
+  if (!setting('security_seller_ip_log')) return;
   const ip = String(req.ip || '').slice(0, 64);
   const ua = String(req.headers['user-agent'] || '').slice(0, 300);
   const sess = String(req.user?.sid || '').slice(0, 16);

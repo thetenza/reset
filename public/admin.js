@@ -1,0 +1,149 @@
+// Админка RESET: поведение поверх seller.js (меню, модалки, переходы без перезагрузки уже там).
+(() => {
+  const $ = (s, r = document) => r.querySelector(s); const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function toast(text, ok = true) {
+    const t = $('[data-toast]'); if (!t) return;
+    t.innerHTML = `<span class="sz-toast-t">${esc(text)}</span><i class="sz-toast-bar"></i>`;
+    t.className = `sz-toast ${ok ? '' : 'is-warn'}`; t.style.setProperty('--d', '2600ms'); t.hidden = false;
+    t.onanimationend = (e) => { if (e.target.classList.contains('sz-toast-bar')) t.hidden = true; };
+  }
+  const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' }).then((r) => r.json()).catch(() => ({ ok: false, error: 'Нет связи с сервером. Попробуйте ещё раз.' }));
+
+  // ---- Настройки: сохраняются сразу ----
+  const setTimers = new Map();
+  function saveSet(el) {
+    const value = el.type === 'checkbox' ? el.checked : el.value;
+    post('/admin/settings/set', { key: el.dataset.set, value }).then((r) => {
+      if (r.ok) { toast('Сохранено'); el.closest('.ad-set, .ad-flag')?.querySelector('.ad-badge:not(.is-on)')?.classList.add('is-ch'); }
+      else { toast(r.error || 'Не сохранилось', false); if (el.type === 'checkbox') el.checked = !el.checked; }
+    });
+  }
+  document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (el.matches('[data-set]')) { clearTimeout(setTimers.get(el)); saveSet(el); }
+    if (el.matches('[data-refund-kind]')) { const box = el.closest('form'); const amt = box && $('[data-refund-amt]', box); if (amt) { amt.hidden = el.value !== 'part'; const i = $('input', amt); if (i) { i.required = el.value === 'part'; if (!amt.hidden) i.focus(); } } }
+    if (el.matches('[data-img-file]')) loadImg(el);
+  });
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (el.matches('[data-set]') && el.type !== 'checkbox' && el.tagName !== 'SELECT') { clearTimeout(setTimers.get(el)); setTimers.set(el, setTimeout(() => saveSet(el), 900)); }
+    if (el.matches('[data-grow]')) grow(el);
+    if (el.matches('[data-slash]')) slash(el);
+  });
+
+  // ---- Поле ввода растёт по тексту, чат прокручен вниз ----
+  function grow(ta) { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight + 2, 220)}px`; }
+  function settle() {
+    $$('[data-ad-scroll]').forEach((c) => { if (!c.dataset.done) { c.dataset.done = '1'; c.scrollTop = c.scrollHeight; } });
+    $$('[data-grow]').forEach((t) => { if (t.value) grow(t); });
+  }
+  new MutationObserver(settle).observe(document.body, { childList: true, subtree: true });
+  settle();
+
+  // ---- Шаблоны ответов: кнопка и «/» ----
+  const pop = (form) => form && $('[data-tpl-pop]', form);
+  function showTpl(form, q = '') {
+    const p = pop(form); if (!p) return;
+    let first = null;
+    $$('[data-tpl]', p).forEach((b) => { const hit = !q || b.dataset.tplK.includes(q) || b.dataset.tpl.toLowerCase().includes(q); b.hidden = !hit; b.classList.remove('is-on'); if (hit && !first) first = b; });
+    first?.classList.add('is-on'); p.hidden = !first && !!q;
+  }
+  const hideTpl = (form) => { const p = pop(form); if (p) p.hidden = true; };
+  function slash(ta) {
+    const form = ta.closest('form'); const m = ta.value.match(/(?:^|\s)\/([^\s/]*)$/);
+    if (m) showTpl(form, m[1].toLowerCase()); else hideTpl(form);
+  }
+  function useTpl(btn) {
+    const form = btn.closest('form'); const ta = $('textarea', form); const text = btn.dataset.tpl;
+    ta.value = /(?:^|\s)\/[^\s/]*$/.test(ta.value) ? ta.value.replace(/\/[^\s/]*$/, text) : (ta.value ? `${ta.value.trimEnd()}\n${text}` : text);
+    hideTpl(form); grow(ta); ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length;
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    const tb = t.closest('[data-tpl-btn]');
+    if (tb) { const f = tb.closest('form'); const p = pop(f); if (p.hidden) showTpl(f); else hideTpl(f); return; }
+    const tp = t.closest('[data-tpl]'); if (tp) { useTpl(tp); return; }
+    if (!t.closest('[data-tpl-pop]')) $$('[data-tpl-pop]').forEach((p) => { p.hidden = true; });
+    const imp = t.closest('[data-import]'); if (imp) { importFile(imp.dataset.import); return; }
+    const ba = t.closest('[data-ban-add]'); if (ba) { banAdd(ba); return; }
+    const bm = t.closest('[data-ban-move]'); if (bm) { banMove(bm); return; }
+    const bd = t.closest('[data-ban-del]'); if (bd) { const f = bd.closest('form'); bd.closest('[data-ban]').remove(); banNumbers(f); }
+  });
+  document.addEventListener('keydown', (e) => {
+    const ta = e.target;
+    if (!(ta instanceof HTMLTextAreaElement)) return;
+    const form = ta.closest('form'); const p = pop(form);
+    if (p && !p.hidden) {
+      const items = $$('[data-tpl]:not([hidden])', p); const i = items.findIndex((b) => b.classList.contains('is-on'));
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[i]?.classList.remove('is-on'); const n = items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]; n?.classList.add('is-on'); n?.scrollIntoView({ block: 'nearest' }); return; }
+      if ((e.key === 'Enter' || e.key === 'Tab') && items[i]) { e.preventDefault(); useTpl(items[i]); return; }
+      if (e.key === 'Escape') { e.preventDefault(); hideTpl(form); return; }
+    }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && form) { e.preventDefault(); if (ta.value.trim()) form.requestSubmit(); }
+  });
+
+  // ---- Загрузка из файла (категории, настройки): сначала показываем, что изменится ----
+  function openModal(inner) {
+    const m = $('[data-modal]'); const b = $('[data-modal-body]'); if (!m || !b) return;
+    b.innerHTML = inner; m.hidden = false; document.body.classList.add('modal-open');
+  }
+  const closeModal = () => { const m = $('[data-modal]'); if (m) m.hidden = true; document.body.classList.remove('modal-open'); };
+  function importFile(url) {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      let data; try { data = JSON.parse(await f.text()); } catch { toast('Файл не читается. Нужен .json, скачанный отсюда же.', false); return; }
+      const r = await post(url, data);
+      if (!r.ok && !r.preview) { toast(r.error || 'Файл не подошёл', false); return; }
+      const s = r.sum || {}; const KIND = { new: 'Новая', change: 'Изменится' };
+      const rows = (r.items || []).map((x) => `<li><span>${esc(KIND[x.kind] || '')}</span><b>${esc(x.name)}</b> <small class="sz-muted">${esc(x.slug)}${x.diff?.length ? ` · ${esc(x.diff.join(', '))}` : ''}</small></li>`).join('');
+      const errs = (r.errors || []).map((x) => `<li>${esc(x)}</li>`).join('');
+      const nothing = !(s.new || s.change);
+      openModal(`<h2 class="sz-h2">Что изменится</h2>
+        <p class="sz-muted">${s.new != null ? `Новых: <b>${s.new}</b> · ` : ''}Изменится: <b>${s.change || 0}</b> · Без изменений: ${s.same || 0}</p>
+        ${errs ? `<div class="ad-warn"><b>Ошибки в файле — исправьте и загрузите снова:</b><ul>${errs}</ul></div>` : ''}
+        ${rows ? `<ul class="ad-list ad-imp">${rows}</ul>` : ''}
+        <div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-line" data-modal-close>Отмена</button>
+        ${errs || nothing ? '' : '<button type="button" class="sz-btn sz-btn-main" data-imp-apply>Применить</button>'}</div>`);
+      $('[data-imp-apply]')?.addEventListener('click', async (ev) => {
+        ev.target.disabled = true;
+        const a = await post(`${url}?apply=1`, data);
+        if (a.ok) { closeModal(); location.href = `${location.pathname}${location.search}${location.search ? '&' : '?'}ok=imported`; } else { ev.target.disabled = false; toast(a.error || 'Не получилось', false); }
+      });
+    };
+    inp.click();
+  }
+
+  // ---- Баннеры главной ----
+  function banNumbers(form) {
+    const list = $$('[data-ban]', form);
+    list.forEach((b, i) => { const n = $('.ad-ban-n b', b); if (n) n.textContent = `Баннер ${i + 1}`; $$('[name]', b).forEach((el) => { el.name = el.name.replace(/^b\d+_/, `b${i}_`); }); });
+    const add = $('[data-ban-add]', form); if (add) add.disabled = list.length >= 6;
+  }
+  function banAdd(btn) {
+    const form = btn.closest('form'); const tpl = $('[data-ban-tpl]', form); const box = $('[data-bans]', form);
+    if (!tpl || $$('[data-ban]', form).length >= 6) return;
+    box.append(tpl.content.cloneNode(true)); banNumbers(form);
+  }
+  function banMove(btn) {
+    const b = btn.closest('[data-ban]'); const f = b.closest('form'); const d = Number(btn.dataset.banMove);
+    const sib = d < 0 ? b.previousElementSibling : b.nextElementSibling; if (!sib?.matches('[data-ban]')) return;
+    if (d < 0) sib.before(b); else sib.after(b); banNumbers(f);
+  }
+  function loadImg(inp) {
+    const f = inp.files[0]; const box = inp.closest('[data-img]'); if (!f || !box) return;
+    if (f.size > 8 * 1024 * 1024) { toast('Картинка больше 8 МБ', false); return; }
+    const img = new Image(); const url = URL.createObjectURL(f);
+    img.onload = () => {
+      const max = box.classList.contains('is-tile') ? 512 : 1920; const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      const data = c.toDataURL(f.type === 'image/png' ? 'image/png' : 'image/webp', .88);
+      $('input[type=hidden]', box).value = data; const pv = $('img', box); pv.src = data; pv.hidden = false;
+      toast('Картинка выбрана. Не забудьте «Сохранить».');
+    };
+    img.onerror = () => toast('Не удалось открыть картинку', false);
+    img.src = url;
+  }
+})();

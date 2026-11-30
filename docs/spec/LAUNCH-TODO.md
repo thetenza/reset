@@ -9,4 +9,5 @@
 | 3 товара сразу в избранном у нового аккаунта | `src/buyer.js` → `seedDemoOrders` (строка `DEMO … избранном`) | Удалить эту строку |
 | Код входа показывается прямо в окне входа | `src/auth.js` → `devCode` | Выключается само, когда настроена почта (SMTP) или `NODE_ENV=production` без `PREVIEW` |
 | «Запомнить меня» без кода после обновления сайта (база на бесплатном Render стирается) | `src/auth.js` → `userFromRemember`, `src/server.js` (cookie `reset_rm`) | Работает только при `PREVIEW`; на боевом сервере с постоянной базой не нужно. Если оставить — задать свой `SESSION_SECRET` в Render |
+| Без `ADMIN_EMAILS` на предпросмотре админка открыта любому вошедшему | `src/admin/core.js` → `demoAdmin` | Задать в Render `ADMIN_EMAILS` (почта Arthur) — тогда пускает только её и сотрудников из «Команды» |
 | Демо-магазин с товарами, заказами и перепиской создаётся сам при входе в «Кабинет продавца» / «Стать продавцом» | `src/seller-demo.js` → `ensureDemoStore`, вызовы в `src/seller-routes.js` (`/sell`, `/seller`) | Работает только при `config.demo`. Удалить файл и две строки с `DEMO` в `seller-routes.js` |
