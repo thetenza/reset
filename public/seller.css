@@ -1288,3 +1288,9 @@ button.sc-quote { border-top: 0; border-right: 0; border-bottom: 0; color: inher
 @keyframes sz-push-in { from { opacity: 0; transform: translateY(-6px); } }
 .sz-nfmt-h { margin-top: 14px; }
 .sz-nrow small { display: block; font-size: .76rem; }
+
+/* Модерация товара: карточка причин */
+.sz-mod { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, #3b82f6 9%, var(--sz-panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, #3b82f6 25%, transparent); font-size: .88rem; }
+.sz-mod.is-blocked { background: color-mix(in srgb, #dc2626 8%, var(--sz-panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, #dc2626 25%, transparent); }
+.sz-mod svg { flex: none; margin-top: 2px; color: #3b82f6; } .sz-mod.is-blocked svg { color: #dc2626; }
+.sz-mod p { margin: 3px 0; } .sz-mod small { color: var(--muted); }

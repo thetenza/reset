@@ -193,6 +193,30 @@ export const dayStart = (t) => Math.floor((t + MSK) / 86_400_000) * 86_400_000 -
 
 export const DELIVERY = { auto: 'Автоматическая', manual: 'Ручная' };
 export const MANUAL_MODE = { automatic_manual: 'Автоподтверждение доставки', full_manual: 'Полностью ручная доставка' };
+// Модерация (5.17, мягкий режим): товар продаётся сразу, модератор может снять его с причиной
+addCol('store_products', 'mod_status', 'TEXT');   // blocked — снят модератором; review — исправлен, ждёт проверки
+addCol('store_products', 'mod_reason', 'TEXT');
+addCol('store_products', 'mod_note', 'TEXT');
+addCol('store_products', 'mod_at', 'INTEGER');
+export const MOD_REASONS = { forbidden: 'Товар запрещён правилами площадки', contacts: 'Контакты или ссылки на сторонние сайты', mismatch: 'Описание не соответствует товару',
+  category: 'Неверная категория', price: 'Цена или условия вводят в заблуждение', image: 'Картинка нарушает правила', other: 'Другое' };
+export const MOD_STATUS = { blocked: { label: 'Отклонён', tone: 'red' }, review: { label: 'На проверке', tone: 'blue' } };
+export function moderate(productId, action, reason, note) {
+  const p = db.prepare('SELECT * FROM store_products WHERE id = ?').get(String(productId || ''));
+  if (!p) return { ok: false };
+  if (action === 'block') {
+    const why = MOD_REASONS[reason] ? reason : 'other';
+    db.prepare("UPDATE store_products SET mod_status = 'blocked', mod_reason = ?, mod_note = ?, mod_at = ?, status = CASE WHEN status = 'active' THEN 'paused' ELSE status END WHERE id = ?")
+      .run(why, clean(note, 300) || null, now(), p.id);
+    event(p.store_id, 'product', 'Товар снят модератором', `«${p.title}»: ${MOD_REASONS[why]}${note ? `. ${clean(note, 140)}` : ''}`);
+  } else if (action === 'approve') {
+    db.prepare("UPDATE store_products SET mod_status = NULL, mod_reason = NULL, mod_note = NULL, mod_at = ?, status = CASE WHEN mod_status = 'review' AND status = 'paused' THEN 'active' ELSE status END WHERE id = ?").run(now(), p.id);
+    if (p.mod_status) event(p.store_id, 'product', 'Товар прошёл проверку', `«${p.title}» снова в продаже`);
+  }
+  return { ok: true };
+}
+export const moderationQueue = () => db.prepare(`SELECT p.id, p.title, p.slug, p.status, p.mod_status, p.mod_reason, p.mod_note, p.updated_at, s.name AS store_name
+  FROM store_products p JOIN stores s ON s.id = p.store_id WHERE p.status IN ('active','paused') OR p.mod_status IS NOT NULL ORDER BY (p.mod_status = 'review') DESC, p.updated_at DESC LIMIT 60`).all();
 export const PSTATUS = { active: 'В продаже', paused: 'Приостановлено', draft: 'Черновик', archived: 'Архив' };
 export const PARAM_TYPES = { select: 'Выпадающий список', radio: 'Радиокнопки', checkbox: 'Чекбоксы', input: 'Текстовое поле', textarea: 'Многострочное поле', number: 'Число', qty: 'Калькулятор: плачу ↔ получу' };
 export const DEFAULT_INSTRUCTION = {
@@ -497,6 +521,8 @@ export function saveProduct(store, id, body, actor) {
   if (action === 'draft') status = 'draft';
   if (action === 'publish' && !m.length) status = 'active';
   if (status === 'active' && m.length) status = 'draft'; // неполный товар не может продаваться
+  const fixed = existing?.mod_status === 'blocked' && action !== 'autosave' && action !== 'draft';
+  if (existing?.mod_status && status === 'active') status = 'paused'; // снятый товар вернётся в продажу после проверки
   const vals = [f.title || 'Новый товар', f.category_id, f.description || null, f.delivery_type, f.price, JSON.stringify(f.params), f.instruction || null, status, now(),
     f.manual_mode, f.stock_mode, f.stock_limit, f.low_stock_on, f.low_stock_n, JSON.stringify(f.i18n)];
   let pid = existing?.id;
@@ -511,9 +537,10 @@ export function saveProduct(store, id, body, actor) {
         .run(...vals, pid, store.id, uniqueSlug('store_products', `s-${translit(f.title) || 'tovar'}`), image, now());
     }
     priceHistory(pid, existing, f, actor);
+    if (fixed) db.prepare("UPDATE store_products SET mod_status = 'review', mod_at = ? WHERE id = ?").run(now(), pid);
   });
   if (body.keys && f.delivery_type === 'auto') addStock(store, pid, body.keys, body.keys_variant);
-  return { ok: true, id: pid, status, published: action === 'publish' && !m.length, missing: action === 'publish' ? m : [], imageError, savedAt: now() };
+  return { ok: true, id: pid, status, published: action === 'publish' && !m.length && status === 'active', review: fixed || existing?.mod_status === 'review', missing: action === 'publish' ? m : [], imageError, savedAt: now() };
 }
 
 // Действия над товаром (5.9) и массовые (5.10): ответ с причиной пропуска
@@ -539,6 +566,7 @@ function applyAction(store, id, action, actor) {
   if (!to) return { result: 'error', reason: 'неизвестное действие' };
   if (p.status === to) return { result: 'skip', reason: 'уже в нужном статусе', title: p.title };
   if (action === 'resume' && p.status !== 'paused') return { result: 'skip', reason: 'возобновить можно только приостановленный', title: p.title };
+  if (to === 'active' && p.mod_status) return { result: 'skip', reason: p.mod_status === 'review' ? 'на проверке у модератора' : 'снят модератором — исправьте и сохраните', title: p.title };
   if (to === 'active') { const m = missing(p); if (m.length) return { result: 'skip', reason: `не заполнено: ${m.join(', ')}`, title: p.title }; }
   db.prepare('UPDATE store_products SET status = ?, updated_at = ? WHERE id = ?').run(to, now(), p.id);
   return { result: 'ok', title: p.title };

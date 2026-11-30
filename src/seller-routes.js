@@ -25,7 +25,7 @@ const pick = (q, keys) => Object.fromEntries(keys.map((k) => [k, Array.isArray(q
 const withFlash = (url, key, text) => `${url}${url.includes('?') ? '&' : '?'}${key}=${encodeURIComponent(text)}`;
 const back = (req, fallback) => { const r = str(req.get('referer') || '', 500); try { const u = new URL(r); return u.pathname.startsWith('/seller') ? u.pathname + u.search.replace(/[?&](ok|err)=[^&]*/g, '').replace(/^&/, '?') : fallback; } catch { return fallback; } };
 const FLASH = {
-  saved: 'Изменения сохранены.', published: 'Товар опубликован и виден на сайте.', draft: 'Товар перенесён в черновики.', duplicated: 'Товар продублирован в черновики. Склад, статистика и история цен не копируются.',
+  saved: 'Изменения сохранены.', modreview: 'Сохранено и отправлено на проверку. После одобрения товар вернётся в продажу.', published: 'Товар опубликован и виден на сайте.', draft: 'Товар перенесён в черновики.', duplicated: 'Товар продублирован в черновики. Склад, статистика и история цен не копируются.',
   status: 'Статус товара изменён.', deleted: 'Товар удалён.', refund: 'Возврат оформлен. Поддержка вернёт деньги покупателю.', delivered: 'Доставка подтверждена. Деньги поступят на баланс через 48 часов.', data: 'Данные заказа сохранены — покупатель видит их на странице заказа.',
   ad: 'Реклама оплачена. Товар поднимется наверх категории со следующего дня.', adstop: 'Реклама остановлена. Деньги за будущие дни вернулись на баланс.',
   reply: 'Ответ на отзыв опубликован.', replyedit: 'Ответ на отзыв изменён.', revdel: 'Отзыв удалён.', tag: 'Тег создан и добавлен покупателю.', payout: 'Заявка на вывод отправлена. Обычно выплачиваем в течение суток.',
@@ -102,7 +102,7 @@ function afterSave(req, res, r) {
   if (r.missing.length) notes.push(`Сохранено как черновик. Чтобы опубликовать, заполните: ${r.missing.join(', ')}.`);
   if (r.imageError) notes.push(r.imageError);
   if (notes.length) return res.redirect(withFlash(url, 'err', notes.join(' ')));
-  res.redirect(withFlash(url, 'ok', r.published ? 'published' : r.status === 'draft' && req.body.action === 'draft' ? 'draft' : 'saved'));
+  res.redirect(withFlash(url, 'ok', r.review ? 'modreview' : r.published ? 'published' : r.status === 'draft' && req.body.action === 'draft' ? 'draft' : 'saved'));
 }
 seller.post('/products/new', bigForm, (req, res) => afterSave(req, res, S.saveProduct(req.store, null, req.body, req.user.id)));
 seller.get('/products/:id/edit', (req, res) => {
@@ -283,7 +283,7 @@ sellerRoutes.use('/admin/sellers', (req, res, next) => {
   next();
 });
 sellerRoutes.get('/admin/sellers', (req, res) => {
-  const pays = S.allPayouts(); const stores = S.allStores(); const log = S.accessLog(100); const sup = SUP.supportThreads();
+  const pays = S.allPayouts(); const stores = S.allStores(); const mod = S.moderationQueue(); const log = S.accessLog(100); const sup = SUP.supportThreads();
   res.send(String(layout({ title: 'Админка: продавцы', user: req.user, categories: req.cats, noindex: true, styles: ['/static/seller.css'],
     body: html`<div class="wrap page admin sl-admin">
       <nav class="toolbar"><a class="tool" href="/admin">Обзор</a><a class="tool" href="/admin/sellers">Продавцы</a></nav>
@@ -294,6 +294,13 @@ sellerRoutes.get('/admin/sellers', (req, res) => {
           <td>${p.status === 'pending' ? html`<form method="post" action="/admin/sellers/payouts/${p.id}" class="sl-aform">
             <input name="note" placeholder="Комментарий" maxlength="200"><button name="action" value="paid">Выплачено</button><button name="action" value="reject">Отклонить</button></form>` : ''}</td></tr>`)}
       </table>` : html`<p class="muted">Заявок нет.</p>`}
+      <h1 id="moderation">Модерация товаров</h1>
+      ${mod.length ? html`<table class="sl-atable"><tr><th>Товар</th><th>Магазин</th><th>Статус</th><th></th></tr>
+        ${mod.map((p) => html`<tr><td><a href="/p/${p.slug}" target="_blank" rel="noopener">${p.title}</a></td><td>${p.store_name}</td>
+          <td>${p.mod_status ? S.MOD_STATUS[p.mod_status].label : (S.PSTATUS[p.status] || p.status)}${p.mod_reason ? html`<br><small>${S.MOD_REASONS[p.mod_reason]}${p.mod_note ? `: ${p.mod_note}` : ''}</small>` : ''}</td>
+          <td><form method="post" action="/admin/sellers/moderate/${p.id}" class="sl-aform">${p.mod_status ? html`<button name="action" value="approve">Одобрить</button>` : ''}
+            <select name="reason">${Object.entries(S.MOD_REASONS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select><input name="note" placeholder="Комментарий продавцу" maxlength="300"><button name="action" value="block">Снять с продажи</button></form></td></tr>`)}
+      </table>` : html`<p class="muted">Товаров продавцов пока нет.</p>`}
       <h1>Чаты продавцов с поддержкой</h1>
       ${sup.length ? sup.map((t) => html`<div class="sl-asup ${t.waiting ? 'is-wait' : ''}"><b>${t.name}</b>${t.waiting ? html` <small>ждёт ответа: ${t.waiting}</small>` : ''}
         ${t.messages.map((m) => html`<p class="${m.sender}"><small>${dt(m.created_at)} · ${m.sender === 'support' ? 'Поддержка' : 'Продавец'}</small>${m.body}${m.images.length ? ` [фото: ${m.images.length}]` : ''}</p>`)}
@@ -308,6 +315,7 @@ sellerRoutes.get('/admin/sellers', (req, res) => {
     </div>` })));
 });
 sellerRoutes.post('/admin/sellers/support/:id', form, (req, res) => { if (SUP.supportReply(req.params.id, req.body.body).ok) S.event(req.params.id, 'support', 'Ответ поддержки', String(req.body.body || '').slice(0, 140), null); res.redirect('/admin/sellers'); });
+sellerRoutes.post('/admin/sellers/moderate/:id', form, (req, res) => { S.moderate(req.params.id, req.body.action, req.body.reason, req.body.note); res.redirect('/admin/sellers#moderation'); });
 sellerRoutes.post('/admin/sellers/payouts/:id', form, (req, res) => {
   S.processPayout(req.params.id, req.body.action === 'paid' ? 'paid' : 'reject', req.body.note);
   res.redirect('/admin/sellers');

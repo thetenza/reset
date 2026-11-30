@@ -1,9 +1,10 @@
 // Товары продавца: список (ТЗ 5.4–5.10) и редактор в 3 шага (5.11–5.16).
 import { html, raw } from './html.js';
-import { DELIVERY, MANUAL_MODE, PSTATUS, PARAM_TYPES, FEE_PCT, DEFAULT_INSTRUCTION, KEYS_PER_UPLOAD, missing, net, priceFor, variantKey } from './seller.js';
+import { DELIVERY, MANUAL_MODE, PSTATUS, MOD_STATUS, MOD_REASONS, PARAM_TYPES, FEE_PCT, DEFAULT_INSTRUCTION, KEYS_PER_UPLOAD, missing, net, priceFor, variantKey } from './seller.js';
 import { I, rub, fmtDT, fmtD, pill, thumb, flash, tip, copyId, qs, pager, sortTh, shell, pageHead, empty } from './seller-ui.js';
 
 const PTONE = { active: 'green', paused: 'blue', draft: 'gray', archived: 'gray' };
+const stPill = (p) => pill(MOD_STATUS[p.mod_status] || { label: PSTATUS[p.status], tone: PTONE[p.status] });
 const stockCell = (p) => (p.left === null ? html`<span class="sz-inf" title="Без ограничений">∞</span>` : p.left > 0 ? String(p.left) : html`<span class="sz-out">Нет в наличии</span>`);
 const priceCell = (p) => html`${p.from !== p.price || p.params.some((x) => x.variants.length > 1) ? html`<small>от</small> ` : ''}${rub(p.from)}`;
 
@@ -38,7 +39,7 @@ export function productsPage({ user, store, data, params, counts, cats, flash: f
       <span class="sz-num" data-label="Цена">${priceCell(p)}</span>
       <span class="sz-num" data-label="Продажи">${p.sales}</span>
       <span class="sz-num" data-label="Остаток">${stockCell(p)}</span>
-      <span data-label="Статус">${pill({ label: PSTATUS[p.status], tone: PTONE[p.status] })}</span>
+      <span data-label="Статус">${stPill(p)}</span>
       <span data-label="ID товара">${copyId(p.id)}</span>
       <span class="sz-dates" data-label="Создан" data-tip="Изменён ${fmtD(p.updated_at)}">${fmtD(p.created_at)}</span>
       <span class="sz-acts">${pvBtn(p)}${rowMenu(p)}</span>
@@ -49,7 +50,7 @@ export function productsPage({ user, store, data, params, counts, cats, flash: f
       <div class="sz-pcard-main"><b>${titleLink(p)}</b>
         <small>${DELIVERY[p.delivery_type]} · ${catName[p.category_id] || 'Без категории'} · обновлён ${fmtD(p.updated_at)}</small>
         <div class="sz-pcard-meta"><span>${priceCell(p)}</span><span>Продажи: ${p.sales}</span><span>Остаток: ${stockCell(p)}</span>${copyId(p.id)}</div></div>
-      ${pill({ label: PSTATUS[p.status], tone: PTONE[p.status] })}${rowMenu(p)}
+      ${stPill(p)}${rowMenu(p)}
     </div>`;
   return shell({
     user, store, counts, title: 'Товары', active: 'products',
@@ -114,6 +115,8 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
       ${flash(f)}
       <form method="post" action="${isNew ? '/seller/products/new' : `/seller/products/${p.id}/edit`}" class="sz-editor" data-editor data-stock-free="${p.stock?.free || 0}" data-fee="${FEE_PCT}" data-status="${p.status}" data-id="${p.id || ''}" novalidate>
         <div class="sz-ed-main">
+          ${p.mod_status === 'blocked' ? html`<div class="sz-mod is-blocked">${I.info}<div><b>Товар снят с продажи модератором</b><p>Причина: ${MOD_REASONS[p.mod_reason] || 'нарушение правил'}${p.mod_note ? html`. ${p.mod_note}` : ''}</p><small>Исправьте товар и сохраните — он уйдёт на проверку и вернётся в продажу после одобрения.</small></div></div>`
+            : p.mod_status === 'review' ? html`<div class="sz-mod">${I.info}<div><b>Товар на проверке</b><p>Вы исправили товар. Модератор проверит его, обычно в течение дня, и он снова появится в продаже.</p></div></div>` : ''}
           <nav class="sz-steps sz-prog" role="tablist" data-max="${isNew ? 0 : 2}">${['Основное', 'Цена и параметры', 'Выдача'].map((t, i, a) => html`<button type="button" role="tab" class="${i ? '' : 'is-on'}" data-step-btn="${i}"><span class="sz-pb"><span class="sz-pn">${raw(`<em>${i + 1}</em>`)}${I.check}</span><b>${t}</b></span>${i < a.length - 1 ? raw('<i class="sz-pl"></i>') : ''}</button>`)}</nav>
 
           <section class="sz-card sz-step" data-step="0">
@@ -197,11 +200,11 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
         <aside class="sz-ed-side">
           <div class="sz-ed-side-h">Карточка товара</div>
           <div class="sz-card sz-ed-panel">
-            <div class="sz-ed-st">${isNew ? pill({ label: 'Новый', tone: 'gray' }) : pill({ label: PSTATUS[p.status], tone: PTONE[p.status] })}<small class="sz-muted" data-saved>${isNew ? 'Ещё не сохранён' : `Последнее сохранение: ${fmtDT(p.updated_at)}`}</small></div>
+            <div class="sz-ed-st">${isNew ? pill({ label: 'Новый', tone: 'gray' }) : stPill(p)}<small class="sz-muted" data-saved>${isNew ? 'Ещё не сохранён' : `Последнее сохранение: ${fmtDT(p.updated_at)}`}</small></div>
             <div class="sz-ed-pv"><div class="sz-pv-img" data-pv-img>${p.image ? html`<img src="${p.image}" alt="">` : I.img}</div><div><b data-pv-title>${isNew ? 'Название товара' : p.title}</b><span data-pv-price>${rub(buyerPrice)}</span><small>${catName || ''}</small></div></div>
             <ul class="sz-need" data-need>${[['title', 'Название'], ['category', 'Категория'], ['description', 'Описание без контактов'], ['price', 'Цена от 10 ₽']].map(([k, t]) => html`<li data-need-item="${k}" class="${m.some((x) => x.startsWith(t.toLowerCase().split(' ')[0])) ? '' : 'is-ok'}">${I.check}${t}</li>`)}</ul>
-            <button class="sz-btn sz-btn-main sz-wide" type="submit" name="action" value="publish" data-publish>${p.status === 'active' ? 'Сохранить и оставить в продаже' : 'Опубликовать'}</button>
-            ${p.status === 'active' ? '' : html`<button class="sz-btn sz-btn-ink sz-wide" type="submit" name="action" value="save">Сохранить изменения</button>`}
+            <button class="sz-btn sz-btn-main sz-wide" type="submit" name="action" value="publish" data-publish>${p.mod_status === 'blocked' ? 'Отправить на проверку' : p.mod_status === 'review' ? 'Сохранить' : p.status === 'active' ? 'Сохранить и оставить в продаже' : 'Опубликовать'}</button>
+            ${p.status === 'active' || p.mod_status ? '' : html`<button class="sz-btn sz-btn-ink sz-wide" type="submit" name="action" value="save">Сохранить изменения</button>`}
             <div class="sz-ed-row">
               <button type="button" class="sz-btn sz-btn-ghost" data-preview>${I.eye} Предпросмотр</button>
               ${!isNew && p.status === 'active' ? html`<a class="sz-btn sz-btn-ghost" href="/p/${p.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext} На сайте</a>` : ''}
