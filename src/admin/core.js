@@ -2,6 +2,7 @@
 import { db, now } from '../db.js';
 import { config } from '../config.js';
 import { setting } from '../settings.js';
+import { clientIp } from '../ratelimit.js';
 import '../seller.js'; // сначала таблицы магазинов, потом наши колонки
 
 db.exec(`
@@ -30,6 +31,13 @@ addCol('categories', 'seo_desc', 'TEXT');
 addCol('order_reviews', 'hidden_at', 'INTEGER');
 addCol('order_reviews', 'hidden_reason', 'TEXT');
 addCol('store_products', 'mod_checked_at', 'INTEGER');
+addCol('store_products', 'mod_auto_at', 'INTEGER');
+addCol('stores', 'limit_reason', 'TEXT');
+addCol('users', 'deleted_by_admin_at', 'INTEGER');
+db.exec(`CREATE TABLE IF NOT EXISTS mod_history (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id TEXT NOT NULL, store_id TEXT, action TEXT NOT NULL, reason TEXT, note TEXT, actor TEXT, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS mod_history_p ON mod_history(product_id, id);
+CREATE INDEX IF NOT EXISTS mod_history_s ON mod_history(store_id, id);
+CREATE TABLE IF NOT EXISTS blocked_ips (ip TEXT PRIMARY KEY, reason TEXT, actor TEXT, user_id TEXT, created_at INTEGER NOT NULL);`);
 
 // Стартовые шаблоны ответов и стоп-слова (только если пусто)
 if (!db.prepare('SELECT 1 FROM reply_templates LIMIT 1').get()) {
@@ -50,7 +58,7 @@ if (!db.prepare('SELECT 1 FROM forbidden_words LIMIT 1').get()) {
 }
 
 // ---------- Сотрудники ----------
-export const COLORS = { orange: 'Оранжевый', violet: 'Фиолетовый', blue: 'Синий', sky: 'Голубой', teal: 'Бирюзовый', green: 'Зелёный', yellow: 'Жёлтый', pink: 'Розовый', red: 'Красный', graphite: 'Графит' };
+export const COLORS = { orange: 'Оранжевый', violet: 'Фиолетовый', blue: 'Синий', sky: 'Голубой', teal: 'Бирюзовый', green: 'Зелёный', lime: 'Салатовый', yellow: 'Жёлтый', amber: 'Янтарный', pink: 'Розовый', magenta: 'Пурпурный', red: 'Красный', brown: 'Коричневый', indigo: 'Индиго', mint: 'Мятный', graphite: 'Графит' };
 const COLOR_KEYS = Object.keys(COLORS);
 const nickOf = (email) => String(email).split('@')[0].slice(0, 24);
 export function staffList() {
@@ -99,13 +107,13 @@ export function removeStaff(email) {
 export function audit(req, action, { area = null, type = null, id = null, label = null, reason = null, before = null, after = null } = {}) {
   db.prepare(`INSERT INTO admin_audit (actor, action, area, target_type, target_id, target_label, reason, before, after, ip, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
     .run(req.user.email, action, area, type, id == null ? null : String(id), label, reason || null,
-      before == null ? null : JSON.stringify(before), after == null ? null : JSON.stringify(after), String(req.ip || '').slice(0, 64), now());
+      before == null ? null : JSON.stringify(before), after == null ? null : JSON.stringify(after), String(clientIp(req) || '').slice(0, 64), now());
 }
 
 // ---------- Входы пользователей (IP и устройство) ----------
 export function trackLogin(req) {
   if (!req.user?.sid) return;
-  const ip = String(req.ip || '').slice(0, 64); const sess = String(req.user.sid).slice(0, 16);
+  const ip = String(clientIp(req) || '').slice(0, 64); const sess = String(req.user.sid).slice(0, 16);
   const last = db.prepare('SELECT id, ip, last_at FROM user_logins WHERE user_id = ? AND session = ? ORDER BY id DESC LIMIT 1').get(req.user.id, sess);
   if (last && last.ip === ip) { if (now() - last.last_at > 600_000) db.prepare('UPDATE user_logins SET last_at = ? WHERE id = ?').run(now(), last.id); return; }
   db.prepare('INSERT INTO user_logins (user_id, ip, user_agent, session, created_at, last_at) VALUES (?,?,?,?,?,?)')
@@ -122,11 +130,34 @@ export const resetContent = (key) => db.prepare('DELETE FROM site_content WHERE 
 
 // ---------- Стоп-слова ----------
 export const words = () => db.prepare('SELECT * FROM forbidden_words ORDER BY word').all();
+// Контакты: Telegram, WhatsApp, телефоны, почты, ссылки на другие сайты (своё — reset)
+const CONTACTS = [
+  [/(?:^|[\s(,:])@[a-z0-9_]{4,32}\b/gi, 'Telegram-ник'],
+  [/\b(?:t\.me|telegram\.me|tg:\/\/)\S*/gi, 'ссылка Telegram'],
+  [/\b(?:wa\.me|whatsapp|ватсап|вотсап|телеграм\w*|телега|тг канал)\S*/gi, 'мессенджер'],
+  [/(?:\+7|\b8)[\s(-]*\d{3}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}\b/g, 'телефон'],
+  [/\b[\w.+-]+@[\w-]+\.[a-z]{2,}\b/gi, 'почта'],
+  [/\b(?:https?:\/\/|www\.)(?!(?:[\w-]+\.)*reset)\S+/gi, 'ссылка на другой сайт'],
+  [/\b(?:vk\.com|discord\.gg|discord\.com\/invite)\S*/gi, 'ссылка на соцсеть'],
+];
+export function findContacts(text) {
+  if (!text || !setting('moderation_contacts')) return [];
+  const out = [];
+  for (const [re, label] of CONTACTS) for (const m of String(text).matchAll(re)) { const w = m[0].trim(); if (!out.some((x) => x.word === w)) out.push({ word: w, label, contact: true }); }
+  return out.slice(0, 10);
+}
 export function findWords(text) {
   const t = String(text || '').toLowerCase();
-  if (!t || !setting('moderation_forbidden_words')) return [];
-  return words().filter((w) => t.includes(w.word.toLowerCase()));
+  if (!t) return [];
+  const ws = setting('moderation_forbidden_words') ? words().filter((w) => t.includes(w.word.toLowerCase())) : [];
+  return [...ws, ...findContacts(text)];
 }
+export const modLog = (p, action, reason, note, actor) => db.prepare('INSERT INTO mod_history (product_id, store_id, action, reason, note, actor, created_at) VALUES (?,?,?,?,?,?,?)').run(p.id, p.store_id, action, reason || null, note || null, actor || null, now());
+export const modHistory = (productId) => db.prepare('SELECT * FROM mod_history WHERE product_id = ? ORDER BY id DESC LIMIT 20').all(productId);
+export const storeStrikes = (storeId) => db.prepare("SELECT COUNT(*) AS n FROM mod_history WHERE store_id = ? AND action = 'block'").get(storeId).n;
+// ---------- Блокировка IP ----------
+export const ipBlocked = (ip) => Boolean(ip && setting('security_ip_block') && db.prepare('SELECT 1 FROM blocked_ips WHERE ip = ?').get(String(ip)));
+export const blockedIps = () => db.prepare('SELECT * FROM blocked_ips ORDER BY created_at DESC').all();
 
 // ---------- Обращения: отметка «решено», ответственный ----------
 export const caseOf = (ref) => db.prepare('SELECT * FROM admin_cases WHERE ref = ?').get(ref) || null;

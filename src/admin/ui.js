@@ -73,7 +73,7 @@ export function shell(req, { title, active, body, counts = {}, bare = false, wid
     </nav>
     <div class="sz-side-foot">
       <div class="sz-foot-row">
-        <a class="sz-ibtn" href="/" data-no-spa title="Открыть сайт" aria-label="Открыть сайт">${A.globe}</a>
+        <a class="ad-site" href="/" target="_blank" rel="noopener" data-no-spa title="Открыть сайт RESET в новой вкладке">${A.globe}<span>На сайт</span></a>
         <button type="button" class="eclipse" data-sz-theme role="switch" aria-label="Тёмная тема" title="Светлая / тёмная тема"><span class="ec-track"><span class="ec-sun"></span><span class="ec-moon"></span></span></button>
       </div>
       <div class="sz-pop-wrap sz-acc" data-pop>

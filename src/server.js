@@ -22,7 +22,7 @@ import * as ADS from './seller-ads.js';
 import { sellerRoutes } from './seller-routes.js';
 import { startScheduler } from './sync.js';
 import { formatPrice } from './html.js';
-import { limit } from './ratelimit.js';
+import { limit, clientIp } from './ratelimit.js';
 
 seedProducts();
 
@@ -62,6 +62,12 @@ app.use((req, res, next) => {
   if (req.user) { req.user.favs = buyer.favoriteSlugs(req.user.id); req.user.counts = buyer.counts(req.user.id); req.user.store = seller.storeOf(req.user.id); }
   req.cats = catalog.listCategories();
   next();
+});
+
+// Блокировка по IP (12.22): заблокированный IP видит только страницу-объяснение. Команду не блокируем
+app.use((req, res, next) => {
+  if (req.user?.isAdmin || req.path.startsWith('/static') || !AC.ipBlocked(clientIp(req))) return next();
+  res.status(403).send(String(views.messagePage({ user: null, categories: req.cats, title: 'Доступ ограничен', text: 'Доступ с этого адреса ограничен. Если это ошибка, напишите в поддержку.' })));
 });
 
 // Техработы (12.24): сайт закрыт для всех, кроме команды. Вход и админка работают.
@@ -107,7 +113,7 @@ app.get('/', async (req, res) => {
   const spot = await catalog.spotlight(readJson('spotlight.json', []));
   res.send(String(views.homePage({ user: req.user, categories: req.cats, featured, spot, demo: catalog.isDemoStorefront(), catFilter: cat?.slug || '', sort,
     reviews: catalog.allReviews(6), faq: readJson('faq.json', []), banners: readJson('banners.json', []).slice(0, 6),
-    tiles: readJson('tiles.json', []), topup: readJson('topup.json', []) })));
+    tiles: readJson('tiles.json', []), topup: readJson('topup.json', []).filter((t) => !t.hidden) })));
 });
 
 app.get('/demo/tile/:key.svg', (req, res) => {

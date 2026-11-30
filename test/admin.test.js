@@ -51,3 +51,11 @@ test('сотрудники: владелец из настроек, ник и ц
   AC.removeStaff('help@x.ru');
   assert.equal(AC.isAdminEmail('help@x.ru'), false);
 });
+
+test('модерация: контакты находятся, своё и обычный текст — нет', () => {
+  const hit = AC.findContacts('Пишите в телеграм @keys_seller или +7 999 123-45-67, сайт https://evil.ru');
+  assert.ok(hit.some((h) => h.label === 'Telegram-ник'));
+  assert.ok(hit.some((h) => h.label === 'телефон'));
+  assert.ok(hit.some((h) => h.label === 'ссылка на другой сайт'));
+  assert.equal(AC.findContacts('Ключ для PS5, регион Турция. Активация за 5 минут.').length, 0);
+});

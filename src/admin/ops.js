@@ -31,6 +31,7 @@ adminV2.get('/products', (req, res) => {
   let list = db.prepare(`SELECT p.*, s.name AS store_name, s.id AS sid FROM store_products p JOIN stores s ON s.id = p.store_id ORDER BY p.updated_at DESC LIMIT 5000`).all()
     .filter((p) => p.created_at >= a && p.created_at <= b);
   list.forEach((p) => { p.cat = catName(all, p.category_id); });
+  const catCount = list;
   const cnt = { all: list.length, active: list.filter((p) => p.status === 'active' && !p.mod_status).length, blocked: list.filter((p) => p.mod_status === 'blocked').length, review: list.filter((p) => p.mod_status === 'review').length };
   if (P.status === 'blocked' || P.status === 'review') list = list.filter((p) => p.mod_status === P.status);
   else if (PST[P.status]) list = list.filter((p) => p.status === P.status && !p.mod_status);
@@ -48,13 +49,14 @@ adminV2.get('/products', (req, res) => {
     ${pageHead('Товары')}
     ${tabs(base, [['', 'Товары продавцов', cnt.all], ['reset', 'Товары RESET (Digiseller)']], '')}
     <form class="sz-filters" method="get" action="${base}">
-      <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Название, ID товара или магазин" data-debounce aria-label="Поиск"></label>
+      <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Название товара, ID, адрес или магазин" data-debounce aria-label="Поиск"></label>
       <select name="status" data-autosubmit aria-label="Статус"><option value="">Любой статус</option>${[['active', 'В продаже'], ['paused', 'Пауза'], ['draft', 'Черновик'], ['archived', 'Архив'], ['review', 'На проверке'], ['blocked', 'Снят модератором']].map(([k, t]) => html`<option value="${k}" ${P.status === k ? 'selected' : ''}>${t}</option>`)}</select>
       <select name="cat" data-autosubmit aria-label="Категория">${catOptions(all, P.cat)}</select>
       <select name="store" data-autosubmit aria-label="Магазин"><option value="">Все магазины</option>${stores.map((s) => html`<option value="${s.id}" ${P.store === s.id ? 'selected' : ''}>${s.name}</option>`)}</select>
       <span class="ad-range" data-tip="Цена от и до"><input name="pmin" value="${P.pmin}" inputmode="decimal" placeholder="Цена от" data-debounce aria-label="Цена от"><span>—</span><input name="pmax" value="${P.pmax}" inputmode="decimal" placeholder="до" data-debounce aria-label="Цена до"></span>
       ${dateInputs(P)}<input type="hidden" name="sort" value="${P.sort}"><input type="hidden" name="dir" value="${P.dir}">${resetLink(base, filtered)}
     </form>
+    <div class="ad-chips ad-chips-lg"><a class="ad-chip-f ${!P.cat ? 'is-on' : ''}" href="${qs(base, { ...Q, cat: '' })}">Все категории <i class="is-mute">${cnt.all}</i></a>${all.filter((c) => !c.parent_id).map((c) => { const ids = [c.id, ...all.filter((k) => k.parent_id === c.id).map((k) => k.id)]; const n = catCount.filter((p) => ids.includes(p.category_id)).length; return n ? html`<a class="ad-chip-f ${P.cat === c.id ? 'is-on' : ''}" href="${qs(base, { ...Q, cat: c.id })}">${c.name} <i class="is-mute">${n}</i></a>` : ''; })}</div>
     <div class="sz-bar"><span class="sz-muted">В продаже ${cnt.active} · на проверке ${cnt.review} · снято ${cnt.blocked}</span><span class="sz-muted">Найдено: ${d.total}</span></div>
     ${d.list.length ? html`<div class="sz-card sz-table ad-t-prods"><div class="sz-tr sz-th"><span>Товар</span>${sortTh(base, Q, 'price', 'Цена', 'sz-num')}${sortTh(base, Q, 'date', 'Изменён')}<span>Статус</span></div>${d.list.map(prodRow)}</div>${pager(base, Q, d, [20, 50, 100])}`
       : empty(I.box, filtered ? 'Ничего не нашли' : 'Товаров продавцов пока нет', filtered ? 'Измените фильтры.' : '')}` });
@@ -83,6 +85,7 @@ adminV2.get('/products/s/:id', (req, res) => {
       <section class="sz-card"><h2 class="sz-h2">Описание</h2><div class="ad-text">${p.description || '—'}</div>${p.instruction ? html`<h2 class="sz-h2">Инструкция покупателю</h2><div class="ad-text">${p.instruction}</div>` : ''}</section>
     </div>
     <div class="ad-cols2">
+      <section class="sz-card"><h2 class="sz-h2">История проверок</h2>${(() => { const h = AC.modHistory(p.id); return h.length ? html`<ul class="ad-list">${h.map((x) => html`<li><span>${fmtDT(x.created_at)} · ${x.actor === 'auto' ? 'автопроверка' : x.actor}</span><b>${{ block: 'Снят', approve: 'Одобрен', auto: 'Одобрен автоматически' }[x.action] || x.action}${x.reason ? `: ${S.MOD_REASONS[x.reason] || x.reason}` : ''}${x.note ? ` — ${x.note}` : ''}</b></li>`)}</ul>` : html`<p class="sz-muted">Товар ещё не проверяли.</p>`; })()}</section>
       <section class="sz-card"><h2 class="sz-h2">История цены</h2>${prices.length ? html`<ul class="ad-list">${prices.map((x) => html`<li><span>${fmtDT(x.changed_at)}</span><b>${x.old_price != null ? `${rub(x.old_price)} → ` : ''}${rub(x.new_price)}</b></li>`)}</ul>` : html`<p class="sz-muted">Цена не менялась.</p>`}</section>
       <section><h2 class="sz-h2">Действия команды</h2>${auditList(log)}</section>
     </div>
@@ -97,14 +100,16 @@ adminV2.post('/products/s/:id/:act', form, (req, res, next) => {
   const reason = str(req.body.reason, 300);
   if (req.params.act === 'approve') {
     S.moderate(p.id, 'approve');
-    db.prepare('UPDATE store_products SET mod_checked_at = ? WHERE id = ?').run(now(), p.id);
+    db.prepare('UPDATE store_products SET mod_checked_at = ?, mod_auto_at = NULL WHERE id = ?').run(now(), p.id);
+    AC.modLog(p, 'approve', null, reason, req.user.email);
     AC.audit(req, p.mod_status === 'blocked' ? 'Вернул товар в продажу' : 'Одобрил товар', { area: 'moderation', type: 'product', id: p.id, label: p.title, reason });
     return back(res, ret, 'approved');
   }
   if (!reason) return back(res, ret, null, 'Укажите причину.');
   if (req.params.act === 'reject') {
     S.moderate(p.id, 'block', req.body.why, reason);
-    db.prepare('UPDATE store_products SET mod_checked_at = ? WHERE id = ?').run(now(), p.id);
+    db.prepare('UPDATE store_products SET mod_checked_at = ?, mod_auto_at = NULL WHERE id = ?').run(now(), p.id);
+    AC.modLog(p, 'block', req.body.why, reason, req.user.email);
     AC.audit(req, 'Снял товар с продажи', { area: 'moderation', type: 'product', id: p.id, label: p.title, reason: `${S.MOD_REASONS[req.body.why] || ''}. ${reason}` });
     return back(res, ret, 'rejected');
   }
@@ -128,29 +133,29 @@ adminV2.get('/categories', (req, res) => {
   const isNew = typeof req.query.new === 'string'; const newParent = isNew ? all.find((c) => c.id === req.query.new) || null : null;
   const q = str(req.query.q, 60).toLowerCase();
   const found = q ? all.filter((c) => `${c.name} ${c.slug} ${c.aliases || ''}`.toLowerCase().includes(q)) : [];
-  const col = (parent, items, level) => html`<section class="ad-col"><div class="ad-col-h"><b>${parent ? parent.name : 'Категории'}</b><span class="sz-muted">${items.length}</span>
+  const col = (parent, items, level) => html`<section class="ad-col"><div class="ad-col-h"><span class="ad-col-ht"><small>${level === 1 ? 'Уровень 1 · главные разделы' : `Уровень ${level} · подкатегории в`}</small><b>${parent ? `«${parent.name}»` : 'Разделы каталога'}</b></span><span class="sz-muted">${items.length}</span>
       ${level < 3 ? html`<a class="sz-ibtn" href="/admin/categories?new=${parent ? parent.id : ''}" data-tip="${parent ? 'Добавить подкатегорию' : 'Добавить категорию'}" aria-label="Добавить">${I.plus}</a>` : ''}</div>
     <div class="ad-col-list">${items.length ? items.map((c) => html`<a class="ad-col-i ${path.some((p) => p.id === c.id) ? 'is-on' : ''} ${c.visibility === 'hidden' ? 'is-off' : ''}" href="/admin/categories?c=${c.id}">
-      <span class="ad-col-n">${c.name}</span>${c.visibility === 'hidden' ? html`<span class="ad-chip">скрыта</span>` : ''}<span class="sz-muted">${n[c.id] || 0}</span>${kids(c.id).length ? I.chevR : html`<i class="ad-col-sp"></i>`}</a>`)
+      <span class="ad-col-n">${c.name}${kids(c.id).length ? html`<small class="sz-muted">${kids(c.id).length} подкат.</small>` : ''}</span>${c.visibility === 'hidden' ? html`<span class="ad-chip">скрыта</span>` : ''}<span class="sz-muted" data-tip="Товаров">${n[c.id] || 0}</span>${kids(c.id).length ? I.chevR : html`<i class="ad-col-sp"></i>`}</a>`)
       : html`<p class="sz-muted ad-col-empty">Пусто. Нажмите «+».</p>`}</div></section>`;
-  const c = isNew ? { name: '', slug: '', short: '', visibility: 'visible', theme: newParent?.theme || 'default', fee_pct: null, parent_id: newParent?.id || null } : sel;
+  const c = isNew ? { name: '', slug: '', short: '', visibility: 'visible', theme: 'default', fee_pct: null, parent_id: newParent?.id || null } : sel;
   const children = sel ? kids(sel.id) : [];
   const editor = c ? html`<form class="sz-card ad-cat-ed" method="post" action="${isNew ? '/admin/categories/new' : `/admin/categories/${c.id}`}">
-      <div class="ad-cat-ed-h"><h2 class="sz-h2">${isNew ? (newParent ? `Новая подкатегория в «${newParent.name}»` : 'Новая категория') : c.name}</h2>${!isNew ? html`<a href="/c/${c.slug}" target="_blank" rel="noopener" data-no-spa class="sz-muted">${I.ext} /c/${c.slug}</a>` : ''}</div>
+      <div class="ad-cat-ed-h"><span><small class="sz-muted ad-block">${isNew ? (newParent ? `Подкатегория в «${newParent.name}»` : 'Главный раздел каталога') : path.length > 1 ? `Подкатегория в «${path.slice(0, -1).map((x) => x.name).join(' › ')}»` : 'Главный раздел каталога'}</small><h2 class="sz-h2">${isNew ? 'Новая категория' : c.name}</h2></span>${!isNew ? html`<a href="/c/${c.slug}" target="_blank" rel="noopener" data-no-spa class="sz-muted">${I.ext} /c/${c.slug}</a>` : ''}</div>
       <input type="hidden" name="parent" value="${c.parent_id || ''}">
-      <div class="sz-row2"><label class="sz-field"><span>Название</span><input name="name" value="${c.name}" required maxlength="60"></label>
-        <label class="sz-field"><span>Адрес ${tip('Латиница, цифры и дефис. Будет /c/адрес.')}</span><input name="slug" value="${c.slug}" required pattern="[a-z0-9][a-z0-9-]{1,60}" maxlength="61"></label></div>
-      <label class="sz-field"><span>Коротко о категории</span><input name="short" value="${c.short || ''}" maxlength="140"></label>
+      <div class="sz-row2"><label class="sz-field"><span>Название</span><input name="name" value="${c.name}" required maxlength="60" placeholder="${newParent || c.parent_id ? 'Например: Ключи Steam' : 'Например: Игры'}"></label>
+        <label class="sz-field"><span>Адрес ${tip('Латиница, цифры и дефис. Страница будет reset…/c/адрес.')}</span><input name="slug" value="${c.slug}" required pattern="[a-z0-9][a-z0-9-]{1,60}" maxlength="61" placeholder="${newParent || c.parent_id ? 'steam-keys' : 'games'}"></label></div>
+      <label class="sz-field"><span>Коротко о категории</span><input name="short" value="${c.short || ''}" maxlength="140" placeholder="Например: Ключи активации для Steam, мгновенная выдача"></label>
       <div class="sz-field"><span>Комиссия ${tip('Берётся с продаж в этой категории, если у магазина нет своей. Пусто — по умолчанию из настроек.')}</span>
         <div class="ad-fees"><label class="ad-fee"><input type="radio" name="fee" value="" ${c.fee_pct == null ? 'checked' : ''}><span>${c.parent_id ? 'Как у родителя' : 'По умолчанию'}</span></label>${FEES.map((f) => html`<label class="ad-fee"><input type="radio" name="fee" value="${f}" ${c.fee_pct === f ? 'checked' : ''}><span>${f}%</span></label>`)}</div></div>
       <label class="sz-field"><span>Другие названия для поиска ${tip('Через запятую: гта, gta5, гта 6. Покупатель найдёт категорию по любому из них.')}</span><input name="aliases" value="${c.aliases || ''}" maxlength="400" placeholder="гта, gta 6, вайс сити"></label>
-      <div class="sz-row2"><label class="sz-field"><span>Быстрый фильтр ${tip('Характеристика товаров, по которой будут чипсы над списком. Например: Платформа.')}</span><input name="chip_attr" value="${c.chip_attr || ''}" maxlength="40"></label>
-        <div class="sz-field"><span>Оформление</span><div class="sz-seg">${[['default', 'Обычное'], ['vice', 'GTA (закат)']].map(([k, t]) => html`<label class="ad-seg-i"><input type="radio" name="theme" value="${k}" ${c.theme === k ? 'checked' : ''}><span>${t}</span></label>`)}</div></div></div>
+      <div class="sz-row2"><label class="sz-field"><span>Кнопки-фильтры над товарами ${tip('Над списком товаров появятся кнопки для быстрого выбора. Напишите название характеристики товара, например «Платформа» — будут кнопки PS5, Xbox, PC. Пусто — без кнопок.')}</span><input name="chip_attr" value="${c.chip_attr || ''}" maxlength="40" placeholder="Например: Платформа"></label>
+        <div class="sz-field"><span>Фон страницы ${tip('«GTA (закат)» — особый тёмно-оранжевый фон, только для раздела GTA. Остальным — обычный.')}</span><div class="sz-seg">${[['default', 'Обычное'], ['vice', 'GTA (закат)']].map(([k, t]) => html`<label class="ad-seg-i"><input type="radio" name="theme" value="${k}" ${c.theme === k ? 'checked' : ''}><span>${t}</span></label>`)}</div></div></div>
       <details class="cp-help ad-seo"><summary>SEO: заголовок и описание для поиска</summary>
         <label class="sz-field"><span>Заголовок страницы</span><input name="seo_title" value="${c.seo_title || ''}" maxlength="90"></label>
         <label class="sz-field"><span>Описание</span><textarea name="seo_desc" rows="2" maxlength="300">${c.seo_desc || ''}</textarea></label></details>
-      <label class="ad-tgl-row"><span><b>Показывать на сайте</b><small>Скрытая категория не видна покупателям, товары в ней тоже.</small></span>${toggle('visible', c.visibility !== 'hidden')}</label>
-      <div class="sz-form-foot">${!isNew ? html`<span class="ad-acts"><button class="sz-ibtn" formaction="/admin/categories/${c.id}/move?dir=up" data-tip="Выше">${A.up}</button><button class="sz-ibtn ad-flip" formaction="/admin/categories/${c.id}/move?dir=down" data-tip="Ниже">${A.up}</button></span>` : ''}
+      <label class="ad-tgl-row"><span><b>Показывать на сайте</b><small>Скрытая категория и её товары не видны покупателям. Ничего не удаляется: включите снова — всё вернётся.</small></span>${toggle('visible', c.visibility !== 'hidden')}</label>
+      <div class="sz-form-foot">${!isNew ? html`<span class="ad-acts ad-move"><small class="sz-muted">Место в меню:</small><button class="sz-btn sz-btn-ghost" formaction="/admin/categories/${c.id}/move?dir=up" data-tip="Поднять категорию выше в списке на сайте">${A.up} Выше</button><button class="sz-btn sz-btn-ghost ad-flip-i" formaction="/admin/categories/${c.id}/move?dir=down" data-tip="Опустить ниже в списке на сайте">${A.up} Ниже</button></span>` : ''}
         ${isNew ? html`<a class="sz-btn sz-btn-ghost" href="/admin/categories${newParent ? `?c=${newParent.id}` : ''}">Отмена</a>` : ''}<button class="sz-btn sz-btn-main">${isNew ? 'Создать' : 'Сохранить'}</button></div>
     </form>
     ${!isNew ? html`<div class="sz-card ad-cat-more">
@@ -288,9 +293,9 @@ adminV2.get('/orders', (req, res) => {
 });
 
 export const msgWho = { buyer: 'Покупатель', seller: 'Продавец', system: 'Система', support: 'Поддержка' };
-export const chatHtml = (msgs) => html`<div class="ad-chat" data-ad-scroll>${msgs.length ? msgs.map((m) => {
+export const chatHtml = (msgs) => html`<div class="ad-chat" data-ad-scroll><div class="ad-legend"><i class="c-blue">Слева покупатель</i><span><i class="c-orange">Справа продавец</i> · <i class="c-violet">поддержка</i></span></div>${msgs.length ? msgs.map((m) => {
   const who = m.kind === 'support' ? 'support' : m.sender;
-  return html`<div class="ad-msg is-${who}"><div class="ad-msg-h"><b>${msgWho[who] || who}</b><time>${fmtDT(m.created_at)}</time></div>${m.body ? html`<p>${m.body}</p>` : ''}${m.deleted_body ? html`<p class="ad-msg-del" data-tip="Удалено автором, видно только поддержке">${m.deleted_body}</p>` : ''}
+  return html`<div class="ad-msg is-${who}"><div class="ad-msg-h"><b>${msgWho[who] || who}</b><time>${fmtDT(m.created_at)}</time></div>${m.body ? html`<p>${who === 'support' ? String(m.body).replace(/^Поддержка:\s*/, '') : m.body}</p>` : ''}${m.deleted_body ? html`<p class="ad-msg-del" data-tip="Удалено автором, видно только поддержке">${m.deleted_body}</p>` : ''}
     ${m.images ? JSON.parse(m.images || '[]').map((src) => html`<a href="${src}" target="_blank" rel="noopener" data-no-spa><img class="ad-msg-img" src="${src}" alt="Фото"></a>`) : ''}</div>`;
 }) : html`<p class="sz-muted ad-chat-empty">Сообщений нет.</p>`}</div>`;
 export function orderMoney(o) {
@@ -373,7 +378,12 @@ adminV2.get('/finance', (req, res) => {
     const pays = S.allPayouts();
     return send(req, res, { title: 'Финансы', active: 'finance', body: html`${pageHead('Финансы')}
       ${tabs(base, [['', 'Операции'], ['payouts', 'Заявки на вывод', pays.filter((p) => p.status === 'pending').length]], 'payouts')}
-      <p class="sz-muted ad-p">Выплаты пока вручную: переведите деньги по реквизитам и нажмите «Выплачено». «Отклонить» вернёт сумму на баланс продавца.</p>
+      <section class="sz-card ad-howto"><h2 class="sz-h2">Как выплатить вручную</h2><ol>
+        <li><b>Продавец создаёт заявку</b> в своём кабинете: сумма от 1 000 до 100 000 ₽ и счёт (карта или кошелёк). Деньги сразу списываются с его баланса и ждут здесь.</li>
+        <li><b>Вы проверяете</b>: нет ли открытых споров у магазина и не взломан ли аккаунт (новый счёт, вход с нового IP — смотрите карточку продавца).</li>
+        <li><b>Переводите деньги</b> со своей карты или через платёжку на реквизиты из заявки. Комиссию перевода площадка берёт на себя.</li>
+        <li><b>Нажимаете «Выплачено»</b> — продавец увидит, что деньги отправлены. Если что-то не так — «Отклонить» с причиной: сумма вернётся на баланс продавца.</li>
+      </ol><p class="sz-muted ad-small">Позже выплаты можно будет делать автоматически через платёжный сервис — тогда шаг 3 исчезнет.</p></section>
       ${pays.length ? html`<div class="sz-card sz-table ad-t-pay">${pays.map((p) => html`<div class="sz-tr"><span>${fmtDT(p.created_at)}</span><a href="/admin/sellers/${p.store_id}">${p.store_name}</a><b class="sz-num">${rub(p.amount)}</b>
         <span>${S.PAYOUT_METHODS[p.method]}<br><span class="sz-mono">${p.details}</span></span><span>${pill(S.PAYOUT_STATUS[p.status])}${p.admin_note ? html`<small class="sz-muted"> ${p.admin_note}</small>` : ''}</span>
         <span class="sz-acts">${p.status === 'pending' ? html`<button type="button" class="sz-btn sz-btn-ink" data-modal-open="paid-${p.id}">Выплачено</button><button type="button" class="sz-btn sz-btn-ghost" data-modal-open="rej-${p.id}">Отклонить</button>
@@ -429,7 +439,21 @@ adminV2.post('/finance/payouts/:id', form, (req, res) => {
 // ---------- Реклама (12.14) ----------
 adminV2.get('/ads', (req, res) => {
   const list = ADS.adminList(); const s = ADS.AD;
+  const day = ADS.dayKey(); const sumDay = (d) => db.prepare("SELECT COALESCE(SUM(bid),0) AS s, COUNT(DISTINCT product_id) AS n, COUNT(DISTINCT store_id) AS st FROM ad_days WHERE day = ? AND status IN ('paid','running','done')").get(d);
+  const t0 = sumDay(day); const t1 = sumDay(ADS.addDays(day, 1));
+  const w7 = db.prepare("SELECT COALESCE(SUM(bid),0) AS s FROM ad_days WHERE day > ? AND day <= ? AND status IN ('paid','running','done')").get(ADS.addDays(day, -7), day).s;
+  const MODES = [['Аукцион на день', 'Продавец ставит ставку на завтра в категории или подкатегории. В 00:00 места фиксируются: кто больше поставил — тот выше.', true],
+    ['Каскад из подкатегории', `Ставка в подкатегории добавляет товару вес и в родительской категории (сейчас ${Math.round(s.k * 100)}%).`, true],
+    ['Главная страница', `Место на главной не продаётся напрямую: туда попадают ${s.homeSlots} товаров с самой большой суммой ставок за день.`, true],
+    ['Ставки скрыты', 'Продавец видит только свою ставку и своё место, чужие ставки не видны.', true],
+    ['Ротация при равных ставках', `Товары с одинаковой ставкой меняются местами каждые ${ADS.AD.rotationMin} минут.`, true],
+    ['Поднятие товара (как на Playerok)', 'Разовая платная кнопка «поднять в списке». В ТЗ её нет — добавим, если решите.', false]];
   send(req, res, { title: 'Реклама', active: 'ads', body: html`${pageHead('Реклама', '', 'Закрытый аукцион на день: места по убыванию ставки, день начинается в 00:00 по Москве.')}
+    <div class="ad-stats ad-stats-4"><div class="sz-card ad-kpi"><small>Реклама сегодня</small><b>${rub(t0.s)}</b><span>${t0.n} товаров · ${t0.st} магазинов</span></div>
+      <div class="sz-card ad-kpi"><small>Ставки на завтра</small><b>${rub(t1.s)}</b><span>${t1.n} товаров</span></div>
+      <div class="sz-card ad-kpi"><small>За 7 дней</small><b>${rub(w7)}</b><span>доход площадки от рекламы</span></div>
+      <div class="sz-card ad-kpi"><small>Статус</small><b>${s.enabled ? 'Включена' : 'Выключена'}</b><span>мин. ставка ${rub(s.minBid)}</span></div></div>
+    <section class="sz-card ad-modes"><h2 class="sz-h2">Как работает реклама</h2><ul>${MODES.map(([t, d, on]) => html`<li><span class="ad-badge ${on ? 'is-on' : ''}">${on ? 'Работает' : 'Нет в ТЗ'}</span><span><b>${t}</b><small>${d}</small></span></li>`)}</ul></section>
     <form class="sz-card ad-form ad-ads-set" method="post" action="/admin/ads/settings">
       <label class="ad-tgl-row"><span><b>Реклама включена</b><small>Выключите, чтобы остановить показы и приём новых ставок.</small></span><input type="hidden" name="enabled" value="0">${toggle('enabled', s.enabled)}</label>
       <div class="sz-row3">

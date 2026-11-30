@@ -65,6 +65,7 @@
     if (tb) { const f = tb.closest('form'); const p = pop(f); if (p.hidden) showTpl(f); else hideTpl(f); return; }
     const tp = t.closest('[data-tpl]'); if (tp) { useTpl(tp); return; }
     if (!t.closest('[data-tpl-pop]')) $$('[data-tpl-pop]').forEach((p) => { p.hidden = true; });
+    const fl = t.closest('[data-fill]'); if (fl) { const ta = fl.closest('form')?.querySelector('[data-fill-to]'); if (ta) { ta.value = ta.value ? `${ta.value.trimEnd()}\n${fl.dataset.fill}` : fl.dataset.fill; ta.focus(); } return; }
     const imp = t.closest('[data-import]'); if (imp) { importFile(imp.dataset.import); return; }
     const ba = t.closest('[data-ban-add]'); if (ba) { banAdd(ba); return; }
     const bm = t.closest('[data-ban-move]'); if (bm) { banMove(bm); return; }

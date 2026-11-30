@@ -15,12 +15,41 @@ import { pageHead, A, I, rub, fmtDT, pill, empty, pager, qs, tabs, modalTpl, rea
 const big = express.urlencoded({ extended: false, limit: '16mb' });
 
 // ---------- Модерация (12.16): всё на одной странице, вкладки не уводят в другие разделы ----------
-const queue = () => db.prepare(`SELECT p.*, s.name AS store_name, c.name AS cat FROM store_products p JOIN stores s ON s.id = p.store_id LEFT JOIN categories c ON c.id = p.category_id
+const candidates = () => db.prepare(`SELECT p.*, s.name AS store_name, s.created_at AS store_created, c.name AS cat FROM store_products p JOIN stores s ON s.id = p.store_id LEFT JOIN categories c ON c.id = p.category_id
   WHERE p.status IN ('active','paused') AND (p.mod_status = 'review' OR (p.mod_status IS NULL AND (p.mod_checked_at IS NULL OR p.updated_at > p.mod_checked_at)))
-  ORDER BY (p.mod_status = 'review') DESC, p.updated_at ASC LIMIT 200`).all();
+  ORDER BY (p.mod_status = 'review') DESC, p.updated_at ASC LIMIT 500`).all();
+// Почему товар нужно смотреть человеку. Пусто — товар чистый, его одобряет автопроверка
+export function whyManual(p) {
+  const out = []; const hits = AC.findWords(`${p.title} ${p.description || ''} ${p.instruction || ''}`);
+  const words = hits.filter((h) => !h.contact); const contacts = hits.filter((h) => h.contact);
+  if (words.length) out.push(`Запрещённые слова: ${words.map((w) => w.word).join(', ')}`);
+  if (contacts.length) out.push(`Контакты: ${contacts.map((w) => `${w.label} «${w.word}»`).join(', ')}`);
+  if (p.mod_status === 'review') out.push('Продавец исправил товар после снятия — проверьте исправление');
+  const past = db.prepare("SELECT COUNT(*) AS n FROM mod_history WHERE product_id = ? AND action = 'block'").get(p.id).n;
+  if (past && p.mod_status !== 'review') out.push(`Этот товар уже снимали: ${past} раз`);
+  const strikes = AC.storeStrikes(p.store_id);
+  if (strikes) out.push(`У продавца были нарушения: ${strikes}`);
+  const days = Number(setting('moderation_new_seller_days')) || 0;
+  if (days && p.store_created && now() - p.store_created < days * 86_400_000) out.push(`Новый продавец: магазину меньше ${days} дн.`);
+  if (!setting('moderation_auto')) out.push('Автопроверка выключена в настройках');
+  return { reasons: out, hits };
+}
+const queue = () => {
+  const list = [];
+  for (const p of candidates()) {
+    const w = whyManual(p);
+    if (!w.reasons.length) { // чистый товар — одобряем сами и пишем в историю
+      db.prepare('UPDATE store_products SET mod_checked_at = ?, mod_auto_at = ? WHERE id = ?').run(now(), now(), p.id);
+      AC.modLog(p, 'auto', null, null, 'auto');
+    } else list.push({ ...p, ...w });
+  }
+  return list.slice(0, 200);
+};
+const FIX_TPL = ['Уберите контакты (Telegram, телефон, ссылки) из описания — общение только в чате заказа.', 'Название не совпадает с товаром. Напишите, что именно покупатель получит.', 'Добавьте инструкцию: как активировать или получить товар.', 'Уберите чужие логотипы и картинки, на которые у вас нет прав.', 'Переместите товар в подходящую категорию.', 'Цена или регион указаны неверно. Проверьте и исправьте.'];
+const STEP = { block: 'Снят', approve: 'Одобрен', auto: 'Одобрен автоматически' };
 const mark = (text, hits) => { if (!hits.length || !text) return text || ''; const re = new RegExp(`(${hits.map((w) => w.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi'); return String(text).split(re).map((p, i) => (i % 2 ? html`<mark>${p}</mark>` : p)); };
 adminV2.get('/moderation', (req, res) => {
-  const tab = ['reviews', 'words', 'blocked'].includes(req.query.tab) ? req.query.tab : '';
+  const tab = ['reviews', 'words', 'blocked', 'auto'].includes(req.query.tab) ? req.query.tab : '';
   const base = '/admin/moderation'; const q = queue(); const words = AC.words();
   const blocked = db.prepare("SELECT p.*, s.name AS store_name FROM store_products p JOIN stores s ON s.id = p.store_id WHERE p.mod_status = 'blocked' ORDER BY p.mod_at DESC LIMIT 200").all();
   const reviews = db.prepare(`SELECT r.*, o.store_id, o.raw, s.name AS store_name, u.email FROM order_reviews r JOIN orders o ON o.id = r.order_id LEFT JOIN stores s ON s.id = o.store_id LEFT JOIN users u ON u.id = r.user_id ORDER BY r.created_at DESC LIMIT 300`).all();
@@ -29,17 +58,24 @@ adminV2.get('/moderation', (req, res) => {
   reviews.sort((a, b) => (b.flag && !b.hidden_at) - (a.flag && !a.hidden_at) || b.created_at - a.created_at);
   let body;
   if (!tab) {
-    body = q.length ? html`<div class="ad-mod">${q.map((p) => { const hits = AC.findWords(`${p.title} ${p.description || ''} ${p.instruction || ''}`); return html`<article class="sz-card ad-mod-c ${hits.length ? 'is-flag' : ''}">
+    body = q.length ? html`<p class="sz-muted ad-p">Сюда попадают только товары, которые автопроверка не пропустила. Остальные одобряются сами (вкладка «Одобрено автоматически»).</p><div class="ad-mod">${q.map((p) => { const hits = p.hits; const hist = AC.modHistory(p.id).filter((h) => h.action === 'block'); return html`<article class="sz-card ad-mod-c ${hits.length ? 'is-flag' : ''}">
       <a href="/admin/products/s/${p.id}">${thumb(p.image, 'sz-thumb ad-thumb-lg')}</a>
       <div class="ad-mod-t"><div class="ad-mod-h"><a href="/admin/products/s/${p.id}"><b>${mark(p.title, hits)}</b></a>${pill(p.mod_status === 'review' ? { label: 'Исправлен, ждёт проверки', tone: 'blue' } : p.mod_checked_at ? { label: 'Изменён', tone: 'orange' } : { label: 'Новый', tone: 'green' })}</div>
         <p class="sz-muted">${p.store_name} · ${p.cat || 'без категории'} · <b>${rub(p.price)}</b> · ${fmtDT(p.updated_at)}</p>
-        ${hits.length ? html`<p class="ad-warn">Запрещённые слова: ${hits.map((w) => w.word).join(', ')}</p>` : ''}
+        <div class="ad-why"><b>Почему на ручной проверке</b><ul>${p.reasons.map((r) => html`<li>${r}</li>`)}</ul></div>
+        ${hist.length ? html`<div class="ad-why is-past"><b>Прошлые снятия</b><ul>${hist.slice(0, 3).map((h) => html`<li>${fmtDT(h.created_at)} · ${S.MOD_REASONS[h.reason] || h.reason || ''}${h.note ? html`: <i>${h.note}</i>` : ''}</li>`)}</ul></div>` : ''}
         <p class="ad-mod-d">${mark((p.description || '').slice(0, 400), hits)}</p></div>
-      <div class="ad-mod-a"><form method="post" action="/admin/products/s/${p.id}/approve"><input type="hidden" name="ret" value="${base}"><button class="sz-btn sz-btn-ink">${I.check} Одобрить</button></form>
-        <button type="button" class="sz-btn sz-btn-line ad-danger" data-modal-open="rj-${p.id}">Снять с продажи</button><a class="sz-btn sz-btn-ghost" href="/p/${p.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext}</a></div>
-      ${modalTpl(`rj-${p.id}`, 'Снять товар с продажи', html`<input type="hidden" name="ret" value="${base}"><label class="sz-field"><span>Причина для продавца</span><select name="why">${Object.entries(S.MOD_REASONS).map(([k, t]) => html`<option value="${k}" ${hits.length && k === 'forbidden' ? 'selected' : ''}>${t}</option>`)}</select></label>
-        <label class="sz-field"><span>Что исправить</span><textarea name="reason" rows="3" maxlength="300" required></textarea></label>`, `/admin/products/s/${p.id}/reject`, 'Снять с продажи')}</article>`; })}</div>`
-      : empty(A.shield, 'Очередь пуста', 'Новые и изменённые товары продавцов появятся здесь. Товар продаётся сразу, вы проверяете после.');
+      <div class="ad-mod-a"><form method="post" action="/admin/products/s/${p.id}/approve"><input type="hidden" name="ret" value="${base}"><button class="sz-btn sz-btn-line">${I.check} Всё в порядке</button></form>
+        <button type="button" class="sz-btn sz-btn-line ad-danger" data-modal-open="rj-${p.id}">Снять с продажи</button><a class="sz-btn sz-btn-ghost" href="/p/${p.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext} Открыть на сайте</a></div>
+      ${modalTpl(`rj-${p.id}`, 'Снять товар с продажи', html`<input type="hidden" name="ret" value="${base}"><p class="sz-muted">Товар пропадёт с сайта. Продавец увидит причину и что исправить; после исправления товар вернётся сюда.</p>
+        <label class="sz-field"><span>Причина</span><select name="why">${Object.entries(S.MOD_REASONS).map(([k, t]) => html`<option value="${k}" ${(hits.some((h) => h.contact) ? k === 'contacts' : hits.length && k === 'forbidden') ? 'selected' : ''}>${t}</option>`)}</select></label>
+        <div class="ad-fills"><small class="sz-muted">Быстрые ответы — нажмите, чтобы добавить:</small>${FIX_TPL.map((t) => html`<button type="button" class="ad-fill" data-fill="${t}">${t}</button>`)}</div>
+        <label class="sz-field"><span>Что исправить</span><textarea name="reason" rows="3" maxlength="300" required data-fill-to></textarea></label>`, `/admin/products/s/${p.id}/reject`, 'Снять с продажи')}</article>`; })}</div>`
+      : empty(A.shield, 'Ручная проверка пуста', 'Новые чистые товары одобряются автоматически. Здесь появятся товары с запрещёнными словами, контактами, от новых продавцов и продавцов с нарушениями.');
+  } else if (tab === 'auto') {
+    const auto = db.prepare("SELECT p.*, s.name AS store_name FROM store_products p JOIN stores s ON s.id = p.store_id WHERE p.mod_auto_at IS NOT NULL ORDER BY p.mod_auto_at DESC LIMIT 100").all();
+    body = auto.length ? html`<p class="sz-muted ad-p">Эти товары автопроверка пропустила сама: нет запрещённых слов и контактов, у продавца нет нарушений. Если что-то не так, откройте товар и снимите его.</p><div class="sz-card sz-table ad-t-prods">${auto.map((p) => html`<div class="sz-tr sz-click" data-href="/admin/products/s/${p.id}"><a class="sz-prod" href="/admin/products/s/${p.id}">${thumb(p.image)}<span><b>${p.title}</b><small>${p.store_name}</small></span></a>
+      <span class="sz-num">${rub(p.price)}</span><span>${fmtDT(p.mod_auto_at)}</span><span>${pill(prodState(p))}</span></div>`)}</div>` : empty(A.shield, 'Пока ничего', 'Здесь будут товары, одобренные автоматически.');
   } else if (tab === 'blocked') {
     body = blocked.length ? html`<div class="sz-card sz-table ad-t-prods">${blocked.map((p) => html`<div class="sz-tr sz-click" data-href="/admin/products/s/${p.id}"><a class="sz-prod" href="/admin/products/s/${p.id}">${thumb(p.image)}<span><b>${p.title}</b><small>${p.store_name}</small></span></a>
       <span class="sz-muted">${S.MOD_REASONS[p.mod_reason] || ''}${p.mod_note ? `: ${p.mod_note}` : ''}</span><span>${fmtDT(p.mod_at)}</span><span>${pill(prodState(p))}</span></div>`)}</div>` : empty(A.shield, 'Снятых товаров нет', '');
@@ -62,7 +98,7 @@ adminV2.get('/moderation', (req, res) => {
         ${req.query.t ? (() => { const hits = AC.findWords(req.query.t); return hits.length ? html`<p class="ad-warn">Нашли: ${hits.map((w) => w.word).join(', ')}</p><p class="ad-text">${mark(str(req.query.t, 3000), hits)}</p>` : html`<p class="ad-ok">${I.check} Запрещённых слов нет</p>`; })() : ''}</section></div>`;
   }
   send(req, res, { title: 'Модерация', active: 'moderation', body: html`${pageHead('Модерация')}
-    ${tabs(base, [['', 'Товары на проверке', q.length], ['blocked', 'Снятые товары', blocked.length], ['reviews', 'Отзывы', reviews.filter((r) => r.flag && !r.hidden_at).length], ['words', 'Запрещённые слова', words.length]], tab)}
+    ${tabs(base, [['', 'Ручная проверка', q.length], ['auto', 'Одобрено автоматически'], ['blocked', 'Снятые товары', blocked.length], ['reviews', 'Отзывы', reviews.filter((r) => r.flag && !r.hidden_at).length], ['words', 'Запрещённые слова', words.length]], tab)}
     ${body}` });
 });
 adminV2.post('/moderation/words', form, (req, res) => {
@@ -95,10 +131,10 @@ const readCfg = (file, d) => { try { return JSON.parse(fs.readFileSync(path.join
 export const homeContent = (key) => AC.content(key) ?? readCfg(`${key}.json`, []);
 const SCENES = { sunset: 'Закат', night: 'Ночь', waves: 'Волны', pier: 'Пирс' };
 adminV2.get('/content', (req, res) => {
-  const banners = homeContent('banners'); const tiles = homeContent('tiles'); const spot = homeContent('spotlight');
+  const banners = homeContent('banners'); const tiles = homeContent('tiles'); const topup = homeContent('topup');
   const changed = (k) => Boolean(AC.content(k));
   const img = (name, src, cls) => html`<div class="ad-img ${cls}" data-img><img src="${src || ''}" alt="" ${src ? '' : 'hidden'}><input type="hidden" name="${name}" value="${src || ''}">
-    <label class="ad-img-up">${A.upload}<span>Заменить картинку</span><input type="file" accept="image/png,image/jpeg,image/webp" data-img-file></label></div>`;
+    <label class="ad-img-up">${A.upload}<span>Заменить картинку</span><input type="file" accept="image/png,image/jpeg,image/webp" data-img-file></label><label class="ad-img-all" aria-label="Заменить картинку"><input type="file" accept="image/png,image/jpeg,image/webp" data-img-file></label></div>`;
   const banner = (b, i) => html`<div class="sz-card ad-ban" data-ban>
     <div class="ad-ban-n"><b>Баннер ${i + 1}</b><span class="ad-acts"><button type="button" class="sz-ibtn" data-ban-move="-1" data-tip="Выше">${A.up}</button><button type="button" class="sz-ibtn ad-flip" data-ban-move="1" data-tip="Ниже">${A.up}</button><button type="button" class="sz-ibtn ad-danger" data-ban-del data-tip="Убрать баннер">${I.trash}</button></span></div>
     ${img('b_image', b.image, 'is-ban')}
@@ -108,8 +144,11 @@ adminV2.get('/content', (req, res) => {
       <label class="sz-field"><span>Фон без картинки</span><select name="b_scene">${Object.entries(SCENES).map(([k, t]) => html`<option value="${k}" ${b.scene === k ? 'selected' : ''}>${t}</option>`)}</select></label></div></div>`;
   send(req, res, { title: 'Главная страница', active: 'content', body: html`
     ${pageHead('Главная страница', html`<a class="sz-btn sz-btn-line" href="/" target="_blank" rel="noopener" data-no-spa>${I.ext} Открыть главную</a>`, 'Меняйте баннеры и плитки здесь — сайт обновится сразу, без программиста.')}
-    <nav class="ad-anchors"><a href="#ban">Баннеры сверху ${banners.length}</a><a href="#tiles">Плитки под баннером ${tiles.length}</a><a href="#spot">Главные товары</a></nav>
-    <div class="ad-home-map" aria-hidden="true"><span class="is-ban">Баннеры</span><span class="is-tiles">${tiles.map((t) => html`<i>${t.name}</i>`)}</span><span class="is-spot">Главные товары</span><span class="is-rest">Пополнение · Чаще покупают · Отзывы</span></div>
+    <nav class="ad-anchors"><a href="#ban">Баннеры ${banners.length}</a><a href="#tiles">Плитки ${tiles.length}</a><a href="#topup">Пополнение ${topup.length}</a></nav>
+    <div class="ad-home-map"><span class="is-ban">1. Баннеры — меняете здесь</span><span class="is-tiles">${tiles.map((t) => html`<i>${t.name}</i>`)}</span>
+      <span class="is-row"><span class="is-seller">Главные товары — места продавцов, кто больше заплатил за рекламу</span><span class="is-ban">3. Пополнение сервисов — меняете здесь</span></span>
+      <span class="is-auto">Чаще покупают — собирается само по продажам</span><span class="is-auto">Отзывы — последние отзывы покупателей</span><span class="is-auto">Вопросы и ответы</span></div>
+    <p class="sz-muted ad-p">Ваша зона — баннеры, плитки и пополнение: названия, картинки, ссылки. Главные товары и «Чаще покупают» заполняют продавцы: место в «Главных товарах» достаётся тому, кто больше заплатил на аукционе рекламы (раздел <a href="/admin/ads">Реклама</a>).</p>
     <form id="ban" method="post" action="/admin/content/banners" class="ad-sec" data-ban-form>
       <div class="ad-sec-h"><h2 class="sz-h2">Баннеры сверху ${tip('Лента на главной, листается сама. Размер картинки 1710 × 360. До 6 баннеров.')}</h2>${changed('banners') ? html`<button class="sz-btn sz-btn-ghost" formaction="/admin/content/banners/reset" data-confirm="Вернуть баннеры как были изначально?">Вернуть исходные</button>` : ''}</div>
       <div class="ad-bans" data-bans>${banners.map(banner)}</div>
@@ -123,19 +162,22 @@ adminV2.get('/content', (req, res) => {
         <input type="hidden" name="t_style" value="${t.style || ''}"><input type="hidden" name="t_glyph" value="${t.glyph || ''}"></div>`)}</div>
       <div class="sz-form-foot"><button class="sz-btn sz-btn-main">Сохранить плитки</button></div>
     </form>
-    <form id="spot" method="post" action="/admin/content/spotlight" class="ad-sec sz-card">
-      <div class="ad-sec-h"><h2 class="sz-h2">Главные товары ${tip('Большой блок под плитками: один большой товар и два справа. Укажите адреса товаров (что после /p/ в ссылке).')}</h2>${changed('spotlight') ? html`<button class="sz-btn sz-btn-ghost" formaction="/admin/content/spotlight/reset">Вернуть исходные</button>` : ''}</div>
-      <div class="sz-row3">${['Большой', 'Справа сверху', 'Справа снизу'].map((t, i) => html`<label class="sz-field"><span>${t}</span><input name="s_slug" value="${spot[i] || ''}" placeholder="адрес-товара" maxlength="80"></label>`)}</div>
-      <div class="sz-form-foot"><button class="sz-btn sz-btn-main">Сохранить</button></div>
+    <form id="topup" method="post" action="/admin/content/topup" class="ad-sec">
+      <div class="ad-sec-h"><h2 class="sz-h2">Пополнение сервисов ${tip('Блок справа от главных товаров: вкладки сервисов, сумма, быстрые суммы и подсказка про логин.')}</h2>${changed('topup') ? html`<button class="sz-btn sz-btn-ghost" formaction="/admin/content/topup/reset" data-confirm="Вернуть пополнение как было?">Вернуть исходные</button>` : ''}</div>
+      <div class="ad-bans">${topup.map((t, i) => html`<div class="sz-card ad-ban"><div class="ad-ban-n"><b>${i + 1}. ${t.name}</b><label class="ad-inline-tgl">${toggle('u_on_' + i, t.hidden !== true)} Показывать</label></div>
+        <div class="sz-row2"><label class="sz-field"><span>Название вкладки</span><input name="u_name" value="${t.name || ''}" maxlength="30" required></label><label class="sz-field"><span>Подпись</span><input name="u_sub" value="${t.sub || ''}" maxlength="30" placeholder="Баланс"></label></div>
+        <div class="sz-row3"><label class="sz-field"><span>Минимум, ₽</span><input name="u_min" value="${t.min ?? ''}" inputmode="numeric"></label><label class="sz-field"><span>Максимум, ₽</span><input name="u_max" value="${t.max ?? ''}" inputmode="numeric"></label><label class="sz-field"><span>Быстрые суммы</span><input name="u_chips" value="${(t.chips || []).join(', ')}" placeholder="500, 1000, 2000"></label></div>
+        <div class="sz-row2"><label class="sz-field"><span>Поле логина</span><input name="u_login" value="${t.loginLabel || ''}" maxlength="40" placeholder="Логин Steam"></label><label class="sz-field"><span>Подсказка про логин</span><input name="u_help" value="${t.loginHelp || ''}" maxlength="200"></label></div></div>`)}</div>
+      <div class="sz-form-foot"><button class="sz-btn sz-btn-main">Сохранить пополнение</button></div>
     </form>` });
 });
 const arr = (v) => [].concat(v ?? []).map((x) => String(x));
 const imgVal = (v) => { const s = String(v || ''); if (s.startsWith('data:image/')) return saveChatImage(s, 5_000_000); return /^(\/|https:\/\/)[^\s"'<>]{1,400}$/.test(s) ? s : null; };
 const bigParse = express.urlencoded({ extended: true, limit: '16mb' });
 adminV2.post('/content/:key/reset', form, (req, res) => {
-  if (!['banners', 'tiles', 'spotlight'].includes(req.params.key)) return res.redirect('/admin/content');
+  if (!['banners', 'tiles', 'topup'].includes(req.params.key)) return res.redirect('/admin/content');
   AC.resetContent(req.params.key); AC.audit(req, 'Вернул исходный блок главной', { area: 'content', type: 'content', label: req.params.key });
-  back(res, `/admin/content#${req.params.key === 'banners' ? 'ban' : req.params.key === 'tiles' ? 'tiles' : 'spot'}`, 'saved');
+  back(res, `/admin/content#${req.params.key === 'banners' ? 'ban' : req.params.key}`, 'saved');
 });
 adminV2.post('/content/banners', bigParse, (req, res) => {
   const b = req.body; const n = arr(b.b_title).length; const list = [];
@@ -156,14 +198,30 @@ adminV2.post('/content/tiles', bigParse, (req, res) => {
   AC.audit(req, `Изменил плитки главной (${list.length})`, { area: 'content', type: 'content', label: 'Плитки', after: list.map((x) => x.name) });
   back(res, '/admin/content#tiles', 'saved');
 });
-adminV2.post('/content/spotlight', form, (req, res) => {
-  const list = arr(req.body.s_slug).map((s) => str(s, 80).replace(/^.*\/p\//, '')).filter(Boolean).slice(0, 3);
-  AC.saveContent('spotlight', list, req.user.email);
-  AC.audit(req, 'Изменил главные товары', { area: 'content', type: 'content', label: 'Главные товары', after: list });
-  back(res, '/admin/content#spot', 'saved');
+adminV2.post('/content/topup', bigParse, (req, res) => {
+  const b = req.body; const cur = homeContent('topup'); const nums = (v) => String(v || '').split(/[,; ]+/).map(Number).filter((n) => n > 0).slice(0, 6);
+  const list = cur.map((t, i) => ({ ...t, name: str(arr(b.u_name)[i], 30) || t.name, sub: str(arr(b.u_sub)[i], 30) || null, min: Number(arr(b.u_min)[i]) || t.min, max: Number(arr(b.u_max)[i]) || t.max,
+    chips: nums(arr(b.u_chips)[i]).length ? nums(arr(b.u_chips)[i]) : t.chips, loginLabel: str(arr(b.u_login)[i], 40) || t.loginLabel, loginHelp: str(arr(b.u_help)[i], 200) || t.loginHelp, hidden: !b[`u_on_${i}`] }));
+  AC.saveContent('topup', list, req.user.email);
+  AC.audit(req, 'Изменил пополнение на главной', { area: 'content', type: 'content', label: 'Пополнение', after: list.map((x) => `${x.name}${x.hidden ? ' (скрыт)' : ''}`) });
+  back(res, '/admin/content#topup', 'saved');
 });
 
 // ---------- Настройки и флаги (12.18–12.19, 12.25) ----------
+// Понятные разделы для 2944 флагов ТЗ и человеческое описание каждого
+const GROUPS = { public: ['Витрина и главная', 'Что видят покупатели на сайте'], search: ['Поиск', 'Поиск, подсказки, похожие слова'], category: ['Категории', 'Дерево, фильтры, SEO категорий'],
+  product: ['Товары', 'Карточка товара и публикация'], buyer: ['Кабинет покупателя', 'Покупки, отзывы, споры, профиль'], seller: ['Кабинет продавца', 'Товары, заказы, чаты, финансы продавца'],
+  ads: ['Реклама', 'Аукцион, места, поднятие'], finance: ['Деньги и выплаты', 'Баланс, удержание, вывод, возвраты'], support: ['Поддержка', 'Обращения, споры, шаблоны, нормативы'],
+  moderation: ['Модерация', 'Проверка товаров, отзывов, стоп-слова'], security: ['Безопасность', 'Входы, сессии, блокировки, защита'], notification: ['Уведомления', 'Письма и уведомления'],
+  admin: ['Админка и команда', 'Права, 2FA, действия сотрудников'], audit: ['Журналы', 'Журнал действий и аудит'], maintenance: ['Техработы и восстановление', 'Закрытие сайта, резервные копии'],
+  platform: ['Площадка в целом', 'Общие правила, аккаунты, сигналы риска'], geo: ['Языки и страны', 'Регионы, языки, часовой пояс'], localization: ['Языки и страны', 'Регионы, языки, часовой пояс'] };
+const KIND = { 'Доступность': 'Включает или выключает', 'Режим': 'Выбирает режим', 'Дней': 'Срок в днях', 'Минут': 'Срок в минутах', 'Часов': 'Срок в часах', 'Обязательно': 'Делает обязательным', 'Лимит': 'Ограничение', 'Процент': 'Процент', 'Количество': 'Количество' };
+export function humanFlag(f) {
+  const parts = f.label.split(' · ').slice(1).filter((x) => !/^[a-z_]+$/.test(x)); const last = f.label.split(' · ').at(-1);
+  const what = (KIND[last] ? parts.slice(0, -1) : parts).join(' → ');
+  const kind = KIND[last] || (f.type === 'boolean' ? 'Включает или выключает' : 'Значение');
+  return { kind, what: what || f.title };
+}
 const BLOCKS = { 1: 'Витрина', 2: 'Покупатель', 3: 'Продавец: оболочка', 4: 'Продавец: дашборд', 5: 'Продавец: товары', 6: 'Продавец: заказы', 7: 'Продавец: чаты', 8: 'Продавец: финансы', 9: 'Реклама', 10: 'Журналы продавца',
   11: 'Поддержка', 12: 'Админка', 13: 'Безопасность', 14: 'Архитектура', 15: 'Сценарии' };
 const ctl = (key, r, v) => {
@@ -179,22 +237,31 @@ adminV2.get('/settings', (req, res) => {
   const base = '/admin/settings';
   let body;
   if (area === 'tz') {
-    const P = params(req.query, ['q', 'block', 'changed', 'page', 'size']);
-    let list = tzFlags();
-    const counts = {}; list.forEach((f) => { const b = f.sec.split('.')[0] || '?'; counts[b] = (counts[b] || 0) + 1; });
-    if (P.block) list = list.filter((f) => f.sec.split('.')[0] === P.block);
+    const P = params(req.query, ['q', 'g', 't', 'changed', 'page', 'size']);
+    const all = tzFlags(); const gName = (g) => (GROUPS[g] || [g])[0];
+    const gCount = {}; all.forEach((f) => { const n = gName(f.group); gCount[n] = (gCount[n] || 0) + 1; });
+    let list = all;
+    const q = P.q.toLowerCase().trim();
+    // поиск: каждое слово должно встретиться в названии, описании, ключе или номере пункта
+    if (q) { const ws = q.split(/\s+/); list = list.filter((f) => { const h = `${f.key} ${f.label} ${f.title} ${f.sec} ${gName(f.group)}`.toLowerCase(); return ws.every((w) => h.includes(w)); }); }
+    if (P.g) list = list.filter((f) => gName(f.group) === P.g);
+    const titles = {}; list.forEach((f) => { titles[f.title] = (titles[f.title] || 0) + 1; });
+    if (P.t) list = list.filter((f) => f.title === P.t);
     if (P.changed) list = list.filter((f) => isChanged(f.key));
-    const q = P.q.toLowerCase(); if (q) list = list.filter((f) => `${f.key} ${f.label} ${f.title} ${f.sec}`.toLowerCase().includes(q));
-    const d = paginate(list, { ...P, size: P.size || '100' }, [100, 200]); let lastT = '';
-    body = html`<p class="sz-muted ad-p">Все флаги и параметры из полного ТЗ (${tzFlags().length}). Пока это список: значения сохраняются, но на сайт влияют только настройки в разделах слева с отметкой «Работает».</p>
-      <form class="sz-filters" method="get" action="${base}"><input type="hidden" name="area" value="tz">
-        <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Слово, ключ или номер пункта ТЗ (например 9.8)" data-debounce aria-label="Поиск флагов"></label>
-        <select name="block" data-autosubmit aria-label="Блок ТЗ"><option value="">Все блоки ТЗ</option>${Object.entries(BLOCKS).map(([k, t]) => html`<option value="${k}" ${P.block === k ? 'selected' : ''}>${k}. ${t} · ${counts[k] || 0}</option>`)}</select>
-        <select name="changed" data-autosubmit aria-label="Изменённые"><option value="">Все</option><option value="1" ${P.changed ? 'selected' : ''}>Только изменённые</option></select>${resetLink(`${base}?area=tz`, Boolean(P.q || P.block || P.changed))}</form>
-      <div class="sz-card ad-flags">${d.list.map((f) => { const head = f.title !== lastT ? html`<div class="ad-flag-sec"><b>${f.sec ? `${f.sec}. ` : ''}${f.title}</b></div>` : ''; lastT = f.title; const v = setting(f.key);
-        return html`${head}<div class="ad-flag"><span><span class="ad-flag-l">${f.label.split(' · ').slice(1).join(' · ') || f.label}</span><code>${f.key}</code></span>
-          <span class="ad-flag-d">${f.def == null ? html`<small class="sz-muted">в ТЗ без значения</small>` : html`<small class="sz-muted">по ТЗ: ${f.def === true ? 'вкл' : f.def === false ? 'выкл' : String(f.def)}</small>`}</span>${ctl(f.key, { ...f, label: f.label }, v)}</div>`; })}</div>
-      ${pager(`${base}`, { ...P, area: 'tz', page: '' }, d, [100, 200])}`;
+    const curated = q ? Object.values(REGISTRY).filter((r) => `${r.key} ${r.label} ${r.hint}`.toLowerCase().includes(q)) : [];
+    const d = paginate(list, { ...P, size: P.size || '50' }, [50, 100]); let lastT = '';
+    const Q = { ...P, area: 'tz', page: '' };
+    body = html`<p class="sz-muted ad-p">Все флаги из полного ТЗ, разложены по разделам. Значения сохраняются сразу. На сайт пока влияют только настройки в разделах слева с отметкой «Работает» — остальные подключаем вместе с функциями.</p>
+      <form class="sz-filters" method="get" action="${base}"><input type="hidden" name="area" value="tz"><input type="hidden" name="g" value="${P.g}">
+        <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Что ищете? Например: реклама режим, вывод, 2FA, отзыв" data-debounce="600" aria-label="Поиск флагов"></label>
+        ${Object.keys(titles).length > 1 ? html`<select name="t" data-autosubmit aria-label="Подраздел"><option value="">Все подразделы · ${Object.keys(titles).length}</option>${Object.entries(titles).sort((a, b) => b[1] - a[1]).slice(0, 300).map(([t, n]) => html`<option value="${t}" ${P.t === t ? 'selected' : ''}>${t} · ${n}</option>`)}</select>` : ''}
+        <select name="changed" data-autosubmit aria-label="Изменённые"><option value="">Все</option><option value="1" ${P.changed ? 'selected' : ''}>Только изменённые</option></select>${resetLink(`${base}?area=tz`, Boolean(P.q || P.g || P.t || P.changed))}</form>
+      <div class="ad-chips ad-chips-lg"><a class="ad-chip-f ${!P.g ? 'is-on' : ''}" href="${qs(base, { ...Q, g: '', t: '' })}">Все <i>${all.length}</i></a>${[...new Set(Object.values(GROUPS).map((x) => x[0]))].filter((n) => gCount[n]).map((n) => html`<a class="ad-chip-f ${P.g === n ? 'is-on' : ''}" href="${qs(base, { ...Q, g: n, t: '' })}" data-tip="${Object.values(GROUPS).find((x) => x[0] === n)[1]}">${n} <i class="is-mute">${gCount[n]}</i></a>`)}</div>
+      ${curated.length ? html`<h2 class="sz-h2">Основные настройки</h2><div class="sz-card ad-sets">${curated.map((r) => html`<div class="ad-set"><span class="ad-set-t"><b>${r.label}</b>${r.hint ? html`<small>${r.hint}</small>` : ''}<small><a href="${base}?area=${r.area}">${AREAS[r.area]}</a></small></span><span class="ad-set-b">${r.wired ? html`<span class="ad-badge is-on">Работает</span>` : html`<span class="ad-badge">Заготовка</span>`}</span><span class="ad-set-c">${ctl(r.key, r, setting(r.key))}</span></div>`)}</div><h2 class="sz-h2 ad-h2">Флаги ТЗ · ${list.length}</h2>` : ''}
+      ${d.list.length ? html`<div class="sz-card ad-flags">${d.list.map((f) => { const head = f.title !== lastT ? html`<div class="ad-flag-sec"><b>${f.title}</b><small class="sz-muted">${gName(f.group)}${f.sec ? ` · пункт ТЗ ${f.sec}` : ''}</small></div>` : ''; lastT = f.title; const v = setting(f.key); const h = humanFlag(f);
+        return html`${head}<div class="ad-flag"><span><span class="ad-flag-l"><b>${h.kind}:</b> ${h.what}</span><code>${f.key}</code></span>
+          <span class="ad-flag-d">${f.def == null ? html`<small class="sz-muted">значение не задано</small>` : html`<small class="sz-muted">по умолчанию: ${f.def === true ? 'включено' : f.def === false ? 'выключено' : String(f.def)}</small>`}</span>${ctl(f.key, { ...f, label: f.label }, v)}</div>`; })}</div>
+      ${pager(`${base}`, Q, d, [50, 100])}` : empty(I.search, 'Ничего не нашлось', 'Попробуйте другое слово: например «вывод», «отзыв», «реклама».')}`;
   } else if (area === 'history') {
     const h = settingsHistory(200);
     body = h.length ? html`<div class="sz-card sz-table ad-t-hist">${h.map((x) => { const r = REGISTRY[x.key] || tzFlag(x.key); return html`<div class="sz-tr"><span>${fmtDT(x.created_at)}</span>${staffChip(x.actor || '')}<span><b>${r?.label || x.key}</b><code class="ad-block">${x.key}</code></span>
@@ -209,9 +276,10 @@ adminV2.get('/settings', (req, res) => {
       ${area === 'seller' ? html`<p class="sz-muted ad-p">Свою комиссию можно задать категории (раздел «Категории») или магазину (карточка продавца). Реклама настраивается в разделе <a href="/admin/ads">«Реклама»</a>.</p>` : ''}`;
   }
   const nav = [...Object.entries(AREAS), ['tz', `Все флаги ТЗ`], ['history', 'История изменений']];
+  const search = html`<form class="ad-set-search" method="get" action="${base}"><input type="hidden" name="area" value="tz"><label class="sz-search-in">${I.search}<input type="search" name="q" placeholder="Поиск по всем настройкам" aria-label="Поиск по всем настройкам"></label></form>`;
   send(req, res, { title: 'Настройки и флаги', active: 'settings', body: html`
     ${pageHead('Настройки и флаги', html`<a class="sz-btn sz-btn-line" href="${base}/export" data-no-spa download>${A.download} Скачать мои настройки</a><button type="button" class="sz-btn sz-btn-line" data-import="${base}/import">${A.upload} Загрузить из файла</button>`)}
-    <div class="ad-set-wrap"><nav class="ad-vtabs">${nav.map(([k, t]) => html`<a href="${base}?area=${k}" class="${area === k ? 'is-on' : ''}">${t}${k === 'tz' ? html`<i>${tzFlags().length}</i>` : AREAS[k] ? html`<i>${Object.values(REGISTRY).filter((r) => r.area === k).length}</i>` : ''}</a>`)}</nav>
+    <div class="ad-set-wrap"><nav class="ad-vtabs">${search}${nav.map(([k, t]) => html`<a href="${base}?area=${k}" class="${area === k ? 'is-on' : ''}">${t}${k === 'tz' ? html`<i>${tzFlags().length}</i>` : AREAS[k] ? html`<i>${Object.values(REGISTRY).filter((r) => r.area === k).length}</i>` : ''}</a>`)}</nav>
       <div class="ad-set-main">${body}</div></div>` });
 });
 adminV2.post('/settings/set', json, (req, res) => {

@@ -250,7 +250,9 @@ adminV2.get('/templates', (req, res) => {
     <textarea name="body" rows="3" maxlength="2000" required placeholder="Текст ответа">${t?.body || ''}</textarea>
     <div class="sz-form-foot">${t ? html`<button class="sz-btn sz-btn-ghost ad-danger" formaction="/admin/templates/${t.id}/delete" data-confirm="Удалить шаблон «${t.title}»?">${I.trash} Удалить</button>` : ''}<button class="sz-btn ${t ? 'sz-btn-line' : 'sz-btn-main'}">${t ? 'Сохранить' : 'Добавить шаблон'}</button></div></form>`;
   send(req, res, { title: 'Шаблоны ответов', active: 'templates', body: html`${pageHead('Шаблоны ответов', '', 'В поле ответа наберите «/» и начните писать название — шаблон подставится.')}
-    <div class="ad-tpls">${row(null)}${list.map(row)}</div>` });
+    <section class="ad-tpl-new"><h2 class="sz-h2">${I.plus} Новый шаблон</h2>${row(null)}</section>
+    <h2 class="sz-h2 ad-h2">Готовые шаблоны <span class="sz-muted">${list.length}</span></h2>
+    <div class="ad-tpls">${list.map(row)}</div>` });
 });
 adminV2.post('/templates/:id', form, (req, res) => {
   const v = { title: str(req.body.title, 60), body: str(req.body.body, 2000), kind: TKIND[req.body.kind] ? req.body.kind : 'all' };

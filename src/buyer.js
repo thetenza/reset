@@ -411,6 +411,7 @@ export function sendMessage(userId, orderId, rawBody, extra = {}) {
   const imgs = Array.isArray(extra.images) ? extra.images.slice(0, CHAT_IMAGES_MAX + 1) : [];
   if (imgs.length > CHAT_IMAGES_MAX) return { ok: false, error: 'too_many_images' };
   if (!body && !imgs.length) return { ok: false, error: 'empty' };
+  if (db.prepare('SELECT limited_at FROM users WHERE id = ?').get(userId)?.limited_at) return { ok: false, error: 'limited' };
   if (body.length > MSG_MAX) return { ok: false, error: 'too_long' };
   const r = orderFor(userId, orderId);
   if (r.error) return { ok: false, error: r.error === 403 ? 'forbidden' : 'not_found' };

@@ -346,7 +346,7 @@
     const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight + 2, 180)}px`; ta.classList.toggle('is-scroll', ta.scrollHeight > 180); };
     const errBox = chat.querySelector('[data-chat-err]');
     const showErr = (t) => { if (!errBox) return; errBox.textContent = t; errBox.hidden = !t; };
-    const ERR = { empty: 'Напишите сообщение или прикрепите фото.', too_long: 'Сообщение слишком длинное: до 2000 символов.', too_many_images: 'Можно прикрепить до 4 фото.', bad_image: 'Не получилось загрузить фото. Попробуйте другое.', auth: 'Сессия закончилась — войдите снова.' };
+    const ERR = { limited: 'Аккаунт ограничен: писать сообщения сейчас нельзя. Напишите в поддержку.', empty: 'Напишите сообщение или прикрепите фото.', too_long: 'Сообщение слишком длинное: до 2000 символов.', too_many_images: 'Можно прикрепить до 4 фото.', bad_image: 'Не получилось загрузить фото. Попробуйте другое.', auth: 'Сессия закончилась — войдите снова.' };
     ta.addEventListener('input', grow);
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
     // Фото: до 4, уменьшаем в браузере до 1600 px (jpeg), показываем превью с крестиком

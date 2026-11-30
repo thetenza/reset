@@ -44,13 +44,21 @@ const LIST = [
   ['support_slash_templates', 'support', 'Шаблоны через «/»', 'В поле ответа набираете «/» и выбираете готовый ответ.', 'bool', true, { wired: true }],
   ['support_widget', 'support', 'Кнопка поддержки на сайте', 'Круглая кнопка справа внизу.', 'bool', true, {}],
 
-  ['moderation_forbidden_words', 'moderation', 'Проверять запрещённые слова', 'Товар с такими словами попадает в очередь модерации.', 'bool', true, { wired: true }],
-  ['moderation_mode', 'moderation', 'Когда товар появляется на сайте', '', 'enum', 'soft', { options: { soft: 'Сразу, проверяем после', strict: 'Только после проверки' } }],
-  ['moderation_reviews', 'moderation', 'Проверять отзывы', 'Отзывы с запрещёнными словами попадают в очередь.', 'bool', true, { wired: true }],
+  ['moderation_auto', 'moderation', 'Автопроверка товаров', 'Чистые товары одобряются сами. Вручную — только с запрещёнными словами, контактами, у продавцов с прошлыми нарушениями, у новых продавцов и после исправления.', 'bool', true, { wired: true }],
+  ['moderation_forbidden_words', 'moderation', 'Проверять запрещённые слова', 'Товар с такими словами попадает в ручную проверку.', 'bool', true, { wired: true }],
+  ['moderation_contacts', 'moderation', 'Искать контакты в товарах и отзывах', 'Telegram (@ник, t.me), WhatsApp, телефоны, почты и ссылки на другие сайты — сразу в ручную проверку.', 'bool', true, { wired: true }],
+  ['moderation_new_seller_days', 'moderation', 'Новый продавец: ручная проверка, дней', 'Сколько первых дней после открытия магазина его товары смотрит человек. 0 — не проверять отдельно.', 'int', 3, { min: 0, max: 60, unit: 'дн', wired: true }],
+  ['moderation_mode', 'moderation', 'Когда товар появляется на сайте', 'Сразу — товар продаётся, а проверка идёт параллельно. После проверки — покупатели не видят товар до одобрения.', 'enum', 'soft', { options: { soft: 'Сразу, проверяем после', strict: 'Только после проверки' } }],
+  ['moderation_reviews', 'moderation', 'Проверять отзывы', 'Отзывы с запрещёнными словами, контактами или оценкой 1–2 поднимаются наверх списка.', 'bool', true, { wired: true }],
+  ['moderation_chat_contacts', 'moderation', 'Скрывать контакты в чате заказа', 'Telegram и телефоны в переписке заменяются на «***», чтобы сделку не уводили с площадки.', 'bool', false, {}],
 
   ['security_max_sessions', 'security', 'Сколько устройств может быть в аккаунте', 'При входе с нового устройства самое старое выходит.', 'int', 3, { min: 1, max: 10 }],
   ['security_seller_ip_log', 'security', 'Записывать IP и устройство продавцов', 'Журнал входов в кабинет продавца.', 'bool', true, { wired: true }],
-  ['security_block_ip_signup', 'security', 'Не пускать новые аккаунты с IP заблокированных', 'По ТЗ 12.8.17.', 'bool', false, {}],
+  ['security_ip_block', 'security', 'Блокировка по IP', 'Заблокированные в админке IP не могут войти и зарегистрироваться.', 'bool', true, { wired: true }],
+  ['security_block_ip_signup', 'security', 'Не пускать новые аккаунты с IP заблокированных', 'Если с IP заблокированного пользователя регистрируется новый аккаунт — не пускать.', 'bool', false, {}],
+  ['security_code_attempts', 'security', 'Попыток ввода кода входа', 'После этого вход по почте блокируется на 15 минут.', 'int', 5, { min: 3, max: 10 }],
+  ['security_new_device_mail', 'security', 'Письмо о входе с нового устройства', 'Покупатель и продавец получают письмо, если в аккаунт вошли с нового устройства.', 'bool', true, {}],
+  ['security_payout_new_account_hours', 'security', 'Новый счёт для вывода: задержка, ч', 'Сколько часов нельзя выводить на только что добавленный счёт (защита при взломе).', 'int', 24, { min: 0, max: 168, unit: 'ч' }],
 ];
 
 export const REGISTRY = Object.fromEntries(LIST.map(([key, area, label, hint, type, def, x]) => [key, { key, area, label, hint, type, def, ...x }]));

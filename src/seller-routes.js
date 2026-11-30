@@ -74,6 +74,7 @@ seller.use((req, res, next) => {
   if (!req.user) return gate(req, res);
   if (!req.user.store) req.user.store = ensureDemoStore(req.user); // DEMO: база предпросмотра стирается при деплое
   if (!req.user.store) return res.redirect('/sell');
+  if (req.user.store.closed_at) return forbidden(req, res, 'Магазин закрыт площадкой. Если это ошибка, напишите в поддержку.');
   if (req.user.store.status !== 'active') return forbidden(req, res, 'Магазин заблокирован. Напишите в поддержку.');
   req.store = req.user.store;
   S.logAccess(req, 'enter', req.store.id);

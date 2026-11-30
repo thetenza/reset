@@ -239,6 +239,8 @@ addColumn('users', 'nickname', 'TEXT');
 addColumn('users', 'avatar', 'TEXT');
 addColumn('users', 'deleted_at', 'INTEGER');
 addColumn('users', 'blocked_at', 'INTEGER');           // блокировка из админки: все сессии завершены, вход закрыт
+addColumn('users', 'limited_at', 'INTEGER');           // ограничение из админки: нельзя покупать и писать, вход открыт
+addColumn('users', 'limit_reason', 'TEXT');
 addColumn('users', 'name', 'TEXT');
 addColumn('users', 'birthdate', 'TEXT');
 addColumn('users', 'gender', 'TEXT');                      // male | female | null

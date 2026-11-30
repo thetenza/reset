@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import { db, now, newId, tx, orderNo } from './db.js';
 import { config } from './config.js';
 import { setting } from './settings.js';
+import { clientIp } from './ratelimit.js';
 import { moneySum as adMoney, moneyRows as adRows } from './seller-ads.js';
 
 export const FEE_PCT = Number(process.env.SELLER_FEE_PCT ?? 10); // комиссия площадки, %
@@ -174,6 +175,8 @@ addCol('store_products', 'low_stock_on', 'INTEGER NOT NULL DEFAULT 1');
 addCol('store_products', 'low_stock_n', 'INTEGER NOT NULL DEFAULT 10');
 addCol('store_automsgs', 'time_rule', "TEXT NOT NULL DEFAULT 'any'"); // any | night | offhours
 addCol('stores', 'notify', 'TEXT');
+addCol('stores', 'limited_at', 'INTEGER'); // админка: продажи ограничены (товары видны, купить нельзя)
+addCol('stores', 'closed_at', 'INTEGER');  // админка: магазин закрыт навсегда (status = blocked)
 addCol('order_messages', 'kind', 'TEXT');           // 'auto' — автосообщение продавца
 addCol('order_messages', 'images', 'TEXT');         // фото покупателя (кабинет покупателя)
 addCol('order_messages', 'reply_to', 'INTEGER');
@@ -650,7 +653,7 @@ export function publicProduct(slug) {
 export const storeProductsPublic = (storeId) => db.prepare("SELECT slug FROM store_products WHERE store_id = ? AND status = 'active' ORDER BY updated_at DESC").all(storeId).map((r) => publicProduct(r.slug));
 
 const variantFree = (p, key) => db.prepare('SELECT COUNT(*) AS n FROM store_stock WHERE product_id = ? AND sold_at IS NULL AND (variant IS NULL OR variant = ?)').get(p.id, key).n;
-export const isAvailable = (p) => p.status === 'active' && p.store?.status === 'active' && (p.left === null || p.left > 0);
+export const isAvailable = (p) => p.status === 'active' && p.store?.status === 'active' && !p.store?.limited_at && (p.left === null || p.left > 0);
 
 // Вид товара для общей страницы товара (те же поля, что у товаров витрины)
 export function asResolved(p) {
@@ -684,6 +687,7 @@ const message = (orderId, sender, body, t = now(), kind = null) => db.prepare('I
 
 export function checkout(user, slug, options = {}, shownPrice) {
   if (!user) return { status: 'error', message: 'Войдите, чтобы купить: вход по почте занимает полминуты.' };
+  if (db.prepare('SELECT limited_at FROM users WHERE id = ?').get(user.id)?.limited_at) return { status: 'error', message: 'Покупки в аккаунте ограничены. Напишите в поддержку.' };
   const pre = publicProduct(slug);
   if (pre) trackCheckout(pre.id);
   if (!config.demo) return { status: 'error', message: 'Оплата товаров продавцов откроется в ближайшее время.' };
@@ -1346,7 +1350,7 @@ CREATE INDEX IF NOT EXISTS seller_access_user ON seller_access_log(user_id, crea
 `);
 export function logAccess(req, event, storeId = null) {
   if (!setting('security_seller_ip_log')) return;
-  const ip = String(req.ip || '').slice(0, 64);
+  const ip = String(clientIp(req) || '').slice(0, 64);
   const ua = String(req.headers['user-agent'] || '').slice(0, 300);
   const sess = String(req.user?.sid || '').slice(0, 16);
   if (event === 'enter' && db.prepare('SELECT 1 FROM seller_access_log WHERE user_id = ? AND event = ? AND session = ? AND ip = ? AND created_at > ?')
