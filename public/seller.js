@@ -529,9 +529,47 @@
       e.preventDefault();
       const text = ta.value.trim(); const images = pics.slice(); if (!text && !images.length) return;
       ta.value = ''; grow(); pics = []; drawPics();
-      const r = await api(apiUrl, { body: text, images }).catch(() => null);
+      const rp = reply; reply = null; rbar.hidden = true;
+      const r = await api(apiUrl, { body: text, images, ...(rp || {}) }).catch(() => null);
       if (!r?.ok) { ta.value = text; pics = images; drawPics(); toast(r?.error === 'too_long' ? 'Сообщение длиннее 2000 символов' : r?.error === 'bad_image' ? 'Фото не подошло: нужен JPG, PNG, WebP или GIF' : 'Не отправилось. Попробуйте ещё раз', false); return; }
       await poll(); toBottom();
+    });
+    // ПКМ по сообщению (7.11): скопировать, ответить, ответить цитатой, удалить (своё и ещё не прочитанное)
+    const rbar = $('[data-replybar]', conv); let reply = null;
+    const setReply = (mid, quote) => { reply = { replyTo: mid, quote }; $('[data-reply-text]', rbar).textContent = quote; rbar.hidden = false; ta.focus(); };
+    $('[data-reply-x]', rbar).addEventListener('click', () => { reply = null; rbar.hidden = true; });
+    const canReply = apiUrl.includes('/messages/');
+    let menu = $('.sz-ctx'); if (!menu) { menu = document.createElement('div'); menu.className = 'sz-ctx'; menu.hidden = true; menu.setAttribute('role', 'menu'); document.body.append(menu); }
+    let ctxMsg = null; let ctxSel = '';
+    const textOf = (m) => { const b = m.querySelector('.msg-b').cloneNode(true); b.querySelectorAll('.msg-t, .sc-quote, .sc-imgs').forEach((x) => x.remove()); return b.textContent.trim() || (m.querySelector('.sc-imgs') ? 'Фото' : ''); };
+    body.addEventListener('contextmenu', (e) => {
+      const b = e.target.closest('.msg-b'); if (!b || b.closest('.is-del')) return;
+      e.preventDefault(); ctxMsg = b.closest('[data-mid]');
+      const sel = getSelection(); ctxSel = sel && !sel.isCollapsed && b.contains(sel.anchorNode) ? sel.toString().trim() : '';
+      menu.innerHTML = `<button type="button" data-ctx="copy">Скопировать</button>${canReply ? '<button type="button" data-ctx="reply">Ответить</button>' : ''}${canReply && ctxSel ? '<button type="button" data-ctx="quote">Ответить цитатой</button>' : ''}${canReply && ctxMsg.hasAttribute('data-del') ? '<button type="button" data-ctx="del" class="is-danger">Удалить</button>' : ''}`;
+      menu.hidden = false;
+      menu.style.left = `${Math.min(e.clientX, innerWidth - menu.offsetWidth - 8)}px`; menu.style.top = `${Math.min(e.clientY, innerHeight - menu.offsetHeight - 8)}px`;
+    });
+    menu.onclick = async (e) => {
+      const a = e.target.closest('[data-ctx]'); if (!a || !ctxMsg) return; menu.hidden = true;
+      const k = a.dataset.ctx;
+      if (k === 'copy') { try { await navigator.clipboard.writeText(ctxSel || textOf(ctxMsg)); toast('Скопировано', true, 1400); } catch {} }
+      if (k === 'reply') setReply(Number(ctxMsg.dataset.mid), textOf(ctxMsg).slice(0, 120));
+      if (k === 'quote') setReply(Number(ctxMsg.dataset.mid), ctxSel.slice(0, 300));
+      if (k === 'del') {
+        const r = await api(`${apiUrl}/delete`, { mid: Number(ctxMsg.dataset.mid) }).catch(() => null);
+        if (r?.ok) { ctxMsg.classList.add('is-del'); ctxMsg.removeAttribute('data-del'); const b = ctxMsg.querySelector('.msg-b'); const t = b.querySelector('.msg-t'); b.textContent = 'Сообщение удалено'; if (t) b.append(t); }
+        else toast(r?.error === 'read' ? 'Покупатель уже прочитал сообщение — удалить нельзя' : 'Не получилось удалить', false);
+      }
+    };
+    const hideCtx = (e) => { if (!e || !menu.contains(e.target)) menu.hidden = true; };
+    document.addEventListener('click', hideCtx); body.addEventListener('scroll', () => hideCtx());
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu.hidden = true; });
+    body.addEventListener('click', (e) => {
+      const q = e.target.closest('[data-goto]'); if (!q) return;
+      const m = $(`[data-mid="${q.dataset.goto}"]`, body); if (!m) return;
+      body.scrollTo({ top: m.offsetTop - body.clientHeight / 3, behavior: 'smooth' });
+      const b = m.querySelector('.msg-b'); b.classList.remove('is-flash'); void b.offsetWidth; b.classList.add('is-flash');
     });
     // Скрипты: панель и Ctrl+Shift+1…9, подстановки {buyer_nick} и т. п.
     const panel = $('[data-scripts]', conv);

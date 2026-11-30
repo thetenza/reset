@@ -210,8 +210,9 @@ seller.get('/api/messages/:id', (req, res) => {
   const prevDay = str(req.query.day, 40);
   res.json({ ok: true, html: String(html`${V.bubbles(t.messages, t.readUpTo, prevDay)}`), last: t.messages.at(-1)?.id || 0, readUpTo: t.readUpTo, unread: S.unreadTotal(req.store) });
 });
+seller.post('/api/messages/:id/delete', express.json({ limit: '2kb' }), (req, res) => res.json(S.deleteMessage(req.store, req.params.id, req.body?.mid)));
 seller.post('/api/messages/:id', express.json({ limit: '8mb' }), (req, res) => {
-  const r = S.reply(req.store, req.params.id, req.body?.body, req.body?.images);
+  const r = S.reply(req.store, req.params.id, req.body?.body, req.body?.images, { replyTo: req.body?.replyTo, quote: req.body?.quote });
   if (!r.ok) return res.json(r);
   res.json({ ok: true, id: r.message.id });
 });

@@ -175,6 +175,7 @@ addCol('order_messages', 'kind', 'TEXT');           // 'auto' — автосоо
 addCol('order_messages', 'images', 'TEXT');         // фото покупателя (кабинет покупателя)
 addCol('order_messages', 'reply_to', 'INTEGER');
 addCol('order_messages', 'quote', 'TEXT');
+addCol('order_messages', 'deleted_body', 'TEXT');   // удалённое продавцом: текст виден только поддержке
 addCol('order_reviews', 'seller_reply', 'TEXT');
 addCol('order_reviews', 'seller_reply_at', 'INTEGER');
 addCol('order_reviews', 'seller_reply_edits', 'INTEGER NOT NULL DEFAULT 0');
@@ -1018,6 +1019,17 @@ export function dialogs(store, q = {}) {
   list.sort((x, y) => (q.sort === 'old' ? key(x) - key(y) : key(y) - key(x)));
   return list;
 }
+// 7.11.1: продавец удаляет своё сообщение, пока покупатель его не прочитал. Поддержка видит удалённый текст.
+export function deleteMessage(store, orderId, mid) {
+  const r = orderFor(store, orderId);
+  if (r.error) return { ok: false, error: 'not_found' };
+  const m = db.prepare("SELECT * FROM order_messages WHERE id = ? AND order_id = ? AND sender = 'seller'").get(Number(mid) || 0, r.order.id);
+  if (!m || m.kind === 'deleted') return { ok: false, error: 'not_found' };
+  if (m.read_at) return { ok: false, error: 'read' };
+  db.prepare("UPDATE order_messages SET deleted_body = ?, body = 'Сообщение удалено', kind = 'deleted', images = NULL, quote = NULL, reply_to = NULL WHERE id = ?")
+    .run(JSON.stringify({ body: m.body, images: parse(m.images, []) }), m.id);
+  return { ok: true };
+}
 export const unreadTotal = (store) => (store ? db.prepare(`SELECT COUNT(*) AS n FROM order_messages m JOIN orders o ON o.id = m.order_id
   WHERE o.store_id = ? AND m.sender = 'buyer' AND m.read_at IS NULL`).get(store.id).n : 0);
 
@@ -1025,12 +1037,12 @@ export function thread(store, orderId, afterId = 0, { markRead = true } = {}) {
   const r = orderFor(store, orderId);
   if (r.error) return r;
   if (markRead) db.prepare("UPDATE order_messages SET read_at = ? WHERE order_id = ? AND sender = 'buyer' AND read_at IS NULL").run(now(), r.order.id);
-  const messages = db.prepare('SELECT id, sender, body, created_at, kind, images, quote FROM order_messages WHERE order_id = ? AND id > ? ORDER BY id').all(r.order.id, Number(afterId) || 0)
+  const messages = db.prepare('SELECT id, sender, body, created_at, kind, images, quote, reply_to, read_at FROM order_messages WHERE order_id = ? AND id > ? ORDER BY id').all(r.order.id, Number(afterId) || 0)
     .map((m) => ({ ...m, images: parse(m.images, []) }));
   const readUpTo = db.prepare("SELECT MAX(id) AS id FROM order_messages WHERE order_id = ? AND sender = 'seller' AND read_at IS NOT NULL").get(r.order.id).id || 0;
   return { order: r.order, messages, readUpTo };
 }
-export function reply(store, orderId, rawBody, images = []) {
+export function reply(store, orderId, rawBody, images = [], opts = {}) {
   const body = String(rawBody || '').replace(/\r\n/g, '\n').trim();
   const imgs = Array.isArray(images) ? images : [];
   if (imgs.length > CHAT_IMAGES_MAX) return { ok: false, error: 'too_many_images' };
@@ -1042,6 +1054,10 @@ export function reply(store, orderId, rawBody, images = []) {
   if (saved.some((x) => !x)) return { ok: false, error: 'bad_image' };
   const id = Number(message(r.order.id, 'seller', body).lastInsertRowid);
   if (saved.length) db.prepare('UPDATE order_messages SET images = ? WHERE id = ?').run(JSON.stringify(saved), id);
+  const to = Number(opts.replyTo) || 0;
+  if (to && db.prepare("SELECT 1 FROM order_messages WHERE id = ? AND order_id = ? AND sender != 'system'").get(to, r.order.id)) {
+    db.prepare('UPDATE order_messages SET reply_to = ?, quote = ? WHERE id = ?').run(to, String(opts.quote || '').slice(0, 300) || 'Сообщение', id);
+  }
   return { ok: true, message: db.prepare('SELECT id, sender, body, created_at, kind FROM order_messages WHERE id = ?').get(id) };
 }
 

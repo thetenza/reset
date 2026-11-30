@@ -104,7 +104,7 @@ export function bubbles(messages, readUpTo, prevDay = '') {
   return messages.filter((m) => m.sender !== 'system').map((m) => {
     const d = dayLabel(m.created_at); const sep = d !== day ? html`<div class="sc-day" data-day="${d}"><span>${d}</span></div>` : ''; day = d;
     const me = m.sender === 'seller';
-    return html`${sep}<div class="msg ${me ? 'msg-me' : 'msg-them'}" data-mid="${m.id}"><div class="msg-b">${m.quote ? html`<span class="sc-quote">${m.quote}</span>` : ''}${m.images?.length ? html`<span class="sc-imgs">${m.images.map((src) => html`<a href="${src}" target="_blank" rel="noopener" data-no-spa><img src="${src}" alt="Фото" loading="lazy"></a>`)}</span>` : ''}${m.body}<span class="msg-t">${m.kind === 'auto' ? html`<span class="sc-auto" data-tip="Отправлено автоматически">авто</span>` : ''}${timeShort(m.created_at)}${me ? tick(m.id <= readUpTo) : ''}</span></div></div>`;
+    return html`${sep}<div class="msg ${me ? 'msg-me' : 'msg-them'} ${m.kind === 'deleted' ? 'is-del' : ''}" data-mid="${m.id}" ${me && !m.read_at && m.kind !== 'deleted' ? raw('data-del') : ''}><div class="msg-b">${m.quote ? (m.reply_to ? html`<button type="button" class="sc-quote" data-goto="${m.reply_to}">${m.quote}</button>` : html`<span class="sc-quote">${m.quote}</span>`) : ''}${m.images?.length ? html`<span class="sc-imgs">${m.images.map((src) => html`<a href="${src}" target="_blank" rel="noopener" data-no-spa><img src="${src}" alt="Фото" loading="lazy"></a>`)}</span>` : ''}${m.body}<span class="msg-t">${m.kind === 'auto' ? html`<span class="sc-auto" data-tip="Отправлено автоматически">авто</span>` : ''}${timeShort(m.created_at)}${me ? tick(m.id <= readUpTo) : ''}</span></div></div>`;
   });
 }
 const sysEvents = (messages) => messages.filter((m) => m.sender === 'system');
@@ -119,6 +119,7 @@ const composer = (scripts) => html`
       <form class="sc-form" data-chat-form>
         <div class="sc-attach" data-attach-list hidden></div>
         <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden data-attach-input>
+        <div class="sc-replybar" data-replybar hidden><span><b>Ответ</b><span data-reply-text></span></span><button type="button" class="sz-ibtn" data-reply-x aria-label="Не отвечать">×</button></div>
         <div class="sc-form-in">
           <button type="button" class="sz-ibtn" data-attach-btn aria-label="Прикрепить фото" data-tip="Прикрепить фото">${I.clip}</button>
           <textarea name="body" rows="1" maxlength="2000" placeholder="Сообщение… «/» — быстрые ответы" aria-label="Сообщение"></textarea>
