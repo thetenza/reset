@@ -250,8 +250,8 @@ export function updateSellerProfile(userId, body) {
 }
 
 // ---------- Уведомления ----------
-export const NOTIFY = { order: 'Новые заказы и споры', review: 'Отзывы', stock: 'Товары и остатки', finance: 'Выводы', credit: 'Деньги зачислены на баланс' };
-const NOTIFY_DEF = { order: 1, review: 1, stock: 1, finance: 1, credit: 0 };
+export const NOTIFY = { order: 'Новые заказы', dispute: 'Споры и возвраты', review: 'Отзывы', stock: 'Остатки товаров', support: 'Ответы поддержки', finance: 'Выводы средств', credit: 'Зачисления на баланс' };
+const NOTIFY_DEF = { order: 1, dispute: 1, review: 1, stock: 1, support: 1, finance: 1, credit: 0 };
 export const notifyPrefs = (store) => ({ ...NOTIFY_DEF, ...parse(store?.notify, {}) });
 export function setNotify(store, body) {
   const prefs = Object.fromEntries(Object.keys(NOTIFY).map((k) => [k, body[`n_${k}`] ? 1 : 0]));
@@ -737,7 +737,7 @@ export function onReview(orderId) {
 
 export function onDispute(orderId) {
   const o = orderStore(orderId); if (!o) return;
-  event(o.store_id, 'order', 'Покупатель открыл спор', 'Деньги по заказу заморожены до решения поддержки. Ответьте покупателю в чате.', orderId);
+  event(o.store_id, 'dispute', 'Покупатель открыл спор', 'Деньги по заказу заморожены до решения поддержки. Ответьте покупателю в чате.', orderId);
 }
 
 // «Повторить покупку» (кабинет покупателя): те же варианты по снимку заказа; null — товар изменился
@@ -930,10 +930,11 @@ export function sellerRefund(store, id, reason) {
   return tx(() => {
     const r = orderFor(store, id);
     if (r.error) return { ok: false, error: r.error };
-    if (!['paid', 'delivered'].includes(r.order.status)) return { ok: false, error: 'Возврат можно оформить только до завершения заказа.' };
+    if (!['paid', 'delivered', 'completed'].includes(r.order.status)) return { ok: false, error: 'По этому заказу возврат уже оформлен или идёт спор.' };
     db.prepare("UPDATE orders SET status = 'refunding' WHERE id = ?").run(r.order.id);
     const why = clean(reason, 300);
     message(r.order.id, 'system', `Продавец оформил возврат${why ? `: ${why}` : ''}. Поддержка вернёт деньги покупателю`);
+    event(store.id, 'dispute', `Оформлен возврат по заказу № ${r.order.number || ''}`.trim(), why || null, r.order.id);
     return { ok: true };
   });
 }

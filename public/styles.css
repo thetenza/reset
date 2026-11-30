@@ -2358,3 +2358,8 @@ body:has(.acc-rail) .sup-fab, body:has(.acc-rail) .sup { display: none; }
 .r2-opt.is-soon { opacity: .45; cursor: default; }
 .r2-opt.is-soon:hover { background: none; }
 .r2-soon { margin-left: auto; font-style: normal; font-size: .72rem; font-weight: 600; color: var(--muted); }
+
+/* Предпросмотр товара (для продавца) */
+.pp-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 14px; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, #7c5cff 12%, transparent); font-size: .92rem; }
+.pp-preview b { color: #7c5cff; }
+.pp-preview a { margin-left: auto; font-weight: 600; }

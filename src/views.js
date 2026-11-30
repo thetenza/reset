@@ -425,7 +425,7 @@ export function searchPage({ user, categories, q, list }) {
 }
 
 // ---------- Страница товара ----------
-export function productPage({ p, cat, categories, reviews, user }) {
+export function productPage({ p, cat, categories, reviews, user, preview = null }) {
   const live = p.live;
   const states = {
     unavailable: html`<div class="notice notice-muted" role="status"><b>Товар закончился или временно недоступен.</b> Покупка сейчас невозможна. <a href="/support?product=${p.row.slug}">Спросить в поддержке</a></div>`,
@@ -466,7 +466,7 @@ export function productPage({ p, cat, categories, reviews, user }) {
       </select>${o.comment ? html`<span class="hint">${o.comment}</span>` : ''}${err}</label>`;
   };
 
-  const canBuy = p.state === 'available';
+  const canBuy = p.state === 'available' && !preview;
   const tabs = [
     ['desc', 'Описание', p.description],
     ['terms', 'Условия', p.row.limitations],
@@ -483,6 +483,7 @@ export function productPage({ p, cat, categories, reviews, user }) {
     scripts: ['/static/product.js'],
     body: html`
 <div class="wrap product pp">
+  ${preview ? html`<div class="pp-preview" role="status"><b>Предпросмотр</b><span>Так товар увидят покупатели. Купить отсюда нельзя.</span><a href="/seller/products/${preview}/edit">Вернуться к редактированию</a></div>` : ''}
   <nav class="crumbs small" aria-label="Навигация"><a href="/">Главная</a> › ${cat ? html`<a href="/c/${cat.slug}">${cat.name}</a> › ` : ''}<span>${p.title}</span></nav>
   <div class="pp-grid">
     <div class="pp-cover">

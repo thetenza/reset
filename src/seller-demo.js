@@ -44,7 +44,7 @@ export function ensureDemoStore(user) {
         { type: 'input', name: 'Логин Rockstar', required: true }, { type: 'input', name: 'Пароль', required: true }]),
       action: 'publish' }, user.id);
     S.saveProduct(store, null, { title: 'Черновик без цены', action: 'draft' }, user.id);
-    S.saveProduct(store, null, { title: 'GTA Online: деньги на аккаунт', category_id: cat, description: 'Введите сумму или количество — второе посчитается само. Зачисление за 1–2 часа.', delivery_type: 'manual', manual_mode: 'full_manual', price: '10', stock_mode: 'unlimited',
+    const p3 = S.saveProduct(store, null, { title: 'GTA Online: деньги на аккаунт', category_id: cat, description: 'Введите сумму или количество — второе посчитается само. Зачисление за 1–2 часа.', delivery_type: 'manual', manual_mode: 'full_manual', price: '10', stock_mode: 'unlimited',
       params_json: JSON.stringify([{ type: 'qty', name: 'Сколько денег', unit: 'млн $', rate: 15, min: 10, max: 5000, step: 10, presets: [500, 1000, 3000] }, { type: 'input', name: 'Логин Rockstar', required: true }]), action: 'publish' }, user.id);
     const b1 = demoUser('demo-buyer1@reset.local', 'ViceFan'); const b2 = demoUser('demo-buyer2@reset.local', null);
     const P1 = S.publicProduct(S.productFor(store, p1.id).product.slug); const P2 = S.publicProduct(S.productFor(store, p2.id).product.slug);
@@ -60,6 +60,12 @@ export function ensureDemoStore(user) {
       S.autoComplete();
       if (buyer.leaveReview(b1.id, o1, 5, 'Всё быстро, ключ рабочий').ok) S.onReview(o1);
     }
+    try {
+      const P3 = S.publicProduct(S.productFor(store, p3.id).product.slug);
+      const o4 = buy(b2, P3.slug, { [id(P3, 'Сколько денег')]: '200', [id(P3, 'Логин Rockstar')]: 'rs_player' });
+      if (o4) S.confirmDelivered(store, o4);
+      if (o2 && buyer.openDispute(b2.id, o2, { kind: 'dispute', reason: 'not_working', text: 'Ключ не активируется, пишет «уже использован»' }).ok) S.onDispute(o2);
+    } catch (e) { console.error('[demo] третий товар/спор:', e.message); }
     if (o3) { buyer.sendMessage(b1.id, o3, 'Добрый день! Данные от аккаунта указал, жду прокачку'); S.onBuyerMessage(o3); }
     S.sendDue();
   } catch (e) { console.error('[demo] магазин создан без части данных:', e.message); }

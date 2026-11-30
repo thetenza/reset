@@ -126,8 +126,8 @@ const composer = (scripts) => html`
         </div>
       </form>`;
 
-const EVT_ICON = { order: 'bag', review: 'star', stock: 'key', finance: 'wallet', credit: 'wallet', product: 'box' };
-const EVT_GROUP = { order: 'Продажи', review: 'Отзывы', stock: 'Товары и остатки', product: 'Товары и остатки', finance: 'Финансы', credit: 'Финансы' };
+const EVT_ICON = { order: 'bag', dispute: 'info', review: 'star', stock: 'key', finance: 'wallet', credit: 'wallet', product: 'box', support: 'chat' };
+const EVT_GROUP = { order: 'Продажи', dispute: 'Споры и возвраты', review: 'Отзывы', stock: 'Остатки товаров', product: 'Остатки товаров', finance: 'Финансы', credit: 'Финансы', support: 'Поддержка' };
 const evtLink = (e) => (e.order_id ? `/seller/chats/${e.order_id}` : e.kind === 'finance' || e.kind === 'credit' ? '/seller/finance' : e.kind === 'stock' || e.kind === 'product' ? '/seller/products' : '/seller/chats/notifications');
 export function eventItems(list, { grouped = false } = {}) {
   if (!list.length) return html`<p class="sz-muted sz-pad">Уведомлений пока нет.</p>`;
@@ -209,7 +209,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
   let center; let side = '';
   if (events) {
     center = html`<section class="sc-conv"><header class="sc-head"><a class="sz-ibtn sc-back" href="${base}" aria-label="Все чаты">${I.back}</a><span class="sc-ava sc-ava-sys">${I.bell}</span><div class="sc-head-t"><b>Уведомления</b><span>Только чтение</span></div></header>
-      <nav class="sz-evt-f">${[['', 'Все'], ['order', 'Продажи'], ['review', 'Отзывы'], ['stock', 'Товары'], ['finance', 'Финансы']].map(([k, l]) => html`<a href="${base}/notifications${k ? `?kind=${k}` : ''}" class="${eventsKind === k ? 'is-on' : ''}">${l}</a>`)}<a class="sz-evt-set" href="/seller/settings#notify" data-tip="Какие уведомления показывать">${I.gear}</a></nav>
+      <nav class="sz-evt-f">${[['', 'Все'], ['order', 'Продажи'], ['dispute', 'Споры'], ['review', 'Отзывы'], ['stock', 'Товары'], ['finance', 'Финансы'], ['support', 'Поддержка']].map(([k, l]) => html`<a href="${base}/notifications${k ? `?kind=${k}` : ''}" class="${eventsKind === k ? 'is-on' : ''}">${l}</a>`)}<a class="sz-evt-set" href="/seller/settings#notify" data-tip="Какие уведомления показывать">${I.gear}</a></nav>
       <div class="sc-body sc-events">${eventItems(events, { grouped: !eventsKind })}</div></section>`;
   } else if (support) {
     center = html`<section class="sc-conv" data-sl-chat="support" data-api="/seller/api/support" data-read="${support.readUpTo}" data-ph="${JSON.stringify({ store_name: store.name })}">
@@ -247,12 +247,21 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
     const longIns = (o.instruction || '').length > 140;
     const events = sysEvents(active.messages);
     side = html`<aside class="sc-side" data-sc-panel aria-label="Детали заказа">
-      <div class="sc-side-h"><b>Детали заказа</b><span class="sc-side-acts">${['paid', 'delivered'].includes(o.status) ? html`<details class="sz-menu" data-menu><summary class="sz-ibtn" aria-label="Действия с заказом" data-tip="Действия с заказом">${I.dots}</summary><div class="sz-menu-pop">
-        <form method="post" action="/seller/orders/${o.id}/refund" data-confirm="Вернуть деньги покупателю? Заказ перейдёт в статус «В процессе возврата», поддержка проведёт возврат. Отменить это нельзя."><button type="submit">${I.back}Вернуть деньги покупателю</button></form></div></details>` : ''}<button type="button" class="sz-ibtn" data-sc-side aria-label="Закрыть детали заказа" data-tip="Закрыть">${I.x}</button></span></div>
+      <div class="sc-side-h"><b>Детали заказа</b><span class="sc-side-acts">${['paid', 'delivered', 'completed'].includes(o.status) ? html`<details class="sz-menu" data-menu><summary class="sz-ibtn" aria-label="Действия с заказом" data-tip="Действия с заказом">${I.dots}</summary><div class="sz-menu-pop sc-acts-pop">
+        <button type="button" data-modal-open="refund">${I.refund}Возврат средств</button></div></details>
+        <template data-modal-tpl="refund"><form class="sz-form sz-refund" method="post" action="/seller/orders/${o.id}/refund">
+          <h2 class="sz-h2">Возврат средств</h2>
+          <div class="sz-refund-sum"><span>Заказ № ${o.number}</span><b>${rub(o.amount)}</b></div>
+          <label class="sz-field"><span>Причина</span><select name="why"><option value="mistake">Ошибка в товаре или описании</option><option value="out">Не могу выполнить заказ</option><option value="buyer">По просьбе покупателя</option><option value="other">Другое</option></select></label>
+          <label class="sz-field"><span>Комментарий для покупателя</span><textarea name="reason" rows="3" maxlength="300" placeholder="Необязательно"></textarea></label>
+          <p class="sz-muted sz-refund-note">Покупатель получит всю сумму тем же способом, которым платил. Деньги по заказу заморозятся до возврата. Отменить возврат нельзя.</p>
+          <div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button class="sz-btn sz-btn-ink" type="submit">Оформить возврат</button></div>
+        </form></template>` : ''}<button type="button" class="sz-ibtn" data-sc-side aria-label="Закрыть детали заказа" data-tip="Закрыть">${I.x}</button></span></div>
       <section class="sc-box sc-ord">
         <div class="sc-ord-top">${deliveredCtl || html`<span></span>`}${pill(o.statusInfo)}</div>
         <div class="sc-prod">${thumb(o.image, 'sc-prod-img')}<div><a href="${o.slug ? `/p/${o.slug}` : '#'}" target="_blank" rel="noopener" data-no-spa>${o.title}</a><span>${rub(o.amount)}</span></div></div>
         ${sla.map(([t, v]) => html`<div class="sc-sla">${I.clock}<span>${v}</span></div>`)}
+        ${o.status === 'dispute' ? html`<div class="sc-dispute">${I.info}<span>Покупатель открыл спор. Деньги по заказу заморожены. Ответьте ему в чате, поддержка подключится и примет решение.</span></div>` : ''}
       </section>
       <details class="sc-acc" data-keep="buyer-orders"><summary>${I.bag} Заказы покупателя <i class="sc-acc-n" data-tip="Сколько всего заказов у этого покупателя в вашем магазине">всего ${history.length || 1}</i> ${I.chevD}</summary>
         <div class="sc-hist">${(history.length ? history : [o]).map((h) => html`<a href="${base}/${h.id}" class="${h.id === o.id ? 'is-on' : ''}"><span><b>${h.title}</b><small>${fmtDT(h.paidAt || h.created)}</small></span>${pill(h.statusInfo)}</a>`)}</div></details>

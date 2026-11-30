@@ -160,7 +160,7 @@ app.get('/p/:slug', async (req, res) => {
     const p = seller.asResolved(sp);
     if (p.state === 'hidden') p.state = 'unavailable'; // владелец видит свой черновик
     const cat = sp.category_id ? catalog.getCategoryById(sp.category_id) : null;
-    return res.send(String(views.productPage({ p, cat, categories: req.cats, reviews: [], user: req.user })));
+    return res.send(String(views.productPage({ p, cat, categories: req.cats, reviews: [], user: req.user, preview: req.query.preview === '1' && sp.store.owner_user_id === req.user?.id ? sp.id : null })));
   }
   const p = await catalog.resolveProduct(found.row);
   if (p.state === 'hidden') return notFound(req, res, 'Товар недоступен', 'Этот товар сейчас скрыт владельцем магазина.');

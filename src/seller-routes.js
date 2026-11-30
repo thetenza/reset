@@ -146,7 +146,8 @@ const orderAct = (fn, ok) => (req, res) => {
 seller.post('/orders/:id/delivered', form, orderAct((req) => S.confirmDelivered(req.store, req.params.id), 'delivered'));
 seller.post('/orders/:id/data', form, orderAct((req) => S.setDeliveryData(req.store, req.params.id, req.body.value), 'data'));
 seller.post('/orders/:id/reply', form, orderAct((req) => S.replyReview(req.store, req.params.id, req.body.text), 'reply'));
-seller.post('/orders/:id/refund', form, orderAct((req) => S.sellerRefund(req.store, req.params.id, req.body.reason), 'refund'));
+const REFUND_WHY = { mistake: 'Ошибка в товаре или описании', out: 'Не могу выполнить заказ', buyer: 'По просьбе покупателя', other: '' };
+seller.post('/orders/:id/refund', form, orderAct((req) => S.sellerRefund(req.store, req.params.id, [REFUND_WHY[req.body.why] || '', String(req.body.reason || '').trim()].filter(Boolean).join('. ')), 'refund'));
 
 // ---------- Чаты ----------
 const CKEYS = ['unread', 'status', 'tag', 'tagged', 'period', 'sort'];
@@ -157,7 +158,7 @@ const chatBase = (req) => {
 seller.get('/chats', (req, res) => send(res, V.chatsPage(chatBase(req))));
 seller.get('/chats/notifications', (req, res) => {
   const b = chatBase(req);
-  const kind = ['order', 'review', 'stock', 'finance'].includes(req.query.kind) ? req.query.kind : '';
+  const kind = ['order', 'dispute', 'review', 'stock', 'finance', 'support'].includes(req.query.kind) ? req.query.kind : '';
   const events = S.events(req.store, 100, kind);
   S.readAllEvents(req.store);
   send(res, V.chatsPage({ ...b, events, eventsKind: kind, eventsUnread: 0, counts: { ...b.counts, events: 0 } }));
@@ -274,7 +275,7 @@ sellerRoutes.get('/admin/sellers', (req, res) => {
           <td>${{ apply: 'Открыл магазин', apply_failed: 'Заявка с ошибкой', enter: 'Вход в кабинет' }[l.event] || l.event}</td><td><code>${l.ip}</code></td><td><small>${l.user_agent}</small></td></tr>`)}</table>` : html`<p class="muted">Записей нет.</p>`}
     </div>` })));
 });
-sellerRoutes.post('/admin/sellers/support/:id', form, (req, res) => { SUP.supportReply(req.params.id, req.body.body); res.redirect('/admin/sellers'); });
+sellerRoutes.post('/admin/sellers/support/:id', form, (req, res) => { if (SUP.supportReply(req.params.id, req.body.body).ok) S.event(req.params.id, 'support', 'Ответ поддержки', String(req.body.body || '').slice(0, 140), null); res.redirect('/admin/sellers'); });
 sellerRoutes.post('/admin/sellers/payouts/:id', form, (req, res) => {
   S.processPayout(req.params.id, req.body.action === 'paid' ? 'paid' : 'reject', req.body.note);
   res.redirect('/admin/sellers');

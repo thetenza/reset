@@ -230,7 +230,7 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
       </div>
       <form class="sz-card sz-form sz-narrow" id="notify" method="post" action="/seller/settings/notify">
         <div class="sz-card-h">Уведомления <span class="sz-muted">что показывать в колокольчике</span></div>
-        <div class="sz-nlist">${Object.entries(NOTIFY).map(([k, l]) => html`<label class="sz-nrow"><span class="sz-evt-i sz-evt-c-${k}">${I[{ order: 'bag', review: 'star', stock: 'box', finance: 'wallet', credit: 'wallet' }[k]]}</span><span>${l}</span><input type="checkbox" class="sz-tgl" name="n_${k}" value="1" ${notify[k] ? 'checked' : ''} data-autosubmit></label>`)}</div>
+        <div class="sz-nlist">${Object.entries(NOTIFY).map(([k, l]) => html`<label class="sz-nrow"><span class="sz-evt-i sz-evt-c-${k}">${I[{ order: 'bag', dispute: 'info', review: 'star', stock: 'box', support: 'chat', finance: 'wallet', credit: 'wallet' }[k]]}</span><span>${l}</span><input type="checkbox" class="sz-tgl" name="n_${k}" value="1" ${notify[k] ? 'checked' : ''} data-notify></label>`)}</div>
       </form>
       <div class="sz-card sz-form sz-narrow">
         <div class="sz-card-h">Безопасность</div>

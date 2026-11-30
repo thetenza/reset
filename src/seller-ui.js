@@ -16,6 +16,7 @@ export const I = {
   plus: ico('<path d="M12 5v14M5 12h14"/>'),
   search: ico('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', 16),
   back: ico('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
+  refund: ico('<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M20.5 3.5V8H16"/><path d="M10.5 16V8.5h2.6a2.1 2.1 0 0 1 0 4.2H9M9 14.5h4"/>'),
   ext: ico('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', 16),
   key: ico('<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M16 7l3 3M14 9l2 2"/>'),
   x: ico('<path d="M6 6l12 12M18 6L6 18"/>', 16),
@@ -63,7 +64,7 @@ export const timeShort = (ms) => {
 export const leftTime = (ms) => { const h = Math.max(0, Math.ceil(ms / 3_600_000)); return h >= 1 ? `${h} ч` : 'меньше часа'; };
 export const pill = (info) => html`<span class="st st-${info.tone}">${info.label}</span>`;
 export const thumb = (src, cls = 'sz-thumb') => html`<span class="${cls}">${src ? html`<img src="${src}" alt="" loading="lazy">` : I.box}</span>`;
-export const flash = (f) => (f ? html`<div class="sz-flash ${f.ok ? 'is-ok' : 'is-warn'}" role="status">${f.text}</div>` : '');
+export const flash = (f) => (!f ? '' : f.ok ? html`<span hidden data-toast-msg="${f.text}" data-toast-ok="1"></span>` : html`<div class="sz-flash is-warn" role="status">${f.text}</div>`);
 export const tip = (text) => html`<button type="button" class="sz-tip" data-tip="${text}" aria-label="${text}">?</button>`;
 export const shortId = (id) => String(id || '').replace(/^[a-z]+_/, '').slice(0, 8).toUpperCase();
 export const copyId = (id, label = shortId(id)) => html`<button type="button" class="sz-id" data-copy="${id}" data-tip="Скопировать">${label}${I.copy}</button>`;
@@ -89,10 +90,12 @@ export function pager(base, params, data, sizes = [10, 20, 50, 100]) {
 }
 
 // Заголовок колонки с сортировкой в 3 клика: по возрастанию → по убыванию → по умолчанию
+const SORT_WORDS = { title: ['от А до Я', 'от Я до А'], price: ['сначала дешёвые', 'сначала дорогие'], amount: ['сначала дешёвые', 'сначала дорогие'], sales: ['сначала меньше продаж', 'сначала больше продаж'], stock: ['сначала меньше остаток', 'сначала больше остаток'], created: ['сначала старые', 'сначала новые'], date: ['сначала старые', 'сначала новые'], number: ['сначала старые', 'сначала новые'], review: ['сначала низкие оценки', 'сначала высокие оценки'] };
 export function sortTh(base, params, key, label, cls = '') {
   const on = params.sort === key;
   const next = !on ? { sort: key, dir: 'asc' } : params.dir === 'asc' ? { sort: key, dir: 'desc' } : { sort: '', dir: '' };
-  const hint = !on ? 'Сортировать по возрастанию' : params.dir === 'asc' ? 'Сортировать по убыванию' : 'Сбросить сортировку';
+  const [up, down] = SORT_WORDS[key] || ['по возрастанию', 'по убыванию'];
+  const hint = !on ? `Сортировка: ${up}` : params.dir === 'asc' ? `Сортировка: ${down}` : 'Убрать сортировку';
   return html`<a class="sz-sort ${cls} ${on ? `is-${params.dir}` : ''}" href="${qs(base, params, { ...next, page: '' })}" data-tip="${hint}">${label}<i aria-hidden="true"></i></a>`;
 }
 
@@ -111,6 +114,7 @@ const NAV = [
 ];
 export function shell({ user, store, title, active, body, counts = {}, wide = false, bare = false }) {
   const n = { orders: counts.toDeliver, chats: counts.unread };
+  const NTIP = { orders: 'Ждут выдачи. Выдайте товар и включите «Доставлено» в заказе', chats: 'Непрочитанные сообщения' };
   const nick = user.name || user.nickname || user.email.split('@')[0];
   return html`<!doctype html>
 <html lang="ru">
@@ -136,7 +140,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
     <a class="sz-bal" href="/seller/finance" title="Доступно к выводу">${I.wallet}<span class="sz-bal-t"><small>Доступно к выводу</small><b>${rub(counts.available || 0)}</b></span></a>
     <nav class="sz-nav">
       ${NAV.map(([key, href, icon, label]) => html`<a href="${href}" class="sz-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''} title="${label}">
-        ${I[icon]}<span class="sz-link-t">${label}</span>${n[key] ? html`<span class="sz-n">${n[key]}</span>` : ''}</a>`)}
+        ${I[icon]}<span class="sz-link-t">${label}</span>${n[key] ? html`<span class="sz-n" data-tip="${NTIP[key]}">${n[key]}</span>` : ''}</a>`)}
     </nav>
     <div class="sz-side-foot">
       <div class="sz-foot-row">

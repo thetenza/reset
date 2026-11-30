@@ -98,3 +98,12 @@
   });
   document.addEventListener('dblclick', (e) => { const h = e.target.closest?.('[data-rz]'); if (!h) return; const [v, , , k] = KEYS[h.dataset.rz]; root.style.removeProperty(v); set(k, ''); });
 })();
+
+
+// Крестик в поиске; клик по любому месту поля данных копирует значение
+document.addEventListener('click', (e) => {
+  const c = e.target.closest?.('.sz-clear');
+  if (c) { const i = c.parentNode.querySelector('input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); if (i.name && i.form && i.form.method === 'get') i.form.requestSubmit(); return; }
+  const row = e.target.closest?.('.sc-fields > div');
+  if (row && !e.target.closest('button, a') && e.detail === 1) row.querySelector('.sc-copy')?.click();
+});

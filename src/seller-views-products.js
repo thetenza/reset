@@ -11,7 +11,7 @@ function rowMenu(p) {
   const act = (a, label, icon, confirm = '') => html`<form method="post" action="/seller/products/${p.id}/action" ${confirm ? raw(`data-confirm="${confirm}"`) : ''}><input type="hidden" name="action" value="${a}"><button type="submit">${icon}${label}</button></form>`;
   return html`<details class="sz-menu" data-menu><summary class="sz-ibtn" aria-label="Действия">${I.dots}</summary><div class="sz-menu-pop">
     <a href="/seller/products/${p.id}/edit">${I.gear}Редактировать</a>
-    <a href="/p/${p.slug}" target="_blank" rel="noopener" data-no-spa>${I.eye}Предпросмотр</a>
+    <a href="/p/${p.slug}?preview=1" target="_blank" rel="noopener" data-no-spa>${I.eye}Предпросмотр</a>
     ${p.status === 'active' ? html`<a href="/p/${p.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext}Товар на сайте</a>` : ''}
     ${act('duplicate', 'Дублировать', I.copy)}
     ${p.status === 'active' ? act('pause', 'Приостановить', I.clock) : ''}
@@ -30,7 +30,7 @@ export function productsPage({ user, store, data, params, counts, cats, flash: f
   const catName = Object.fromEntries(cats.map((c) => [c.id, c.name]));
   const emptyText = { active: 'В продаже пока ничего нет. Опубликуйте товар из черновиков или создайте новый.', paused: 'Приостановленных товаров нет.', draft: 'У вас пока нет черновиков. Начните создавать товар — черновик сохранится автоматически.', archived: 'Архив пуст.' };
   const titleLink = (p) => html`<a class="sz-plink" href="/seller/products/${p.id}/edit">${p.title}</a>`;
-  const pvBtn = (p) => html`<a class="sz-ibtn" href="/p/${p.slug}" target="_blank" rel="noopener" data-no-spa aria-label="Предпросмотр" data-tip="Предпросмотр">${I.eye}</a>`;
+  const pvBtn = (p) => html`<a class="sz-ibtn" href="/p/${p.slug}?preview=1" target="_blank" rel="noopener" data-no-spa aria-label="Предпросмотр" data-tip="Предпросмотр">${I.eye}</a>`;
   const row = (p) => html`<div class="sz-tr ${p.status === 'draft' ? 'is-draft' : ''}" data-row>
       <span class="sz-cb"><input type="checkbox" name="ids" value="${p.id}" form="bulk" data-pick aria-label="Выбрать"></span>
       <span class="sz-prod"><a href="/seller/products/${p.id}/edit" aria-label="Редактировать">${thumb(p.image)}</a><span><b>${titleLink(p)}</b><small>${p.status === 'draft' ? html`<i class="sz-draft-tag">Черновик</i>` : ''}${catName[p.category_id] || 'Без категории'}</small></span></span>
@@ -40,7 +40,7 @@ export function productsPage({ user, store, data, params, counts, cats, flash: f
       <span class="sz-num" data-label="Остаток">${stockCell(p)}</span>
       <span data-label="Статус">${pill({ label: PSTATUS[p.status], tone: PTONE[p.status] })}</span>
       <span data-label="ID товара">${copyId(p.id)}</span>
-      <span class="sz-dates" data-label="Создан / обновлён"><small>${fmtD(p.created_at)}</small><small>${fmtD(p.updated_at)}</small></span>
+      <span class="sz-dates" data-label="Создан" data-tip="Изменён ${fmtD(p.updated_at)}">${fmtD(p.created_at)}</span>
       <span class="sz-acts">${pvBtn(p)}${rowMenu(p)}</span>
     </div>`;
   const card = (p) => html`<div class="sz-pcard ${p.status === 'draft' ? 'is-draft' : ''}" data-row>
@@ -64,9 +64,9 @@ export function productsPage({ user, store, data, params, counts, cats, flash: f
         <select name="cat" data-autosubmit aria-label="Категория"><option value="">Все категории</option>${cats.map((c) => html`<option value="${c.id}" ${params.cat === c.id ? 'selected' : ''}>${c.name}</option>`)}</select>
         <span class="sz-range"><input name="pmin" value="${params.pmin || ''}" inputmode="decimal" placeholder="Цена от" data-debounce aria-label="Цена от"><i>—</i><input name="pmax" value="${params.pmax || ''}" inputmode="decimal" placeholder="до" data-debounce aria-label="Цена до"></span>
         <details class="sz-dd sz-dd-r"><summary class="sz-btn sz-btn-line ${params.stock ? 'is-on' : ''}">${I.filter}Остаток</summary>
-          <div class="sz-dd-pop sz-adv"><div class="sz-field"><span>Остаток</span><div class="sz-row2">
-            <select name="stock" aria-label="Остаток">${[['', 'Любой'], ['in', 'Есть в наличии'], ['out', 'Нет в наличии'], ['inf', 'Без ограничений ∞'], ['lt', 'Меньше чем…'], ['gt', 'Больше чем…'], ['eq', 'Ровно…']].map(([k, t]) => html`<option value="${k}" ${params.stock === k ? 'selected' : ''}>${t}</option>`)}</select>
-            <input name="sv" value="${params.sv || ''}" inputmode="numeric" placeholder="штук" aria-label="Сколько штук"></div></div>
+          <div class="sz-dd-pop sz-stockf"><b>Остаток</b>
+            ${[['', 'Любой'], ['in', 'Есть в наличии'], ['out', 'Нет в наличии'], ['inf', 'Без лимита ∞'], ['lt', 'Меньше'], ['gt', 'Больше'], ['eq', 'Ровно']].map(([k, t]) => html`<label class="sz-rad"><input type="radio" name="stock" value="${k}" ${(params.stock || '') === k ? 'checked' : ''}><span>${t}</span></label>`)}
+            <input class="sz-stockv" name="sv" value="${params.sv || ''}" inputmode="numeric" placeholder="Сколько штук" aria-label="Сколько штук">
             <button class="sz-btn sz-btn-ink" type="submit">Применить</button></div></details>
         ${filtered ? html`<a class="sz-btn sz-btn-ghost" href="${qs(base, { tab: data.tab, view: params.view })}">Сбросить</a>` : ''}
       </form>
@@ -85,7 +85,7 @@ export function productsPage({ user, store, data, params, counts, cats, flash: f
       </form>
       ${data.list.length ? (view === 'table' ? html`<div class="sz-card sz-table sz-t-prod">
           <div class="sz-tr sz-th"><span class="sz-cb"><input type="checkbox" data-pick-all aria-label="Выбрать все"></span>${sortTh(base, P, 'title', 'Товар')}<span>Выдача</span>
-            ${sortTh(base, P, 'price', 'Цена', 'sz-num')}${sortTh(base, P, 'sales', 'Продажи', 'sz-num')}${sortTh(base, P, 'stock', 'Остаток', 'sz-num')}<span>Статус</span><span>ID товара</span>${sortTh(base, P, 'created', 'Создан / обновлён')}<span></span></div>
+            ${sortTh(base, P, 'price', 'Цена', 'sz-num')}${sortTh(base, P, 'sales', 'Продажи', 'sz-num')}${sortTh(base, P, 'stock', 'Остаток', 'sz-num')}<span>Статус</span><span>ID товара</span>${sortTh(base, P, 'created', 'Создан')}<span></span></div>
           ${data.list.map(row)}</div>`
         : html`<div class="sz-pcards"><label class="sz-chk sz-pick-all"><input type="checkbox" data-pick-all><span>Выбрать все на странице</span></label>${data.list.map(card)}</div>`)
         : filtered ? empty(I.search, 'Ничего не найдено', 'Попробуйте изменить условия поиска.', html`<a class="sz-btn sz-btn-ink" href="${qs(base, { tab: data.tab })}">Сбросить фильтры</a>`)

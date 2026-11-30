@@ -9,10 +9,13 @@
   let leaveHooks = []; let timers = [];
 
   // ---------- Тосты, окна, подтверждения ----------
+  // Всплывашка справа снизу: полоска времени, пауза при наведении, крестик
   function toast(text, ok = true) {
     const t = $('[data-toast]'); if (!t) return;
-    t.textContent = text; t.className = `sz-toast ${ok ? '' : 'is-warn'}`; t.hidden = false;
-    clearTimeout(t._h); t._h = setTimeout(() => { t.hidden = true; }, 3200);
+    t.innerHTML = `<span class="sz-toast-t">${esc(text)}</span><button type="button" class="sz-toast-x" aria-label="Закрыть"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><i class="sz-toast-bar"></i>`;
+    t.className = `sz-toast ${ok ? '' : 'is-warn'}`; t.hidden = false;
+    t.querySelector('.sz-toast-x').onclick = () => { t.hidden = true; };
+    t.onanimationend = (e) => { if (e.target.classList.contains('sz-toast-bar')) t.hidden = true; };
   }
   const modal = $('[data-modal]'); const mbody = $('[data-modal-body]');
   let onClose = null;
@@ -180,6 +183,7 @@
 
   // ---------- Фильтры: автоприменение и поиск с задержкой ----------
   document.addEventListener('change', (e) => {
+    if (e.target.matches('[data-notify]')) { const f = e.target.form; fetch(f.action, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)) }).then((r) => toast(r.ok ? 'Настройки уведомлений сохранены' : 'Не получилось сохранить', r.ok)).catch(() => toast('Нет связи с сервером', false)); return; }
     if (e.target.matches('[data-autosubmit]')) e.target.form?.requestSubmit();
     if (e.target.matches('[data-pick], [data-pick-all]')) {
       if (e.target.matches('[data-pick-all]')) $$('[data-pick]').forEach((c) => { c.checked = e.target.checked; });
@@ -558,6 +562,7 @@
   }
 
   function init() {
+    $$('.sz-search-in input[type=search]').forEach((i) => { if (!i.parentNode.querySelector('.sz-clear')) i.insertAdjacentHTML('afterend', '<button type="button" class="sz-clear" aria-label="Очистить" data-tip="Очистить"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'); });
     $$('details[data-keep]').forEach((d) => { if (store.get(`reset:acc:${d.dataset.keep}`) === '1') d.open = true; });
     syncSegs(); syncDash(); fit(); charts(); initEditor(); initChat(); syncBulk();
     const tm = $('[data-toast-msg]'); if (tm) toast(tm.dataset.toastMsg, tm.dataset.toastOk === '1');

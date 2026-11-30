@@ -1115,3 +1115,79 @@ body.sz-resizing .sz-side, body.sz-resizing .sz-body-col { transition: none !imp
 .sz-sess-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
 .sc-side-acts .sz-menu-pop { width: auto; min-width: 240px; } .sc-side-acts .sz-menu-pop button { white-space: nowrap; }
 .sc-events { align-items: stretch; padding: 12px 20px; } .sc-events > * { max-width: none !important; width: auto !important; margin-inline: 0 !important; }
+
+/* ---------- Правки 30.11 (2) ---------- */
+/* ответ на отзыв — ровные скругления */
+.sc-reply { border-left: 0 !important; border-radius: 12px !important; padding: 9px 12px !important; background: var(--sz-soft); box-shadow: inset 0 0 0 1px var(--sz-line); }
+.sc-reply small { display: inline-flex; align-items: center; gap: 6px; }
+.sc-reply small::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #7c5cff; }
+/* меню «…» деталей и окно возврата */
+.sc-acts-pop button { color: var(--text) !important; font-weight: 500; white-space: nowrap; }
+.sc-acts-pop button svg { color: var(--muted); }
+.sz-refund { display: grid; gap: 12px; }
+.sz-refund .sz-h2 { margin: 0; }
+.sz-refund-sum { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 14px; border-radius: 12px; background: var(--sz-soft); font-size: .9rem; color: var(--muted); }
+.sz-refund-sum b { font-size: 1.05rem; color: var(--text); }
+.sz-refund-note { margin: 0; font-size: .82rem; line-height: 1.45; }
+.sz-refund textarea { resize: vertical; min-height: 72px; }
+/* тумблеры — наш фиолетовый */
+.sz-tgl:checked, .sz-switch.is-on { background: #7c5cff !important; }
+.sc-sw.is-on .sc-sw-k { background: #7c5cff; }
+.sc-sw-k { display: block; flex: none; }
+.sc-sw-k::after { top: 50% !important; margin-top: -6px; box-shadow: none; }
+/* всплывашка справа снизу */
+.sz-toast { left: auto !important; right: 24px; bottom: 24px; transform: none !important; display: flex; align-items: center; gap: 10px; min-width: 260px; max-width: 380px; padding: 12px 10px 14px 16px; overflow: hidden; color: var(--text); background: var(--sz-panel); box-shadow: 0 18px 50px rgba(0, 0, 0, .18), 0 0 0 1px var(--sz-line); animation: sz-toast-in .2s ease-out; }
+.sz-toast.is-warn { color: var(--text); background: var(--sz-panel); box-shadow: 0 18px 50px rgba(0, 0, 0, .18), inset 3px 0 0 var(--bad), 0 0 0 1px var(--sz-line); }
+.sz-toast-t { flex: 1; }
+.sz-toast-x { flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.sz-toast-x:hover { color: var(--text); background: var(--sz-hover); }
+.sz-toast-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #7c5cff; transform-origin: left; animation: sz-toast-bar 3.5s linear forwards; }
+.sz-toast:hover .sz-toast-bar { animation-play-state: paused; }
+@keyframes sz-toast-bar { to { transform: scaleX(0); opacity: .4; } }
+@keyframes sz-toast-in { from { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 860px) { .sz-toast { right: 12px; left: 12px !important; bottom: 12px; max-width: none; } }
+/* поиск: свой крестик */
+.sz-search-in { position: relative; }
+.sz-search-in input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+.sz-search-in input[type=search] { padding-right: 34px; }
+.sz-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text); cursor: pointer; opacity: .75; }
+.sz-clear:hover { opacity: 1; background: var(--sz-hover); }
+.sz-search-in input:placeholder-shown ~ .sz-clear { display: none; }
+/* таблицы: линии между колонками */
+@media (min-width: 1101px) {
+  .sz-t-prod .sz-tr > :nth-child(n+3):not(:last-child), .sz-t-ord .sz-tr > :nth-child(n+2):not(:last-child) { position: relative; }
+  .sz-t-prod .sz-tr > :nth-child(n+3):not(:last-child)::before, .sz-t-ord .sz-tr > :nth-child(n+2):not(:last-child)::before { content: ""; position: absolute; left: -6px; top: -10px; bottom: -10px; width: 1px; background: var(--sz-line); }
+}
+.sz-dates { font-size: .84rem; color: var(--muted); white-space: nowrap; cursor: default; }
+/* фильтр «Остаток» */
+.sz-stockf { width: 220px; display: grid; gap: 2px; padding: 10px; }
+.sz-stockf > b { font-size: .8rem; color: var(--muted); font-weight: 600; margin: 2px 6px 6px; }
+.sz-rad { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 9px; font-size: .88rem; cursor: pointer; }
+.sz-rad:hover { background: var(--sz-hover); }
+.sz-rad input { width: 16px; height: 16px; margin: 0; accent-color: #7c5cff; }
+.sz-stockv { display: none; margin: 6px 0 2px; }
+.sz-stockf:has(input[value=lt]:checked, input[value=gt]:checked, input[value=eq]:checked) .sz-stockv { display: block; }
+.sz-stockf .sz-btn { margin-top: 8px; }
+/* поле данных: клик по всему полю */
+.sc-fields > div { cursor: pointer; border-radius: 8px; }
+.sc-fields > div:hover .sc-copy { color: var(--text); }
+/* финансы: выпадашки одной ширины, без прыжков */
+.sz-filters .sz-sel[data-name=type], .sz-filters .sz-sel[data-name=pstatus] { width: 260px; min-width: 260px; }
+.sz-filters .sz-sel[data-name=period] { width: 170px; min-width: 170px; }
+.sz-filters > select { width: 170px; visibility: hidden; }
+.sz-loading .sz-main { opacity: 1; }
+.sz-loading .sz-table, .sz-loading .sz-list { opacity: .7; transition: opacity .15s .25s; }
+/* уведомления: новые цвета */
+.sz-evt-c-dispute, .sz-evt-dispute .sz-evt-i { color: #e5484d; background: color-mix(in srgb, #e5484d 14%, transparent); }
+.sz-evt-c-support, .sz-evt-support .sz-evt-i { color: var(--muted); background: var(--sz-soft); }
+/* подсказка у счётчика в меню */
+.sz-n { cursor: help; }
+
+@media (min-width: 1101px) {
+  .sz-t-prod .sz-tr > *, .sz-t-ord .sz-tr > * { justify-self: stretch; min-width: 0; }
+  .sz-t-prod .sz-tr > .sz-num, .sz-t-ord .sz-tr > .sz-num { text-align: right; }
+}
+.sz-stockf { width: 240px; box-sizing: border-box; }
+.sz-stockf > * { box-sizing: border-box; min-width: 0; width: 100%; }
+.sc-dispute { display: flex; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: .82rem; line-height: 1.4; color: var(--text); background: color-mix(in srgb, #e5484d 10%, transparent); }
+.sc-dispute svg { flex: none; color: #e5484d; margin-top: 1px; }
