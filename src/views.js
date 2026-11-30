@@ -955,21 +955,13 @@ function goods(o) {
       <p class="small muted goods-warn">Не передавайте данные третьим лицам.</p>
     </section>`;
 }
-// 2.11.9: «Товар на момент покупки» — из снимка заказа, а не из текущей карточки продавца
+// Описание товара внизу деталей заказа, свёрнуто (текст из снимка заказа, если есть)
 function descBlock(o) {
-  const sn = o.snapshot || {};
-  if (!o.description && !o.slug && !sn.title) return '';
-  const opts = Array.isArray(sn.options) ? sn.options.filter((x) => x && x.value) : [];
+  if (!o.description && !o.slug) return '';
   return html`<details class="cp-sec cp-help cp-desc" data-desc>
-    <summary>${svgIcon('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>', 18)} ${sn.title ? 'Товар на момент покупки' : 'Описание товара'} ${icon.chevD}</summary>
-    ${sn.title ? html`<dl class="cp-snap">
-      <div><dt>Название</dt><dd>${sn.title}</dd></div>
-      ${opts.map((x) => html`<div><dt>${x.param || 'Параметр'}</dt><dd>${x.value}</dd></div>`)}
-      ${sn.price != null ? html`<div><dt>Цена сделки</dt><dd>${formatPrice(sn.price, o.currency || 'RUB').replace(',00', '')}</dd></div>` : ''}
-    </dl>` : ''}
+    <summary>${svgIcon('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>', 18)} Описание товара ${icon.chevD}</summary>
     ${o.description ? html`<div class="cp-desc-text">${o.description}</div>` : html`<p class="muted small">Продавец не добавил описание.</p>`}
-    ${sn.title ? html`<p class="muted small cp-snap-note">Так товар выглядел, когда вы его купили. Если продавец потом изменил карточку, здесь останется прежний вариант.</p>` : ''}
-    ${o.slug ? html`<a class="cp-more" href="/p/${o.slug}" target="_blank" rel="noopener">Открыть страницу товара сейчас ${icon.chevR}</a>` : ''}
+    ${o.slug ? html`<a class="cp-more" href="/p/${o.slug}" target="_blank" rel="noopener">Открыть страницу товара ${icon.chevR}</a>` : ''}
   </details>`;
 }
 
@@ -1069,10 +1061,9 @@ export function orderPage({ user, categories, o, reviewed, help = {}, notice = '
           <div class="acc-card glass ord-stack">
             ${goods(o)}
             ${instructionBlock(o.instruction)}
-            ${descBlock(o)}
           </div>
           ${canRate(o) ? html`<div class="acc-card glass">${rateBox(o, `/account/orders/${o.id}`)}</div>` : ''}
-          <div class="acc-card glass ord-stack">${hw.button}</div>
+          <div class="acc-card glass ord-stack">${hw.button}${descBlock(o)}</div>
         </div>
 
         <div class="ord-col">
@@ -1263,7 +1254,6 @@ export function messagesPage({ user, categories, dialogs = [], active, orderMode
       ${statusCard(o)}
       ${goods(o)}
       ${instructionBlock(o.instruction)}
-      ${descBlock(o)}
       ${canRate(o) ? html`<section class="cp-sec">${rateBox(o, `/account/messages/${o.id}`)}</section>` : ''}
       <details class="cp-sec cp-help cp-about">
         <summary>${icon.info || icon.help} О заказе ${icon.chevD}</summary>
@@ -1273,9 +1263,11 @@ export function messagesPage({ user, categories, dialogs = [], active, orderMode
           ${o.variant ? html`<div><dt>Вариант</dt><dd>${o.variant}</dd></div>` : ''}
           <div><dt>Оплачен</dt><dd>${fmtDT(o.paidAt)}</dd></div>
           ${o.deliveredAt ? html`<div><dt>Доставлен</dt><dd>${fmtDT(o.deliveredAt)}</dd></div>` : ''}
+          ${o.completedAt ? html`<div><dt>Завершён</dt><dd>${fmtDT(o.completedAt)}</dd></div>` : ''}
         </dl>
         <a class="cp-more" href="/account/orders/${o.id}">Открыть страницу заказа ${icon.chevR}</a>
       </details>
+      ${descBlock(o)}
       ${hw.button}
     </aside>` : html`<aside class="conv-panel" hidden></aside>`;
   // Страница заказа (30.11): как у GGSEL — слева чат на всю высоту, справа детали; без длинной пустой страницы

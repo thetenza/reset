@@ -48,7 +48,7 @@ function xLabel(t, gran) {
 const niceMax = (v) => { if (v <= 0) return 4; const p = 10 ** Math.floor(Math.log10(v)); const m = [1, 2, 2.5, 5, 10].find((x) => x * p >= v); return m * p; };
 
 // Линейный график с осями, сеткой и подсказкой (данные — в data-атрибутах, подсказку рисует seller.js)
-function lineChart(series, lines, gran, unit = '') {
+export function lineChart(series, lines, gran, unit = '') {
   const W = 640; const H = 240; const L = 48; const R = 12; const T = 12; const B = 28;
   const max = niceMax(Math.max(0, ...series.flatMap((s) => lines.map((l) => s[l.key] ?? 0))));
   const n = series.length; const step = n > 1 ? (W - L - R) / (n - 1) : 0;
@@ -165,7 +165,7 @@ export function financePage({ user, store, b, ledger, payouts, counts, flash: f,
         ${card('available', 'Баланс', b.available, b.inPayout ? `В обработке вывод ${rub(b.inPayout)}` : `Вывод от ${rub(PAYOUT_MIN)}`,
           html`<button type="button" class="sz-btn sz-btn-main sz-kpi-btn" data-modal-open="payout" ${can ? '' : 'disabled'}>Вывести</button>`)}
         ${card('pending', 'К зачислению', b.pending, b.nextAt ? `Ближайшее через ${leftTime(b.nextAt - now)}` : `Через ${HOLD_MS / 3_600_000}\u00a0ч после выдачи`)}
-        ${card('frozen', 'Заморожено', b.frozen, b.frozen ? 'По спорам и возвратам' : 'Споров нет')}
+        ${card('frozen', 'Заморожено', b.frozen, b.frozen ? 'По заказам в споре' : 'Споров нет')}
         ${card('withdrawn', 'Выведено', b.withdrawn, 'За всё время')}
       </div>
       <form class="sz-filters" method="get" action="/seller/finance">

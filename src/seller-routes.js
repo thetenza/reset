@@ -29,7 +29,7 @@ const back = (req, fallback) => { const r = str(req.get('referer') || '', 500); 
 const FLASH = {
   saved: 'Изменения сохранены.', modreview: 'Сохранено и отправлено на проверку. После одобрения товар вернётся в продажу.', published: 'Товар опубликован и виден на сайте.', draft: 'Товар перенесён в черновики.', duplicated: 'Товар продублирован в черновики. Склад, статистика и история цен не копируются.',
   status: 'Статус товара изменён.', deleted: 'Товар удалён.', refund: 'Возврат оформлен. Поддержка вернёт деньги покупателю.', delivered: 'Доставка подтверждена. Деньги поступят на баланс через 48 часов.', data: 'Данные заказа сохранены — покупатель видит их на странице заказа.',
-  ad: 'Реклама оплачена. Товар поднимется наверх категории со следующего дня.', adstop: 'Реклама остановлена. Деньги за будущие дни вернулись на баланс.',
+  ad: 'Реклама оплачена. Товар поднимется наверх категории со следующего дня.', adraise: 'Ставка поднята. Новая ставка действует со следующего дня.', adstop: 'Реклама остановлена. Деньги за будущие дни вернулись на баланс.',
   reply: 'Ответ на отзыв опубликован.', replyedit: 'Ответ на отзыв изменён.', revdel: 'Отзыв удалён.', tag: 'Тег создан и добавлен покупателю.', payout: 'Заявка на вывод отправлена. Обычно выплачиваем в течение суток.',
 };
 const flashOf = (req) => (req.query.err ? { ok: false, text: str(req.query.err, 300) } : FLASH[str(req.query.ok, 20)] ? { ok: true, text: FLASH[str(req.query.ok, 20)] } : null);
@@ -226,12 +226,16 @@ seller.get('/ads', (req, res) => {
   const list = ADS.list(req.store);
   const products = S.productOptions(req.store.id).filter((p) => p.status === 'active');
   const cats = [...new Set(products.map((p) => p.category_id || ''))];
-  const hints = Object.fromEntries(cats.map((c) => [c, ADS.placesHint(c || null)]));
-  send(res, adsPage({ ...base(req), list, products, hints, balance: S.balance(req.store).available, start: ADS.addDays(ADS.dayKey(), 1), flash: flashOf(req) }));
+  const hints = Object.fromEntries([...cats, ...list.map((c) => c.category_id || '')].map((c) => [c, ADS.placesHint(c || null, req.store.id)]));
+  send(res, adsPage({ ...base(req), list, products, hints, daily: ADS.daily(req.store), balance: S.balance(req.store).available, start: ADS.addDays(ADS.dayKey(), 1), flash: flashOf(req) }));
 });
 seller.post('/ads', form, (req, res) => {
   const r = ADS.create(req.store, req.body, S.balance(req.store).available);
   res.redirect(r.ok ? '/seller/ads?ok=ad' : withFlash('/seller/ads', 'err', r.error));
+});
+seller.post('/ads/:id/raise', form, (req, res) => {
+  const r = ADS.raise(req.store, req.params.id, req.body.bid, S.balance(req.store).available);
+  res.redirect(r.ok ? '/seller/ads?ok=adraise' : withFlash('/seller/ads', 'err', r.error));
 });
 seller.post('/ads/:id/stop', form, (req, res) => {
   const r = ADS.stop(req.store, req.params.id);
@@ -298,10 +302,10 @@ sellerRoutes.get('/admin/sellers', (req, res) => {
       </table>` : html`<p class="muted">Заявок нет.</p>`}
       <h1 id="refunds">Возвраты покупателям</h1>
       ${rf ? html`<p><b>${rf}</b></p>` : ''}
-      ${rq.length ? html`<table class="sl-atable"><tr><th>Заказ</th><th>Магазин</th><th>Вернуть</th><th></th></tr>
+      ${rq.length ? html`<table class="sl-atable"><tr><th>Заказ</th><th>Магазин</th><th>Отправить покупателю</th><th></th></tr>
         ${rq.map((o) => html`<tr><td>№ ${orderNo(o.id)}<br><small>${dt(o.created_at)}</small></td><td>${o.store_name}</td><td><b>${rub(o.refund_amount ?? o.amount)}</b>${o.refund_amount != null && o.refund_amount < o.amount ? html`<br><small>из ${rub(o.amount)}</small>` : ''}</td>
-          <td><form method="post" action="/admin/sellers/refund/${o.id}/done" class="sl-aform"><button>Деньги возвращены</button></form></td></tr>`)}
-      </table>` : html`<p class="muted">Возвратов в работе нет.</p>`}
+          <td><form method="post" action="/admin/sellers/refund/${o.id}/done" class="sl-aform"><button>Отправлено покупателю</button></form></td></tr>`)}
+      </table>` : html`<p class="muted">Все возвраты отправлены покупателям.</p>`}
       <form method="post" action="/admin/sellers/refund" class="sl-aform"><input name="order" placeholder="Номер заказа" required maxlength="40"><input name="note" placeholder="Причина (видят продавец и покупатель)" maxlength="200"><button>Полный возврат</button></form>
       <h1 id="moderation">Модерация товаров</h1>
       ${mod.length ? html`<table class="sl-atable"><tr><th>Товар</th><th>Магазин</th><th>Статус</th><th></th></tr>

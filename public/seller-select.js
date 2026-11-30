@@ -118,22 +118,46 @@ document.addEventListener('change', (e) => {
 });
 
 
-// Окно «Продвигать товар»: подсказка мест аукциона и итог
+// Окно «Продвигать товар» и «Поднять ставку»: места аукциона, выбор места, итог
 (() => {
+  const rub = (n) => `${Number(n).toLocaleString('ru-RU')} ₽`;
+  const placeFor = (h, bid) => { const i = h.findIndex((x) => !x || bid > x.bid); return i + 1; };
   const paint = (f) => {
-    const hints = JSON.parse(f.dataset.hints || '{}');
-    const opt = f.querySelector('[data-ad-product]'); const cat = opt?.selectedOptions[0]?.dataset.cat || '';
-    const h = hints[cat] || []; const bid = Math.round(Number(f.querySelector('[data-ad-bid]').value.replace(',', '.')) || 0);
-    const days = Math.round(Number(f.querySelector('[data-ad-days]').value) || 0);
-    const rub = (n) => `${Number(n).toLocaleString('ru-RU')} ₽`;
-    let place = h.findIndex((x) => x == null || bid > x) + 1;
-    f.querySelector('[data-ad-places]').innerHTML = `<b>Ставки на завтра в этой категории</b>${h.map((x, i) => `<span><i>${i + 1} место</i>${x == null ? 'свободно' : rub(x)}</span>`).join('')}<em>${bid ? (place ? `С вашей ставкой — ${place} место` : `С вашей ставкой — ниже ${h.length} места, товар не поднимется`) : ''}</em>`;
-    f.querySelector('[data-ad-total]').textContent = rub(bid * days);
+    const raise = f.hasAttribute('data-raise');
+    const h = raise ? JSON.parse(f.dataset.hint || '[]') : (JSON.parse(f.dataset.hints || '{}')[f.querySelector('[data-ad-product]')?.selectedOptions[0]?.dataset.cat || ''] || []);
+    const min = Number(f.dataset.min || 10);
+    const bidIn = f.querySelector('[data-ad-bid]'); const bid = Math.round(Number(bidIn.value.replace(',', '.')) || 0);
+    const days = raise ? Number(f.dataset.days) : Math.round(Number(f.querySelector('[data-ad-days]').value) || 0);
+    const place = bid ? placeFor(h, bid) : 0;
+    const box = f.querySelector('[data-ad-places]');
+    box.innerHTML = h.map((x, i) => {
+      const price = x ? x.bid + 1 : min;
+      const now = !x ? 'Свободно' : x.mine ? `Ваш товар · ${rub(x.bid)}` : `Занято · ${rub(x.bid)}`;
+      const act = x && x.mine ? 'Сейчас здесь ваш товар' : `${x ? 'Перебить' : 'Занять'} за ${rub(price)} в день`;
+      return `<button type="button" class="sz-adp ${place === i + 1 ? 'is-on' : ''}" data-price="${x && x.mine ? x.bid : price}"><b>${i + 1} место</b><span>${now}</span><em>${act}</em></button>`;
+    }).join('');
+    const res = f.querySelector('[data-ad-res]');
+    res.textContent = !bid ? '' : place ? `С этой ставкой товар будет на ${place} месте` : `С этой ставкой товар не попадёт в топ-${h.length}. Поставьте больше.`;
+    res.classList.toggle('is-bad', Boolean(bid) && !place);
+    if (raise) {
+      const cur = Number(f.dataset.cur); const extra = Math.max(0, (bid - cur) * days);
+      f.querySelector('[data-ad-sumline]').textContent = `Доплата: ${rub(Math.max(0, bid - cur))} × ${days} дн.`;
+      f.querySelector('[data-ad-total]').textContent = rub(extra);
+    } else {
+      f.querySelector('[data-ad-sumline]').textContent = `${place ? `${place} место` : 'Вне топа'} · ${rub(bid)} × ${days} дн.`;
+      f.querySelector('[data-ad-total]').textContent = rub(bid * days);
+    }
   };
-  const find = (e) => e.target.closest?.('[data-ad-form]');
+  const find = (e) => e.target.closest?.('[data-ad-form], [data-raise]');
   document.addEventListener('input', (e) => { const f = find(e); if (f) paint(f); });
   document.addEventListener('change', (e) => { const f = find(e); if (f) paint(f); });
-  new MutationObserver(() => { document.querySelectorAll('[data-ad-form]:not([data-painted])').forEach((f) => { f.dataset.painted = '1'; paint(f); }); }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('click', (e) => {
+    const f = find(e); if (!f) return;
+    const p = e.target.closest('.sz-adp'); if (p) { f.querySelector('[data-ad-bid]').value = p.dataset.price; paint(f); return; }
+    const d = e.target.closest('[data-ad-dayseg] [data-days]');
+    if (d) { f.querySelectorAll('[data-ad-dayseg] [data-days]').forEach((b) => b.classList.toggle('is-on', b === d)); f.querySelector('[data-ad-days]').value = d.dataset.days; paint(f); }
+  });
+  new MutationObserver(() => { document.querySelectorAll('[data-ad-form]:not([data-painted]), [data-raise]:not([data-painted])').forEach((f) => { f.dataset.painted = '1'; paint(f); }); }).observe(document.body, { childList: true, subtree: true });
 })();
 
 // Живые уведомления (3.12.1): карточка в углу, звук, счётчики в меню и на колокольчике

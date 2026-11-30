@@ -140,7 +140,6 @@ export function eventItems(list, { grouped = false } = {}) {
   return Object.entries(groups).map(([g, items]) => html`<section class="sz-evt-g"><h3>${g}<i>${items.length}</i></h3>${items.map(item)}</section>`);
 }
 
-const DISPUTE_WHY = { not_received: 'товар не пришёл', not_working: 'не работает', mismatch: 'не соответствует описанию', other: 'другое' };
 // Общие блоки деталей заказа (чат и быстрый просмотр в «Заказах»)
 const sign = (n) => (n < 0 ? `−${rub(-n)}` : `+${rub(n)}`);
 function contentBox(o) {
@@ -249,7 +248,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
     const longIns = (o.instruction || '').length > 140;
     const events = sysEvents(active.messages);
     side = html`<aside class="sc-side" data-sc-panel aria-label="Детали заказа">
-      <div class="sc-side-h"><b>Детали заказа</b><span class="sc-side-acts">${['paid', 'delivered', 'completed', 'dispute'].includes(o.status) ? html`<details class="sz-menu" data-menu><summary class="sz-ibtn" aria-label="Действия с заказом" data-tip="Действия с заказом">${I.dots}</summary><div class="sz-menu-pop sc-acts-pop">
+      <div class="sc-side-h"><b>Детали заказа</b><span class="sc-side-acts">${['paid', 'delivered', 'completed', 'dispute'].includes(o.status) && o.refundAmount == null ? html`<details class="sz-menu" data-menu><summary class="sz-ibtn" aria-label="Действия с заказом" data-tip="Действия с заказом">${I.dots}</summary><div class="sz-menu-pop sc-acts-pop">
         <button type="button" data-modal-open="refund">${I.refund}Возврат средств</button></div></details>
         <template data-modal-tpl="refund"><form class="sz-form sz-refund" method="post" action="/seller/orders/${o.id}/refund">
           <h2 class="sz-h2">Возврат средств</h2>
@@ -258,14 +257,14 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
           <label class="sz-field sz-refund-amt"><span>Сумма возврата</span><span class="sz-money"><input name="amount" inputmode="decimal" value="${o.amount}" data-max="${o.amount}" aria-label="Сумма возврата"><i>₽</i></span><small class="sz-muted">Не больше ${rub(o.amount)}</small></label>
           <label class="sz-field"><span>Причина</span><select name="why"><option value="mistake">Ошибка в товаре или описании</option><option value="out">Не могу выполнить заказ</option><option value="buyer">По просьбе покупателя</option><option value="other">Другое</option></select></label>
           <label class="sz-field"><span>Комментарий для покупателя</span><textarea name="reason" rows="3" maxlength="300" placeholder="Необязательно"></textarea></label>
-          <p class="sz-muted sz-refund-note">Деньги вернутся покупателю тем же способом, которым он платил. Деньги по заказу заморозятся до возврата. Отменить возврат нельзя.</p>
+          <p class="sz-muted sz-refund-note">Сумма сразу спишется с вашего баланса и вернётся покупателю тем же способом, которым он платил. Отменить возврат нельзя.</p>
           <div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button class="sz-btn sz-btn-ink" type="submit">Оформить возврат</button></div>
         </form></template>` : ''}<button type="button" class="sz-ibtn" data-sc-side aria-label="Закрыть детали заказа" data-tip="Закрыть">${I.x}</button></span></div>
       <section class="sc-box sc-ord">
         <div class="sc-ord-top">${deliveredCtl || html`<span></span>`}${pill(o.statusInfo)}</div>
         <div class="sc-prod">${thumb(o.image, 'sc-prod-img')}<div><a href="${o.slug ? `/p/${o.slug}` : '#'}" target="_blank" rel="noopener" data-no-spa>${o.title}</a><span>${rub(o.amount)}</span></div></div>
         ${sla.map(([t, v]) => html`<div class="sc-sla">${I.clock}<span>${v}</span></div>`)}
-        ${o.dispute ? html`<div class="sc-dispute ${o.dispute.kind === 'refund' ? 'is-refund' : ''}">${I.info}<span><b>${o.dispute.kind === 'refund' ? 'Покупатель запросил возврат' : 'Покупатель открыл спор'}: ${DISPUTE_WHY[o.dispute.reason] || 'другое'}</b>${o.dispute.text ? html`<q>${o.dispute.text}</q>` : ''}<small>${o.status === 'dispute' ? 'Деньги по заказу заморожены. Ответьте покупателю в чате или оформите возврат в меню «…». Поддержка подключится и примет решение.' : fmtDT(o.dispute.created_at)}</small></span></div>` : ''}
+        ${o.dispute ? html`<div class="sc-dispute ${o.dispute.kind === 'refund' ? 'is-refund' : ''}">${I.info}<span><b>${o.dispute.kind === 'refund' ? 'Покупатель просит вернуть деньги' : 'Покупатель открыл спор'}</b><small>${o.status === 'dispute' ? 'Напишите покупателю в чате и узнайте, что случилось. Помогите решить вопрос или оформите возврат в меню «…». Если не договоритесь, подключится поддержка.' : fmtDT(o.dispute.created_at)}</small></span></div>` : ''}
         ${o.refundAmount != null ? html`<div class="sc-sla">${I.refund}<span>Оформлен возврат ${rub(o.refundAmount)}${o.refundAmount < o.amount ? ` из ${rub(o.amount)}` : ''}</span></div>` : ''}
       </section>
       <details class="sc-acc" data-keep="buyer-orders"><summary>${I.bag} Заказы покупателя <i class="sc-acc-n" data-tip="Сколько всего заказов у этого покупателя в вашем магазине">всего ${history.length || 1}</i> ${I.chevD}</summary>

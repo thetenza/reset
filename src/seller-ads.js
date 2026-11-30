@@ -75,10 +75,42 @@ export const promoted = (categoryId) => { if (lastTick !== dayKey()) tick(); ret
 // Каскад: на главной и в общих подборках — лучшие ставки дня по всем категориям.
 export const promotedAll = (limit = 6) => { if (lastTick !== dayKey()) tick(); return db.prepare("SELECT product_id FROM ad_days WHERE day = ? AND status = 'running' ORDER BY bid DESC, id ASC LIMIT ?").all(dayKey(), limit).map((r) => r.product_id); };
 
-// Ставки завтрашнего дня по категории — подсказка «какое место получите»
-export function placesHint(categoryId) {
+// Ставки завтрашнего дня по категории — подсказка «какое место получите»: ставка и чей товар
+export function placesHint(categoryId, storeId = null) {
   const r = ranking(categoryId, addDays(dayKey(), 1));
-  return Array.from({ length: AD.places }, (_, i) => r[i]?.bid ?? null);
+  return Array.from({ length: AD.places }, (_, i) => (r[i] ? { bid: r[i].bid, mine: r[i].store_id === storeId } : null));
+}
+
+// «Перебить ставку»: поднять ставку на все будущие оплаченные дни, доплатив разницу с баланса
+export function raise(store, id, bidRaw, available) {
+  const c = db.prepare('SELECT * FROM ad_campaigns WHERE id = ? AND store_id = ?').get(String(id), store.id);
+  if (!c || !['scheduled', 'active'].includes(c.status)) return { ok: false, error: 'Эту рекламу уже нельзя изменить.' };
+  const bid = Math.round(Number(String(bidRaw || '').replace(',', '.')));
+  const future = db.prepare("SELECT * FROM ad_days WHERE campaign_id = ? AND status = 'paid' AND day > ?").all(c.id, dayKey());
+  if (!future.length) return { ok: false, error: 'Будущих дней нет — сегодняшний день уже идёт.' };
+  const cur = Math.max(...future.map((d) => d.bid));
+  if (!(bid > cur) || bid > AD.maxBid) return { ok: false, error: `Новая ставка должна быть больше ${cur} ₽.` };
+  const extra = future.reduce((n, d) => n + (bid - d.bid), 0);
+  if (extra > available) return { ok: false, error: `Нужно доплатить ${extra} ₽, а на балансе ${available} ₽.` };
+  db.exec('BEGIN');
+  try {
+    db.prepare("UPDATE ad_days SET bid = ? WHERE campaign_id = ? AND status = 'paid' AND day > ?").run(bid, c.id, dayKey());
+    db.prepare('UPDATE ad_campaigns SET bid = ? WHERE id = ?').run(bid, c.id);
+    money(store.id, c.id, -extra, 'ad', `Ставка поднята до ${bid} ₽: доплата за ${future.length} дн.`);
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  return { ok: true };
+}
+
+// График: расход и просмотры рекламируемых товаров по дням (последние n дней)
+export function daily(store, n = 14) {
+  const today = dayKey();
+  return Array.from({ length: n }, (_, i) => addDays(today, i - n + 1)).map((day) => {
+    const rows = db.prepare("SELECT product_id, bid FROM ad_days WHERE store_id = ? AND day = ? AND status IN ('running','done')").all(store.id, day);
+    const t = Date.parse(`${day}T00:00:00Z`) - MSK;
+    const views = rows.reduce((v, r) => v + (db.prepare('SELECT views FROM store_product_stats WHERE product_id = ? AND day = ?').get(r.product_id, t)?.views || 0), 0);
+    return { t, spent: rows.reduce((x, r) => x + r.bid, 0), views };
+  });
 }
 
 export function create(store, body, available) {

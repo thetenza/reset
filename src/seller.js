@@ -217,6 +217,12 @@ export function moderate(productId, action, reason, note) {
 }
 export const moderationQueue = () => db.prepare(`SELECT p.id, p.title, p.slug, p.status, p.mod_status, p.mod_reason, p.mod_note, p.updated_at, s.name AS store_name
   FROM store_products p JOIN stores s ON s.id = p.store_id WHERE p.status IN ('active','paused') OR p.mod_status IS NOT NULL ORDER BY (p.mod_status = 'review') DESC, p.updated_at DESC LIMIT 60`).all();
+// Возвраты (30.11, Arthur): деньги сразу списываются с баланса продавца и уходят покупателю, без заморозки
+db.exec(`CREATE TABLE IF NOT EXISTS store_refunds (id INTEGER PRIMARY KEY AUTOINCREMENT, store_id TEXT NOT NULL, order_id TEXT NOT NULL, amount REAL NOT NULL, note TEXT, created_at INTEGER NOT NULL)`);
+addCol('orders', 'refund_sent_at', 'INTEGER');
+addCol('store_refunds', 'from_pending', 'INTEGER NOT NULL DEFAULT 0'); // 1 — списано из ещё не зачисленной выручки
+const refundSum = (storeId) => db.prepare('SELECT SUM(amount) AS s FROM store_refunds WHERE store_id = ? AND from_pending = 0').get(storeId).s || 0;
+const refundRows = (storeId, a, b) => db.prepare('SELECT * FROM store_refunds WHERE store_id = ? AND created_at >= ? AND created_at < ? ORDER BY id DESC LIMIT 300').all(storeId, a, b);
 export const PSTATUS = { active: 'В продаже', paused: 'Приостановлено', draft: 'Черновик', archived: 'Архив' };
 export const PARAM_TYPES = { select: 'Выпадающий список', radio: 'Радиокнопки', checkbox: 'Чекбоксы', input: 'Текстовое поле', textarea: 'Многострочное поле', number: 'Число', qty: 'Калькулятор: плачу ↔ получу' };
 export const DEFAULT_INSTRUCTION = {
@@ -983,31 +989,34 @@ export function sellerRefund(store, id, reason, amountRaw = '') {
   return tx(() => {
     const r = orderFor(store, id);
     if (r.error) return { ok: false, error: r.error };
-    if (!['paid', 'delivered', 'completed', 'dispute'].includes(r.order.status)) return { ok: false, error: 'По этому заказу возврат уже оформлен.' };
-    const total = Number(r.order.amount);
+    const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(r.order.id);
+    if (o.refund_amount != null || !['paid', 'delivered', 'completed', 'dispute'].includes(o.status)) return { ok: false, error: 'По этому заказу возврат уже оформлен.' };
+    const total = Number(o.amount);
     const amt = amountRaw === '' ? total : Math.round(Number(String(amountRaw).replace(',', '.').replace(/\s/g, '')) * 100) / 100;
     if (!(amt > 0) || amt > total) return { ok: false, error: `Сумма возврата — от 1 до ${total} ₽.` };
-    db.prepare("UPDATE orders SET status = 'refunding', refund_amount = ? WHERE id = ?").run(amt, r.order.id);
+    const full = amt >= total;
+    const status = full ? 'refunded' : o.status === 'dispute' ? 'completed' : o.status;
+    db.prepare('UPDATE orders SET status = ?, refunded = ?, refund_amount = ?, updated_at = ? WHERE id = ?').run(status, full ? 1 : 0, amt, now(), o.id);
+    // Выручка ещё не зачислена (ждёт 48 ч, спор или ручная выдача) — уменьшаем её; уже на балансе — списываем с баланса
+    const sale = db.prepare("SELECT * FROM store_ledger WHERE order_id = ? AND kind = 'sale'").get(o.id);
+    const pendingSale = sale && sale.available_at > now();
+    if (pendingSale) db.prepare('UPDATE store_ledger SET amount = ? WHERE id = ?').run(round2(Math.max(0, sale.amount - net(amt))), sale.id);
+    db.prepare('INSERT INTO store_refunds (store_id, order_id, amount, note, created_at, from_pending) VALUES (?,?,?,?,?,?)')
+      .run(store.id, o.id, -net(amt), `${full ? 'Возврат' : 'Частичный возврат'} ${amt} ₽ покупателю${pendingSale ? ' — из суммы к зачислению' : ''}`, now(), pendingSale ? 1 : 0);
     const why = clean(reason, 300);
-    const part = amt < total ? `частичный возврат ${amt} ₽ из ${total} ₽` : `возврат ${amt} ₽`;
-    message(r.order.id, 'system', `Продавец оформил ${part}${why ? `: ${why}` : ''}. Поддержка вернёт деньги покупателю`);
-    event(store.id, 'refund', `Оформлен ${part}`, why || null, r.order.id);
+    const part = full ? `возврат ${amt} ₽` : `частичный возврат ${amt} ₽ из ${total} ₽`;
+    message(o.id, 'system', `Продавец оформил ${part}${why ? `: ${why}` : ''}. Деньги вернутся покупателю тем же способом, которым он платил`);
+    event(store.id, 'refund', `Оформлен ${part}`, why || null, o.id);
     return { ok: true };
   });
 }
-// L13: поддержка подтверждает, что деньги вернули покупателю. Продавцу остаётся выручка с невозвращённой части.
+// L13: поддержка отмечает, что деньги отправлены покупателю через платёжную систему
 export function completeRefund(orderId) {
-  return tx(() => {
-    const o = db.prepare("SELECT * FROM orders WHERE id = ? AND store_id IS NOT NULL").get(String(orderId || ''));
-    if (!o || o.status !== 'refunding') return { ok: false, error: 'Заказ не ждёт возврата.' };
-    const back = Number(o.refund_amount ?? o.amount); const left = round2(Math.max(0, Number(o.amount) - back));
-    db.prepare("UPDATE orders SET status = 'refunded', refunded = 1, updated_at = ? WHERE id = ?").run(now(), o.id);
-    db.prepare("UPDATE store_ledger SET amount = ?, note = ?, available_at = MIN(available_at, ?) WHERE order_id = ? AND kind = 'sale'")
-      .run(left ? net(left) : 0, left ? `Продажа после частичного возврата ${back} ₽, комиссия ${FEE_PCT}%` : `Возврат покупателю ${back} ₽`, now(), o.id);
-    message(o.id, 'system', `Поддержка вернула покупателю ${back} ₽`);
-    event(o.store_id, 'refund', `Возврат выполнен: ${back} ₽`, left ? `Вам остаётся выручка с ${left} ₽` : null, o.id);
-    return { ok: true };
-  });
+  const o = db.prepare('SELECT * FROM orders WHERE id = ? AND store_id IS NOT NULL').get(String(orderId || ''));
+  if (!o || o.refund_amount == null || o.refund_sent_at) return { ok: false, error: 'Заказ не ждёт возврата.' };
+  db.prepare('UPDATE orders SET refund_sent_at = ? WHERE id = ?').run(now(), o.id);
+  message(o.id, 'system', `Поддержка отправила покупателю ${o.refund_amount} ₽`);
+  return { ok: true };
 }
 // L13: полный возврат вручную из админки (страховка вместо споров)
 export function adminRefund(orderNoOrId, note) {
@@ -1016,15 +1025,12 @@ export function adminRefund(orderNoOrId, note) {
     || db.prepare('SELECT id, store_id FROM orders WHERE store_id IS NOT NULL ORDER BY created_at DESC LIMIT 2000').all().find((x) => orderNo(x.id) === q.replace(/\D/g, ''));
   if (!o) return { ok: false, error: 'Заказ не найден.' };
   const store = db.prepare('SELECT * FROM stores WHERE id = ?').get(o.store_id);
-  const cur = db.prepare('SELECT status FROM orders WHERE id = ?').get(o.id).status;
-  if (cur !== 'refunding') {
-    const r = sellerRefund(store, o.id, `Возврат оформлен поддержкой${note ? `: ${clean(note, 200)}` : ''}`);
-    if (!r.ok) return r;
-  }
+  const r = sellerRefund(store, o.id, `Возврат оформлен поддержкой${note ? `: ${clean(note, 200)}` : ''}`);
+  if (!r.ok) return r;
   return completeRefund(o.id);
 }
 export const refundQueue = () => db.prepare(`SELECT o.id, o.amount, o.refund_amount, o.updated_at, o.created_at, s.name AS store_name FROM orders o JOIN stores s ON s.id = o.store_id
-  WHERE o.status = 'refunding' ORDER BY o.created_at DESC LIMIT 100`).all();
+  WHERE o.refund_amount IS NOT NULL AND o.refund_sent_at IS NULL ORDER BY o.updated_at DESC LIMIT 100`).all();
 // Данные для покупателя (ключ, логин) — показываются в блоке «Ваш товар», статус не меняют
 export function setDeliveryData(store, id, text) {
   const value = clean(text, 5000);
@@ -1164,15 +1170,16 @@ export function balance(store) {
   const withdrawn = q("SELECT SUM(amount) AS s FROM store_payouts WHERE store_id = ? AND status = 'paid'");
   const inPayout = q("SELECT SUM(amount) AS s FROM store_payouts WHERE store_id = ? AND status = 'pending'");
   const nextAt = db.prepare("SELECT MIN(available_at) AS t FROM store_ledger WHERE store_id = ? AND kind = 'sale' AND available_at > ? AND available_at < ?").get(store.id, t, NEVER).t;
-  return { pending: round2(pending), available: round2(available + adMoney(store.id)), frozen: round2(frozen), withdrawn: round2(withdrawn), inPayout: round2(inPayout), nextAt };
+  return { pending: round2(pending), available: round2(available + adMoney(store.id) + refundSum(store.id)), frozen: round2(frozen), withdrawn: round2(withdrawn), inPayout: round2(inPayout), nextAt };
 }
-export const LEDGER_KIND = { sale_pending: 'Средства ожидают зачисления', sale: 'Средства поступили в баланс', payout: 'Вывод средств', payout_return: 'Возврат заявки на вывод', ad: 'Оплата рекламы', ad_refund: 'Возврат за рекламу' };
+export const LEDGER_KIND = { sale_pending: 'Средства ожидают зачисления', sale: 'Средства поступили в баланс', payout: 'Вывод средств', payout_return: 'Возврат заявки на вывод', refund: 'Возврат покупателю', ad: 'Оплата рекламы', ad_refund: 'Возврат за рекламу' };
 export function ledger(store, q = {}) {
   const [a, b] = periodRange(q.period || 'all', q.from, q.to);
   const t = now();
   let list = db.prepare('SELECT * FROM store_ledger WHERE store_id = ? AND created_at >= ? AND created_at < ? ORDER BY id DESC LIMIT 500').all(store.id, a, b)
     .map((e) => ({ ...e, type: e.kind === 'sale' ? (e.available_at > t ? 'sale_pending' : 'sale') : e.kind }))
-    .concat(adRows(store.id, a, b).map((e) => ({ ...e, type: e.kind, available_at: e.created_at }))).sort((x, y) => y.created_at - x.created_at);
+    .concat(adRows(store.id, a, b).map((e) => ({ ...e, type: e.kind, available_at: e.created_at })))
+    .concat(refundRows(store.id, a, b).map((e) => ({ ...e, type: 'refund', available_at: e.created_at }))).sort((x, y) => y.created_at - x.created_at);
   if (LEDGER_KIND[q.type]) list = list.filter((e) => e.type === q.type);
   return list;
 }
