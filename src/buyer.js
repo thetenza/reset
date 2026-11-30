@@ -120,8 +120,12 @@ export function updateProfile(userId, body) {
   const clean = (v, max) => { const s = String(v ?? '').trim().slice(0, max); return s || null; };
   const nickname = clean(body.nickname, 32);
   if (nickname && !/^[\p{L}\p{N}_.\- ]{2,32}$/u.test(nickname)) return { ok: false, error: 'Ник: от 2 до 32 символов — буквы, цифры, точка, дефис, подчёркивание.' };
-  const birthdate = clean(body.birthdate, 10);
-  if (birthdate && (!/^\d{4}-\d{2}-\d{2}$/.test(birthdate) || Number.isNaN(Date.parse(birthdate)))) return { ok: false, error: 'Проверьте дату рождения.' };
+  // Дата вводится с клавиатуры как ДД.ММ.ГГГГ (решение 30.11), старый формат ГГГГ-ММ-ДД тоже принимаем
+  let birthdate = clean(body.birthdate, 10);
+  const dm = birthdate && /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(birthdate);
+  if (dm) birthdate = `${dm[3]}-${dm[2]}-${dm[1]}`;
+  if (birthdate && (!/^\d{4}-\d{2}-\d{2}$/.test(birthdate) || Number.isNaN(Date.parse(birthdate)))) return { ok: false, error: 'Проверьте дату рождения: ДД.ММ.ГГГГ, например 06.09.2002.' };
+  if (birthdate && (birthdate > new Date().toISOString().slice(0, 10) || birthdate < '1900-01-01' || new Date(`${birthdate}T00:00:00Z`).toISOString().slice(0, 10) !== birthdate)) return { ok: false, error: 'Проверьте дату рождения: ДД.ММ.ГГГГ, например 06.09.2002.' };
   // Телефон в профиле больше не спрашиваем (решение Arthur 30.11), старое значение не трогаем.
   // Пол: «не указан» только у нового профиля; выбранный пол убрать нельзя, можно сменить на другой.
   const cur = db.prepare('SELECT gender FROM users WHERE id = ?').get(userId) || {};
@@ -177,12 +181,13 @@ function toView(o) {
     instruction: raw.instruction || o.instruction || row?.instruction || null,
     snapshot: raw.snapshot || null,
     fields: raw.fields || null,            // что покупатель указал при покупке
-    review: o.rating ? { rating: o.rating, text: o.review_text, at: o.review_at, editUntil: o.review_at + reviewEditMs(), canEdit: now() < o.review_at + reviewEditMs() } : null,
+    review: o.rating ? { rating: o.rating, text: o.review_text, at: o.review_at, editUntil: o.review_at + reviewEditMs(), canEdit: now() < o.review_at + reviewEditMs(),
+      canRaise: now() >= o.review_at + reviewEditMs() && !o.review_final && o.rating < 5 } : null,
     description: raw.snapshot?.description || o.description || row?.description || row?.short || null,
   };
 }
 
-const ORDER_SQL = `SELECT o.*, p.slug, p.title, p.images, p.instruction, p.description, r.rating, r.text AS review_text, r.created_at AS review_at, st.slug AS store_slug, st.name AS store_name FROM orders o
+const ORDER_SQL = `SELECT o.*, p.slug, p.title, p.images, p.instruction, p.description, r.rating, r.text AS review_text, r.created_at AS review_at, r.final AS review_final, st.slug AS store_slug, st.name AS store_name FROM orders o
   LEFT JOIN products p ON p.id = o.product_id LEFT JOIN order_reviews r ON r.order_id = o.id
   LEFT JOIN stores st ON st.id = o.store_id AND st.status = 'active'`;
 
@@ -221,7 +226,6 @@ export function orderFor(userId, id) {
 
 // Срок правки отзыва — из настроек админки (по умолчанию 7 дней)
 export const reviewEditMs = () => Number(setting('buyer_review_edit_days')) * 86_400_000;
-export const REVIEW_EDIT_MS = 7 * 86_400_000;
 export function leaveReview(userId, orderId, rating, text) {
   const r = Number(rating);
   if (!(r >= 1 && r <= 5 && Number.isInteger(r))) return { ok: false, error: 'bad_rating' };
@@ -231,11 +235,17 @@ export function leaveReview(userId, orderId, rating, text) {
   // Оценить можно сразу после оплаты (решение Arthur 29.11), но не во время спора и не после возврата
   if (!['paid', 'delivered', 'completed'].includes(o.status)) return { ok: false, error: 'not_allowed' };
   const body = String(text || '').trim().slice(0, 2000) || null;
-  const had = db.prepare('SELECT created_at FROM order_reviews WHERE order_id = ?').get(String(orderId));
+  const had = db.prepare('SELECT created_at, rating, final FROM order_reviews WHERE order_id = ?').get(String(orderId));
   if (had) {
-    // Свой отзыв можно изменить в течение 7 дней после первой оценки, потом он закрыт (ТЗ: окно редактирования, срок — решение 30.11)
-    if (now() >= had.created_at + reviewEditMs()) return { ok: false, error: 'edit_expired' };
-    db.prepare('UPDATE order_reviews SET rating = ?, text = ? WHERE order_id = ?').run(r, body, String(orderId));
+    // 7 дней после первой оценки отзыв можно менять как угодно. Потом — один раз и только повысить оценку,
+    // это изменение последнее (решение Arthur 30.11)
+    if (now() < had.created_at + reviewEditMs()) {
+      db.prepare('UPDATE order_reviews SET rating = ?, text = ? WHERE order_id = ?').run(r, body, String(orderId));
+      return { ok: true, edited: true };
+    }
+    if (had.final || had.rating >= 5) return { ok: false, error: 'edit_expired' };
+    if (r <= had.rating) return { ok: false, error: 'only_up' };
+    db.prepare('UPDATE order_reviews SET rating = ?, text = ?, final = 1 WHERE order_id = ?').run(r, body, String(orderId));
     return { ok: true, edited: true };
   }
   db.prepare('INSERT INTO order_reviews (order_id, user_id, rating, text, created_at) VALUES (?,?,?,?,?)').run(String(orderId), userId, r, body, now());
@@ -251,6 +261,44 @@ export const counts = (userId) => ({
 // ---------- Пример покупок для предпросмотра ----------
 // Только в демо-режиме (Digiseller не подключён, не боевой сервер): новому покупателю добавляются
 // 4 примера заказа в разных статусах, чтобы было видно, как выглядит кабинет.
+// DEMO: описания как у настоящих продавцов (для показа «Описания товара» в заказе)
+const XBOX_DESC = `📦 Что вы получаете
+Код подписки Xbox Game Pass Ultimate на 1 месяц. Код приходит сразу после оплаты в блок «Ваш товар».
+
+✅ Что входит в Ultimate
+• Сотни игр для Xbox и ПК, новинки Xbox Game Studios в день выхода
+• Онлайн-мультиплеер на консоли
+• Облачный гейминг: играйте на телефоне, планшете и в браузере
+• EA Play: игры и пробные версии от Electronic Arts
+
+🌍 Регион и аккаунт
+• Работает на аккаунтах любого региона, кроме РФ и Беларуси — для них нужен аккаунт другой страны
+• Подходит для нового аккаунта и для продления текущей подписки
+• Если у вас активен Game Pass Core или PC Game Pass, оставшиеся дни пересчитаются в Ultimate по курсу Microsoft
+
+⚠️ Важно
+• Код активируется один раз. Перед вводом проверьте, в какой аккаунт вы вошли
+• Не покупайте, если на аккаунте уже накоплено 36 месяцев подписки — это предел Microsoft
+• Нужен VPN? Нет, код вводится без VPN на сайте xbox.com/redeem
+
+💬 Вопросы — пишите в чат заказа, отвечаем с 10:00 до 23:00 по Москве.`;
+const CLAUDE_DESC = `📦 Что вы получаете
+Готовый аккаунт Claude Pro с оплаченной подпиской на 1 месяц. Логин и пароль — в блоке «Ваш товар».
+
+✅ Что даёт Pro
+• В 5 раз больше сообщений, чем в бесплатной версии
+• Доступ к новым моделям и проектам
+• Загрузка больших файлов и длинные диалоги
+
+🔐 Безопасность
+• Почта аккаунта ваша навсегда: после входа смените пароль и резервную почту
+• Мы не заходим в аккаунт после продажи
+
+⚠️ Важно
+• Подписка не продлевается автоматически
+• Не входите с 5+ устройств в первые сутки — сервис может попросить подтверждение
+
+💬 Если не получается войти — напишите в чат, поможем в течение 15 минут.`;
 export function seedDemoOrders(userId) {
   if (!config.demo) return;
   // Если есть настоящие заказы — примеры не добавляем; недостающие примеры досыпаются по одному
@@ -268,10 +316,10 @@ export function seedDemoOrders(userId) {
       delivery: { kind: 'key', value: 'SPFY-3M8N-QW2R-LK7P' },
       instruction: 'spotify.com/redeem → войдите в аккаунт → введите код.' },
     { slug: 'demo-7', amount: 1990, status: 'paid', paid: t - 40 * 60_000 },
-    { slug: 'demo-15', amount: 2490, status: 'delivered', paid: t - 3 * 3_600_000, delivered: t - 3 * 3_600_000 + 90_000, store: 'Neon Keys',
+    { slug: 'demo-15', description: CLAUDE_DESC, amount: 2490, status: 'delivered', paid: t - 3 * 3_600_000, delivered: t - 3 * 3_600_000 + 90_000, store: 'Neon Keys',
       delivery: { kind: 'account', value: 'Логин: neo.player.2291@outlook.com\nПароль: Rk7#pW2qLm9!zT\nРезервная почта: backup.neo2291@gmail.com\nКод 2FA: 4821 7730 1956\nСтрана: Турция\nГод регистрации: 2023' },
       instruction: 'Войдите на claude.ai с этими данными.\nСразу смените пароль и резервную почту на свои.\nКод 2FA одноразовый — после входа включите свой.' },
-    { slug: 'demo-14', amount: 890, status: 'delivered', paid: t - 7 * 3_600_000, delivered: t - 7 * 3_600_000 + 60_000, store: 'GameHub',
+    { slug: 'demo-14', description: XBOX_DESC, amount: 890, status: 'delivered', paid: t - 7 * 3_600_000, delivered: t - 7 * 3_600_000 + 60_000, store: 'GameHub',
       delivery: { kind: 'key', value: 'XGPU-8H2K-M4QZ-7RTV-PL3N' }, instruction: "1. Откройте сайт xbox.com/redeem или приложение Xbox на консоли.\n2. Войдите в аккаунт Microsoft, на который нужна подписка.\n3. Нажмите «Ввести код» и вставьте ключ из блока «Ваш товар».\n4. Подтвердите активацию — подписка появится в разделе «Подписки».\n5. Если у вас уже есть Game Pass Core или PC, оставшиеся дни пересчитаются автоматически.\n6. Перезапустите консоль, чтобы обновился список игр.\n7. Игры из каталога ставятся из раздела «Game Pass» → «Библиотека».\n8. Облачный гейминг доступен в браузере на xbox.com/play.\n9. Регион аккаунта менять не нужно, ключ глобальный.\n10. Если появилась ошибка «Код уже использован», напишите продавцу сюда в чат.\n11. Если ошибка «Код недействителен в вашем регионе», пришлите скриншот — разберёмся.\n12. Не активируйте ключ через VPN других стран.\n13. Автопродление можно отключить в настройках аккаунта Microsoft.\n14. Срок подписки начинается с момента активации, а не покупки.\n15. После активации оставьте, пожалуйста, отзыв — это помогает другим покупателям." },
     { slug: 'demo-16', amount: 190, status: 'paid', paid: t - 2 * 3_600_000, store: 'StarShop' },
     { slug: 'demo-11', amount: 1000, status: 'completed', paid: t - 1 * day, delivered: t - 1 * day + 30_000, completed: t - 1 * day + 3 * 3_600_000, store: 'GameHub',
@@ -298,7 +346,7 @@ export function seedDemoOrders(userId) {
     const row = catalog.getRowBySlug(it.slug).row;
     if (!row) return;
     const raw = { slug: it.slug, title: row.title, store: it.store || config.brand, variant: it.variant || null, delivery: it.delivery || null, instruction: it.instruction || null,
-      snapshot: { title: row.title, price: it.amount, description: row.description } };
+      snapshot: { title: row.title, price: it.amount, description: it.description || row.description } };
     db.prepare(`INSERT INTO orders (id, source, external_id, product_id, external_product_id, variant, amount, currency, status, refunded, paid_at,
       delivered_at, completed_at, user_id, linked_via, raw, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(newId('ord'), 'demo', `${userId}:${i}`, null, it.slug, null, it.amount, 'RUB', it.status, 0, iso(it.paid),

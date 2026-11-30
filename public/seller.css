@@ -1412,3 +1412,8 @@ td.is-stopped .ad-today, td.is-refunded .ad-today { color: var(--muted); text-de
 .sz-t-ads2 .sz-acts { flex-direction: column; align-items: stretch; } .sz-t-ads2 .sz-acts form { margin: 0; } .sz-t-ads2 .sz-acts .sz-btn { width: 100%; justify-content: center; padding: 0 10px; }
 .sz-kpi > .sz-kpi-btns { grid-column: 1 / -1; grid-row: 4; justify-self: start; margin-top: 4px; }
 @media (max-width: 760px) { .ad-foot { position: static; } .ad-grid .ad-c-prod { left: 0; } .ad-grid .ad-c-chk { position: static; } .ad-grid-wrap { min-height: 0; } }
+/* Данные покупателя: логин и пароль в одну линию — у открытых полей пустое место под «глаз» */
+.sc-eye-ph { visibility: hidden; pointer-events: none; }
+/* «Создать товар» и другие оранжевые ссылки-кнопки: белый текст, как у остальных главных кнопок */
+.sz a.sz-btn-main, .sz a.sz-btn-main:visited { color: #fff !important; }
+.sz-new-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #f26b1d; vertical-align: middle; }

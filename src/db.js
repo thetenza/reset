@@ -263,6 +263,7 @@ CREATE TABLE IF NOT EXISTS order_reviews (
   created_at INTEGER NOT NULL
 );
 `);
+addColumn('order_reviews', 'final', 'INTEGER NOT NULL DEFAULT 0'); // после 7 дней: одно повышение оценки, дальше менять нельзя (решение 30.11)
 
 // 2.11.3: чат по заказу (покупатель ↔ продавец). read_at — когда прочитал получатель.
 db.exec(`

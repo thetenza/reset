@@ -254,6 +254,7 @@
     if (cancel) { const f = cancel.closest('[data-rv-inline]'); const box = document.querySelector(`[data-quick-review][data-order="${f.dataset.for}"]`); if (box) resetQuick(box); else f.remove(); return; }
     const b = e.target.closest('[data-quick-review] button'); if (!b) return;
     const box = b.parentElement;
+    if (box.dataset.min && Number(b.dataset.star) <= Number(box.dataset.min)) return; // после 7 дней — только повысить
     // Повторный клик по той же звезде — вернуть как было
     if (box.dataset.sel === b.dataset.star && formOf(box)) { resetQuick(box); return; }
     if (box.dataset.sel === b.dataset.star && !box.dataset.init) { resetQuick(box); return; }
@@ -429,6 +430,7 @@
       // Детали заказа под перепиской — свои у каждого диалога
       document.querySelector('.msg-details')?.remove();
       const nextDet = doc.querySelector('.msg-details'); if (nextDet) wrap.after(nextDet);
+      window.dispatchEvent(new Event('reset:dialog'));
       // Мастер «Помощь с товаром» — свой у каждого заказа
       document.querySelector('[data-hw]')?.remove();
       const nextHw = doc.querySelector('[data-hw]'); if (nextHw) document.body.append(nextHw);
@@ -487,10 +489,12 @@
       return;
     }
     if (e.target.closest('[data-show-instr]')) {
-      if (window.innerWidth <= 1200) wrap.classList.add('panel-off'); else wrap.classList.remove('panel-off');
-      const box = wrap.querySelector('.conv-panel [data-instr]');
-      const panel = wrap.querySelector('.conv-panel');
-      if (box && panel) { panel.scrollTo({ top: box.offsetTop - 80, behavior: 'smooth' }); flash(box); }
+      // «Показать инструкцию» — к инструкции в деталях заказа под чатом, раскрыть и подсветить
+      const box = document.querySelector('.msg-details [data-instr]') || document.querySelector('.msg-details .cp-goods');
+      if (box) {
+        if (box.matches('[data-instr]') && !box.classList.contains('is-open')) box.querySelector('[data-instr-toggle]')?.click();
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => flash(box), 350);
+      }
     }
   });
   window.addEventListener('popstate', () => { if (location.pathname.startsWith('/account/messages')) open(location.pathname, false); });
@@ -499,6 +503,12 @@
 
 // Настройки: тумблер «Скидки и акции» сохраняется сразу, без перезагрузки
 (() => {
+  // Дата рождения с клавиатуры: точки ставятся сами (06092002 → 06.09.2002)
+  document.addEventListener('input', (e) => {
+    const t = e.target; if (!t.matches?.('[data-date-mask]')) return;
+    const d = t.value.replace(/\D/g, '').slice(0, 8);
+    t.value = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('.');
+  });
   document.querySelectorAll('[data-live-switch]').forEach((sw) => {
     const saved = document.querySelector('[data-live-saved]');
     sw.addEventListener('change', async () => {
@@ -652,8 +662,48 @@ document.addEventListener('click', (e) => {
     return;
   }
   const d = e.target.closest('[data-scroll-details]');
-  if (d) { const el = document.getElementById('order-details'); if (el) { e.preventDefault(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
+  if (d) { const el = document.getElementById('order-details'); if (el) { e.preventDefault(); detSeen(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
 });
+
+// «Сообщения»: чат по высоте экрана, чтобы поле ввода было видно сразу, а снизу выглядывала полоска «ниже детали заказа».
+// Кнопка «Детали заказа» мигает, пока покупатель её не заметит (наведение или клик) — потом в этом диалоге больше никогда.
+const detKey = () => { const m = location.pathname.match(/^\/account\/messages\/([^/]+)/); return m ? `reset:det-seen:${m[1]}` : null; };
+const detIsSeen = () => { try { return localStorage.getItem(detKey()) === '1'; } catch { return true; } };
+function detSeen() {
+  const k = detKey(); if (!k) return;
+  try { localStorage.setItem(k, '1'); } catch {}
+  document.querySelectorAll('.conv-order.is-blink').forEach((b) => b.classList.remove('is-blink'));
+}
+function msgFit() {
+  const chat = document.querySelector('.acc-msgs .msg-chat'); if (!chat) return;
+  // У body бывает zoom (крупный шрифт сайта): координаты экрана делим на него
+  const z = parseFloat(getComputedStyle(document.body).zoom) || 1;
+  const top = chat.getBoundingClientRect().top + window.scrollY;
+  const peek = document.querySelector('.msg-details') ? 60 : 16;
+  chat.style.setProperty('--chat-h', `${Math.max(440, (window.innerHeight - top) / z - peek)}px`);
+}
+function msgHints() {
+  msgFit();
+  const k = detKey(); const btn = document.querySelector('.conv-order');
+  if (!k || !btn) return;
+  if (!detIsSeen()) {
+    btn.classList.add('is-blink');
+    btn.addEventListener('mouseenter', detSeen, { once: true });
+    // Один раз чуть «подталкиваем» страницу вниз, чтобы было видно, что под чатом есть ещё
+    clearTimeout(msgHints.t);
+    msgHints.t = setTimeout(() => { if (window.scrollY < 10 && !detIsSeen()) { window.scrollBy({ top: 70, behavior: 'smooth' }); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 650); } }, 2500);
+  }
+}
+window.addEventListener('resize', msgFit);
+window.addEventListener('reset:dialog', msgHints);
+window.addEventListener('scroll', () => { const el = document.getElementById('order-details'); if (el && el.getBoundingClientRect().top < window.innerHeight * 0.5) detSeen(); }, { passive: true });
+function msgInit() {
+  msgHints();
+  // Детали заказа подставляются при переключении диалога без перезагрузки — пересчитать высоту чата и подсказки
+  const host = document.querySelector('.acc-msgs .msg-chat')?.parentElement;
+  if (host) new MutationObserver(() => { clearTimeout(msgInit.t); msgInit.t = setTimeout(msgHints, 30); }).observe(host, { childList: true });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', msgInit); else msgInit();
 
 // «Повторная покупка»: подтверждение новой цены и переход к оплате через обычный checkout
 (() => {

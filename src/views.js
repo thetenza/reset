@@ -817,7 +817,7 @@ const thumb = (o, cls = 'o-img') => html`<span class="${cls}">${o.image ? html`<
 const starsView = (n) => html`<span class="stars stars-view" aria-label="${n} из 5">${[1, 2, 3, 4, 5].map((i) => html`<i class="${i <= n ? 'on' : ''}">${glyph('star', 16)}</i>`)}</span>`;
 
 // Оценка заказа без окна: звёзды, по клику ниже раскрывается комментарий (необязательно) и кнопка «Отправить»
-const quickStars = (o, back, size = 24, init = null) => html`<div class="stars stars-quick" data-quick-review data-order="${o.id}" data-back="${back}" ${init ? raw(`data-init="${init.rating}" data-sel="${init.rating}"`) : ''} ${init?.text ? html`data-text="${init.text}"` : ''}>${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" class="${init && n <= init.rating ? 'on' : ''}" aria-label="Оценить на ${n}">${glyph('star', size)}</button>`)}</div>`;
+const quickStars = (o, back, size = 24, init = null) => html`<div class="stars stars-quick" data-quick-review data-order="${o.id}" data-back="${back}" ${init ? raw(`data-init="${init.rating}" data-sel="${init.rating}"`) : ''} ${init?.min ? raw(`data-min="${init.min}"`) : ''} ${init?.text ? html`data-text="${init.text}"` : ''}>${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" class="${init && n <= init.rating ? 'on' : ''}" aria-label="Оценить на ${n}">${glyph('star', size)}</button>`)}</div>`;
 // Оценить можно сразу после оплаты (решение Arthur 29.11)
 const canRate = (o) => ['paid', 'delivered', 'completed'].includes(o.status) || Boolean(o.review);
 const fmtDay = (ms) => new Date(ms).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' });
@@ -826,17 +826,22 @@ function rateBox(o, back) {
   if (!canRate(o)) return '';
   const r = o.review;
   if (r && r.canEdit) return html`<div class="rate-box">
-    <div class="rate-box-h"><b>Ваша оценка</b><small>Изменить можно до ${fmtDay(r.editUntil)}: нажмите на звёзды</small></div>
+    <div class="rate-box-h"><b>Ваша оценка</b><small>До ${fmtDay(r.editUntil)} можно изменить: нажмите на звёзды</small></div>
     ${quickStars(o, back, 30, r)}${r.text ? html`<p class="rv-text" data-rv-text="${o.id}">${r.text}</p>` : ''}
   </div>`;
+  if (r && r.canRaise) return html`<div class="rate-box">
+    <div class="rate-box-h"><b>Ваша оценка</b><small>Можно один раз повысить оценку, если продавец исправил ситуацию. Это изменение будет последним.</small></div>
+    ${quickStars(o, back, 30, { ...r, min: r.rating })}${r.text ? html`<p class="rv-text" data-rv-text="${o.id}">${r.text}</p>` : ''}
+  </div>`;
   if (r) return html`<div class="rate-box">
-    <div class="rate-box-h"><b>Ваша оценка</b><small class="rv-locked">${icon.lock} Срок изменения прошёл</small></div>
+    <div class="rate-box-h"><b>Ваша оценка</b><small class="rv-locked">${icon.lock} Отзыв больше не меняется</small></div>
     ${starsView(r.rating)}${r.text ? html`<p class="rv-text">${r.text}</p>` : ''}
   </div>`;
-  return html`<div class="rate-box">
-    <div class="rate-box-h"><b>Оцените заказ</b><small>Звёзд достаточно, отзыв по желанию</small></div>${quickStars(o, back, 30)}
+  return html`<div class="rate-box rate-box-ask">
+    <div class="rate-box-h"><b>Как вам заказ?</b><small>Достаточно звёзд, текст по желанию. Оценка помогает другим покупателям.</small></div>${quickStars(o, back, 34)}
   </div>`;
 }
+
 
 // 2.10: Покупки
 export function purchasesPage({ user, categories, list, awaiting, filters, flash, total, digi, stores = [] }) {
@@ -944,34 +949,47 @@ function descBlock(o) {
   </section>`;
 }
 
-// Содержимое заказа (как прежняя страница заказа): слева товар, данные, инструкция, описание; справа сводка и оценка.
+// Безопасная сделка: шаги заказа + понятный текст про деньги и сроки (своими словами, решение Arthur 30.11)
+const H = 3_600_000;
+const msOf = (v) => (typeof v === 'number' ? v : Date.parse(v));
+function dealBlock(o) {
+  const steps = [['Оплачен', o.paidAt], ['Товар выдан', o.deliveredAt], ['Сделка закрыта', o.completedAt]];
+  const bad = ['dispute', 'refunding', 'refunded'].includes(o.status);
+  const at = o.status === 'completed' ? 3 : o.deliveredAt ? 2 : 1;
+  const text = {
+    paid: html`Продавец выдаёт товар <b>в течение 24 часов</b> после оплаты${o.paidAt ? html`, крайний срок — <b>${fmtDT(msOf(o.paidAt) + 24 * H)}</b>` : ''}. Обычно быстрее. Ваши деньги хранятся у RESET: продавец получит их, только когда выдаст товар и вы его проверите.`,
+    delivered: html`Проверьте товар. На это есть <b>48 часов</b>${o.deliveredAt ? html`, до <b>${fmtDT(msOf(o.deliveredAt) + 48 * H)}</b>` : ''}. Если всё работает, ничего делать не нужно: сделка закроется сама. Если что-то не так, нажмите «Помощь с товаром». До этого времени продавец денег не получит.`,
+    completed: html`Сделка закрыта, продавец получил оплату. Если появится вопрос по товару, напишите продавцу в чат.`,
+    dispute: html`Идёт спор. Деньги заморожены: продавец их не получит, пока поддержка не примет решение.`,
+    refunding: html`Оформляем возврат. Деньги вернутся тем же способом, которым вы платили.`,
+    refunded: html`Деньги возвращены.`,
+  }[o.status] || '';
+  return html`<section class="cp-sec deal ${bad ? 'deal-bad' : ''}">
+    <div class="deal-h">${icon.shield}<b>Безопасная сделка</b></div>
+    ${bad ? '' : html`<ol class="deal-steps">${steps.map(([t, ts], i) => html`<li class="${i < at ? 'is-done' : ''} ${i === at - 1 ? 'is-now' : ''}"><i></i><span>${t}</span>${ts ? html`<small>${fmtDT(ts)}</small>` : ''}</li>`)}</ol>`}
+    <p class="deal-text">${text}</p>
+  </section>`;
+}
+
+// Содержимое заказа. Главное — «Ваш товар» и инструкция (слева, крупно); справа — оценка, сделка, помощь.
 // Используется и на странице заказа, и в «Сообщениях» под перепиской (решение Arthur 30.11).
 function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true } = {}) {
   const d = help.dispute;
-  const row = (k, v) => (v ? html`<div><dt>${k}</dt><dd>${v}</dd></div>` : '');
-  return html`<div class="ord-grid ord-grid2 od">
-    <div class="ord-col">
-      <section class="cp-sec od-prod">${thumb(o, 'od-img')}<div><b>${o.title}</b><small>${o.store}${o.variant ? ` · ${o.variant}` : ''}</small><span class="od-price">${price(o.amount, o.currency)}</span></div></section>
-      ${goods(o)}
-      ${instructionBlock(o.instruction)}
-      ${descBlock(o)}
-      <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span>Помощь с товаром</span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
-    </div>
-    <div class="ord-col">
-      ${o.status === 'dispute' || o.status === 'refunding' ? protection(o) : ''}
-      <section class="cp-sec od-sum">
-        <div class="od-sum-top"><span>Заказ № ${o.number}</span><span class="od-st">${statusPill(o)}${PROTECT[o.status] ? qtip(PROTECT[o.status][2]) : ''}</span></div>
-        <dl class="ord-info">
-          ${row('Магазин', o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store)}
-          ${row('Сумма', price(o.amount, o.currency))}
-          ${row(html`Оплачен${qtip('Деньги зарезервированы: продавец получит их только после выполнения заказа.')}`, o.paidAt ? fmtDT(o.paidAt) : '')}
-          ${row(html`Доставлен${qtip('С этого момента у вас 48 часов, чтобы проверить товар. Если что-то не так — «Помощь с товаром».')}`, o.deliveredAt ? fmtDT(o.deliveredAt) : '')}
-          ${row(html`Завершён${qtip('Сделка закрыта, деньги переданы продавцу. Вопросы по заказу — в поддержку.')}`, o.completedAt ? fmtDT(o.completedAt) : '')}
-        </dl>
-        ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ink od-chat" href="/account/messages/${o.id}">${icon.chat} Чат с продавцом</a>` : ''}
-      </section>
-      ${canRate(o) ? html`<section class="cp-sec">${rateBox(o, back)}</section>` : ''}
-      ${repeat && o.slug && o.status === 'completed' ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost" href="/account/orders/${o.id}/repeat">Купить снова</a>` : ''}
+  return html`<div class="od">
+    <section class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main"><b>${o.title}</b><small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-price">${price(o.amount, o.currency)}</span></section>
+    <div class="od-grid">
+      <div class="od-main">
+        ${goods(o)}
+        ${instructionBlock(o.instruction)}
+        ${descBlock(o)}
+      </div>
+      <div class="od-side">
+        ${canRate(o) ? html`<section class="cp-sec od-rate">${rateBox(o, back)}</section>` : ''}
+        ${dealBlock(o)}
+        <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
+        ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat" href="/account/messages/${o.id}">${icon.chat} Чат с продавцом</a>` : ''}
+        ${repeat && o.slug && o.status === 'completed' ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost" href="/account/orders/${o.id}/repeat">Купить снова</a>` : ''}
+      </div>
     </div>
   </div>`;
 }
@@ -985,7 +1003,7 @@ function helpWizard(o, h = {}, inChat = false) {
   const chatBtn = html`<a class="hw-btn hw-btn-ink" href="/account/messages/${o.id}" data-hw-chat>${icon.chat} Написать продавцу</a>`;
   const silent = html`<button type="button" class="hw-link" data-hw-go="silent">Продавец не ответил или не решил проблему</button>`;
   const supBtn = (cls = 'hw-btn') => html`<button type="button" class="${cls}" data-sup-open data-order="${o.id}" data-hw-close>Написать в поддержку</button>`;
-  const disputeBtn = (reason) => (h.canDispute ? html`<button type="button" class="hw-btn hw-btn-ink" data-hw-go="dispute" data-reason="${reason}">Открыть спор</button>` : '');
+  const disputeBtn = (reason) => (h.canDispute ? html`<button type="button" class="hw-btn" data-hw-go="dispute" data-reason="${reason}">Открыть спор</button>` : '');
   const step = (key, title, body) => html`<section class="hw-step" data-hw-step="${key}" hidden><h2>${title}</h2>${body}</section>`;
   const sits = [
     ['not_received', 'Товар не пришёл'], ['not_working', 'Товар не работает'], ['mismatch', 'Не соответствует описанию'],
@@ -1123,37 +1141,50 @@ export function settingsPage({ user, categories, profile, sessions, saved, error
       ${savedText ? html`<div class="notice notice-ok" role="status">${savedText}</div>` : ''}
       ${error ? html`<div class="notice notice-warn" role="alert">${error}</div>` : ''}
 
-      <nav class="set-nav" aria-label="Разделы настроек"><a href="#profile">Профиль</a><a href="#notify">Уведомления</a><a href="#security">Безопасность</a><a href="#delete">Удаление аккаунта</a></nav>
-      <div class="set-cols"><div class="set-col">
       <form class="acc-card glass set-sec set-profile" method="post" action="/account/settings/profile" id="profile">
         <div class="acc-sub">${icon.user} Профиль</div>
         <div class="set-prof">
-          <div class="set-grid">
-            <label class="set-field"><span>Никнейм</span><input type="text" name="nickname" value="${profile.nickname || ''}" maxlength="32" placeholder="${displayName(user)}"></label>
-            <label class="set-field"><span>Имя</span><input type="text" name="name" value="${profile.name || ''}" maxlength="60" autocomplete="given-name"></label>
-            <label class="set-field"><span>Дата рождения</span><input type="date" name="birthdate" value="${profile.birthdate || ''}" max="${new Date().toISOString().slice(0, 10)}"></label>
-            <label class="set-field"><span>Электронная почта ${qtip('Почта, с которой вы входите. На неё приходят коды входа и письма о заказах.')}</span><input type="email" value="${profile.email}" readonly aria-readonly="true"></label>
-            <fieldset class="set-field set-gender"><legend>Пол</legend><div class="gseg gseg-auto">
-              ${[['male', 'Мужской'], ['female', 'Женский']].map(([k, v]) => html`<label><input type="radio" name="gender" value="${k}" ${profile.gender === k ? 'checked' : ''}><span>${v}</span></label>`)}
-            </div></fieldset>
-          </div>
           <div class="set-ava set-ava-side" data-ava-box data-letter="${displayName(user).slice(0, 1).toUpperCase()}">
             ${avatar(user, 'ava-xl')}
-            <div class="set-ava-btns"><label class="acc-btn acc-btn-ghost set-ava-up"><input type="file" accept="image/jpeg,image/png,image/webp" data-ava-input hidden>${user.avatar ? 'Заменить' : 'Загрузить'}</label>
+            <div class="set-ava-btns"><label class="acc-btn acc-btn-ghost set-ava-up"><input type="file" accept="image/jpeg,image/png,image/webp" data-ava-input hidden>${user.avatar ? 'Заменить фото' : 'Загрузить фото'}</label>
               <button type="button" class="help-link" data-ava-del ${user.avatar ? '' : raw('hidden')}>Удалить</button></div>
             <small class="muted">JPG, PNG или WebP</small>
             <small class="set-ava-err" data-ava-err hidden></small>
           </div>
+          <div class="set-grid">
+            <label class="set-field"><span>Никнейм</span><input type="text" name="nickname" value="${profile.nickname || ''}" maxlength="32" placeholder="${displayName(user)}"></label>
+            <label class="set-field"><span>Имя</span><input type="text" name="name" value="${profile.name || ''}" maxlength="60" autocomplete="given-name"></label>
+            <label class="set-field"><span>Дата рождения</span><input type="text" name="birthdate" value="${profile.birthdate ? profile.birthdate.split('-').reverse().join('.') : ''}" placeholder="ДД.ММ.ГГГГ" inputmode="numeric" maxlength="10" autocomplete="bday" data-date-mask></label>
+            <label class="set-field set-wide"><span>Электронная почта ${qtip('Почта, с которой вы входите. На неё приходят коды входа и письма о заказах.')}</span><input type="email" value="${profile.email}" readonly aria-readonly="true" title="${profile.email}"></label>
+            <fieldset class="set-field set-gender"><legend>Пол</legend><div class="gseg gseg-auto">
+              ${[['male', 'Мужской'], ['female', 'Женский']].map(([k, v]) => html`<label><input type="radio" name="gender" value="${k}" ${profile.gender === k ? 'checked' : ''}><span>${v}</span></label>`)}
+            </div></fieldset>
+            <button class="acc-btn set-save" type="submit">Сохранить</button>
+          </div>
         </div>
-        <button class="acc-btn" type="submit">Сохранить</button>
       </form>
-      </div><div class="set-col">
+      <div class="set-cols"><div class="set-col">
       <form class="acc-card glass set-sec" method="post" action="/account/settings/notifications" id="notify">
         <div class="acc-sub">${icon.bell} Уведомления</div>
         <label class="switch-row"><span><b>Скидки и акции</b><small>Иногда присылать письма о распродажах и новинках</small></span>
           <input type="checkbox" name="marketing" value="1" ${profile.marketing_opt_in ? 'checked' : ''} data-live-switch class="switch"></label>
         <p class="small muted set-note">Письма о заказах и ответы поддержки приходят всегда. <span class="set-saved" data-live-saved hidden>Сохранено</span></p>
       </form>
+      <div class="acc-card glass set-sec set-delcard">
+        <div class="acc-sub">${icon.lock} Аккаунт</div>
+        <p class="small muted">Удаление стирает имя, почту, фото и избранное. Заказы остаются у продавцов без ваших данных.</p>
+        <details class="set-del" id="delete" ${error && /удал|УДАЛИТЬ|заказ|магазин/i.test(error) ? raw('open') : ''}>
+          <summary>Удалить аккаунт</summary>
+          ${blockers.hasStore ? html`<p class="small">У вас есть магазин. Сначала закройте его через поддержку.</p>`
+            : blockers.openOrders ? html`<p class="small">Есть незавершённые заказы (${blockers.openOrders}). Удалить аккаунт можно, когда они завершатся.</p>`
+            : html`<form method="post" action="/account/delete" class="set-del-form">
+              <p class="small muted">Имя, почта, фото и избранное будут стёрты, все входы завершатся. История заказов останется у продавцов без ваших данных. Отменить нельзя.</p>
+              <label class="set-field"><span>Введите УДАЛИТЬ</span><input type="text" name="confirm" autocomplete="off" required pattern="[Уу][Дд][Аа][Лл][Ии][Тт][Ьь]" data-del-confirm></label>
+              <button class="acc-btn acc-btn-danger" type="submit" data-del-go disabled>Удалить навсегда</button>
+            </form>`}
+        </details>
+      </div>
+      </div><div class="set-col">
 
       <div class="acc-card glass set-sec" id="security">
         <div class="acc-sub">${icon.shield} Безопасность</div>
@@ -1167,16 +1198,6 @@ export function settingsPage({ user, categories, profile, sessions, saved, error
           ${sessions.length > 1 ? html`<form method="post" action="/account/sessions/revoke-others"><button class="acc-btn acc-btn-ghost" type="submit">Завершить другие сессии</button></form>` : ''}
           <form method="post" action="/logout-all"><button class="acc-btn acc-btn-danger" type="submit">Выйти со всех устройств</button></form>
         </div>
-        <details class="set-del" id="delete" ${error && /удал|УДАЛИТЬ|заказ|магазин/i.test(error) ? raw('open') : ''}>
-          <summary>Удалить аккаунт</summary>
-          ${blockers.hasStore ? html`<p class="small">У вас есть магазин. Сначала закройте его через поддержку.</p>`
-            : blockers.openOrders ? html`<p class="small">Есть незавершённые заказы (${blockers.openOrders}). Удалить аккаунт можно, когда они завершатся.</p>`
-            : html`<form method="post" action="/account/delete" class="set-del-form">
-              <p class="small muted">Имя, почта, фото и избранное будут стёрты, все входы завершатся. История заказов останется у продавцов без ваших данных. Отменить нельзя.</p>
-              <label class="set-field"><span>Введите УДАЛИТЬ</span><input type="text" name="confirm" autocomplete="off" required pattern="[Уу][Дд][Аа][Лл][Ии][Тт][Ьь]" data-del-confirm></label>
-              <button class="acc-btn acc-btn-danger" type="submit" data-del-go disabled>Удалить навсегда</button>
-            </form>`}
-        </details>
       </div>
       </div></div>`,
   });
@@ -1232,6 +1253,7 @@ export function messagesPage({ user, categories, dialogs = [], active, orderMode
     </section>`
     : html`<section class="conv conv-placeholder"><div class="conv-empty">${ico3d.chat}<b>Выберите диалог</b><span>Слева — переписки по каждому заказу. Новые сообщения отмечены счётчиком.</span></div></section>`;
   const details = o ? html`<section class="msg-details" id="order-details" aria-label="Детали заказа">
+      <a class="msg-peek" href="#order-details" data-scroll-details>${o.delivery || o.instruction ? 'Ваш товар, инструкция и оценка' : 'Детали заказа и оценка'} — ниже <span class="msg-peek-arrow">${icon.chevD}</span></a>
       <h2 class="msg-details-h">Детали заказа</h2>
       ${orderDetails(o, active.help, `/account/messages/${o.id}`, { chatLink: false })}
     </section>` : '';

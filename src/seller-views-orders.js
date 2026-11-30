@@ -48,7 +48,7 @@ export function ordersPage({ user, store, data, params, counts, productList, vie
   const filtered = ['product', 'status', 'review', 'type', 'unread', 'q', 'buyer'].some((k) => params[k]) || (params.period && params.period !== 'all');
   const tabs = [['', 'Все', data.counts.all], ['paid', 'Оплачен', data.counts.paid], ['delivered', 'Доставлен', data.counts.delivered], ['completed', 'Завершён', data.counts.completed], ['dispute', 'В споре', data.counts.dispute]];
   const row = (o) => html`<div class="sz-tr sz-click ${view?.id === o.id ? 'is-sel' : ''}" data-href="/seller/chats/${o.id}">
-      <span data-label="Заказ" class="sz-ord-n"><b>№ ${o.number}</b><small>${fmtDT(o.created)}</small></span>
+      <span data-label="Заказ" class="sz-ord-n"><b>${o.isNew ? html`<i class="sz-new-dot" data-tip="Новый заказ: вы его ещё не открывали"></i>` : ''}№ ${o.number}</b><small>${fmtDT(o.created)}</small></span>
       <a class="sz-prod" href="/seller/chats/${o.id}">${thumb(o.image)}<span><b>${o.title}</b>${o.variant ? html`<small>${o.variant}</small>` : ''}</span></a>
       <a data-label="Покупатель" class="sz-buyer" href="${qs(base, P, { buyer: o.buyerId, view: '' })}" data-tip="Показать все заказы покупателя">${o.buyerEmail || o.buyer}</a>
       <span class="sz-num" data-label="Сумма"><b>${rub(o.amount)}</b></span>
@@ -155,7 +155,7 @@ function contentBox(o) {
         </dl>
         ${fields.length ? html`<dl class="sc-kv sc-fields">${fields.map(([k, v]) => { const secret = k === 'Выдано' || /парол|password|pass|ключ|key|код/i.test(k);
           return html`<div><dt>${k}</dt><dd>${secret ? html`<span class="sc-secret"><button type="button" class="sc-copy" data-copy="${v}" data-tip="Скопировать"><span data-sec="${v}">••••••••</span>${I.copy}</button><button type="button" class="sc-eye" data-reveal aria-label="Показать" data-tip="Показать">${I.eye}</button></span>`
-            : html`<button type="button" class="sc-copy" data-copy="${v}" data-tip="Скопировать">${v}${I.copy}</button>`}</dd></div>`; })}</dl>` : ''}
+            : html`<span class="sc-secret"><button type="button" class="sc-copy" data-copy="${v}" data-tip="Скопировать">${v}${I.copy}</button><span class="sc-eye sc-eye-ph" aria-hidden="true"></span></span>`}</dd></div>`; })}</dl>` : ''}
       </section>
 `;
 }
