@@ -233,10 +233,11 @@
   }
 
   // ---------- Быстрая оценка без окна: клик по звезде раскрывает комментарий и «Отправить» прямо под звёздами ----------
-  const paintQuick = (box, n) => $$('button', box).forEach((x, j) => x.classList.toggle('on', j < n));
+  // При наведении: до курсора — ярко, уже выбранные дальше курсора — бледно (видно, что было)
+  const paintQuick = (box, n, ghost = 0) => $$('button', box).forEach((x, j) => { x.classList.toggle('on', j < n); x.classList.toggle('ghost', j >= n && j < ghost); });
   document.addEventListener('mouseover', (e) => {
     const b = e.target.closest('[data-quick-review] button'); if (!b) return;
-    paintQuick(b.parentElement, Number(b.dataset.star));
+    paintQuick(b.parentElement, Number(b.dataset.star), Number(b.parentElement.dataset.sel) || 0);
   });
   document.addEventListener('mouseout', (e) => {
     const box = e.target.closest('[data-quick-review]'); if (!box || box.contains(e.relatedTarget)) return;
@@ -273,6 +274,14 @@
       requestAnimationFrame(() => f.classList.add('is-in'));
     }
     f.rating.value = b.dataset.star;
+  });
+
+  // Поле данных: клик (двойной, тройной) в любом месте поля выделяет само значение, а не подпись «Пароль»
+  document.addEventListener('mousedown', (e) => {
+    const row = e.target.closest('.goods-row'); if (!row || e.target.closest('small, code, button')) return;
+    e.preventDefault();
+    const code = row.querySelector('code'); const r = document.createRange(); r.selectNodeContents(code);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
   });
 
   // ---------- Выдача товара: скрыть/показать и копировать ----------
@@ -512,6 +521,8 @@
     dd.dispatchEvent(new CustomEvent('dd-change', { bubbles: true, detail: li.dataset.v }));
   };
   window.resetDd = { pick };
+  // Сортировка покупок: выбор сразу применяет
+  document.addEventListener('dd-change', (e) => { const w = e.target.closest('[data-dd-submit]'); if (w) w.closest('form').submit(); });
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('.sdd-btn');
     document.querySelectorAll('[data-dd].is-open').forEach((dd) => { if (!dd.contains(e.target)) close(dd); });

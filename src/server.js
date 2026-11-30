@@ -294,7 +294,11 @@ app.get('/account/orders/:id', buyerOnly, (req, res) => {
   if (r.error === 403) return res.status(403).send(String(views.messagePage({ user: req.user, categories: req.cats, title: 'Нет доступа', text: 'Этот заказ оформлен с другого аккаунта.' })));
   const notice = req.query.dispute === 'dispute' ? 'Спор открыт. Поддержка ответит на почту, деньги заморожены до решения.'
     : req.query.dispute === 'refund' ? 'Запрос на возврат отправлен. Поддержка ответит на почту.' : '';
-  res.send(String(views.orderPage({ user: req.user, categories: req.cats, o: r.order, reviewed: req.query.reviewed === '1', help: buyer.helpActions(r.order), notice })));
+  // Заказ = чат с продавцом + детали (как в «Сообщениях», только без списка диалогов)
+  const t = buyer.thread(req.user.id, req.params.id);
+  t.help = buyer.helpActions(t.order);
+  req.user.counts = buyer.counts(req.user.id);
+  res.send(String(views.messagesPage({ user: req.user, categories: req.cats, active: t, orderMode: true, reviewed: req.query.reviewed === '1', notice })));
 });
 
 // 2.10.4: Повторить покупку

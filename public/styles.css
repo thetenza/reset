@@ -2358,3 +2358,25 @@ body:has(.acc-rail) .sup-fab, body:has(.acc-rail) .sup { display: none; }
 .r2-opt.is-soon { opacity: .45; cursor: default; }
 .r2-opt.is-soon:hover { background: none; }
 .r2-soon { margin-left: auto; font-style: normal; font-size: .72rem; font-weight: 600; color: var(--muted); }
+
+/* правки 37: звёзды — бледно видны прежние при наведении; поле данных — клик в любом месте выделяет значение; свой список сортировки; заказ с чатом */
+.stars-quick button:not(.on) { color: color-mix(in srgb, var(--text) 22%, transparent); }
+.stars-quick button.ghost { color: color-mix(in srgb, #ffb400 38%, transparent) !important; }
+.goods-row { cursor: text; }
+.goods-row code { user-select: all; -webkit-user-select: all; }
+.acc-tools .sdd { min-width: 190px; }
+.acc-tools .sdd-btn { min-height: 44px; background: var(--surface); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); font-weight: 500; }
+.acc-filter-pop .sdd-btn { background: color-mix(in srgb, var(--text) 5%, transparent); box-shadow: none; }
+.acc-filter-field { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
+/* Страница заказа: чат слева на всю высоту экрана, детали справа (как у GGSEL, по-нашему) */
+.ord-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ord-top .acc-back { margin: 0 6px 0 0; }
+.ord-top .acc-h1 { margin: 0; }
+.ord-top .ord-again { margin-left: auto; min-height: 38px; }
+@media (min-width: 761px) { .chat.chat-order.has-panel { grid-template-columns: minmax(0, 1fr) 380px; } }
+@media (min-width: 1500px) { .chat.chat-order.has-panel { grid-template-columns: minmax(0, 1fr) 440px; } }
+.chat-order .conv-back { display: none !important; }
+.chat-order .conv-head .conv-order { display: none; }
+.goods-val small { width: fit-content; max-width: 100%; }
+.chat-order .conv-head .st { display: none; }
+@media (min-width: 761px) { .chat-order .cp-head .cp-x { display: none; } }
