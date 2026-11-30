@@ -2334,16 +2334,16 @@ body:has(.acc-rail) .sup-fab, body:has(.acc-rail) .sup { display: none; }
 @media (max-width: 760px) { .sup-fab { right: 14px; bottom: 14px; width: 48px; height: 48px; } .sup { right: 12px; left: 12px; width: auto; bottom: 72px; } }
 
 /* Свой выпадающий список */
-.dd { position: relative; }
-.dd-btn { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 0; border-radius: 12px; font: inherit; font-size: .92rem; color: var(--text); text-align: left; cursor: pointer; background: color-mix(in srgb, var(--text) 5%, transparent); }
-.dd-btn span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dd-btn svg { width: 16px; height: 16px; color: var(--muted); transition: transform .2s; flex: none; }
-.dd.is-open .dd-btn svg { transform: rotate(180deg); }
-.dd-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; margin: 0; padding: 4px; list-style: none; border-radius: 14px; background: var(--surface); box-shadow: 0 14px 40px rgba(10, 5, 20, .16), 0 0 0 1px color-mix(in srgb, var(--text) 7%, transparent); max-height: 220px; overflow: auto; }
-.dd-list[hidden] { display: none; }
-.dd-list li { padding: 9px 10px; border-radius: 10px; font-size: .9rem; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dd-list li:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
-.dd-list li[aria-selected="true"] { font-weight: 600; }
+.sdd { position: relative; }
+.sdd-btn { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 0; border-radius: 12px; font: inherit; font-size: .92rem; color: var(--text); text-align: left; cursor: pointer; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.sdd-btn span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sdd-btn svg { width: 16px; height: 16px; color: var(--muted); transition: transform .2s; flex: none; }
+.sdd.is-open .sdd-btn svg { transform: rotate(180deg); }
+.sdd-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; margin: 0; padding: 4px; list-style: none; border-radius: 14px; background: var(--surface); box-shadow: 0 14px 40px rgba(10, 5, 20, .16), 0 0 0 1px color-mix(in srgb, var(--text) 7%, transparent); max-height: 220px; overflow: auto; }
+.sdd-list[hidden] { display: none; }
+.sdd-list li { padding: 9px 10px; border-radius: 10px; font-size: .9rem; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sdd-list li:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.sdd-list li[aria-selected="true"] { font-weight: 600; }
 
 /* Тонкие скроллбары на всём сайте и в кабинетах (решение 30.11) */
 * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text, #888) 22%, transparent) transparent; }
@@ -2353,3 +2353,8 @@ body:has(.acc-rail) .sup-fab, body:has(.acc-rail) .sup { display: none; }
 ::-webkit-scrollbar-thumb { border-radius: 8px; border: 2px solid transparent; background: color-mix(in srgb, var(--text, #888) 22%, transparent) padding-box; }
 ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--text, #888) 38%, transparent) padding-box; }
 :root[data-theme="dark"] .hw-state { background: #2a2a3a; }
+
+/* правки 36: другие языки и валюты пока серые, «Скоро» */
+.r2-opt.is-soon { opacity: .45; cursor: default; }
+.r2-opt.is-soon:hover { background: none; }
+.r2-soon { margin-left: auto; font-style: normal; font-size: .72rem; font-weight: 600; color: var(--muted); }

@@ -135,10 +135,12 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
         <summary class="region2-btn" aria-label="Язык и валюта">${svgIcon('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z"/>', 16)}<span class="flag" data-region-flag hidden>${raw(flags.ru)}</span><span data-region-label>RU · ₽</span></summary>
         <div class="region2-pop">
           <div class="r2-title">Язык</div>
-          <div class="r2-list">${langs.map(([k, v], i) => html`<button type="button" class="r2-opt ${i ? '' : 'is-on'}" data-lang="${k}"><span class="flag">${raw(flags[k])}</span>${v}</button>`)}</div>
+          <div class="r2-list">${langs.map(([k, v], i) => (i ? html`<button type="button" class="r2-opt is-soon" disabled aria-disabled="true" title="Скоро"><span class="flag">${raw(flags[k])}</span>${v}</button>`
+            : html`<button type="button" class="r2-opt is-on" data-lang="${k}"><span class="flag">${raw(flags[k])}</span>${v}</button>`))}</div>
           <div class="r2-title">Валюта</div>
-          <div class="r2-list r2-cur">${[['RUB', '₽', 'Рубль'], ['USD', '$', 'Доллар'], ['EUR', '€', 'Евро']].map(([k, sy, n], i) => html`<button type="button" class="r2-opt ${i ? '' : 'is-on'}" data-cur="${k}" data-sym="${sy}"><b>${sy}</b>${k} · ${n}</button>`)}</div>
-          <p class="r2-note muted small">Перевод и другие валюты появятся позже.</p>
+          <div class="r2-list r2-cur">${[['RUB', '₽', 'Рубль'], ['USD', '$', 'Доллар'], ['EUR', '€', 'Евро']].map(([k, sy, n], i) => (i ? html`<button type="button" class="r2-opt is-soon" disabled aria-disabled="true" title="Скоро"><b>${sy}</b>${k} · ${n}<em class="r2-soon">Скоро</em></button>`
+            : html`<button type="button" class="r2-opt is-on" data-cur="${k}" data-sym="${sy}"><b>${sy}</b>${k} · ${n}</button>`))}</div>
+          <p class="r2-note muted small">Другие языки и валюты — скоро. Пока сайт работает на русском и в рублях.</p>
         </div>
       </details>
       <button type="button" class="eclipse" data-theme-toggle role="switch" aria-label="Тёмная тема" title="Светлая / тёмная тема"><span class="ec-track"><span class="ec-sun"></span><span class="ec-moon"></span></span></button>
@@ -324,7 +326,7 @@ ${banners.length ? html`<section class="wrap hero" data-hero aria-roledescriptio
 <section class="wrap section" id="popular">
   <div class="section-head">
     <h2>Чаще покупают</h2>
-    <details class="dd"><summary class="dd-btn">${catFilter ? (categories.find((c) => c.slug === catFilter)?.name || 'Все категории') : 'Все категории'} ${icon.chevD}</summary>
+    <details class="dd"><summary class="sdd-btn">${catFilter ? (categories.find((c) => c.slug === catFilter)?.name || 'Все категории') : 'Все категории'} ${icon.chevD}</summary>
       <div class="dd-pop dd-right"><a href="/#popular" class="${!catFilter ? 'is-on' : ''}">Все категории</a>${categories.map((c) => html`<a href="/?cat=${c.slug}#popular" class="${catFilter === c.slug ? 'is-on' : ''}">${c.name}</a>`)}</div></details>
   </div>
   ${grid(featured, 'Скоро здесь появятся товары.')}
@@ -555,10 +557,10 @@ export function returnPage({ user, categories }) {
 const SUP_TOPICS = [['order', 'Заказ'], ['payment', 'Оплата'], ['account', 'Аккаунт и вход'], ['seller', 'Стать продавцом'], ['other', 'Другое']];
 function dropdown(name, items, value, label) {
   const cur = items.find(([k]) => k === value) || items[0];
-  return html`<div class="dd" data-dd>
+  return html`<div class="sdd" data-dd>
     <input type="hidden" name="${name}" value="${cur[0]}">
-    <button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${label}"><span data-dd-label>${cur[1]}</span>${icon.chevD}</button>
-    <ul class="dd-list" role="listbox" hidden>${items.map(([k, v]) => html`<li role="option" data-v="${k}" aria-selected="${k === cur[0] ? 'true' : 'false'}">${v}</li>`)}</ul>
+    <button type="button" class="sdd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${label}"><span data-dd-label>${cur[1]}</span>${icon.chevD}</button>
+    <ul class="sdd-list" role="listbox" hidden>${items.map(([k, v]) => html`<li role="option" data-v="${k}" aria-selected="${k === cur[0] ? 'true' : 'false'}">${v}</li>`)}</ul>
   </div>`;
 }
 function supportForm({ user, form = {}, topic = 'order', orderId = '', inline = false }) {
@@ -566,9 +568,9 @@ function supportForm({ user, form = {}, topic = 'order', orderId = '', inline = 
     ${user ? '' : html`<label class="sup-field"><span>Почта для ответа</span><input type="email" name="email" required value="${form.email || ''}" autocomplete="email" placeholder="you@mail.ru"></label>`}
     <div class="sup-field"><span>Тема</span>${dropdown('topic', SUP_TOPICS, topic, 'Тема обращения')}</div>
     ${user ? html`<div class="sup-field" data-sup-orders ${inline ? '' : raw('hidden')}><span>Заказ</span>
-      <div class="dd" data-dd data-dd-orders data-preset="${orderId}"><input type="hidden" name="order" value="${orderId}">
-        <button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Заказ"><span data-dd-label>${orderId ? 'Заказ выбран' : 'Без заказа'}</span>${icon.chevD}</button>
-        <ul class="dd-list" role="listbox" hidden><li role="option" data-v="" aria-selected="true">Без заказа</li></ul></div></div>` : ''}
+      <div class="sdd" data-dd data-dd-orders data-preset="${orderId}"><input type="hidden" name="order" value="${orderId}">
+        <button type="button" class="sdd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Заказ"><span data-dd-label>${orderId ? 'Заказ выбран' : 'Без заказа'}</span>${icon.chevD}</button>
+        <ul class="sdd-list" role="listbox" hidden><li role="option" data-v="" aria-selected="true">Без заказа</li></ul></div></div>` : ''}
     <label class="sup-field"><span>Сообщение</span><textarea name="message" rows="${inline ? 5 : 4}" required minlength="5" maxlength="5000" placeholder="Опишите вопрос в двух-трёх предложениях">${form.message || ''}</textarea></label>
     <p class="sup-hint">Не присылайте пароли и ключи — поддержке они не нужны.</p>
     <p class="sup-err" data-sup-err role="alert" hidden></p>

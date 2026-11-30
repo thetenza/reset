@@ -71,7 +71,7 @@ document.querySelectorAll('[data-accent-toggle]').forEach((b) => b.addEventListe
   if (!box) return;
   const flag = box.querySelector('[data-region-flag]'), label = box.querySelector('[data-region-label]');
   const st = { lang: 'ru', cur: 'RUB', sym: '₽' };
-  try { Object.assign(st, JSON.parse(localStorage.getItem('reset:region') || '{}')); } catch {}
+  // Пока доступны только RU и рубли (решение 30.11): прежний выбор из браузера не применяем
   const render = () => {
     box.querySelectorAll('[data-lang]').forEach((b) => { const on = b.dataset.lang === st.lang; b.classList.toggle('is-on', on); if (on) flag.innerHTML = b.querySelector('.flag').innerHTML; });
     box.querySelectorAll('[data-cur]').forEach((b) => b.classList.toggle('is-on', b.dataset.cur === st.cur));

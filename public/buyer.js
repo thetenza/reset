@@ -504,7 +504,7 @@
 
 // Свой выпадающий список (тема, заказ): кнопка + список, значение в скрытом поле
 (() => {
-  const close = (dd) => { const l = dd.querySelector('.dd-list'); l.hidden = true; dd.classList.remove('is-open'); dd.querySelector('.dd-btn').setAttribute('aria-expanded', 'false'); };
+  const close = (dd) => { const l = dd.querySelector('.sdd-list'); l.hidden = true; dd.classList.remove('is-open'); dd.querySelector('.sdd-btn').setAttribute('aria-expanded', 'false'); };
   const pick = (dd, li) => {
     dd.querySelector('input').value = li.dataset.v;
     dd.querySelector('[data-dd-label]').textContent = li.textContent;
@@ -513,9 +513,9 @@
   };
   window.resetDd = { pick };
   document.addEventListener('click', (e) => {
-    const btn = e.target.closest('.dd-btn');
+    const btn = e.target.closest('.sdd-btn');
     document.querySelectorAll('[data-dd].is-open').forEach((dd) => { if (!dd.contains(e.target)) close(dd); });
-    if (btn) { const dd = btn.closest('[data-dd]'); const l = dd.querySelector('.dd-list'); const on = l.hidden; l.hidden = !on; dd.classList.toggle('is-open', on); btn.setAttribute('aria-expanded', String(on)); return; }
+    if (btn) { const dd = btn.closest('[data-dd]'); const l = dd.querySelector('.sdd-list'); const on = l.hidden; l.hidden = !on; dd.classList.toggle('is-open', on); btn.setAttribute('aria-expanded', String(on)); return; }
     const li = e.target.closest('[data-dd] li'); if (li) { const dd = li.closest('[data-dd]'); pick(dd, li); close(dd); }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('[data-dd].is-open').forEach(close); });
