@@ -2384,3 +2384,9 @@ body:has(.acc-rail) .sup-fab, body:has(.acc-rail) .sup { display: none; }
 .goods-val small { width: fit-content; max-width: 100%; }
 .chat-order .conv-head .st { display: none; }
 @media (min-width: 761px) { .chat-order .cp-head .cp-x { display: none; } }
+
+/* 2.11.9 Товар на момент покупки */
+.cp-snap { display: grid; gap: 0; margin: 4px 0 10px; }
+.cp-snap > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent); font-size: .9rem; }
+.cp-snap dt { color: var(--muted); } .cp-snap dd { margin: 0; text-align: right; font-weight: 600; }
+.cp-snap-note { margin: 8px 0 0; }

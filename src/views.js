@@ -516,7 +516,7 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
         ${live ? html`<div class="pp-price" data-price-out>${formatPrice(live.price, live.currency).replace(/,00(?=\s)/, '')}</div>` : ''}
         ${own ? html`<a class="pp-seller" href="/store/${p.store.slug}"><span class="pp-seller-ava">${String(p.store.name || 'S').slice(0, 1).toUpperCase()}</span><span><b>${p.store.name}</b><small>Продавец${avg ? ` · ★ ${String(avg).replace('.', ',')}` : ''}</small></span></a>` : ''}
         ${live ? html`<div id="buy-message" class="buy-message" role="status" aria-live="polite" hidden></div>
-        <button type="submit" form="buy-form" class="btn btn-wide pp-buy-btn" id="buy-btn" data-short ${canBuy ? '' : 'disabled'}>${canBuy ? 'Купить' : 'Недоступно'}</button>` : ''}
+        <button type="submit" form="buy-form" class="btn btn-wide pp-buy-btn" id="buy-btn" data-short ${canBuy ? '' : 'disabled'}>${canBuy ? 'Купить' : p.state === 'unavailable' ? 'Нет в наличии' : 'Недоступно'}</button>` : ''}
       </div>
       <ul class="pp-trust">
         ${own ? html`<li>${icon.shield}<span>Продавец получит деньги только через 48 часов после выдачи</span></li>
@@ -955,13 +955,21 @@ function goods(o) {
       <p class="small muted goods-warn">Не передавайте данные третьим лицам.</p>
     </section>`;
 }
-// Описание товара прямо в заказе — чтобы при вопросе к продавцу свериться, не уходя из чата
+// 2.11.9: «Товар на момент покупки» — из снимка заказа, а не из текущей карточки продавца
 function descBlock(o) {
-  if (!o.description && !o.slug) return '';
+  const sn = o.snapshot || {};
+  if (!o.description && !o.slug && !sn.title) return '';
+  const opts = Array.isArray(sn.options) ? sn.options.filter((x) => x && x.value) : [];
   return html`<details class="cp-sec cp-help cp-desc" data-desc>
-    <summary>${svgIcon('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>', 18)} Описание товара ${icon.chevD}</summary>
+    <summary>${svgIcon('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>', 18)} ${sn.title ? 'Товар на момент покупки' : 'Описание товара'} ${icon.chevD}</summary>
+    ${sn.title ? html`<dl class="cp-snap">
+      <div><dt>Название</dt><dd>${sn.title}</dd></div>
+      ${opts.map((x) => html`<div><dt>${x.param || 'Параметр'}</dt><dd>${x.value}</dd></div>`)}
+      ${sn.price != null ? html`<div><dt>Цена сделки</dt><dd>${formatPrice(sn.price, o.currency || 'RUB').replace(',00', '')}</dd></div>` : ''}
+    </dl>` : ''}
     ${o.description ? html`<div class="cp-desc-text">${o.description}</div>` : html`<p class="muted small">Продавец не добавил описание.</p>`}
-    ${o.slug ? html`<a class="cp-more" href="/p/${o.slug}" target="_blank" rel="noopener">Открыть страницу товара ${icon.chevR}</a>` : ''}
+    ${sn.title ? html`<p class="muted small cp-snap-note">Так товар выглядел, когда вы его купили. Если продавец потом изменил карточку, здесь останется прежний вариант.</p>` : ''}
+    ${o.slug ? html`<a class="cp-more" href="/p/${o.slug}" target="_blank" rel="noopener">Открыть страницу товара сейчас ${icon.chevR}</a>` : ''}
   </details>`;
 }
 
