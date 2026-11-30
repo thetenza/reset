@@ -398,9 +398,9 @@ export function seedDemoMessages(userId) {
     if (any.get(o.id)) return;
     const t = Date.parse(o.paid_at);
     const done = o.status !== 'paid';
-    ins.run(o.id, 'system', 'Заказ оплачен. Деньги зарезервированы, пока продавец не выполнит заказ.', t + 1000, t + 1000);
+    ins.run(o.id, 'system', 'Заказ оплачен.', t + 1000, t + 1000);
     if (done) {
-      ins.run(o.id, 'seller', 'Здравствуйте! Спасибо за покупку. Товар выдан: ключ и инструкция — справа, в «Деталях заказа».', t + 60_000, o.status === 'completed' ? t + 120_000 : null);
+      ins.run(o.id, 'seller', 'Здравствуйте! Спасибо за покупку. Товар выдан: ключ и инструкция — ниже, в «Деталях заказа».', t + 60_000, o.status === 'completed' ? t + 120_000 : null);
       if (o.status === 'completed') {
         ins.run(o.id, 'buyer', 'Всё пришло, спасибо!', t + 300_000, t + 360_000);
         ins.run(o.id, 'seller', 'Рады помочь! Будем благодарны за отзыв.', t + 400_000, t + 500_000);

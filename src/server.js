@@ -120,11 +120,11 @@ app.get('/c/:slug', async (req, res) => {
   for (const [k, v] of Object.entries(req.query)) if (k.startsWith('f_') && typeof v === 'string' && v.length < 100) filters[k.slice(2)] = v;
   const sort = catalog.SORTS[req.query.sort] ? req.query.sort : 'popular';
   const { list, facets } = await catalog.categoryProducts(cat, { attrs: filters, sort });
-  // Реклама: до 3 товаров продавцов с лучшей ставкой на сегодня — первыми, с меткой «Реклама»
+  // Продвижение: оплаченные товары продавцов — первыми, без метки (ТЗ 9.5.7, решение Arthur 30.11)
   if (!Object.keys(filters).length) {
     const ads = ADS.promoted(cat.id).map((id) => db.prepare('SELECT slug FROM store_products WHERE id = ?').get(id)?.slug)
       .map((slug) => slug && seller.publicProduct(slug)).filter((sp) => sp && sp.status === 'active')
-      .map((sp) => { const p = seller.asResolved(sp); p.row.badge = 'Реклама'; p.ad = true; return p; });
+      .map((sp) => { const p = seller.asResolved(sp); p.ad = true; return p; });
     list.unshift(...ads);
   }
   // Быстрый выбор: если у товаров раздела есть характеристики, подбираем лучшее предложение на клиенте

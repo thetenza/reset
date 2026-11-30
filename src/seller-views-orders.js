@@ -239,9 +239,9 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
       ${composer(scripts)}
     </section>`;
     const manual = o.deliveryType === 'manual';
-    const done = ['delivered', 'completed'].includes(o.status);
+    const done = ['delivered', 'completed'].includes(o.status) || Boolean(o.deliveredAt); // и в споре/возврате остаётся видно, что заказ доставлен
     const sw = (on, attrs = '') => html`<span class="sc-sw ${on ? 'is-on' : ''}" ${raw(attrs)}><span class="sc-sw-k"></span><span class="sc-sw-t">Доставлено</span></span>`;
-    const deliveredCtl = done ? html`<span class="sc-swrap" title="Заказ отмечен доставленным">${sw(true)}</span>`
+    const deliveredCtl = done ? html`<span class="sc-swrap" title="${manual ? 'Заказ отмечен доставленным' : 'Товар выдан автоматически сразу после оплаты'}">${sw(true)}</span>`
       : manual && o.status === 'paid' && o.manualMode === 'full_manual' ? html`<form method="post" action="/seller/orders/${o.id}/delivered" class="sc-swrap" data-confirm="Подтвердить, что заказ выполнен? После этого начнётся отсчёт 48 часов до зачисления денег."><button type="submit" class="sc-sw" role="switch" aria-checked="false" title="Отметить заказ доставленным"><span class="sc-sw-k"></span><span class="sc-sw-t">Доставлено</span></button></form>`
       : manual && o.status === 'paid' ? html`<span class="sc-swrap is-off" title="Режим автоподтверждения: заказ отметится доставленным сам через 24 часа после оплаты">${sw(false)}</span>` : '';
     const sla = o.status === 'paid' && manual ? timers(o).filter(([t]) => t !== 'Зачисление' && t !== 'Деньги') : [];

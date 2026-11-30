@@ -775,7 +775,7 @@ function accountShell({ user, categories, title, active, body, scripts = [], sup
   const item = (key, href, ico, label, n) => html`<a href="${href}" title="${label}" class="acc-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''}>${ico}<span>${label}</span>${n ? html`<span class="acc-n">${n}</span>` : ''}</a>`;
   return layout({
     title, user, categories, noindex: true, scripts, quicknav: false, support,
-    body: html`<div class="wrap acc ${active === 'messages' || rail ? 'acc-rail' : ''}">
+    body: html`<div class="wrap acc ${rail ? 'acc-rail' : ''} ${active === 'messages' ? 'acc-msgs' : ''}">
       <div class="acc-glow" aria-hidden="true"></div>
       <aside class="acc-side glass">
         <a class="acc-user" href="/account/settings">${avatar(user, 'ava-lg')}<span><b>${displayName(user)}</b><small>${user.email}</small></span></a>
@@ -896,37 +896,6 @@ const PROTECT = {
   refunding: ['red', 'Оформляется возврат', 'Деньги вернутся тем же способом, которым вы платили.'],
   refunded: ['gray', 'Деньги возвращены', 'Возврат по заказу выполнен.'],
 };
-// Компактная строка защиты сделки для панели в «Сообщениях»: по нажатию раскрывается пояснение
-// Один спокойный стиль для всех статусов (решение Arthur 29.11): меняется только текст
-function statusCard(o) {
-  const [, head, text] = PROTECT[o.status] || PROTECT.paid;
-  return html`<section class="cp-status"><div class="cp-safe">${icon.lock}<div><b>${head}</b><p>${text}</p></div></div></section>`;
-}
-
-// Детали заказа (30.11, «между GGSEL и нами»): короткая сводка вместо длинных плашек
-const GUARD = {
-  paid: ['Деньги зарезервированы', 'Вернём оплату, если продавец не выполнит заказ.'],
-  delivered: ['Средства защищены', 'Есть 48 часов, чтобы проверить товар.'],
-  completed: ['Заказ завершён', ''],
-  dispute: ['Идёт спор', 'Деньги заморожены до решения поддержки.'],
-  refunding: ['Оформляется возврат', ''],
-  refunded: ['Деньги возвращены', ''],
-};
-function orderSummary(o, help = {}) {
-  const [head, line] = GUARD[o.status] || GUARD.paid;
-  const d = help.dispute;
-  return html`<section class="cp-sec cp-sum">
-    <div class="cp-sum-top"><span class="cp-sum-price">${price(o.amount, o.currency)}</span>${statusPill(o)}</div>
-    <div class="cp-sum-meta">Заказ № ${o.number} от ${fmtDT(o.paidAt)}</div>
-    ${o.completedAt ? html`<div class="cp-sum-meta">Завершён ${fmtDT(o.completedAt)}</div>` : o.deliveredAt ? html`<div class="cp-sum-meta">Доставлен ${fmtDT(o.deliveredAt)}</div>` : ''}
-    ${o.variant ? html`<div class="cp-sum-meta">Вариант: ${o.variant}</div>` : ''}
-    <div class="cp-sum-meta">Продавец — ${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}</div>
-    <div class="cp-guard">${icon.lock}<div><b>${head}</b>${line ? html`<span>${line}</span>` : ''}</div></div>
-    <button type="button" class="cp-row-btn" data-hw-open>${icon.help}<span>Помощь с товаром</span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
-    <button type="button" class="cp-row-btn" data-sup-open data-order="${o.id}">${icoSupport}<span>Поддержка</span>${icon.chevR}</button>
-  </section>`;
-}
-
 // 2.11.1: тексты карточки защиты сделки по статусам
 function protection(o) {
   const [tone, head, text] = PROTECT[o.status] || PROTECT.paid;
@@ -943,20 +912,14 @@ function instructionBlock(text) {
   if (!text) return '';
   const lines = String(text).split(/\r?\n/).length;
   const long = lines > 6 || String(text).length > 420;
-  // Длинная инструкция: коротко в панели, целиком — в окне для чтения (вариант A, 30.11)
+  // Длинная инструкция раскрывается на месте одной кнопкой (вариант B ТЗ 2.11.8, решение Arthur 30.11)
   return html`<section class="cp-sec cp-instr ${long ? 'is-long' : ''}" data-instr>
-    <div class="cp-row"><span class="cp-cap">${icon.info || icon.help} Инструкция</span>${long ? html`<button type="button" class="cp-link" data-instr-open>Читать полностью</button>` : ''}</div>
+    <div class="cp-row"><span class="cp-cap">${icon.info || icon.help} Инструкция</span></div>
     <div class="goods-how-text" data-instr-text>${text}</div>
-    ${long ? html`<button type="button" class="goods-more" data-instr-open>Открыть целиком</button>` : ''}
+    ${long ? html`<button type="button" class="goods-more" data-instr-toggle aria-expanded="false"><span>Развернуть</span>${icon.chevD}</button>` : ''}
   </section>`;
 }
-const instrModal = () => html`<div class="rd" data-instr-modal hidden>
-  <div class="rd-backdrop" data-instr-close></div>
-  <div class="rd-box" role="dialog" aria-modal="true" aria-labelledby="rd-t">
-    <div class="rd-head"><b id="rd-t">Инструкция</b><button type="button" class="cp-x" data-instr-close aria-label="Закрыть">${icon.close}</button></div>
-    <div class="rd-body" data-instr-body></div>
-  </div>
-</div>`;
+const instrModal = () => '';
 // Текст при ручной выдаче — нейтральный: не обещаем, что продавец уже выполняет заказ (решение 30.11)
 const WAIT_TEXT = 'Когда продавец выполнит заказ, он напишет вам в чате.';
 // «Ваш товар»: заголовок и кнопки «Показать/Скрыть», «Всё» в одной строке; каждая строка данных — с копированием
@@ -981,12 +944,43 @@ function goods(o) {
 }
 // Описание товара — внизу деталей, свёрнуто (текст из снимка заказа, если продавец потом поменял карточку)
 function descBlock(o) {
-  if (!o.description && !o.slug) return '';
-  return html`<details class="cp-sec cp-help cp-desc" data-desc>
-    <summary>${svgIcon('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>', 18)} Описание товара ${icon.chevD}</summary>
-    ${o.description ? html`<div class="cp-desc-text">${o.description}</div>` : html`<p class="muted small">Продавец не добавил описание.</p>`}
-    ${o.slug ? html`<a class="cp-more" href="/p/${o.slug}" target="_blank" rel="noopener">Страница товара ${icon.chevR}</a>` : ''}
-  </details>`;
+  if (!o.description) return '';
+  return html`<section class="cp-sec cp-desc ord-desc" data-desc>
+    <div class="cp-row"><span class="cp-cap">${svgIcon('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>', 18)} Описание товара</span></div>
+    <div class="cp-desc-text">${o.description}</div>
+  </section>`;
+}
+
+// Содержимое заказа (как прежняя страница заказа): слева товар, данные, инструкция, описание; справа сводка и оценка.
+// Используется и на странице заказа, и в «Сообщениях» под перепиской (решение Arthur 30.11).
+function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true } = {}) {
+  const d = help.dispute;
+  const row = (k, v) => (v ? html`<div><dt>${k}</dt><dd>${v}</dd></div>` : '');
+  return html`<div class="ord-grid ord-grid2 od">
+    <div class="ord-col">
+      <section class="cp-sec od-prod">${thumb(o, 'od-img')}<div><b>${o.title}</b><small>${o.store}${o.variant ? ` · ${o.variant}` : ''}</small><span class="od-price">${price(o.amount, o.currency)}</span></div></section>
+      ${goods(o)}
+      ${instructionBlock(o.instruction)}
+      ${descBlock(o)}
+      <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span>Помощь с товаром</span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
+    </div>
+    <div class="ord-col">
+      ${o.status === 'dispute' || o.status === 'refunding' ? protection(o) : ''}
+      <section class="cp-sec od-sum">
+        <div class="od-sum-top"><span>Заказ № ${o.number}</span>${statusPill(o)}</div>
+        <dl class="ord-info">
+          ${row('Магазин', o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store)}
+          ${row('Сумма', price(o.amount, o.currency))}
+          ${row('Оплачен', o.paidAt ? fmtDT(o.paidAt) : '')}
+          ${row('Доставлен', o.deliveredAt ? fmtDT(o.deliveredAt) : '')}
+          ${row('Завершён', o.completedAt ? fmtDT(o.completedAt) : '')}
+        </dl>
+        ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ink od-chat" href="/account/messages/${o.id}">${icon.chat} Чат с продавцом</a>` : ''}
+      </section>
+      ${canRate(o) ? html`<section class="cp-sec">${rateBox(o, back)}</section>` : ''}
+      ${repeat && o.slug && o.status === 'completed' ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost" href="/account/orders/${o.id}/repeat">Купить снова</a>` : ''}
+    </div>
+  </div>`;
 }
 
 // 2.11.5: «Помощь с товаром» — поддержка, спор, запрос возврата (по статусу заказа)
@@ -1063,22 +1057,10 @@ export function orderPage({ user, categories, o, reviewed, help = {}, notice = '
     user, categories, title: `Заказ № ${o.number}`, active: 'purchases',
     body: html`
       <a class="acc-back" href="/account/purchases">${icon.back} Покупки</a>
-      <div class="ord-head"><h1 class="acc-h1">${o.title}</h1></div>
+      <div class="ord-head"><h1 class="acc-h1">Заказ № ${o.number}</h1>${statusPill(o)}</div>
       ${reviewed ? html`<div class="notice notice-ok" role="status">Спасибо! Отзыв сохранён.</div>` : ''}
       ${notice ? html`<div class="notice notice-ok" role="status">${notice}</div>` : ''}
-      <div class="ord-grid ord-grid2">
-        <div class="ord-col">
-          ${goods(o)}
-          ${instructionBlock(o.instruction)}
-          <a class="acc-btn acc-btn-wide acc-btn-ghost ord-chat" href="/account/messages/${o.id}">${icon.chat} Чат с продавцом</a>
-          ${descBlock(o)}
-        </div>
-        <div class="ord-col">
-          ${orderSummary(o, help)}
-          ${canRate(o) ? html`<section class="cp-sec">${rateBox(o, `/account/orders/${o.id}`)}</section>` : ''}
-          ${o.slug ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost" href="${o.status === 'completed' ? `/account/orders/${o.id}/repeat` : `/p/${o.slug}`}">Купить снова</a>` : ''}
-        </div>
-      </div>${hw.modal}${instrModal()}`,
+      ${orderDetails(o, help, `/account/orders/${o.id}`)}${hw.modal}`,
   });
 }
 
@@ -1236,7 +1218,7 @@ export function messagesPage({ user, categories, dialogs = [], active, orderMode
         ${thumb(o, 'dlg-img')}
         <div class="conv-info">${o.storeSlug ? html`<a class="conv-store" href="/store/${o.storeSlug}"><b>${o.store}</b></a>` : html`<b>${o.store}</b>`}<span>${o.title} · ${price(o.amount, o.currency)}</span></div>
         ${statusPill(o)}
-        <button type="button" class="acc-btn acc-btn-ghost conv-order" data-panel-toggle aria-label="Детали заказа">${icon.key} <span>Детали заказа</span></button>
+        <a class="acc-btn acc-btn-ghost conv-order" href="#order-details" data-scroll-details aria-label="Детали заказа">${icon.key} <span>Детали заказа</span></a>
       </header>
       <div class="conv-body" data-chat-body>
         ${active.messages.length ? active.messages.map((m) => bubble(m, active.readUpTo, { instr: o.instruction && m.id === firstSeller })) : html`<div class="conv-empty" data-chat-empty>Напишите продавцу — вопрос по заказу, активации или выдаче. Переписка сохранится здесь.</div>`}
@@ -1252,20 +1234,13 @@ export function messagesPage({ user, categories, dialogs = [], active, orderMode
       <p class="conv-err" data-chat-err role="alert" hidden></p>
     </section>`
     : html`<section class="conv conv-placeholder"><div class="conv-empty">${ico3d.chat}<b>Выберите диалог</b><span>Слева — переписки по каждому заказу. Новые сообщения отмечены счётчиком.</span></div></section>`;
-  const panel = o ? html`<aside class="conv-panel" aria-label="Детали заказа" data-panel>
-      <div class="cp-head">
-        <b>Детали заказа</b>
-        <button type="button" class="cp-x" data-panel-toggle aria-label="Скрыть">${icon.close}</button>
-      </div>
-      ${orderSummary(o, active.help)}
-      ${goods(o)}
-      ${instructionBlock(o.instruction)}
-      ${canRate(o) ? html`<section class="cp-sec">${rateBox(o, `/account/messages/${o.id}`)}</section>` : ''}
-      ${descBlock(o)}
-    </aside>` : html`<aside class="conv-panel" hidden></aside>`;
+  const details = o ? html`<section class="msg-details" id="order-details" aria-label="Детали заказа">
+      <h2 class="msg-details-h">Детали заказа</h2>
+      ${orderDetails(o, active.help, `/account/messages/${o.id}`, { chatLink: false })}
+    </section>` : '';
   return accountShell({
     user, categories, title: 'Сообщения', active: 'messages',
-    body: html`<h1 class="acc-h1 msg-h1">Сообщения</h1><div class="chat glass ${o ? 'has-active has-panel' : ''}">${list}${conv}${panel}</div>${o ? hw.modal : ''}${instrModal()}`,
+    body: html`<h1 class="visually-hidden">Сообщения</h1><div class="chat glass msg-chat ${o ? 'has-active' : ''}">${list}${conv}</div>${details}${o ? hw.modal : ''}`,
   });
 }
 

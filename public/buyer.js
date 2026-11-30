@@ -425,13 +425,13 @@
       const next = doc.querySelector('.chat .conv');
       if (!next) throw new Error('nav');
       conv.replaceWith(next);
-      const panel = wrap.querySelector('.conv-panel'); const nextPanel = doc.querySelector('.chat .conv-panel');
-      if (panel && nextPanel) panel.replaceWith(nextPanel);
+      // Детали заказа под перепиской — свои у каждого диалога
+      document.querySelector('.msg-details')?.remove();
+      const nextDet = doc.querySelector('.msg-details'); if (nextDet) wrap.after(nextDet);
       // Мастер «Помощь с товаром» — свой у каждого заказа
       document.querySelector('[data-hw]')?.remove();
       const nextHw = doc.querySelector('[data-hw]'); if (nextHw) document.body.append(nextHw);
       wrap.classList.toggle('has-active', Boolean(next.dataset.chat));
-      wrap.classList.toggle('has-panel', Boolean(next.dataset.chat));
       wrap.querySelectorAll('.dlg').forEach((d) => {
         const on = d.getAttribute('href') === href;
         d.classList.toggle('is-on', on);
@@ -443,7 +443,6 @@
     } catch { location.href = href; }
   };
   wrap.addEventListener('click', (e) => {
-    if (e.target.closest('[data-panel-toggle]')) { wrap.classList.toggle('panel-off'); return; }
     const a = e.target.closest('a.dlg, a.conv-back');
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     e.preventDefault();
@@ -634,7 +633,7 @@
     }
     if (e.target.closest('[data-hw-desc]')) {
       close(); const d = document.querySelector('[data-desc]');
-      if (d) { const panel = d.closest('.chat'); if (panel) panel.classList.remove('panel-off'); d.open = true; setTimeout(() => d.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200); }
+      if (d) setTimeout(() => d.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
       return;
     }
     if (e.target.closest('[data-hw-close]')) close();
@@ -642,18 +641,18 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && hw && !hw.hidden) close(); });
 })();
 
-// Длинная инструкция: окно для чтения
-(() => {
-  const m = document.querySelector('[data-instr-modal]'); if (!m) return;
-  const body = m.querySelector('[data-instr-body]');
-  const close = () => { m.classList.remove('is-in'); document.documentElement.classList.remove('modal-open'); setTimeout(() => { m.hidden = true; }, 180); };
-  document.addEventListener('click', (e) => {
-    const o = e.target.closest('[data-instr-open]');
-    if (o) { body.textContent = o.closest('[data-instr]').querySelector('[data-instr-text]').textContent; m.hidden = false; document.documentElement.classList.add('modal-open'); requestAnimationFrame(() => m.classList.add('is-in')); return; }
-    if (e.target.closest('[data-instr-close]')) close();
-  });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !m.hidden) close(); });
-})();
+// Длинная инструкция раскрывается на месте; «Детали заказа» в шапке чата — плавная прокрутка вниз
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-instr-toggle]');
+  if (t) {
+    const box = t.closest('[data-instr]'); const open = box.classList.toggle('is-open');
+    t.setAttribute('aria-expanded', String(open)); t.querySelector('span').textContent = open ? 'Свернуть' : 'Развернуть';
+    if (!open) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    return;
+  }
+  const d = e.target.closest('[data-scroll-details]');
+  if (d) { const el = document.getElementById('order-details'); if (el) { e.preventDefault(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
+});
 
 // «Повторная покупка»: подтверждение новой цены и переход к оплате через обычный checkout
 (() => {
