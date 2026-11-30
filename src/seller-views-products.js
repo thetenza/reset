@@ -169,7 +169,7 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
           <section class="sz-card sz-step" data-step="2" hidden>
             ${locTabs('ins')}
             ${LOCALES.map(([l], i) => html`<label class="sz-field" data-loc-pane="ins:${l}" ${i ? 'hidden' : ''}><span>Инструкция покупателю${l === 'ru' ? '' : html` <em>${l.toUpperCase()}</em>`}</span>
-              <small class="sz-muted">Этот текст увидит покупатель после оплаты. Если оставить пустым, покажем стандартный.</small>
+              <small class="sz-muted">Что покупателю делать с товаром, по шагам: как активировать ключ, что прислать в чат. Срок выдачи и кнопку «Помощь с товаром» сайт показывает сам. Пусто — покажем пример выше.</small>
               <textarea name="${l === 'ru' ? 'instruction' : `instruction_${l}`}" rows="5" maxlength="5000" data-count="5000" ${l === 'ru' ? raw(`data-default-auto="${DEFAULT_INSTRUCTION.auto}" data-default-manual="${DEFAULT_INSTRUCTION.manual}" placeholder="${DEFAULT_INSTRUCTION[type]}" data-ins`) : ''}>${l === 'ru' ? p.instruction || '' : loc(l, 'instruction')}</textarea></label>`)}
 
             <div data-only="auto" ${type === 'auto' ? '' : 'hidden'}>

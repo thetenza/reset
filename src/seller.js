@@ -160,6 +160,7 @@ CREATE INDEX IF NOT EXISTS store_events_store ON store_events(store_id, id);
 const addCol = (t, c, def) => { if (!db.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`); };
 addCol('orders', 'store_id', 'TEXT');
 addCol('orders', 'seller_seen_at', 'INTEGER');
+addCol('orders', 'seller_opened_at', 'INTEGER'); // продавец открыл сам заказ: до этого в списке у заказа точка «новый»
 addCol('orders', 'refund_amount', 'REAL');
 addCol('orders', 'store_product_id', 'TEXT');
 db.exec('CREATE INDEX IF NOT EXISTS orders_store ON orders(store_id, created_at)');
@@ -226,9 +227,10 @@ const refundSum = (storeId) => db.prepare('SELECT SUM(amount) AS s FROM store_re
 const refundRows = (storeId, a, b) => db.prepare('SELECT * FROM store_refunds WHERE store_id = ? AND created_at >= ? AND created_at < ? ORDER BY id DESC LIMIT 300').all(storeId, a, b);
 export const PSTATUS = { active: 'В продаже', paused: 'Приостановлено', draft: 'Черновик', archived: 'Архив' };
 export const PARAM_TYPES = { select: 'Выпадающий список', radio: 'Радиокнопки', checkbox: 'Чекбоксы', input: 'Текстовое поле', textarea: 'Многострочное поле', number: 'Число', qty: 'Калькулятор: плачу ↔ получу' };
+// Пример инструкции — шаги, что покупателю делать с товаром. Срок выдачи и «Помощь с товаром» RESET показывает сам
 export const DEFAULT_INSTRUCTION = {
-  auto: 'Товар будет выдан автоматически. Если возникли проблемы — напишите продавцу в чате заказа.',
-  manual: 'Продавец выполнит заказ вручную в течение 24 часов. При вопросах используйте чат или «Помощь с товаром».',
+  auto: '1. Скопируйте ключ из блока «Ваш товар».\n2. Откройте магазин платформы и найдите «Активировать код».\n3. Вставьте ключ и подтвердите.\nКлюч не подошёл? Напишите в чат заказа.',
+  manual: '1. Напишите в чат заказа данные, которые нужны для выполнения (например, логин).\n2. Не меняйте пароль и не заходите в аккаунт, пока продавец работает.\n3. Когда продавец напишет «Готово», проверьте результат.',
 };
 export const TAG_COLORS = { gray: '#8a8f98', blue: '#2f6fe0', sky: '#2bb3e6', teal: '#14a39a', green: '#1f9d55', lime: '#7cb518', yellow: '#e0b100', orange: '#ff6a13', red: '#e03a3a', pink: '#e64a9a', violet: '#7c5cff', graphite: '#2b2b30' };
 export const TRIGGERS = { new_order: 'Пришёл новый заказ', first_message: 'Покупатель написал впервые', delivered: 'Заказ доставлен', review: 'Оставлен отзыв' };
@@ -916,7 +918,7 @@ function orderView(o) {
     variant: raw.variant, options: raw.options || [], fields: raw.fields || {}, delivery: raw.delivery, deliverySource: raw.delivery_source || null,
     amount: o.amount, fee: round2(o.amount - net(o.amount)), net: net(o.amount), status: o.status,
     statusInfo: OSTATUS[o.status] || { label: o.status, tone: 'gray' }, paidAt: o.paid_at, deliveredAt: o.delivered_at, completedAt: o.completed_at,
-    buyerId: o.user_id, buyer: buyerName(u, o.user_id), buyerEmail: maskEmail(u?.email), productId: o.store_product_id, refundAmount: o.refund_amount ?? null,
+    isNew: !o.seller_opened_at, buyerId: o.user_id, buyer: buyerName(u, o.user_id), buyerEmail: maskEmail(u?.email), productId: o.store_product_id, refundAmount: o.refund_amount ?? null,
     dispute: db.prepare('SELECT kind, reason, text, created_at FROM order_disputes WHERE order_id = ?').get(o.id) || null,
     deliveryType: snap.delivery_type || 'auto', manualMode: snap.manual_mode || null, created: o.created_at,
     slaDue: o.paid_at ? Date.parse(o.paid_at) + SLA_MS : null, releaseAt: deliveredT ? deliveredT + HOLD_MS : null,
@@ -1349,6 +1351,6 @@ export const allStores = () => db.prepare(`SELECT s.*, u.email, (SELECT COUNT(*)
 const SEEN_ST = "('paid','delivered','completed','dispute','refunding','refunded')";
 export const newOrders = (store) => db.prepare(`SELECT COUNT(*) AS n FROM orders WHERE store_id = ? AND seller_seen_at IS NULL AND status IN ${SEEN_ST}`).get(store.id).n;
 export function markOrdersSeen(store, orderId = null) {
-  if (orderId) db.prepare('UPDATE orders SET seller_seen_at = ? WHERE id = ? AND store_id = ? AND seller_seen_at IS NULL').run(Date.now(), orderId, store.id);
+  if (orderId) db.prepare('UPDATE orders SET seller_seen_at = COALESCE(seller_seen_at, ?), seller_opened_at = COALESCE(seller_opened_at, ?) WHERE id = ? AND store_id = ?').run(Date.now(), Date.now(), orderId, store.id);
   else db.prepare(`UPDATE orders SET seller_seen_at = ? WHERE store_id = ? AND seller_seen_at IS NULL AND status IN ${SEEN_ST}`).run(Date.now(), store.id);
 }

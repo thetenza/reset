@@ -2492,3 +2492,71 @@ body:has(.sup-fab) .footer-chat { display: none; }
 @media (min-width: 1101px) { .set-nav { display: none; } }
 .set-prof .set-field > span { display: flex; align-items: center; white-space: nowrap; } .gseg.gseg-auto { width: fit-content; }
 @media (max-width: 640px) { .set-prof .set-grid { grid-template-columns: 1fr; } }
+/* правки 41: профиль во всю ширину (аватар круглый слева, широкие поля), ниже две колонки равной высоты */
+.set-profile { margin-bottom: 14px; }
+.set-prof { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 26px; align-items: start; }
+.set-prof .set-ava-side { order: 0; }
+.set-ava-side .ava-xl { width: 120px; height: 120px; border-radius: 50%; font-size: 2.6rem; }
+.set-ava-side .ava-xl img { border-radius: 50%; }
+.set-prof .set-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 16px; }
+.set-prof .set-wide { grid-column: span 2; }
+.set-gender { grid-column: auto; }
+.set-save { justify-self: start; }
+.set-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+.set-col { display: flex; flex-direction: column; gap: 14px; }
+.set-col > :last-child { flex: 1; }
+.set-delcard .set-del { margin-top: auto; }
+@media (max-width: 1100px) { .set-prof .set-grid { grid-template-columns: 1fr 1fr; } .set-cols { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .set-prof { grid-template-columns: 1fr; justify-items: stretch; } .set-prof .set-grid { grid-template-columns: 1fr; } .set-prof .set-wide { grid-column: auto; } }
+/* правки 41: «Сообщения» — меню уже, чат по высоте экрана (поле ввода видно сразу), полоска «ниже — детали» */
+@media (min-width: 981px) { .acc.acc-msgs { grid-template-columns: 212px minmax(0, 1fr); gap: 14px; } .acc-msgs .acc-side { padding: 8px; } .acc-msgs .acc-link { padding-left: 12px; padding-right: 12px; } }
+.acc-msgs .msg-chat { height: var(--chat-h, calc(100vh - 200px)) !important; min-height: 440px; }
+.msg-peek { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px auto 0; padding: 9px 16px; width: fit-content; border-radius: 999px; font-size: .9rem; font-weight: 600; color: var(--text); text-decoration: none; background: var(--surface); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); }
+.msg-peek:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent); }
+.msg-peek-arrow { display: inline-grid; animation: peekBob 1.6s ease-in-out infinite; }
+@keyframes peekBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+.conv-order.is-blink { animation: detBlink 1.4s ease-in-out infinite; }
+@keyframes detBlink { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 35%, transparent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); } }
+@media (prefers-reduced-motion: reduce) { .msg-peek-arrow, .conv-order.is-blink { animation: none; } }
+.is-flash { animation: flashBox 1.2s ease; }
+@keyframes flashBox { 0% { box-shadow: 0 0 0 0 transparent; } 30% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 40%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* Детали заказа: товар и инструкция главные, справа оценка, сделка, помощь */
+.od { display: grid; gap: 14px; }
+.od .od-prod { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 20px; background: var(--surface); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent); }
+.od-prod-main { flex: 1; min-width: 0; } .od-prod-main small a { color: inherit; }
+.od .od-prod .od-price { margin: 0; font-size: 1.2rem; white-space: nowrap; }
+.od-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 14px; align-items: start; }
+.od-main, .od-side { display: grid; gap: 12px; min-width: 0; }
+.od-side { position: sticky; top: 90px; }
+.od .cp-goods, .od .cp-instr { padding: 18px; border-radius: 20px; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 35%, transparent); }
+.od .cp-goods .cp-cap, .od .cp-instr .cp-cap { font-size: 1.08rem; font-weight: 700; color: var(--text); }
+.od .cp-goods .cp-cap svg, .od .cp-instr .cp-cap svg { color: var(--accent); }
+.od .cp-instr .goods-how-text { font-size: .95rem; line-height: 1.55; }
+.od .cp-desc { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent); }
+.od-rate { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #f5b301 45%, transparent); }
+.rate-box-ask .rate-box-h b { font-size: 1.05rem; }
+.deal { display: grid; gap: 10px; }
+.deal-h { display: flex; align-items: center; gap: 8px; font-weight: 700; } .deal-h svg { color: #16a34a; }
+.deal-bad .deal-h svg { color: #dc2626; }
+.deal-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.deal-steps li { display: grid; gap: 3px; font-size: .8rem; color: var(--muted); }
+.deal-steps li i { height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.deal-steps li.is-done i { background: #16a34a; } .deal-steps li.is-done span { color: var(--text); font-weight: 600; }
+.deal-steps li small { font-size: .72rem; }
+.deal-text { margin: 0; font-size: .86rem; line-height: 1.5; color: var(--muted); } .deal-text b { color: var(--text); font-weight: 600; }
+.od .od-help { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; cursor: pointer; border: 0; font: inherit; color: var(--text); }
+.od .od-help > span { flex: 1; display: grid; } .od .od-help small { color: var(--muted); font-size: .8rem; }
+@media (max-width: 980px) { .od-grid { grid-template-columns: 1fr; } .od-side { position: static; } }
+.set-profile.acc-card { width: 100%; max-width: none; box-sizing: border-box; }
+.set-prof .set-save { grid-column: 1 / -1; margin-top: 4px; }
+.gseg-auto span { padding: 0 14px; font-size: .86rem; }
+.set-col > .acc-card { align-content: start; }
+.set-cols .set-sec { max-width: none; }
+.msg-details > .msg-peek { margin: 0 auto 14px; }
+@media (max-width: 980px) {
+  .od-main, .od-side { display: contents; }
+  .od-grid { display: flex; flex-direction: column; gap: 12px; }
+  .od .cp-goods { order: 1; } .od .cp-instr { order: 2; } .od .od-rate { order: 3; } .od .deal { order: 4; } .od .od-help { order: 5; } .od .od-chat { order: 6; } .od .cp-desc { order: 7; }
+}
+@media (max-width: 980px) { .od .cp-sec { width: 100%; box-sizing: border-box; align-self: stretch; } }
