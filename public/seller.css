@@ -1099,3 +1099,19 @@ body.sz-resizing .sz-side, body.sz-resizing .sz-body-col { transition: none !imp
 .ch-card.is-closing { animation: ch-pop-out .14s ease-in forwards; }
 .sc-price dd.sc-dlt { font-size: .78rem; font-weight: 400; color: var(--muted); }
 .sz-rz:hover::after, .sz-rz.is-drag::after { background: var(--sz-line); box-shadow: 0 0 0 1px var(--sz-line); }
+
+/* ---------- Правки 30.11: тумблеры, тёмная тема, детали ---------- */
+.sz input.sz-tgl, .sz-modal input.sz-tgl { width: 38px; height: 22px; accent-color: auto; }
+:root[data-theme="dark"] .sz-body { --sz-bg: #1e1f23; --sz-panel: #28292e; --sz-line: rgba(255, 255, 255, .09); --sz-hover: rgba(255, 255, 255, .07); --sz-soft: rgba(255, 255, 255, .04); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sz-body { --sz-bg: #1e1f23; --sz-panel: #28292e; --sz-line: rgba(255, 255, 255, .09); --sz-hover: rgba(255, 255, 255, .07); --sz-soft: rgba(255, 255, 255, .04); } }
+:root[data-theme="dark"] .sc .msg-me .msg-b { background: #4a4285; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sc .msg-me .msg-b { background: #4a4285; } }
+.sc-price .sc-total dd { font-size: .86rem !important; font-weight: 650; }
+.sc-price .sc-total dt { font-size: .84rem; }
+.sc-side-acts { display: flex; align-items: center; gap: 4px; }
+.sc-side-acts .sz-menu-pop { width: 250px; }
+.sc-acc-n { white-space: nowrap; }
+.sz-sess-me { display: flex; align-items: center; gap: 8px; }
+.sz-sess-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.sc-side-acts .sz-menu-pop { width: auto; min-width: 240px; } .sc-side-acts .sz-menu-pop button { white-space: nowrap; }
+.sc-events { align-items: stretch; padding: 12px 20px; } .sc-events > * { max-width: none !important; width: auto !important; margin-inline: 0 !important; }

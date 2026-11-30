@@ -166,6 +166,7 @@
     if (lc) { const [g, l] = lc.dataset.loc.split(':'); const f = lc.closest('form, section'); $$(`[data-loc^="${g}:"]`, f).forEach((b) => b.classList.toggle('is-on', b === lc)); $$(`[data-loc-pane^="${g}:"]`, f).forEach((p) => { p.hidden = p.dataset.locPane !== `${g}:${l}`; }); return; }
     if (t.closest('[data-bulk-clear]')) { $$('[data-pick], [data-pick-all]').forEach((c) => { c.checked = false; }); syncBulk(); }
   });
+  document.addEventListener('toggle', (e) => { const d = e.target; if (d.matches?.('details[data-keep]')) store.set(`reset:acc:${d.dataset.keep}`, d.open ? '1' : '0'); }, true);
   document.addEventListener('toggle', (e) => { if (e.target.matches?.('details[data-menu]') && e.target.open) { const r = e.target.getBoundingClientRect(); const pop = e.target.querySelector('.sz-menu-pop'); e.target.classList.toggle('is-up', innerHeight - r.bottom < (pop?.offsetHeight || 300) + 16 && r.top > innerHeight - r.bottom); } }, true);
   document.addEventListener('toggle', (e) => { if (e.target.matches?.('details[data-menu], details.sz-dd') && e.target.open) $$('details[data-menu][open], details.sz-dd[open]').forEach((d) => { if (d !== e.target) d.removeAttribute('open'); }); }, true);
   // Подтверждение для обычных кнопок-ссылок и форм без перехвата
@@ -557,6 +558,7 @@
   }
 
   function init() {
+    $$('details[data-keep]').forEach((d) => { if (store.get(`reset:acc:${d.dataset.keep}`) === '1') d.open = true; });
     syncSegs(); syncDash(); fit(); charts(); initEditor(); initChat(); syncBulk();
     const tm = $('[data-toast-msg]'); if (tm) toast(tm.dataset.toastMsg, tm.dataset.toastOk === '1');
   }
