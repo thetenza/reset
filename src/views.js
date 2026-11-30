@@ -903,6 +903,30 @@ function statusCard(o) {
   return html`<section class="cp-status"><div class="cp-safe">${icon.lock}<div><b>${head}</b><p>${text}</p></div></div></section>`;
 }
 
+// Детали заказа (30.11, «между GGSEL и нами»): короткая сводка вместо длинных плашек
+const GUARD = {
+  paid: ['Деньги зарезервированы', 'Вернём оплату, если продавец не выполнит заказ.'],
+  delivered: ['Средства защищены', 'Есть 48 часов, чтобы проверить товар.'],
+  completed: ['Заказ завершён', ''],
+  dispute: ['Идёт спор', 'Деньги заморожены до решения поддержки.'],
+  refunding: ['Оформляется возврат', ''],
+  refunded: ['Деньги возвращены', ''],
+};
+function orderSummary(o, help = {}) {
+  const [head, line] = GUARD[o.status] || GUARD.paid;
+  const d = help.dispute;
+  return html`<section class="cp-sec cp-sum">
+    <div class="cp-sum-top"><span class="cp-sum-price">${price(o.amount, o.currency)}</span>${statusPill(o)}</div>
+    <div class="cp-sum-meta">Заказ № ${o.number} от ${fmtDT(o.paidAt)}</div>
+    ${o.completedAt ? html`<div class="cp-sum-meta">Завершён ${fmtDT(o.completedAt)}</div>` : o.deliveredAt ? html`<div class="cp-sum-meta">Доставлен ${fmtDT(o.deliveredAt)}</div>` : ''}
+    ${o.variant ? html`<div class="cp-sum-meta">Вариант: ${o.variant}</div>` : ''}
+    <div class="cp-sum-meta">Продавец — ${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}</div>
+    <div class="cp-guard">${icon.lock}<div><b>${head}</b>${line ? html`<span>${line}</span>` : ''}</div></div>
+    <button type="button" class="cp-row-btn" data-hw-open>${icon.help}<span>Помощь с товаром</span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
+    <button type="button" class="cp-row-btn" data-sup-open data-order="${o.id}">${icoSupport}<span>Поддержка</span>${icon.chevR}</button>
+  </section>`;
+}
+
 // 2.11.1: тексты карточки защиты сделки по статусам
 function protection(o) {
   const [tone, head, text] = PROTECT[o.status] || PROTECT.paid;
@@ -934,7 +958,7 @@ const instrModal = () => html`<div class="rd" data-instr-modal hidden>
   </div>
 </div>`;
 // Текст при ручной выдаче — нейтральный: не обещаем, что продавец уже выполняет заказ (решение 30.11)
-const WAIT_TEXT = 'Когда продавец выполнит заказ, он напишет вам в чате, а товар появится здесь.';
+const WAIT_TEXT = 'Когда продавец выполнит заказ, он напишет вам в чате.';
 // «Ваш товар»: заголовок и кнопки «Показать/Скрыть», «Всё» в одной строке; каждая строка данных — с копированием
 function goods(o) {
   const delivered = ['delivered', 'completed', 'dispute'].includes(o.status);
@@ -955,21 +979,13 @@ function goods(o) {
       <p class="small muted goods-warn">Не передавайте данные третьим лицам.</p>
     </section>`;
 }
-// 2.11.9: «Товар на момент покупки» — из снимка заказа, а не из текущей карточки продавца
+// Описание товара — внизу деталей, свёрнуто (текст из снимка заказа, если продавец потом поменял карточку)
 function descBlock(o) {
-  const sn = o.snapshot || {};
-  if (!o.description && !o.slug && !sn.title) return '';
-  const opts = Array.isArray(sn.options) ? sn.options.filter((x) => x && x.value) : [];
+  if (!o.description && !o.slug) return '';
   return html`<details class="cp-sec cp-help cp-desc" data-desc>
-    <summary>${svgIcon('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>', 18)} ${sn.title ? 'Товар на момент покупки' : 'Описание товара'} ${icon.chevD}</summary>
-    ${sn.title ? html`<dl class="cp-snap">
-      <div><dt>Название</dt><dd>${sn.title}</dd></div>
-      ${opts.map((x) => html`<div><dt>${x.param || 'Параметр'}</dt><dd>${x.value}</dd></div>`)}
-      ${sn.price != null ? html`<div><dt>Цена сделки</dt><dd>${formatPrice(sn.price, o.currency || 'RUB').replace(',00', '')}</dd></div>` : ''}
-    </dl>` : ''}
+    <summary>${svgIcon('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>', 18)} Описание товара ${icon.chevD}</summary>
     ${o.description ? html`<div class="cp-desc-text">${o.description}</div>` : html`<p class="muted small">Продавец не добавил описание.</p>`}
-    ${sn.title ? html`<p class="muted small cp-snap-note">Так товар выглядел, когда вы его купили. Если продавец потом изменил карточку, здесь останется прежний вариант.</p>` : ''}
-    ${o.slug ? html`<a class="cp-more" href="/p/${o.slug}" target="_blank" rel="noopener">Открыть страницу товара сейчас ${icon.chevR}</a>` : ''}
+    ${o.slug ? html`<a class="cp-more" href="/p/${o.slug}" target="_blank" rel="noopener">Страница товара ${icon.chevR}</a>` : ''}
   </details>`;
 }
 
@@ -1043,43 +1059,24 @@ function helpWizard(o, h = {}, inChat = false) {
 // 2.11: Страница заказа
 export function orderPage({ user, categories, o, reviewed, help = {}, notice = '' }) {
   const hw = helpWizard(o, help);
-  const info = [
-    ['Магазин', o.store],
-    o.variant ? ['Вариант', o.variant] : null,
-    ['Сумма', price(o.amount, o.currency)],
-    ['Оплачен', fmtDT(o.paidAt)],
-    o.deliveredAt ? ['Доставлен', fmtDT(o.deliveredAt)] : null,
-    o.completedAt ? ['Завершён', fmtDT(o.completedAt)] : null,
-  ].filter(Boolean);
   return accountShell({
     user, categories, title: `Заказ № ${o.number}`, active: 'purchases',
     body: html`
       <a class="acc-back" href="/account/purchases">${icon.back} Покупки</a>
-      <div class="ord-head"><h1 class="acc-h1">Заказ № ${o.number}</h1>${statusPill(o)}</div>
+      <div class="ord-head"><h1 class="acc-h1">${o.title}</h1></div>
       ${reviewed ? html`<div class="notice notice-ok" role="status">Спасибо! Отзыв сохранён.</div>` : ''}
       ${notice ? html`<div class="notice notice-ok" role="status">${notice}</div>` : ''}
-      <div class="ord-grid">
+      <div class="ord-grid ord-grid2">
         <div class="ord-col">
-          <div class="acc-card glass ord-product">
-            ${thumb(o, 'ord-img')}
-            <div><div class="o-title">${o.title}</div><div class="o-meta">${o.storeSlug ? html`<a class="o-store" href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}</div>
-              <div class="o-price">${price(o.amount, o.currency)}</div></div>
-          </div>
-
-          <div class="acc-card glass ord-stack">
-            ${goods(o)}
-            ${instructionBlock(o.instruction)}
-            ${descBlock(o)}
-          </div>
-          ${canRate(o) ? html`<div class="acc-card glass">${rateBox(o, `/account/orders/${o.id}`)}</div>` : ''}
-          <div class="acc-card glass ord-stack">${hw.button}</div>
+          ${goods(o)}
+          ${instructionBlock(o.instruction)}
+          <a class="acc-btn acc-btn-wide acc-btn-ghost ord-chat" href="/account/messages/${o.id}">${icon.chat} Чат с продавцом</a>
+          ${descBlock(o)}
         </div>
-
         <div class="ord-col">
-          ${protection(o)}
-          <div class="acc-card glass"><dl class="ord-info">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl></div>
-          <a class="acc-btn acc-btn-wide acc-btn-ghost ord-chat" href="/account/messages/${o.id}">${icon.chat} Написать продавцу</a>
-          ${o.slug ? html`<a class="acc-btn acc-btn-wide" href="${o.status === 'completed' ? `/account/orders/${o.id}/repeat` : `/p/${o.slug}`}">Купить снова</a>` : ''}
+          ${orderSummary(o, help)}
+          ${canRate(o) ? html`<section class="cp-sec">${rateBox(o, `/account/orders/${o.id}`)}</section>` : ''}
+          ${o.slug ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost" href="${o.status === 'completed' ? `/account/orders/${o.id}/repeat` : `/p/${o.slug}`}">Купить снова</a>` : ''}
         </div>
       </div>${hw.modal}${instrModal()}`,
   });
@@ -1260,36 +1257,14 @@ export function messagesPage({ user, categories, dialogs = [], active, orderMode
         <b>Детали заказа</b>
         <button type="button" class="cp-x" data-panel-toggle aria-label="Скрыть">${icon.close}</button>
       </div>
-      ${statusCard(o)}
+      ${orderSummary(o, active.help)}
       ${goods(o)}
       ${instructionBlock(o.instruction)}
-      ${descBlock(o)}
       ${canRate(o) ? html`<section class="cp-sec">${rateBox(o, `/account/messages/${o.id}`)}</section>` : ''}
-      <details class="cp-sec cp-help cp-about">
-        <summary>${icon.info || icon.help} О заказе ${icon.chevD}</summary>
-        <dl class="ord-info">
-          <div><dt>Заказ</dt><dd>№ ${o.number}</dd></div>
-          <div><dt>Сумма</dt><dd>${price(o.amount, o.currency)}</dd></div>
-          ${o.variant ? html`<div><dt>Вариант</dt><dd>${o.variant}</dd></div>` : ''}
-          <div><dt>Оплачен</dt><dd>${fmtDT(o.paidAt)}</dd></div>
-          ${o.deliveredAt ? html`<div><dt>Доставлен</dt><dd>${fmtDT(o.deliveredAt)}</dd></div>` : ''}
-        </dl>
-        <a class="cp-more" href="/account/orders/${o.id}">Открыть страницу заказа ${icon.chevR}</a>
-      </details>
-      ${hw.button}
+      ${descBlock(o)}
     </aside>` : html`<aside class="conv-panel" hidden></aside>`;
-  // Страница заказа (30.11): как у GGSEL — слева чат на всю высоту, справа детали; без длинной пустой страницы
-  if (orderMode) return accountShell({
-    user, categories, title: `Заказ № ${o.number}`, active: 'purchases', support: false, rail: true,
-    body: html`<div class="ord-top"><a class="acc-back" href="/account/purchases">${icon.back} Покупки</a>
-        <h1 class="acc-h1 msg-h1">Заказ № ${o.number}</h1>${statusPill(o)}
-        ${o.slug ? html`<a class="acc-btn acc-btn-ghost ord-again" href="${o.status === 'completed' ? `/account/orders/${o.id}/repeat` : `/p/${o.slug}`}">Купить снова</a>` : ''}</div>
-      ${reviewed ? html`<div class="notice notice-ok" role="status">Спасибо! Отзыв сохранён.</div>` : ''}
-      ${notice ? html`<div class="notice notice-ok" role="status">${notice}</div>` : ''}
-      <div class="chat glass chat-order has-active has-panel">${conv}${panel}</div>${hw.modal}${instrModal()}`,
-  });
   return accountShell({
-    user, categories, title: 'Сообщения', active: 'messages', support: false,
+    user, categories, title: 'Сообщения', active: 'messages',
     body: html`<h1 class="acc-h1 msg-h1">Сообщения</h1><div class="chat glass ${o ? 'has-active has-panel' : ''}">${list}${conv}${panel}</div>${o ? hw.modal : ''}${instrModal()}`,
   });
 }
