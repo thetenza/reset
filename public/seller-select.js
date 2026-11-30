@@ -116,3 +116,22 @@ document.addEventListener('change', (e) => {
   f.classList.toggle('is-part', !full);
   if (full) amt.value = amt.dataset.max; else { amt.value = ''; amt.focus(); }
 });
+
+
+// Окно «Продвигать товар»: подсказка мест аукциона и итог
+(() => {
+  const paint = (f) => {
+    const hints = JSON.parse(f.dataset.hints || '{}');
+    const opt = f.querySelector('[data-ad-product]'); const cat = opt?.selectedOptions[0]?.dataset.cat || '';
+    const h = hints[cat] || []; const bid = Math.round(Number(f.querySelector('[data-ad-bid]').value.replace(',', '.')) || 0);
+    const days = Math.round(Number(f.querySelector('[data-ad-days]').value) || 0);
+    const rub = (n) => `${Number(n).toLocaleString('ru-RU')} ₽`;
+    let place = h.findIndex((x) => x == null || bid > x) + 1;
+    f.querySelector('[data-ad-places]').innerHTML = `<b>Ставки на завтра в этой категории</b>${h.map((x, i) => `<span><i>${i + 1} место</i>${x == null ? 'свободно' : rub(x)}</span>`).join('')}<em>${bid ? (place ? `С вашей ставкой — ${place} место` : `С вашей ставкой — ниже ${h.length} места, товар не поднимется`) : ''}</em>`;
+    f.querySelector('[data-ad-total]').textContent = rub(bid * days);
+  };
+  const find = (e) => e.target.closest?.('[data-ad-form]');
+  document.addEventListener('input', (e) => { const f = find(e); if (f) paint(f); });
+  document.addEventListener('change', (e) => { const f = find(e); if (f) paint(f); });
+  new MutationObserver(() => { document.querySelectorAll('[data-ad-form]:not([data-painted])').forEach((f) => { f.dataset.painted = '1'; paint(f); }); }).observe(document.body, { childList: true, subtree: true });
+})();

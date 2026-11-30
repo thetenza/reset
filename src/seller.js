@@ -7,6 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, now, newId, tx, orderNo } from './db.js';
 import { config } from './config.js';
+import { moneySum as adMoney, moneyRows as adRows } from './seller-ads.js';
 
 export const FEE_PCT = Number(process.env.SELLER_FEE_PCT ?? 10); // комиссия площадки, %
 export const HOLD_MS = 48 * 3_600_000;                             // удержание после доставки
@@ -402,7 +403,7 @@ export function products(storeId, q = {}) {
   const page = Math.min(pages, Math.max(1, Number(q.page) || 1));
   return { list: list.slice((page - 1) * size, page * size), total: list.length, counts, page, pages, size, tab };
 }
-export const productOptions = (storeId) => db.prepare("SELECT id, title, status FROM store_products WHERE store_id = ? AND status != 'archived' ORDER BY status = 'draft', title").all(storeId);
+export const productOptions = (storeId) => db.prepare("SELECT id, title, status, category_id FROM store_products WHERE store_id = ? AND status != 'archived' ORDER BY status = 'draft', title").all(storeId);
 
 export function productFor(store, id) {
   const p = toProduct(db.prepare('SELECT * FROM store_products WHERE id = ?').get(String(id || '')));
@@ -1041,14 +1042,15 @@ export function balance(store) {
   const withdrawn = q("SELECT SUM(amount) AS s FROM store_payouts WHERE store_id = ? AND status = 'paid'");
   const inPayout = q("SELECT SUM(amount) AS s FROM store_payouts WHERE store_id = ? AND status = 'pending'");
   const nextAt = db.prepare("SELECT MIN(available_at) AS t FROM store_ledger WHERE store_id = ? AND kind = 'sale' AND available_at > ? AND available_at < ?").get(store.id, t, NEVER).t;
-  return { pending: round2(pending), available: round2(available), frozen: round2(frozen), withdrawn: round2(withdrawn), inPayout: round2(inPayout), nextAt };
+  return { pending: round2(pending), available: round2(available + adMoney(store.id)), frozen: round2(frozen), withdrawn: round2(withdrawn), inPayout: round2(inPayout), nextAt };
 }
-export const LEDGER_KIND = { sale_pending: 'Средства ожидают зачисления', sale: 'Средства поступили в баланс', payout: 'Вывод средств', payout_return: 'Возврат заявки на вывод' };
+export const LEDGER_KIND = { sale_pending: 'Средства ожидают зачисления', sale: 'Средства поступили в баланс', payout: 'Вывод средств', payout_return: 'Возврат заявки на вывод', ad: 'Оплата рекламы', ad_refund: 'Возврат за рекламу' };
 export function ledger(store, q = {}) {
   const [a, b] = periodRange(q.period || 'all', q.from, q.to);
   const t = now();
   let list = db.prepare('SELECT * FROM store_ledger WHERE store_id = ? AND created_at >= ? AND created_at < ? ORDER BY id DESC LIMIT 500').all(store.id, a, b)
-    .map((e) => ({ ...e, type: e.kind === 'sale' ? (e.available_at > t ? 'sale_pending' : 'sale') : e.kind }));
+    .map((e) => ({ ...e, type: e.kind === 'sale' ? (e.available_at > t ? 'sale_pending' : 'sale') : e.kind }))
+    .concat(adRows(store.id, a, b).map((e) => ({ ...e, type: e.kind, available_at: e.created_at }))).sort((x, y) => y.created_at - x.created_at);
   if (LEDGER_KIND[q.type]) list = list.filter((e) => e.type === q.type);
   return list;
 }

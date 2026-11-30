@@ -9,6 +9,7 @@ export const ico = (d, size = 18) => raw(`<svg width="${size}" height="${size}" 
 export const I = {
   dash: ico('<rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>'),
   box: ico('<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'),
+  ads: ico('<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>'),
   bag: ico('<path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
   chat: ico('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'),
   wallet: ico('<path d="M3 7a2 2 0 0 1 2-2h13v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M16 13.5h2"/>'),
@@ -110,6 +111,7 @@ const NAV = [
   ['products', '/seller/products', 'box', 'Товары'],
   ['orders', '/seller/orders', 'bag', 'Заказы'],
   ['chats', '/seller/chats', 'chat', 'Чаты'],
+  ['ads', '/seller/ads', 'ads', 'Реклама'],
   ['finance', '/seller/finance', 'wallet', 'Финансы'],
 ];
 export function shell({ user, store, title, active, body, counts = {}, wide = false, bare = false }) {

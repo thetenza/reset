@@ -10,6 +10,8 @@ import * as S from './seller.js';
 import * as SUP from './seller-support.js';
 import { ensureDemoStore } from './seller-demo.js';
 import * as V from './seller-views.js';
+import * as ADS from './seller-ads.js';
+import { adsPage } from './seller-views-ads.js';
 
 export const sellerRoutes = express.Router();
 const form = express.urlencoded({ extended: false, limit: '64kb' });
@@ -25,6 +27,7 @@ const back = (req, fallback) => { const r = str(req.get('referer') || '', 500); 
 const FLASH = {
   saved: 'Изменения сохранены.', published: 'Товар опубликован и виден на сайте.', draft: 'Товар перенесён в черновики.', duplicated: 'Товар продублирован в черновики. Склад, статистика и история цен не копируются.',
   status: 'Статус товара изменён.', deleted: 'Товар удалён.', refund: 'Возврат оформлен. Поддержка вернёт деньги покупателю.', delivered: 'Доставка подтверждена. Деньги поступят на баланс через 48 часов.', data: 'Данные заказа сохранены — покупатель видит их на странице заказа.',
+  ad: 'Реклама оплачена. Товар поднимется наверх категории со следующего дня.', adstop: 'Реклама остановлена. Деньги за будущие дни вернулись на баланс.',
   reply: 'Ответ на отзыв опубликован.', tag: 'Тег создан и добавлен покупателю.', payout: 'Заявка на вывод отправлена. Обычно выплачиваем в течение суток.',
 };
 const flashOf = (req) => (req.query.err ? { ok: false, text: str(req.query.err, 300) } : FLASH[str(req.query.ok, 20)] ? { ok: true, text: FLASH[str(req.query.ok, 20)] } : null);
@@ -213,6 +216,21 @@ seller.post('/api/messages/:id', express.json({ limit: '8mb' }), (req, res) => {
 });
 
 // ---------- Финансы ----------
+seller.get('/ads', (req, res) => {
+  const list = ADS.list(req.store);
+  const products = S.productOptions(req.store.id).filter((p) => p.status === 'active');
+  const cats = [...new Set(products.map((p) => p.category_id || ''))];
+  const hints = Object.fromEntries(cats.map((c) => [c, ADS.placesHint(c || null)]));
+  send(res, adsPage({ ...base(req), list, products, hints, balance: S.balance(req.store).available, start: ADS.addDays(ADS.dayKey(), 1), flash: flashOf(req) }));
+});
+seller.post('/ads', form, (req, res) => {
+  const r = ADS.create(req.store, req.body, S.balance(req.store).available);
+  res.redirect(r.ok ? '/seller/ads?ok=ad' : withFlash('/seller/ads', 'err', r.error));
+});
+seller.post('/ads/:id/stop', form, (req, res) => {
+  const r = ADS.stop(req.store, req.params.id);
+  res.redirect(r.ok ? '/seller/ads?ok=adstop' : withFlash('/seller/ads', 'err', r.error));
+});
 seller.get('/finance', (req, res) => {
   const params = pick(req.query, ['mode', 'period', 'type', 'pstatus']);
   send(res, V.financePage({ ...base(req), b: S.balance(req.store), ledger: S.ledger(req.store, params), payouts: S.payouts(req.store, params), params, flash: flashOf(req) }));
