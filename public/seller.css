@@ -1272,3 +1272,5 @@ button.sc-quote { border-top: 0; border-right: 0; border-bottom: 0; color: inher
 @keyframes sc-flash { 0%, 40% { box-shadow: 0 0 0 3px color-mix(in srgb, #7c5cff 45%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .sc-form { position: relative; }
 .sc-replybar { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: min(760px, calc(100% - 24px)); box-sizing: border-box; margin: 0; z-index: 3; box-shadow: 0 6px 20px rgba(0,0,0,.08); }
+
+.sc-edited { font-size: .7rem; opacity: .75; margin-right: 4px; cursor: default; }

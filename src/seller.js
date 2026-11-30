@@ -175,7 +175,9 @@ addCol('order_messages', 'kind', 'TEXT');           // 'auto' — автосоо
 addCol('order_messages', 'images', 'TEXT');         // фото покупателя (кабинет покупателя)
 addCol('order_messages', 'reply_to', 'INTEGER');
 addCol('order_messages', 'quote', 'TEXT');
-addCol('order_messages', 'deleted_body', 'TEXT');   // удалённое продавцом: текст виден только поддержке
+addCol('order_messages', 'deleted_body', 'TEXT');
+addCol('order_messages', 'edited_at', 'INTEGER');
+addCol('order_messages', 'edit_history', 'TEXT');  // прежние версии текста — для поддержки   // удалённое продавцом: текст виден только поддержке
 addCol('order_reviews', 'seller_reply', 'TEXT');
 addCol('order_reviews', 'seller_reply_at', 'INTEGER');
 addCol('order_reviews', 'seller_reply_edits', 'INTEGER NOT NULL DEFAULT 0');
@@ -1030,6 +1032,22 @@ export function deleteMessage(store, orderId, mid) {
     .run(JSON.stringify({ body: m.body, images: parse(m.images, []) }), m.id);
   return { ok: true };
 }
+// 7.11.3 (режим 2): своё сообщение можно изменить в течение часа после отправки
+export const EDIT_MS = 3_600_000;
+export function editMessage(store, orderId, mid, rawBody) {
+  const r = orderFor(store, orderId);
+  if (r.error) return { ok: false, error: 'not_found' };
+  const body = String(rawBody || '').replace(/\r\n/g, '\n').trim();
+  if (!body) return { ok: false, error: 'empty' };
+  if (body.length > 2000) return { ok: false, error: 'too_long' };
+  const m = db.prepare("SELECT * FROM order_messages WHERE id = ? AND order_id = ? AND sender = 'seller'").get(Number(mid) || 0, r.order.id);
+  if (!m || m.kind === 'deleted' || m.kind === 'auto') return { ok: false, error: 'not_found' };
+  if (now() - m.created_at > EDIT_MS) return { ok: false, error: 'late' };
+  if (m.body === body) return { ok: true };
+  const hist = parse(m.edit_history, []); hist.push({ body: m.body, at: m.edited_at || m.created_at });
+  db.prepare('UPDATE order_messages SET body = ?, edited_at = ?, edit_history = ? WHERE id = ?').run(body, now(), JSON.stringify(hist), m.id);
+  return { ok: true };
+}
 export const unreadTotal = (store) => (store ? db.prepare(`SELECT COUNT(*) AS n FROM order_messages m JOIN orders o ON o.id = m.order_id
   WHERE o.store_id = ? AND m.sender = 'buyer' AND m.read_at IS NULL`).get(store.id).n : 0);
 
@@ -1037,7 +1055,7 @@ export function thread(store, orderId, afterId = 0, { markRead = true } = {}) {
   const r = orderFor(store, orderId);
   if (r.error) return r;
   if (markRead) db.prepare("UPDATE order_messages SET read_at = ? WHERE order_id = ? AND sender = 'buyer' AND read_at IS NULL").run(now(), r.order.id);
-  const messages = db.prepare('SELECT id, sender, body, created_at, kind, images, quote, reply_to, read_at FROM order_messages WHERE order_id = ? AND id > ? ORDER BY id').all(r.order.id, Number(afterId) || 0)
+  const messages = db.prepare('SELECT id, sender, body, created_at, kind, images, quote, reply_to, read_at, edited_at FROM order_messages WHERE order_id = ? AND id > ? ORDER BY id').all(r.order.id, Number(afterId) || 0)
     .map((m) => ({ ...m, images: parse(m.images, []) }));
   const readUpTo = db.prepare("SELECT MAX(id) AS id FROM order_messages WHERE order_id = ? AND sender = 'seller' AND read_at IS NOT NULL").get(r.order.id).id || 0;
   return { order: r.order, messages, readUpTo };

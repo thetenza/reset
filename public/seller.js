@@ -529,15 +529,25 @@
       e.preventDefault();
       const text = ta.value.trim(); const images = pics.slice(); if (!text && !images.length) return;
       ta.value = ''; grow(); pics = []; drawPics();
+      if (editing) {
+        const ed = editing; editing = null; rbar.hidden = true;
+        const r = await api(`${apiUrl}/edit`, { mid: Number(ed.dataset.mid), body: text }).catch(() => null);
+        if (!r?.ok) { toast(r?.error === 'late' ? 'Изменить можно в течение часа после отправки' : 'Не получилось изменить', false); return; }
+        const b = ed.querySelector('.msg-b'); const keep = [...b.children].filter((x) => x.matches('.sc-quote, .sc-imgs, .msg-t'));
+        b.textContent = text; keep.forEach((x) => (x.matches('.msg-t') ? b.append(x) : b.prepend(x)));
+        const t = b.querySelector('.msg-t'); if (t && !t.querySelector('.sc-edited')) t.insertAdjacentHTML('afterbegin', '<span class="sc-edited" data-tip="Изменено только что">изменено</span>');
+        return;
+      }
       const rp = reply; reply = null; rbar.hidden = true;
       const r = await api(apiUrl, { body: text, images, ...(rp || {}) }).catch(() => null);
       if (!r?.ok) { ta.value = text; pics = images; drawPics(); toast(r?.error === 'too_long' ? 'Сообщение длиннее 2000 символов' : r?.error === 'bad_image' ? 'Фото не подошло: нужен JPG, PNG, WebP или GIF' : 'Не отправилось. Попробуйте ещё раз', false); return; }
       await poll(); toBottom();
     });
     // ПКМ по сообщению (7.11): скопировать, ответить, ответить цитатой, удалить (своё и ещё не прочитанное)
-    const rbar = $('[data-replybar]', conv); let reply = null;
-    const setReply = (mid, quote) => { reply = { replyTo: mid, quote }; $('[data-reply-text]', rbar).textContent = quote; rbar.hidden = false; ta.focus(); };
-    $('[data-reply-x]', rbar).addEventListener('click', () => { reply = null; rbar.hidden = true; });
+    const rbar = $('[data-replybar]', conv); let reply = null; let editing = null;
+    const rbarSet = (label, text) => { $('b', rbar).textContent = label; $('[data-reply-text]', rbar).textContent = text; rbar.hidden = false; ta.focus(); };
+    const setReply = (mid, quote) => { editing = null; reply = { replyTo: mid, quote }; rbarSet('Ответ', quote); };
+    $('[data-reply-x]', rbar).addEventListener('click', () => { if (editing) { ta.value = ''; grow(); } reply = null; editing = null; rbar.hidden = true; });
     const canReply = apiUrl.includes('/messages/');
     let menu = $('.sz-ctx'); if (!menu) { menu = document.createElement('div'); menu.className = 'sz-ctx'; menu.hidden = true; menu.setAttribute('role', 'menu'); document.body.append(menu); }
     let ctxMsg = null; let ctxSel = '';
@@ -546,7 +556,7 @@
       const b = e.target.closest('.msg-b'); if (!b || b.closest('.is-del')) return;
       e.preventDefault(); ctxMsg = b.closest('[data-mid]');
       const sel = getSelection(); ctxSel = sel && !sel.isCollapsed && b.contains(sel.anchorNode) ? sel.toString().trim() : '';
-      menu.innerHTML = `<button type="button" data-ctx="copy">Скопировать</button>${canReply ? '<button type="button" data-ctx="reply">Ответить</button>' : ''}${canReply && ctxSel ? '<button type="button" data-ctx="quote">Ответить цитатой</button>' : ''}${canReply && ctxMsg.hasAttribute('data-del') ? '<button type="button" data-ctx="del" class="is-danger">Удалить</button>' : ''}`;
+      menu.innerHTML = `<button type="button" data-ctx="copy">Скопировать</button>${canReply ? '<button type="button" data-ctx="reply">Ответить</button>' : ''}${canReply && ctxSel ? '<button type="button" data-ctx="quote">Ответить цитатой</button>' : ''}${canReply && ctxMsg.dataset.edit && Date.now() - Number(ctxMsg.dataset.edit) < 3_600_000 ? '<button type="button" data-ctx="edit">Изменить</button>' : ''}${canReply && ctxMsg.hasAttribute('data-del') ? '<button type="button" data-ctx="del" class="is-danger">Удалить</button>' : ''}`;
       menu.hidden = false;
       menu.style.left = `${Math.min(e.clientX, innerWidth - menu.offsetWidth - 8)}px`; menu.style.top = `${Math.min(e.clientY, innerHeight - menu.offsetHeight - 8)}px`;
     });
@@ -556,6 +566,7 @@
       if (k === 'copy') { try { await navigator.clipboard.writeText(ctxSel || textOf(ctxMsg)); toast('Скопировано', true, 1400); } catch {} }
       if (k === 'reply') setReply(Number(ctxMsg.dataset.mid), textOf(ctxMsg).slice(0, 120));
       if (k === 'quote') setReply(Number(ctxMsg.dataset.mid), ctxSel.slice(0, 300));
+      if (k === 'edit') { reply = null; editing = ctxMsg; const t = textOf(ctxMsg); rbarSet('Изменение сообщения', t.slice(0, 120)); ta.value = t; grow(); }
       if (k === 'del') {
         const r = await api(`${apiUrl}/delete`, { mid: Number(ctxMsg.dataset.mid) }).catch(() => null);
         if (r?.ok) { ctxMsg.classList.add('is-del'); ctxMsg.removeAttribute('data-del'); const b = ctxMsg.querySelector('.msg-b'); const t = b.querySelector('.msg-t'); b.textContent = 'Сообщение удалено'; if (t) b.append(t); }
