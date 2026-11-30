@@ -5,7 +5,7 @@ import { OSTATUS, TAG_COLORS, FEE_PCT, SLA_MS, HOLD_MS } from './seller.js';
 import { I, rub, fmtDT, timeShort, leftTime, pill, thumb, flash, copyId, qs, pager, sortTh, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 const stars = (n) => html`<span class="sz-rate" aria-label="${n} из 5">${n} ${I.star}</span>`;
-const typeLabel = (o) => (o.deliveryType === 'auto' ? 'Авто' : o.manualMode === 'full_manual' ? 'Ручная · полностью' : 'Ручная · автоподтверждение');
+const typeLabel = (o) => (o.deliveryType === 'auto' ? 'Автовыдача' : o.manualMode === 'full_manual' ? 'Ручная' : 'Ручная, автоподтверждение');
 
 // Таймеры заказа: срок ручной выдачи и зачисление денег
 function timers(o) {
@@ -44,16 +44,16 @@ const timerList = (o) => timers(o).map(([t, v]) => html`<div class="sz-timer">${
 export function ordersPage({ user, store, data, params, counts, productList, view }) {
   const base = '/seller/orders';
   const P = { ...params, page: '' };
-  const filtered = ['product', 'status', 'review', 'type', 'unread', 'q'].some((k) => params[k]) || (params.period && params.period !== 'all');
+  const filtered = ['product', 'status', 'review', 'type', 'unread', 'q', 'buyer'].some((k) => params[k]) || (params.period && params.period !== 'all');
   const tabs = [['', 'Все', data.counts.all], ['paid', 'Оплачен', data.counts.paid], ['delivered', 'Доставлен', data.counts.delivered], ['completed', 'Завершён', data.counts.completed], ['dispute', 'В споре', data.counts.dispute]];
   const row = (o) => html`<div class="sz-tr sz-click ${view?.id === o.id ? 'is-sel' : ''}" data-href="/seller/chats/${o.id}">
       <span data-label="Заказ" class="sz-ord-n"><b>№ ${o.number}</b><small>${fmtDT(o.created)}</small></span>
       <a class="sz-prod" href="/seller/chats/${o.id}">${thumb(o.image)}<span><b>${o.title}</b>${o.variant ? html`<small>${o.variant}</small>` : ''}</span></a>
-      <span data-label="Покупатель">${o.buyer}</span>
+      <a data-label="Покупатель" class="sz-buyer" href="${qs(base, P, { buyer: o.buyerId, view: '' })}" data-tip="Показать все заказы покупателя">${o.buyer}</a>
       <span class="sz-num" data-label="Сумма"><b>${rub(o.amount)}</b></span>
       <span data-label="Статус">${pill(o.statusInfo)}</span>
       <span data-label="Отзыв">${o.review ? stars(o.review.rating) : html`<span class="sz-muted">—</span>`}</span>
-      <span class="sz-acts">${o.unread ? html`<span class="sz-n" title="Непрочитанные">${o.unread}</span>` : ''}<a class="sz-ibtn" href="${qs(base, params, { view: o.id })}" title="Быстрый просмотр" aria-label="Быстрый просмотр">${I.eye}</a></span>
+      <span class="sz-acts">${o.unread ? html`<span class="sz-n" title="Непрочитанные">${o.unread}</span>` : ''}<a class="sz-ibtn" href="${qs(base, params, { view: o.id })}" data-tip="Быстрый просмотр" aria-label="Быстрый просмотр">${I.eye}</a></span>
     </div>`;
   return shell({
     user, store, counts, title: 'Заказы', active: 'orders',
@@ -70,7 +70,9 @@ export function ordersPage({ user, store, data, params, counts, productList, vie
             <select name="type" data-autosubmit aria-label="Тип выдачи"><option value="">Любая выдача</option><option value="auto" ${params.type === 'auto' ? 'selected' : ''}>Автоматическая</option><option value="manual" ${params.type === 'manual' ? 'selected' : ''}>Ручная</option></select>
             <select name="unread" data-autosubmit aria-label="Сообщения"><option value="">Все сообщения</option><option value="1" ${params.unread === '1' ? 'selected' : ''}>Есть непрочитанные</option><option value="0" ${params.unread === '0' ? 'selected' : ''}>Всё прочитано</option></select>
           </div></details>
+        ${params.buyer ? html`<a class="sz-chip" href="${qs(base, P, { buyer: '' })}" data-tip="Убрать фильтр">Покупатель: ${data.list[0]?.buyer || '—'} ${I.x}</a>` : ''}
         ${filtered ? html`<a class="sz-btn sz-btn-ghost" href="${base}">Сбросить</a>` : ''}
+        <input type="hidden" name="buyer" value="${params.buyer || ''}">
       </form>
       <div class="sz-bar"><nav class="sz-tabs">${tabs.map(([k, t, n]) => html`<a href="${qs(base, P, { status: k, view: '' })}" class="${(params.status || '') === k ? 'is-on' : ''}">${t}<i>${n}</i></a>`)}</nav><span class="sz-muted">Результат: ${data.total}</span></div>
       <div class="sz-olay ${view ? 'has-view' : ''}">
@@ -80,10 +82,12 @@ export function ordersPage({ user, store, data, params, counts, productList, vie
           : filtered ? empty(I.search, 'Ничего не найдено', 'Измените фильтры или период.', html`<a class="sz-btn sz-btn-ink" href="${base}">Сбросить фильтры</a>`)
             : empty(I.bag, 'Заказов пока нет', 'Новые заказы появятся здесь сразу после оплаты.')}
         ${view ? html`<aside class="sz-card sz-qv">
-            <div class="sz-qv-h"><b>Заказ № ${view.number}</b><a class="sz-ibtn" href="${qs(base, params, { view: '' })}" aria-label="Закрыть">${I.x}</a></div>
-            <div class="sz-qv-prod">${thumb(view.image, 'sz-thumb sz-thumb-lg')}<span><b>${view.title}</b><small>${view.buyer}</small></span></div>
-            ${orderInfo(view)}
-            ${view.review ? html`<div class="sz-qv-rev">${stars(view.review.rating)}${view.review.text ? html`<p>${view.review.text}</p>` : ''}</div>` : ''}
+            <div class="sz-qv-h"><b>Заказ № ${view.number}</b><a class="sz-ibtn" href="${qs(base, params, { view: '' })}" aria-label="Закрыть" data-tip="Закрыть">${I.x}</a></div>
+            <section class="sc-box sc-ord"><div class="sc-ord-top"><span class="sz-muted">${view.buyerEmail || view.buyer}</span>${pill(view.statusInfo)}</div>
+              <div class="sc-prod">${thumb(view.image, 'sc-prod-img')}<div><a href="/seller/chats/${view.id}">${view.title}</a><span>${rub(view.amount)}</span></div></div></section>
+            ${contentBox(view)}
+            ${view.review ? html`<section class="sc-box sc-rev"><div class="sc-rev-h"><span class="sc-stars">${[1, 2, 3, 4, 5].map((n) => html`<i class="${n <= view.review.rating ? 'is-on' : ''}">★</i>`)}</span></div>${view.review.text ? html`<p class="sc-rev-t">${view.review.text}</p>` : ''}</section>` : ''}
+            ${historyBox(view)}
             <a class="sz-btn sz-btn-ink sz-wide" href="/seller/chats/${view.id}">${I.chat} Открыть чат</a>
           </aside>` : ''}
       </div>
@@ -103,7 +107,7 @@ export function bubbles(messages, readUpTo, prevDay = '') {
   });
 }
 const sysEvents = (messages) => messages.filter((m) => m.sender === 'system');
-const RULE = html`<div class="sc-rule">${I.info}<span>Общайтесь только в этом чате. Контакты, ссылки и оплата мимо площадки запрещены.</span></div>`;
+const RULE = html`<div class="sc-rule">${I.info}<span>Общайтесь только в этом чате. Контакты, ссылки и оплата вне площадки запрещены.</span></div>`;
 // Поле ввода: одно для чатов с покупателями и с поддержкой
 const composer = (scripts) => html`
       <button type="button" class="sc-down" data-chat-down hidden aria-label="Вниз">${I.down}<span class="sz-n" data-down-n hidden></span></button>
@@ -121,20 +125,55 @@ const composer = (scripts) => html`
         </div>
       </form>`;
 
-const EVT_ICON = { order: 'bag', review: 'star', stock: 'key', finance: 'wallet', product: 'box' };
-const EVT_GROUP = { order: 'Продажи', review: 'Отзывы', stock: 'Товары и остатки', product: 'Товары и остатки', finance: 'Финансы' };
-const evtLink = (e) => (e.order_id ? `/seller/chats/${e.order_id}` : e.kind === 'finance' ? '/seller/finance' : e.kind === 'stock' || e.kind === 'product' ? '/seller/products' : '/seller/chats/notifications');
+const EVT_ICON = { order: 'bag', review: 'star', stock: 'key', finance: 'wallet', credit: 'wallet', product: 'box' };
+const EVT_GROUP = { order: 'Продажи', review: 'Отзывы', stock: 'Товары и остатки', product: 'Товары и остатки', finance: 'Финансы', credit: 'Финансы' };
+const evtLink = (e) => (e.order_id ? `/seller/chats/${e.order_id}` : e.kind === 'finance' || e.kind === 'credit' ? '/seller/finance' : e.kind === 'stock' || e.kind === 'product' ? '/seller/products' : '/seller/chats/notifications');
 export function eventItems(list, { grouped = false } = {}) {
   if (!list.length) return html`<p class="sz-muted sz-pad">Уведомлений пока нет.</p>`;
   const item = (e) => html`<a class="sz-evt sz-evt-${e.kind} ${e.read_at ? '' : 'is-new'}" href="${evtLink(e)}">
-      <span class="sz-evt-i">${I[EVT_ICON[e.kind] || 'bell']}</span><span><b>${e.title}</b>${e.text ? html`<small>${e.text}</small>` : ''}<time>${fmtDT(e.created_at)}</time></span></a>`;
+      <span class="sz-evt-i">${I[EVT_ICON[e.kind] || 'bell']}</span><span><b>${String(e.title).replace(/(★+)$/, (m) => `${m.length} ★`)}</b>${e.text ? html`<small>${e.text}</small>` : ''}<time>${fmtDT(e.created_at)}</time></span></a>`;
   if (!grouped) return list.map(item);
   const groups = {};
   list.forEach((e) => { const g = EVT_GROUP[e.kind] || 'Прочее'; (groups[g] ||= []).push(e); });
   return Object.entries(groups).map(([g, items]) => html`<section class="sz-evt-g"><h3>${g}<i>${items.length}</i></h3>${items.map(item)}</section>`);
 }
 
-export function chatsPage({ user, store, dialogs, active, counts, params, tags, scripts, buyerTags = [], history = [], events = null, eventsUnread = 0, support = null, supportInfo = { unread: 0, last: null }, flash: f = null }) {
+// Общие блоки деталей заказа (чат и быстрый просмотр в «Заказах»)
+const sign = (n) => (n < 0 ? `−${rub(-n)}` : `+${rub(n)}`);
+function contentBox(o) {
+  const deltas = o.options.reduce((n, x) => n + (Number(x.delta) || 0), 0);
+  const baseP = Math.round((o.amount - deltas) * 100) / 100;
+  const fields = [...Object.entries(o.fields), ...(o.delivery?.value ? [['Выдано', o.delivery.value]] : [])];
+  return html`
+      <section class="sc-box"><div class="sc-box-h">Содержимое заказа</div>
+        <dl class="sc-kv sc-price">
+          <div><dt>Цена товара</dt><dd>${rub(baseP)}</dd></div>
+          ${o.options.map((x) => html`<div><dt>${x.param}: <b>${x.value}</b></dt><dd class="sc-dlt">${Number(x.delta) ? sign(Number(x.delta)) : '0 ₽'}</dd></div>`)}
+          <div class="sc-total"><dt>Итого</dt><dd>${rub(o.amount)}</dd></div>
+        </dl>
+        ${fields.length ? html`<dl class="sc-kv sc-fields">${fields.map(([k, v]) => { const secret = k === 'Выдано' || /парол|password|pass|ключ|key|код/i.test(k);
+          return html`<div><dt>${k}</dt><dd>${secret ? html`<span class="sc-secret"><button type="button" class="sc-copy" data-copy="${v}" data-tip="Скопировать"><span data-sec="${v}">••••••••</span>${I.copy}</button><button type="button" class="sc-eye" data-reveal aria-label="Показать" data-tip="Показать">${I.eye}</button></span>`
+            : html`<button type="button" class="sc-copy" data-copy="${v}" data-tip="Скопировать">${v}${I.copy}</button>`}</dd></div>`; })}</dl>` : ''}
+      </section>
+`;
+}
+function historyBox(o, events = []) {
+  return html`
+      <details class="sc-acc"><summary>${I.clock} История заказа ${I.chevD}</summary>
+        <dl class="sz-dl sc-audit">
+          <div><dt>Номер</dt><dd>${copyId(o.id, `№ ${o.number}`)}</dd></div>
+          <div><dt>Выдача</dt><dd>${typeLabel(o)}</dd></div>
+          <div><dt>Оплачен</dt><dd>${fmtDT(o.paidAt)}</dd></div>
+          ${o.deliveredAt ? html`<div><dt>Доставлен</dt><dd>${fmtDT(o.deliveredAt)}${o.deliverySource === 'system_auto_delivered' ? html`<small>автоматически</small>` : ''}</dd></div>` : ''}
+          ${o.completedAt ? html`<div><dt>Завершён</dt><dd>${fmtDT(o.completedAt)}</dd></div>` : ''}
+          <div><dt>Комиссия ${FEE_PCT}%</dt><dd>−${rub(o.fee)}</dd></div>
+          <div><dt>Ваша выручка</dt><dd><b>${rub(o.net)}</b></dd></div>
+        </dl>
+        ${events.length ? html`<ol class="sc-tl">${events.map((m) => html`<li><span>${m.body}</span><time>${fmtDT(m.created_at)}</time></li>`)}</ol>` : ''}
+      </details>
+`;
+}
+export function chatsPage({ user, store, dialogs, active, counts, params, tags, scripts, buyerTags = [], history = [], events = null, eventsKind = '', eventsUnread = 0, support = null, supportInfo = { unread: 0, last: null }, flash: f = null }) {
   const o = active?.order;
   const base = '/seller/chats';
   const filtered = ['unread', 'status'].some((k) => params[k]) || (params.period && params.period !== 'all');
@@ -169,7 +208,8 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
   let center; let side = '';
   if (events) {
     center = html`<section class="sc-conv"><header class="sc-head"><a class="sz-ibtn sc-back" href="${base}" aria-label="Все чаты">${I.back}</a><span class="sc-ava sc-ava-sys">${I.bell}</span><div class="sc-head-t"><b>Уведомления</b><span>Только чтение</span></div></header>
-      <div class="sc-body sc-events">${eventItems(events, { grouped: true })}</div></section>`;
+      <nav class="sz-evt-f">${[['', 'Все'], ['order', 'Продажи'], ['review', 'Отзывы'], ['stock', 'Товары'], ['finance', 'Финансы']].map(([k, l]) => html`<a href="${base}/notifications${k ? `?kind=${k}` : ''}" class="${eventsKind === k ? 'is-on' : ''}">${l}</a>`)}<a class="sz-evt-set" href="/seller/settings#notify" data-tip="Какие уведомления показывать">${I.gear}</a></nav>
+      <div class="sc-body sc-events">${eventItems(events, { grouped: !eventsKind })}</div></section>`;
   } else if (support) {
     center = html`<section class="sc-conv" data-sl-chat="support" data-api="/seller/api/support" data-read="${support.readUpTo}" data-ph="${JSON.stringify({ store_name: store.name })}">
       <header class="sc-head">
@@ -202,11 +242,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
     const deliveredCtl = done ? html`<span class="sc-swrap" title="Заказ отмечен доставленным">${sw(true)}</span>`
       : manual && o.status === 'paid' && o.manualMode === 'full_manual' ? html`<form method="post" action="/seller/orders/${o.id}/delivered" class="sc-swrap" data-confirm="Подтвердить, что заказ выполнен? После этого начнётся отсчёт 48 часов до зачисления денег."><button type="submit" class="sc-sw" role="switch" aria-checked="false" title="Отметить заказ доставленным"><span class="sc-sw-k"></span><span class="sc-sw-t">Доставлено</span></button></form>`
       : manual && o.status === 'paid' ? html`<span class="sc-swrap is-off" title="Режим автоподтверждения: заказ отметится доставленным сам через 24 часа после оплаты">${sw(false)}</span>` : '';
-    const deltas = o.options.reduce((n, x) => n + (Number(x.delta) || 0), 0);
-    const baseP = Math.round((o.amount - deltas) * 100) / 100;
-    const fields = [...Object.entries(o.fields), ...(o.delivery?.value ? [['Выдано', o.delivery.value]] : [])];
     const sla = o.status === 'paid' && manual ? timers(o).filter(([t]) => t !== 'Зачисление' && t !== 'Деньги') : [];
-    const sign = (n) => (n < 0 ? `−${rub(-n)}` : `+${rub(n)}`);
     const longIns = (o.instruction || '').length > 140;
     const events = sysEvents(active.messages);
     side = html`<aside class="sc-side" data-sc-panel aria-label="Детали заказа">
@@ -218,36 +254,20 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
       </section>
       <details class="sc-acc"><summary>${I.bag} Заказы покупателя <i class="sc-acc-n">${history.length || 1}</i> ${I.chevD}</summary>
         <div class="sc-hist">${(history.length ? history : [o]).map((h) => html`<a href="${base}/${h.id}" class="${h.id === o.id ? 'is-on' : ''}"><span><b>${h.title}</b><small>${fmtDT(h.paidAt || h.created)}</small></span>${pill(h.statusInfo)}</a>`)}</div></details>
-      <section class="sc-box"><div class="sc-box-h">Содержимое заказа</div>
-        <dl class="sc-kv sc-price">
-          <div><dt>Цена товара</dt><dd>${rub(baseP)}</dd></div>
-          ${o.options.map((x) => html`<div><dt>${x.param}: <b>${x.value}</b></dt><dd>${Number(x.delta) ? sign(Number(x.delta)) : '0 ₽'}</dd></div>`)}
-          <div class="sc-total"><dt>Итого</dt><dd>${rub(o.amount)}</dd></div>
-        </dl>
-        ${fields.length ? html`<dl class="sc-kv sc-fields">${fields.map(([k, v]) => html`<div><dt>${k}</dt><dd><button type="button" class="sc-copy" data-copy="${v}" data-tip="Скопировать">${v}${I.copy}</button></dd></div>`)}</dl>` : ''}
-      </section>
-      ${o.instruction ? html`<section class="sc-box"><div class="sc-box-h">Инструкция покупателю</div><div class="sc-clamp ${longIns ? 'is-long' : ''}"><p class="sc-ins">${o.instruction}</p>${longIns ? html`<button type="button" class="sc-more" data-clamp>Показать полностью</button>` : ''}</div></section>` : ''}
-      ${o.review ? html`<details class="sc-acc" open><summary>${I.star} Отзыв <span class="sz-rate">${o.review.rating} ${I.star}</span> ${I.chevD}</summary>${o.review.text ? html`<p class="sc-ins">${o.review.text}</p>` : ''}
+      ${contentBox(o)}
+      ${o.instruction ? html`<details class="sc-acc"><summary>${I.msg} Инструкция покупателю ${I.chevD}</summary><div class="sc-clamp ${longIns ? 'is-long' : ''}"><p class="sc-ins">${o.instruction}</p>${longIns ? html`<button type="button" class="sc-more" data-clamp>Показать полностью</button>` : ''}</div></details>` : ''}
+      ${o.review ? html`<section class="sc-box sc-rev"><div class="sc-rev-h"><span class="sc-stars" aria-label="Оценка ${o.review.rating} из 5">${[1, 2, 3, 4, 5].map((n) => html`<i class="${n <= o.review.rating ? 'is-on' : ''}">★</i>`)}</span><time>${fmtDT(o.review.created_at)}</time></div>
+          ${o.review.text ? html`<p class="sc-rev-t">${o.review.text}</p>` : html`<p class="sc-rev-t sz-muted">Без текста</p>`}
           ${o.review.seller_reply ? html`<div class="sc-reply"><small>Ваш ответ</small><p>${o.review.seller_reply}</p></div>`
-            : html`<form method="post" action="/seller/orders/${o.id}/reply" class="sc-dform"><textarea name="text" rows="2" maxlength="1000" placeholder="Ответ на отзыв — можно один раз" aria-label="Ответ на отзыв" required></textarea><button class="sz-btn sz-btn-line" type="submit">Ответить</button></form>`}</details>` : ''}
-      <details class="sc-acc"><summary>${I.clock} Аудит ${I.chevD}</summary>
-        <dl class="sz-dl sc-audit">
-          <div><dt>Номер</dt><dd>${copyId(o.id, `№ ${o.number}`)}</dd></div>
-          <div><dt>Выдача</dt><dd>${typeLabel(o)}</dd></div>
-          <div><dt>Оплачен</dt><dd>${fmtDT(o.paidAt)}</dd></div>
-          ${o.deliveredAt ? html`<div><dt>Доставлен</dt><dd>${fmtDT(o.deliveredAt)}${o.deliverySource === 'system_auto_delivered' ? html`<small>автоматически</small>` : ''}</dd></div>` : ''}
-          ${o.completedAt ? html`<div><dt>Завершён</dt><dd>${fmtDT(o.completedAt)}</dd></div>` : ''}
-          <div><dt>Комиссия ${FEE_PCT}%</dt><dd>−${rub(o.fee)}</dd></div>
-          <div><dt>Ваша выручка</dt><dd><b>${rub(o.net)}</b></dd></div>
-        </dl>
-        ${events.length ? html`<ol class="sc-tl">${events.map((m) => html`<li><span>${m.body}</span><time>${fmtDT(m.created_at)}</time></li>`)}</ol>` : ''}
-      </details>
+            : html`<form method="post" action="/seller/orders/${o.id}/reply" class="sc-rform"><textarea name="text" rows="1" maxlength="1000" placeholder="Ответить на отзыв…" aria-label="Ответ на отзыв" required></textarea><button class="sc-rsend" type="submit" aria-label="Отправить ответ" data-tip="Ответ можно оставить один раз">${I.send}</button></form>`}</section>` : ''}
+      ${historyBox(o, events)}
+      ${['paid', 'delivered'].includes(o.status) ? html`<form method="post" action="/seller/orders/${o.id}/refund" class="sc-refund" data-confirm="Вернуть деньги покупателю? Заказ перейдёт в статус «В процессе возврата», поддержка проведёт возврат. Отменить это нельзя."><button type="submit" class="sz-btn sz-btn-ghost sz-wide sz-danger">${I.back} Вернуть деньги покупателю</button></form>` : ''}
     </aside>`;
   } else {
     center = html`<section class="sc-conv sc-placeholder"><div class="sc-empty">${I.chat}<b>Выберите чат</b><span>Слева — переписки по каждому заказу. Уведомления — в колокольчике сверху.</span></div></section>`;
   }
   return shell({
     user, store, counts, title: 'Чаты', active: 'chats', bare: true,
-    body: html`<div class="sc ${o || events ? 'has-active' : ''} ${o ? 'has-side' : ''}" data-sc>${list}${center}${side}</div>${f ? html`<span hidden data-toast-msg="${f.text}" data-toast-ok="${f.ok ? '1' : ''}"></span>` : ''}`,
+    body: html`<div class="sc ${o || events || support ? 'has-active' : ''} ${o ? 'has-side' : ''}" data-sc>${list}${center}${side}<span class="sz-rz" data-rz="list" aria-hidden="true"></span><span class="sz-rz" data-rz="side" aria-hidden="true"></span></div>${f ? html`<span hidden data-toast-msg="${f.text}" data-toast-ok="${f.ok ? '1' : ''}"></span>` : ''}`,
   });
 }

@@ -2145,7 +2145,7 @@ a.am-head:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
 .rate-card .rv-inline .rv-inline-row { justify-content: flex-end; }
 
 /* ---------- Страница товара v2: обложка · параметры · карточка покупки ---------- */
-.pp-grid { display: grid; grid-template-columns: 260px minmax(0, 1fr) 340px; gap: 32px; align-items: start; margin-top: 6px; }
+.pp-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr) 330px; gap: 32px; align-items: start; margin-top: 6px; }
 .pp-cover .gallery-main { border-radius: 24px; aspect-ratio: 1; }
 .pp-cover .media-placeholder.big svg { width: 42%; height: auto; }
 .pp-cover .thumbs { margin-top: 10px; }
@@ -2181,7 +2181,7 @@ a.am-head:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
 .pp-chips button { padding: 8px 14px; border-radius: 99px; border: 0; background: var(--surface-2); color: var(--text); font: inherit; font-weight: 600; font-size: .88rem; cursor: pointer; }
 .pp-chips button:hover { box-shadow: inset 0 0 0 1px var(--border); }
 .pp-calc .hint { display: block; margin-top: 8px; }
-.pp-tabs { margin-top: 28px; }
+.pp-tabs { margin-top: 16px; } .pp-cover .pp-tabs .tablist { gap: 2px; } .pp-cover .pp-tabs { padding: 14px 16px; font-size: .9rem; }
 .pp-buy { position: sticky; top: 90px; display: grid; gap: 10px; }
 .pp-buy-card { display: grid; gap: 14px; padding: 22px; border-radius: 24px; background: var(--card, var(--surface)); box-shadow: 0 1px 0 var(--border), 0 12px 32px rgba(0, 0, 0, .06); border: 1px solid var(--border); }
 .pp-price { font-size: 2.1rem; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
@@ -2189,14 +2189,14 @@ a.am-head:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
 .pp-seller-ava { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--surface-2); }
 .pp-seller b { display: block; font-size: .92rem; } .pp-seller small { color: var(--muted); font-size: .78rem; }
 .pp-seller:hover b { text-decoration: underline; text-underline-offset: 3px; }
-.pp-buy-btn { min-height: 52px; border-radius: 14px; font-size: 1rem; font-weight: 700; background: var(--accent) !important; color: #fff !important; border: 0 !important; box-shadow: none !important; }
-.pp-buy-btn:hover:not(:disabled) { background: var(--accent-2) !important; }
+.pp-buy-btn { min-height: 52px; border-radius: 14px; font-size: 1rem; font-weight: 700; background: #ff6a13 !important; color: #fff !important; border: 0 !important; box-shadow: none !important; }
+.pp-buy-btn:hover:not(:disabled) { background: #ff7d2e !important; }
 .pp-buy-btn:disabled { opacity: .5; }
 .pp-buy .buy-message { margin: 0; }
 .pp-trust { list-style: none; margin: 0; padding: 14px 18px; display: grid; gap: 10px; border-radius: 18px; background: var(--surface-2); font-size: .82rem; color: var(--muted); }
 .pp-trust li { display: flex; gap: 10px; align-items: flex-start; } .pp-trust svg { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--text); }
 .pp .pblock { margin-top: 36px; }
-@media (max-width: 1100px) { .pp-grid { grid-template-columns: 200px minmax(0, 1fr); } .pp-buy { grid-column: 1 / -1; position: static; } }
+@media (max-width: 1100px) { .pp-grid { grid-template-columns: 240px minmax(0, 1fr); } .pp-buy { grid-column: 2; position: static; } }
 @media (max-width: 700px) {
   .pp-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .pp-cover { display: grid; grid-template-columns: 96px; } .pp-cover .gallery-main { border-radius: 18px; }
@@ -2204,7 +2204,7 @@ a.am-head:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
   .pp-buy { order: 3; } .pp-main { order: 2; }
   .pp-calc-row { gap: 4px; } .pp-calc-swap { width: 30px; } .pp-calc-in { padding: 8px 12px; }
 }
-@media (max-width: 700px) { .pp-main { display: contents; } .pp-tabs { order: 5; margin-top: 8px; } .pp-buy { order: 4; } }
+@media (max-width: 700px) { .pp-main, .pp-cover { display: contents; } .pp-cover .gallery-main { width: 96px; } .pp-tabs { order: 5; margin-top: 8px; } .pp-buy { order: 4; grid-column: auto; } }
 @media (max-width: 700px) { .pp-kind { justify-self: start; margin-bottom: -10px; } .pp-main h1 { margin: 0; } .pp-meta { margin: -8px 0 0; } }
 
 /* правки 33: гостю плитки меню закрыты — серые, с замком; нажатие открывает вход */

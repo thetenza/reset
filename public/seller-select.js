@@ -66,9 +66,35 @@
     tip.style.left = `${x}px`; tip.style.top = `${y}px`; tip.classList.add('is-on');
   });
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.sz-tip')) hide(); }); addEventListener('scroll', hide, true);
-  // «Показать полностью» для длинных текстов
+  // «Показать полностью» для длинных текстов и глазик у скрытых данных
   document.addEventListener('click', (e) => {
+    const eye = e.target.closest('[data-reveal]');
+    if (eye) { const sec = eye.parentElement.querySelector('[data-sec]'); const on = sec.textContent.startsWith('•'); sec.textContent = on ? sec.dataset.sec : '••••••••'; eye.classList.toggle('is-on', on); eye.dataset.tip = on ? 'Скрыть' : 'Показать'; return; }
     const b = e.target.closest('[data-clamp]'); if (!b) return;
     const box = b.parentElement; const open = box.classList.toggle('is-open'); b.textContent = open ? 'Свернуть' : 'Показать полностью';
   });
+})();
+
+
+// Ширина меню и колонок чата: перетаскивание за край, запоминается в браузере
+(() => {
+  const KEYS = { menu: ['--sz-side-user', 236, 320, 'reset:w-menu'], list: ['--sc-list-w', 230, 460, 'reset:w-list'], side: ['--sc-side-w', 260, 480, 'reset:w-side'] };
+  const root = document.documentElement;
+  const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  Object.values(KEYS).forEach(([v, , , k]) => { const x = get(k); if (x) root.style.setProperty(v, `${x}px`); });
+  document.addEventListener('pointerdown', (e) => {
+    const h = e.target.closest?.('[data-rz]'); if (!h) return;
+    const [v, min, max, k] = KEYS[h.dataset.rz];
+    const box = h.dataset.rz === 'menu' ? null : h.closest('.sc').getBoundingClientRect();
+    e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('is-drag'); document.body.classList.add('sz-resizing');
+    let w = 0;
+    const move = (ev) => {
+      w = h.dataset.rz === 'menu' ? ev.clientX - 8 : h.dataset.rz === 'list' ? ev.clientX - box.left : box.right - ev.clientX;
+      w = Math.round(Math.max(min, Math.min(max, w))); root.style.setProperty(v, `${w}px`);
+    };
+    const up = () => { h.classList.remove('is-drag'); document.body.classList.remove('sz-resizing'); h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); if (w) set(k, w); };
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
+  });
+  document.addEventListener('dblclick', (e) => { const h = e.target.closest?.('[data-rz]'); if (!h) return; const [v, , , k] = KEYS[h.dataset.rz]; root.style.removeProperty(v); set(k, ''); });
 })();

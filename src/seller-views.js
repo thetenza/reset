@@ -4,7 +4,7 @@ import { orderNo } from './db.js';
 import { html, raw } from './html.js';
 import { layout, productCard } from './views.js';
 import { config } from './config.js';
-import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, DPERIODS, asResolved } from './seller.js';
+import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, NOTIFY, DPERIODS, asResolved } from './seller.js';
 import { I, rub, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 export * from './seller-views-products.js';
@@ -109,7 +109,7 @@ export function dashboardPage({ user, store, d, counts, q }) {
   return shell({
     user, store, counts, title: 'Дашборд', active: 'dashboard',
     body: html`
-      ${pageHead('Дашборд', html`<div class="sz-seg" data-dash-mode role="group" aria-label="Вид"><button type="button" data-mode="compact" class="is-on">Компактный</button><button type="button" data-mode="full">Расширенный</button></div>`)}
+      ${pageHead('Дашборд')}
       <form class="sz-filters" method="get" action="/seller">
         <div class="sz-seg">${Object.entries(DPERIODS).map(([k, t]) => html`<a href="${qs('/seller', { products: d.selected }, { period: k })}" class="${!r.month && r.key === k ? 'is-on' : ''}">${t}</a>`)}</div>
         <details class="sz-dd" data-dd>
@@ -138,7 +138,7 @@ export function dashboardPage({ user, store, d, counts, q }) {
         ${chart('orders', 'Заказы', lineChart(d.series, [{ key: 'views', label: 'Просмотры', color: 'c2' }, { key: 'checkouts', label: 'Переходы на оплату', color: 'c1' }, { key: 'orders', label: 'Заказы', color: 'c0' }], r.gran),
           html`<span class="ch-key"><i class="ch-b-c0"></i>Заказы ${nfmt(total('orders'))}</span><span class="ch-key"><i class="ch-b-c1"></i>Переходы на оплату ${nfmt(total('checkouts'))}</span><span class="ch-key"><i class="ch-b-c2"></i>Просмотры ${nfmt(total('views'))}</span>`)}
         ${chart('cr', 'Конверсия', lineChart(d.series, [{ key: 'cr', label: 'Конверсия', color: 'c0', unit: '%' }], r.gran), html`Доля просмотров, которые закончились покупкой. За период: <b>${d.cur.cr === null ? '–' : `${nfmt(d.cur.cr)}%`}</b>`)}
-        ${chart('pie', 'Распределение продаж', pieChart(d.pie), html`Топ-5 товаров по сумме продаж`)}
+        ${chart('pie', 'Топ товаров по продажам', pieChart(d.pie), html`Доля каждого товара в выручке`)}
       </div>
       <div class="ch-tip" data-ch-tip hidden></div>`,
   });
@@ -212,7 +212,7 @@ const whenText = (m) => {
 // ---------- Настройки (3.11): Кабинет · Магазин · Автосообщения · Скрипты ----------
 const DELAY_LABEL = { now: 'Сразу', sec: 'сек', min: 'мин', hour: 'ч' };
 const PLACEHOLDERS = [['{buyer_nick}', 'имя покупателя'], ['{order_id}', 'номер заказа'], ['{product_title}', 'название товара'], ['{store_name}', 'ваш магазин']];
-export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scripts, productList, edit, sessions = [], sid = '' }) {
+export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scripts, productList, edit, sessions = [], sid = '', notify = {} }) {
   const tabs = [['cabinet', 'Кабинет'], ['store', 'Магазин'], ['automsgs', 'Автосообщения'], ['scripts', 'Скрипты']];
   const t = tabs.some(([k]) => k === tab) ? tab : 'cabinet';
   let body;
@@ -228,6 +228,10 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
         <div class="sz-card-h">Внешний вид</div>
         <div class="sz-field"><span>Тема</span><div class="sz-seg" data-theme-seg>${[['system', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, l]) => html`<button type="button" data-theme-set="${k}">${l}</button>`)}</div></div>
       </div>
+      <form class="sz-card sz-form sz-narrow" id="notify" method="post" action="/seller/settings/notify">
+        <div class="sz-card-h">Уведомления <span class="sz-muted">что показывать в колокольчике</span></div>
+        <div class="sz-nlist">${Object.entries(NOTIFY).map(([k, l]) => html`<label class="sz-nrow"><span class="sz-evt-i sz-evt-c-${k}">${I[{ order: 'bag', review: 'star', stock: 'box', finance: 'wallet', credit: 'wallet' }[k]]}</span><span>${l}</span><input type="checkbox" class="sz-tgl" name="n_${k}" value="1" ${notify[k] ? 'checked' : ''} data-autosubmit></label>`)}</div>
+      </form>
       <div class="sz-card sz-form sz-narrow">
         <div class="sz-card-h">Безопасность</div>
         <p class="sz-muted">Вход — по одноразовому коду на почту ${user.email}. Ниже — где сейчас открыт ваш аккаунт.</p>
