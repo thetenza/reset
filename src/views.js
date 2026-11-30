@@ -770,12 +770,12 @@ function reviewModal() {
 }
 
 // Общий каркас кабинета: слева меню, справа содержимое
-function accountShell({ user, categories, title, active, body, scripts = [], support = true }) {
+function accountShell({ user, categories, title, active, body, scripts = [], support = true, rail = false }) {
   const c = user.counts || {};
   const item = (key, href, ico, label, n) => html`<a href="${href}" title="${label}" class="acc-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''}>${ico}<span>${label}</span>${n ? html`<span class="acc-n">${n}</span>` : ''}</a>`;
   return layout({
     title, user, categories, noindex: true, scripts, quicknav: false, support,
-    body: html`<div class="wrap acc ${active === 'messages' ? 'acc-rail' : ''}">
+    body: html`<div class="wrap acc ${active === 'messages' || rail ? 'acc-rail' : ''}">
       <div class="acc-glow" aria-hidden="true"></div>
       <aside class="acc-side glass">
         <a class="acc-user" href="/account/settings">${avatar(user, 'ava-lg')}<span><b>${displayName(user)}</b><small>${user.email}</small></span></a>
@@ -855,15 +855,13 @@ export function purchasesPage({ user, categories, list, awaiting, filters, flash
       ${total ? html`<form class="acc-tools" method="get" action="/account/purchases">
         <label class="acc-search">${icon.search}<input type="search" name="q" value="${filters.q}" placeholder="Товар, магазин или номер заказа" maxlength="80"></label>
         ${filters.status ? html`<input type="hidden" name="status" value="${filters.status}">` : ''}
-        <label class="acc-select"><span class="visually-hidden">Сортировка</span><select name="sort" data-autosubmit>
-          ${[['new', 'Сначала новые'], ['old', 'Сначала старые'], ['price_desc', 'Дороже'], ['price_asc', 'Дешевле']].map(([k, v]) => html`<option value="${k}" ${filters.sort === k ? 'selected' : ''}>${v}</option>`)}
-        </select>${icon.chevD}</label>
+        <div class="acc-sort" data-dd-submit>${dropdown('sort', [['new', 'Сначала новые'], ['old', 'Сначала старые'], ['price_desc', 'Сначала дороже'], ['price_asc', 'Сначала дешевле']], filters.sort || 'new', 'Сортировка')}</div>
         <details class="acc-filter" ${filters.from || filters.to || filters.store ? raw('open') : ''}>
           <summary class="acc-filter-btn">${svgIcon('<path d="M4 6h16M7 12h10M10 18h4"/>', 18)}<span>Фильтры</span>${filters.from || filters.to || filters.store ? html`<i class="acc-filter-dot"></i>` : ''}</summary>
           <div class="acc-filter-pop">
             <label><span>С даты</span><input type="date" name="from" value="${filters.from}"></label>
             <label><span>По дату</span><input type="date" name="to" value="${filters.to}"></label>
-            ${stores.length > 1 ? html`<label><span>Магазин</span><select name="store"><option value="">Все магазины</option>${stores.map((n) => html`<option value="${n}" ${filters.store === n ? 'selected' : ''}>${n}</option>`)}</select></label>` : ''}
+            ${stores.length > 1 ? html`<div class="acc-filter-field"><span>Магазин</span>${dropdown('store', [['', 'Все магазины'], ...stores.map((n) => [n, n])], filters.store || '', 'Магазин')}</div>` : ''}
             <div class="acc-filter-row"><button class="acc-btn" type="submit">Показать</button><a class="acc-btn acc-btn-ghost" href="/account/purchases">Сбросить</a></div>
           </div>
         </details>
@@ -1213,7 +1211,7 @@ const bubble = (m, readUpTo, opt = {}) => (m.sender === 'system'
   ? html`<div class="msg-sys" data-mid="${m.id}">${m.body}</div>`
   : html`<div class="msg ${m.sender === 'buyer' ? 'msg-me' : 'msg-them'}" data-mid="${m.id}"><div class="msg-b">${m.reply_to ? html`<button type="button" class="msg-q" data-goto="${m.reply_to}">${m.quote || 'Сообщение'}</button>` : ''}${m.images?.length ? html`<span class="msg-imgs n${Math.min(m.images.length, 4)}">${m.images.map((u) => html`<a href="${u}" target="_blank" rel="noopener" data-img-open><img src="${u}" alt="Фото" loading="lazy"></a>`)}</span>` : ''}${m.body ? html`<span class="msg-text">${m.body}</span>` : ''}<span class="msg-t">${timeShort(m.created_at)}${ticks(m, readUpTo)}</span></div>${opt.instr ? html`<button type="button" class="msg-instr" data-show-instr>${icon.key} Показать инструкцию</button>` : ''}</div>`);
 
-export function messagesPage({ user, categories, dialogs, active }) {
+export function messagesPage({ user, categories, dialogs = [], active, orderMode = false, notice = '', reviewed = false }) {
   const o = active?.order;
   const hw = o ? helpWizard(o, active.help, true) : null;
   const firstSeller = active?.messages.find((m) => m.sender === 'seller')?.id;
@@ -1272,6 +1270,16 @@ export function messagesPage({ user, categories, dialogs, active }) {
       </details>
       ${hw.button}
     </aside>` : html`<aside class="conv-panel" hidden></aside>`;
+  // Страница заказа (30.11): как у GGSEL — слева чат на всю высоту, справа детали; без длинной пустой страницы
+  if (orderMode) return accountShell({
+    user, categories, title: `Заказ № ${o.number}`, active: 'purchases', support: false, rail: true,
+    body: html`<div class="ord-top"><a class="acc-back" href="/account/purchases">${icon.back} Покупки</a>
+        <h1 class="acc-h1 msg-h1">Заказ № ${o.number}</h1>${statusPill(o)}
+        ${o.slug ? html`<a class="acc-btn acc-btn-ghost ord-again" href="${o.status === 'completed' ? `/account/orders/${o.id}/repeat` : `/p/${o.slug}`}">Купить снова</a>` : ''}</div>
+      ${reviewed ? html`<div class="notice notice-ok" role="status">Спасибо! Отзыв сохранён.</div>` : ''}
+      ${notice ? html`<div class="notice notice-ok" role="status">${notice}</div>` : ''}
+      <div class="chat glass chat-order has-active has-panel">${conv}${panel}</div>${hw.modal}${instrModal()}`,
+  });
   return accountShell({
     user, categories, title: 'Сообщения', active: 'messages', support: false,
     body: html`<h1 class="acc-h1 msg-h1">Сообщения</h1><div class="chat glass ${o ? 'has-active has-panel' : ''}">${list}${conv}${panel}</div>${o ? hw.modal : ''}${instrModal()}`,
