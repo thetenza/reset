@@ -2384,3 +2384,31 @@ body:has(.acc-rail) .sup-fab, body:has(.acc-rail) .sup { display: none; }
 .goods-val small { width: fit-content; max-width: 100%; }
 .chat-order .conv-head .st { display: none; }
 @media (min-width: 761px) { .chat-order .cp-head .cp-x { display: none; } }
+
+/* правки 38: детали заказа — короткая сводка (цена, номер, даты, продавец, защита одной строкой, помощь и поддержка);
+   список покупок без реакции на наведение; цены не жирные */
+body:has(.acc-rail) .sup { display: block; }
+body:has(.acc-rail) .sup[hidden] { display: none; }
+.orow, .orow:hover { background: var(--surface) !important; transform: none !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent) !important; transition: none !important; }
+.orow:hover .o-img img, .orow .o-img img { transform: none !important; }
+.o-price { font-weight: 500 !important; }
+.cp-sum { display: grid; gap: 3px; }
+.cp-sum-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.cp-sum-price { font-size: 1.05rem; font-weight: 600; }
+.cp-sum-meta { font-size: .85rem; color: var(--muted); }
+.cp-sum-meta a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--text) 30%, transparent); }
+.cp-guard { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 4px; padding: 9px 11px; border-radius: 12px; background: #ececfb; font-size: .84rem; }
+.cp-guard > svg { width: 15px; height: 15px; flex: none; margin-top: 1px; }
+.cp-guard b { display: block; font-weight: 600; }
+.cp-guard span { display: block; color: color-mix(in srgb, var(--text) 70%, transparent); }
+:root[data-theme="dark"] .cp-guard { background: #2a2a3a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cp-guard { background: #2a2a3a; } }
+.cp-row-btn { display: flex; align-items: center; gap: 8px; width: calc(100% + 12px); margin: 0 -6px; min-height: 38px; padding: 0 6px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: .88rem; font-weight: 500; color: var(--text); cursor: pointer; text-align: left; }
+.cp-row-btn:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.cp-row-btn > svg:first-child { width: 16px; height: 16px; color: var(--muted); flex: none; }
+.cp-row-btn > svg:last-child { margin-left: auto; width: 15px; height: 15px; color: var(--muted); }
+.ord-grid2 { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
+.ord-grid2 .ord-col { display: grid; gap: 12px; }
+.ord-grid2 .cp-sec { background: var(--surface); }
+@media (max-width: 900px) { .ord-grid2 { grid-template-columns: 1fr; } }
+body:has(.sup-fab) .footer-chat { display: none; }
