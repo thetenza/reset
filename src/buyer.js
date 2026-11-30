@@ -1,6 +1,7 @@
 // Кабинет покупателя (MVP 2, блок 2): избранное, покупки, страница заказа, отзыв, профиль.
 import { db, now, newId, tx, orderNo } from './db.js';
 import { config } from './config.js';
+import { setting } from './settings.js';
 import * as catalog from './catalog.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -180,8 +181,8 @@ function toView(o) {
     instruction: raw.instruction || o.instruction || row?.instruction || null,
     snapshot: raw.snapshot || null,
     fields: raw.fields || null,            // что покупатель указал при покупке
-    review: o.rating ? { rating: o.rating, text: o.review_text, at: o.review_at, editUntil: o.review_at + REVIEW_EDIT_MS, canEdit: now() < o.review_at + REVIEW_EDIT_MS,
-      canRaise: now() >= o.review_at + REVIEW_EDIT_MS && !o.review_final && o.rating < 5 } : null,
+    review: o.rating ? { rating: o.rating, text: o.review_text, at: o.review_at, editUntil: o.review_at + reviewEditMs(), canEdit: now() < o.review_at + reviewEditMs(),
+      canRaise: now() >= o.review_at + reviewEditMs() && !o.review_final && o.rating < 5 } : null,
     description: raw.snapshot?.description || o.description || row?.description || row?.short || null,
   };
 }
@@ -223,7 +224,8 @@ export function orderFor(userId, id) {
   return { order: toView(o) };
 }
 
-export const REVIEW_EDIT_MS = 7 * 86_400_000;
+// Срок правки отзыва — из настроек админки (по умолчанию 7 дней)
+export const reviewEditMs = () => Number(setting('buyer_review_edit_days')) * 86_400_000;
 export function leaveReview(userId, orderId, rating, text) {
   const r = Number(rating);
   if (!(r >= 1 && r <= 5 && Number.isInteger(r))) return { ok: false, error: 'bad_rating' };
@@ -237,7 +239,7 @@ export function leaveReview(userId, orderId, rating, text) {
   if (had) {
     // 7 дней после первой оценки отзыв можно менять как угодно. Потом — один раз и только повысить оценку,
     // это изменение последнее (решение Arthur 30.11)
-    if (now() < had.created_at + REVIEW_EDIT_MS) {
+    if (now() < had.created_at + reviewEditMs()) {
       db.prepare('UPDATE order_reviews SET rating = ?, text = ? WHERE order_id = ?').run(r, body, String(orderId));
       return { ok: true, edited: true };
     }
@@ -503,7 +505,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS order_disputes (
   created_at INTEGER NOT NULL
 )`);
 export const DISPUTE_REASONS = { not_received: 'Товар не пришёл', not_working: 'Не работает', mismatch: 'Не соответствует описанию', other: 'Другое' };
-const H24 = 24 * 3_600_000; const H48 = 48 * 3_600_000;
+const H = 3_600_000; // сроки — из настроек админки
+const H24 = () => Number(setting('buyer_refund_after_hours')) * H; const H48 = () => Number(setting('buyer_dispute_hours')) * H;
 // Какие действия доступны покупателю прямо сейчас
 export function helpActions(o) {
   const d = db.prepare('SELECT * FROM order_disputes WHERE order_id = ?').get(o.id);
@@ -512,9 +515,9 @@ export function helpActions(o) {
   const paidAt = o.paidAt ? Date.parse(o.paidAt) : 0;
   const deliveredAt = o.deliveredAt ? Date.parse(o.deliveredAt) : 0;
   return {
-    canDispute: o.status === 'delivered' && (!deliveredAt || t - deliveredAt < H48),
-    canRefund: o.status === 'paid' && paidAt && t - paidAt >= H24,
-    slaLeft: o.status === 'paid' && paidAt ? Math.max(0, H24 - (t - paidAt)) : 0,
+    canDispute: o.status === 'delivered' && (!deliveredAt || t - deliveredAt < H48()),
+    canRefund: o.status === 'paid' && paidAt && t - paidAt >= H24(),
+    slaLeft: o.status === 'paid' && paidAt ? Math.max(0, H24() - (t - paidAt)) : 0,
   };
 }
 export function openDispute(userId, orderId, { kind, reason, text }) {

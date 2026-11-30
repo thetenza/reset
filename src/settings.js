@@ -1,0 +1,110 @@
+// Настройки площадки (ТЗ 12.18–12.19, 12.25): значения из админки, по умолчанию — из списка ниже.
+// wired: true — настройка уже работает на сайте; false — сохраняется, подключим вместе с функцией.
+import fs from 'node:fs';
+import path from 'node:path';
+import { db, now } from './db.js';
+import { config } from './config.js';
+
+db.exec(`CREATE TABLE IF NOT EXISTS platform_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL, actor TEXT);
+CREATE TABLE IF NOT EXISTS settings_history (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, before TEXT, after TEXT, actor TEXT, reason TEXT, created_at INTEGER NOT NULL);`);
+
+export const AREAS = {
+  public: 'Витрина', buyer: 'Покупатель', seller: 'Продавец', finance: 'Финансы', support: 'Поддержка', moderation: 'Модерация', security: 'Безопасность', maintenance: 'Техработы',
+};
+
+// [ключ, раздел, подпись, подсказка, тип, по умолчанию, доп. {min, max, unit, options, wired}]
+const LIST = [
+  ['maintenance_enabled', 'maintenance', 'Закрыть сайт на техработы', 'Покупатели и продавцы видят страницу «Идут технические работы». Админка работает.', 'bool', false, { wired: true }],
+  ['maintenance_text', 'maintenance', 'Текст на странице техработ', 'Коротко: что происходит и когда вернёмся.', 'text', 'Идут технические работы. Скоро вернёмся.', { wired: true }],
+
+  ['public_search_aliases', 'public', 'Похожие слова в поиске', 'Ищет «гта» как «GTA». Слова задаются у категории в поле «Другие названия».', 'bool', true, {}],
+  ['public_banner_seconds', 'public', 'Смена баннера на главной, сек', 'Через сколько секунд лента баннеров листается сама.', 'int', 6, { min: 3, max: 30, unit: 'сек' }],
+  ['public_new_badge_days', 'public', 'Плашка «Новинка», дней', 'Сколько дней после публикации у товара висит «Новинка».', 'int', 14, { min: 0, max: 90, unit: 'дн' }],
+  ['public_reviews_on_product', 'public', 'Отзывы на странице товара', 'Показывать блок отзывов под товаром.', 'bool', true, {}],
+
+  ['buyer_review_edit_days', 'buyer', 'Сколько дней можно менять отзыв', 'После этого срока отзыв закрывается для правки.', 'int', 7, { min: 0, max: 60, unit: 'дн', wired: true }],
+  ['buyer_dispute_hours', 'buyer', 'Сколько часов после доставки можно открыть спор', 'Кнопка «Открыть спор» пропадает после этого срока.', 'int', 48, { min: 1, max: 720, unit: 'ч', wired: true }],
+  ['buyer_refund_after_hours', 'buyer', 'Через сколько часов без выдачи можно просить возврат', 'Если продавец не выдал товар за это время, у покупателя появляется «Запросить возврат».', 'int', 24, { min: 1, max: 720, unit: 'ч', wired: true }],
+  ['buyer_chat_photos', 'buyer', 'Фото в чате заказа', 'Покупатель может прикреплять фото к сообщению.', 'bool', true, {}],
+  ['buyer_favorites', 'buyer', 'Избранное', 'Сердечко на карточках и раздел «Избранное».', 'bool', true, {}],
+
+  ['seller_signup_enabled', 'seller', 'Можно стать продавцом', 'Кнопка «Стать продавцом». Выключите, если временно не принимаете новых продавцов.', 'bool', true, { wired: true }],
+  ['seller_fee_pct', 'seller', 'Комиссия по умолчанию', 'Берётся, если у магазина и категории своя комиссия не задана.', 'fee', 10, { unit: '%', wired: true }],
+  ['seller_hold_hours', 'seller', 'Удержание денег после доставки, ч', 'Через сколько часов выручка становится доступна к выводу.', 'int', 48, { min: 0, max: 720, unit: 'ч' }],
+  ['seller_manual_sla_hours', 'seller', 'Срок ручной выдачи, ч', 'Сколько часов у продавца на выдачу товара вручную.', 'int', 24, { min: 1, max: 168, unit: 'ч' }],
+  ['seller_max_products', 'seller', 'Максимум товаров у магазина', '0 — без ограничения.', 'int', 0, { min: 0, max: 100000 }],
+  ['seller_chat_edit', 'seller', 'Продавец может изменять и удалять свои сообщения в чате', 'По умолчанию выключено: ответить и скопировать можно всегда.', 'bool', false, { wired: true }],
+  ['seller_hints', 'seller', 'Подсказки «?» в кабинете продавца', 'Значки с пояснениями у полей и карточек.', 'bool', true, {}],
+
+  ['finance_payout_min', 'finance', 'Минимальный вывод', 'Меньше этой суммы продавец вывести не может.', 'int', 1000, { min: 0, max: 1000000, unit: '₽' }],
+  ['finance_payout_max', 'finance', 'Максимум за один вывод', '', 'int', 100000, { min: 0, max: 10000000, unit: '₽' }],
+  ['finance_psp_fee_pct', 'finance', 'Комиссия платёжной системы, %', 'Сколько берёт платёжка. Нужна, чтобы площадка не ушла в минус при низкой комиссии категории.', 'num', 0, { min: 0, max: 20, unit: '%' }],
+  ['finance_partial_refund', 'finance', 'Частичный возврат', 'Можно вернуть покупателю часть суммы, а не всю.', 'bool', true, { wired: true }],
+
+  ['support_sla_minutes', 'support', 'Ответить клиенту за, мин', 'После этого времени обращение в очереди подсвечивается красным.', 'int', 30, { min: 5, max: 1440, unit: 'мин', wired: true }],
+  ['support_slash_templates', 'support', 'Шаблоны через «/»', 'В поле ответа набираете «/» и выбираете готовый ответ.', 'bool', true, { wired: true }],
+  ['support_widget', 'support', 'Кнопка поддержки на сайте', 'Круглая кнопка справа внизу.', 'bool', true, {}],
+
+  ['moderation_forbidden_words', 'moderation', 'Проверять запрещённые слова', 'Товар с такими словами попадает в очередь модерации.', 'bool', true, { wired: true }],
+  ['moderation_mode', 'moderation', 'Когда товар появляется на сайте', '', 'enum', 'soft', { options: { soft: 'Сразу, проверяем после', strict: 'Только после проверки' } }],
+  ['moderation_reviews', 'moderation', 'Проверять отзывы', 'Отзывы с запрещёнными словами попадают в очередь.', 'bool', true, { wired: true }],
+
+  ['security_max_sessions', 'security', 'Сколько устройств может быть в аккаунте', 'При входе с нового устройства самое старое выходит.', 'int', 3, { min: 1, max: 10 }],
+  ['security_seller_ip_log', 'security', 'Записывать IP и устройство продавцов', 'Журнал входов в кабинет продавца.', 'bool', true, { wired: true }],
+  ['security_block_ip_signup', 'security', 'Не пускать новые аккаунты с IP заблокированных', 'По ТЗ 12.8.17.', 'bool', false, {}],
+];
+
+export const REGISTRY = Object.fromEntries(LIST.map(([key, area, label, hint, type, def, x]) => [key, { key, area, label, hint, type, def, ...x }]));
+export const FEES = [0, 1, 3, 5, 7, 8, 10, 15, 20];
+
+// Флаги из полного ТЗ (только ключи и номера пунктов, без текста ТЗ) — для раздела «Все флаги»
+let tz = null; let tzMap = null;
+export function tzFlags() {
+  if (tz) return tz;
+  try { tz = JSON.parse(fs.readFileSync(path.join(config.root, 'config', 'tz-flags.json'), 'utf8')); } catch { tz = []; }
+  tzMap = new Map(tz.map((f) => [f.key, f]));
+  return tz;
+}
+export const tzFlag = (key) => (tzFlags(), tzMap.get(key) || null);
+
+const cache = new Map();
+const load = () => { cache.clear(); for (const r of db.prepare('SELECT key, value FROM platform_settings').all()) { try { cache.set(r.key, JSON.parse(r.value)); } catch {} } };
+load();
+export function setting(key) {
+  if (cache.has(key)) return cache.get(key);
+  if (REGISTRY[key]) return REGISTRY[key].def;
+  const f = tzFlag(key);
+  return f ? f.def : null;
+}
+export const isChanged = (key) => cache.has(key);
+
+// Проверка значения по типу. Возвращает { ok, value } или { ok: false, error }
+export function check(key, raw) {
+  const r = REGISTRY[key] || (tzFlag(key) && { ...tzFlag(key), type: tzFlag(key).type === 'boolean' ? 'bool' : tzFlag(key).type === 'integer' ? 'int' : tzFlag(key).type === 'number' ? 'num' : 'text' });
+  if (!r) return { ok: false, error: `Нет такой настройки: ${key}` };
+  if (r.type === 'bool') return { ok: true, value: raw === true || raw === 'true' || raw === '1' || raw === 1 || raw === 'on' };
+  if (r.type === 'int' || r.type === 'num' || r.type === 'fee') {
+    const n = Number(String(raw ?? '').replace(',', '.').replace(/\s/g, ''));
+    if (String(raw ?? '').trim() === '' || !Number.isFinite(n)) return { ok: false, error: `«${r.label || key}»: нужно число` };
+    if (r.type === 'fee' && !FEES.includes(n)) return { ok: false, error: 'Комиссия — только из шкалы 0, 1, 3, 5, 7, 8, 10, 15, 20%' };
+    if (r.type === 'int' && !Number.isInteger(n)) return { ok: false, error: `«${r.label || key}»: нужно целое число` };
+    if ((r.min != null && n < r.min) || (r.max != null && n > r.max)) return { ok: false, error: `«${r.label || key}»: от ${r.min} до ${r.max}` };
+    return { ok: true, value: n };
+  }
+  if (r.type === 'enum') return r.options[raw] ? { ok: true, value: raw } : { ok: false, error: `«${r.label}»: выберите вариант из списка` };
+  return { ok: true, value: String(raw ?? '').trim().slice(0, 2000) };
+}
+
+export function saveSetting(key, raw, actor, reason = null) {
+  const c = check(key, raw);
+  if (!c.ok) return c;
+  const before = setting(key);
+  if (JSON.stringify(before) === JSON.stringify(c.value)) return { ok: true, same: true, before, after: c.value };
+  db.prepare('INSERT INTO platform_settings (key, value, updated_at, actor) VALUES (?,?,?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, actor = excluded.actor')
+    .run(key, JSON.stringify(c.value), now(), actor);
+  db.prepare('INSERT INTO settings_history (key, before, after, actor, reason, created_at) VALUES (?,?,?,?,?,?)').run(key, JSON.stringify(before), JSON.stringify(c.value), actor, reason, now());
+  cache.set(key, c.value);
+  return { ok: true, before, after: c.value };
+}
+export const settingsHistory = (limit = 100) => db.prepare('SELECT * FROM settings_history ORDER BY id DESC LIMIT ?').all(limit);
+export const allValues = () => Object.fromEntries([...Object.keys(REGISTRY), ...cache.keys()].map((k) => [k, setting(k)]));

@@ -1,0 +1,460 @@
+// Админка: товары, категории, заказы, финансы, реклама.
+import { db, now, orderNo, newId, tx } from '../db.js';
+import { html } from '../html.js';
+import * as S from '../seller.js';
+import * as ADS from '../seller-ads.js';
+import { categoryTree, listProductRows } from '../catalog.js';
+import * as AC from './core.js';
+import { FEES, setting } from '../settings.js';
+import { adminV2, form, json, send, back, str, paginate, params, dateRange, dateInputs, resetLink, prodRow, prodState, PST, device, auditList } from './index.js';
+import { pageHead, A, I, rub, fmtDT, pill, copyId, empty, pager, qs, sortTh, tabs, kv, modalTpl, reasonField, staffChip, tip, thumb, toggle } from './ui.js';
+
+const cats = () => db.prepare('SELECT * FROM categories ORDER BY sort, name').all();
+const catName = (all, id) => { const c = all.find((x) => x.id === id); if (!c) return 'без категории'; const p = all.find((x) => x.id === c.parent_id); return p ? `${p.name} / ${c.name}` : c.name; };
+const catOptions = (all, cur, none = 'Все категории') => html`<option value="">${none}</option>${all.filter((c) => !c.parent_id).map((c) => html`<option value="${c.id}" ${cur === c.id ? 'selected' : ''}>${c.name}</option>${all.filter((x) => x.parent_id === c.id).map((x) => html`<option value="${x.id}" ${cur === x.id ? 'selected' : ''}>— ${x.name}</option>`)}`)}`;
+
+// ---------- Товары (12.9) ----------
+const PROD_P = ['tab', 'q', 'status', 'store', 'cat', 'pmin', 'pmax', 'from', 'to', 'sort', 'dir', 'page', 'size'];
+adminV2.get('/products', (req, res) => {
+  const P = params(req.query, PROD_P); const base = '/admin/products'; const all = cats();
+  if (P.tab === 'reset') {
+    const rows = listProductRows();
+    return send(req, res, { title: 'Товары', active: 'products', body: html`
+      ${pageHead('Товары', html`<a class="sz-btn sz-btn-main" href="/admin/products/new">${I.plus} Товар RESET</a>`)}
+      ${tabs(base, [['', 'Товары продавцов'], ['reset', 'Товары RESET (Digiseller)', rows.length]], 'reset')}
+      ${rows.length ? html`<div class="sz-card sz-table ad-t-prods">${rows.map((r) => html`<div class="sz-tr sz-click" data-href="/admin/products/${r.id}"><a class="sz-prod" href="/admin/products/${r.id}">${thumb(r.images?.[0])}<span><b>${r.title || r.slug}</b><small>/p/${r.slug} · Digiseller ${r.digiseller_id ?? '—'}</small></span></a>
+        <span>${catName(all, r.category_id)}</span><span>${r.featured ? 'на главной' : ''}</span><span>${pill(r.visibility === 'visible' ? { label: 'Показан', tone: 'green' } : { label: 'Скрыт', tone: 'gray' })}</span></div>`)}</div>`
+        : empty(I.box, 'Своих товаров пока нет', 'Это товары RESET, которые продаются через Digiseller.')}
+      <form method="post" action="/admin/sync" class="ad-inline"><button class="sz-btn sz-btn-line">Обновить отзывы и продажи из Digiseller</button></form>` });
+  }
+  const [a, b] = dateRange(P);
+  let list = db.prepare(`SELECT p.*, s.name AS store_name, s.id AS sid FROM store_products p JOIN stores s ON s.id = p.store_id ORDER BY p.updated_at DESC LIMIT 5000`).all()
+    .filter((p) => p.created_at >= a && p.created_at <= b);
+  list.forEach((p) => { p.cat = catName(all, p.category_id); });
+  const cnt = { all: list.length, active: list.filter((p) => p.status === 'active' && !p.mod_status).length, blocked: list.filter((p) => p.mod_status === 'blocked').length, review: list.filter((p) => p.mod_status === 'review').length };
+  if (P.status === 'blocked' || P.status === 'review') list = list.filter((p) => p.mod_status === P.status);
+  else if (PST[P.status]) list = list.filter((p) => p.status === P.status && !p.mod_status);
+  if (P.store) list = list.filter((p) => p.sid === P.store);
+  if (P.cat) { const kids = all.filter((c) => c.parent_id === P.cat).map((c) => c.id); list = list.filter((p) => p.category_id === P.cat || kids.includes(p.category_id)); }
+  if (P.pmin) list = list.filter((p) => p.price >= Number(P.pmin)); if (P.pmax) list = list.filter((p) => p.price <= Number(P.pmax));
+  const q = P.q.toLowerCase();
+  if (q) list = list.filter((p) => `${p.title} ${p.id} ${p.slug} ${p.store_name}`.toLowerCase().includes(q));
+  if (P.sort === 'price') list.sort((x, y) => (P.dir === 'asc' ? x.price - y.price : y.price - x.price));
+  else if (P.sort === 'date' && P.dir === 'asc') list.reverse();
+  const d = paginate(list, P); const Q = { ...P, page: '' };
+  const stores = db.prepare('SELECT id, name FROM stores ORDER BY name').all();
+  const filtered = ['q', 'status', 'store', 'cat', 'pmin', 'pmax', 'from', 'to'].some((k) => P[k]);
+  send(req, res, { title: 'Товары', active: 'products', body: html`
+    ${pageHead('Товары')}
+    ${tabs(base, [['', 'Товары продавцов', cnt.all], ['reset', 'Товары RESET (Digiseller)']], '')}
+    <form class="sz-filters" method="get" action="${base}">
+      <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Название, ID товара или магазин" data-debounce aria-label="Поиск"></label>
+      <select name="status" data-autosubmit aria-label="Статус"><option value="">Любой статус</option>${[['active', 'В продаже'], ['paused', 'Пауза'], ['draft', 'Черновик'], ['archived', 'Архив'], ['review', 'На проверке'], ['blocked', 'Снят модератором']].map(([k, t]) => html`<option value="${k}" ${P.status === k ? 'selected' : ''}>${t}</option>`)}</select>
+      <select name="cat" data-autosubmit aria-label="Категория">${catOptions(all, P.cat)}</select>
+      <select name="store" data-autosubmit aria-label="Магазин"><option value="">Все магазины</option>${stores.map((s) => html`<option value="${s.id}" ${P.store === s.id ? 'selected' : ''}>${s.name}</option>`)}</select>
+      <span class="ad-range" data-tip="Цена от и до"><input name="pmin" value="${P.pmin}" inputmode="decimal" placeholder="Цена от" data-debounce aria-label="Цена от"><span>—</span><input name="pmax" value="${P.pmax}" inputmode="decimal" placeholder="до" data-debounce aria-label="Цена до"></span>
+      ${dateInputs(P)}<input type="hidden" name="sort" value="${P.sort}"><input type="hidden" name="dir" value="${P.dir}">${resetLink(base, filtered)}
+    </form>
+    <div class="sz-bar"><span class="sz-muted">В продаже ${cnt.active} · на проверке ${cnt.review} · снято ${cnt.blocked}</span><span class="sz-muted">Найдено: ${d.total}</span></div>
+    ${d.list.length ? html`<div class="sz-card sz-table ad-t-prods"><div class="sz-tr sz-th"><span>Товар</span>${sortTh(base, Q, 'price', 'Цена', 'sz-num')}${sortTh(base, Q, 'date', 'Изменён')}<span>Статус</span></div>${d.list.map(prodRow)}</div>${pager(base, Q, d, [20, 50, 100])}`
+      : empty(I.box, filtered ? 'Ничего не нашли' : 'Товаров продавцов пока нет', filtered ? 'Измените фильтры.' : '')}` });
+});
+
+adminV2.get('/products/s/:id', (req, res) => {
+  const p = db.prepare('SELECT p.*, s.name AS store_name FROM store_products p JOIN stores s ON s.id = p.store_id WHERE p.id = ?').get(req.params.id);
+  if (!p) return res.status(404).send('Не найдено');
+  const all = cats(); const base = `/admin/products/s/${p.id}`;
+  const stock = db.prepare('SELECT COUNT(*) AS n FROM store_stock WHERE product_id = ? AND sold_at IS NULL').get(p.id).n;
+  const sold = db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount),0) AS s FROM orders WHERE store_product_id = ? AND paid_at IS NOT NULL").get(p.id);
+  const prices = db.prepare('SELECT * FROM store_price_history WHERE product_id = ? ORDER BY id DESC LIMIT 20').all(p.id);
+  const hits = AC.findWords(`${p.title} ${p.description || ''} ${p.instruction || ''}`);
+  const log = db.prepare("SELECT * FROM admin_audit WHERE target_type = 'product' AND target_id = ? ORDER BY id DESC LIMIT 30").all(p.id);
+  send(req, res, { title: p.title, active: 'products', body: html`
+    <a class="ad-back" href="/admin/products">${I.back} Товары</a>
+    <div class="ad-hero sz-card">${thumb(p.image, 'sz-thumb ad-thumb-lg')}
+      <div class="ad-hero-t"><h1 class="sz-h1">${p.title}</h1><div class="ad-hero-m">${pill(prodState(p))}${copyId(p.id)}<a href="/admin/sellers/${p.store_id}">${I.store} ${p.store_name}</a><a href="/p/${p.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext} На сайте</a></div>
+        ${p.mod_status === 'blocked' ? html`<p class="ad-warn">Снят: ${S.MOD_REASONS[p.mod_reason] || p.mod_reason}${p.mod_note ? `. ${p.mod_note}` : ''}</p>` : ''}</div>
+      <div class="ad-hero-acts">${p.mod_status === 'blocked' ? html`<form method="post" action="${base}/approve"><button class="sz-btn sz-btn-ink">Вернуть в продажу</button></form>` : html`<button type="button" class="sz-btn sz-btn-line ad-danger" data-modal-open="reject">Снять с продажи</button>`}</div>
+    </div>
+    <div class="ad-cols2">
+      <section class="sz-card">${kv([['Цена', rub(p.price)], ['Категория', catName(all, p.category_id)], ['Выдача', S.DELIVERY[p.delivery_type]], ['Ключей на складе', p.delivery_type === 'auto' ? stock : '—'], ['Продано', `${sold.n} шт. на ${rub(sold.s)}`], ['Создан', fmtDT(p.created_at)], ['Изменён', fmtDT(p.updated_at)]])}
+        ${hits.length ? html`<p class="ad-warn">Запрещённые слова: ${hits.map((w) => w.word).join(', ')}</p>` : ''}
+        <form method="post" action="${base}/category" class="ad-row-form"><select name="cat" aria-label="Категория">${catOptions(all, p.category_id, 'Без категории')}</select><input name="reason" placeholder="Причина" maxlength="200" required><button class="sz-btn sz-btn-line">Сменить категорию</button></form></section>
+      <section class="sz-card"><h2 class="sz-h2">Описание</h2><div class="ad-text">${p.description || '—'}</div>${p.instruction ? html`<h2 class="sz-h2">Инструкция покупателю</h2><div class="ad-text">${p.instruction}</div>` : ''}</section>
+    </div>
+    <div class="ad-cols2">
+      <section class="sz-card"><h2 class="sz-h2">История цены</h2>${prices.length ? html`<ul class="ad-list">${prices.map((x) => html`<li><span>${fmtDT(x.changed_at)}</span><b>${x.old_price != null ? `${rub(x.old_price)} → ` : ''}${rub(x.new_price)}</b></li>`)}</ul>` : html`<p class="sz-muted">Цена не менялась.</p>`}</section>
+      <section><h2 class="sz-h2">Действия команды</h2>${auditList(log)}</section>
+    </div>
+    ${modalTpl('reject', 'Снять товар с продажи', html`<label class="sz-field"><span>Причина для продавца</span><select name="why">${Object.entries(S.MOD_REASONS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select></label>
+      <label class="sz-field"><span>Комментарий продавцу</span><textarea name="reason" rows="3" maxlength="300" required placeholder="Что исправить, чтобы товар вернулся"></textarea></label>`, `${base}/reject`, 'Снять с продажи')}` });
+});
+adminV2.post('/products/s/:id/:act', form, (req, res, next) => {
+  if (!['approve', 'reject', 'category'].includes(req.params.act)) return next();
+  const p = db.prepare('SELECT * FROM store_products WHERE id = ?').get(req.params.id);
+  const ret = req.body.ret && String(req.body.ret).startsWith('/admin/') ? String(req.body.ret) : `/admin/products/s/${req.params.id}`;
+  if (!p) return res.redirect('/admin/products');
+  const reason = str(req.body.reason, 300);
+  if (req.params.act === 'approve') {
+    S.moderate(p.id, 'approve');
+    db.prepare('UPDATE store_products SET mod_checked_at = ? WHERE id = ?').run(now(), p.id);
+    AC.audit(req, p.mod_status === 'blocked' ? 'Вернул товар в продажу' : 'Одобрил товар', { area: 'moderation', type: 'product', id: p.id, label: p.title, reason });
+    return back(res, ret, 'approved');
+  }
+  if (!reason) return back(res, ret, null, 'Укажите причину.');
+  if (req.params.act === 'reject') {
+    S.moderate(p.id, 'block', req.body.why, reason);
+    db.prepare('UPDATE store_products SET mod_checked_at = ? WHERE id = ?').run(now(), p.id);
+    AC.audit(req, 'Снял товар с продажи', { area: 'moderation', type: 'product', id: p.id, label: p.title, reason: `${S.MOD_REASONS[req.body.why] || ''}. ${reason}` });
+    return back(res, ret, 'rejected');
+  }
+  const cat = req.body.cat ? db.prepare('SELECT * FROM categories WHERE id = ?').get(req.body.cat) : null;
+  db.prepare('UPDATE store_products SET category_id = ? WHERE id = ?').run(cat?.id || null, p.id);
+  AC.audit(req, 'Сменил категорию товара', { area: 'products', type: 'product', id: p.id, label: p.title, reason, before: p.category_id, after: cat?.id || null });
+  back(res, ret, 'saved');
+});
+
+// ---------- Категории (12.10): колонки как в проводнике, справа — карточка ----------
+const catCounts = () => {
+  const m = {};
+  for (const r of db.prepare('SELECT category_id AS c, COUNT(*) AS n FROM store_products GROUP BY category_id').all()) m[r.c] = (m[r.c] || 0) + r.n;
+  for (const r of db.prepare('SELECT category_id AS c, COUNT(*) AS n FROM products GROUP BY category_id').all()) m[r.c] = (m[r.c] || 0) + r.n;
+  return m;
+};
+adminV2.get('/categories', (req, res) => {
+  const all = cats(); const n = catCounts(); const kids = (id) => all.filter((c) => (c.parent_id || null) === id);
+  const sel = all.find((c) => c.id === req.query.c) || null;
+  const path = []; for (let c = sel; c; c = all.find((x) => x.id === c.parent_id)) path.unshift(c);
+  const isNew = typeof req.query.new === 'string'; const newParent = isNew ? all.find((c) => c.id === req.query.new) || null : null;
+  const q = str(req.query.q, 60).toLowerCase();
+  const found = q ? all.filter((c) => `${c.name} ${c.slug} ${c.aliases || ''}`.toLowerCase().includes(q)) : [];
+  const col = (parent, items, level) => html`<section class="ad-col"><div class="ad-col-h"><b>${parent ? parent.name : 'Категории'}</b><span class="sz-muted">${items.length}</span>
+      ${level < 3 ? html`<a class="sz-ibtn" href="/admin/categories?new=${parent ? parent.id : ''}" data-tip="${parent ? 'Добавить подкатегорию' : 'Добавить категорию'}" aria-label="Добавить">${I.plus}</a>` : ''}</div>
+    <div class="ad-col-list">${items.length ? items.map((c) => html`<a class="ad-col-i ${path.some((p) => p.id === c.id) ? 'is-on' : ''} ${c.visibility === 'hidden' ? 'is-off' : ''}" href="/admin/categories?c=${c.id}">
+      <span class="ad-col-n">${c.name}</span>${c.visibility === 'hidden' ? html`<span class="ad-chip">скрыта</span>` : ''}<span class="sz-muted">${n[c.id] || 0}</span>${kids(c.id).length ? I.chevR : html`<i class="ad-col-sp"></i>`}</a>`)
+      : html`<p class="sz-muted ad-col-empty">Пусто. Нажмите «+».</p>`}</div></section>`;
+  const c = isNew ? { name: '', slug: '', short: '', visibility: 'visible', theme: newParent?.theme || 'default', fee_pct: null, parent_id: newParent?.id || null } : sel;
+  const children = sel ? kids(sel.id) : [];
+  const editor = c ? html`<form class="sz-card ad-cat-ed" method="post" action="${isNew ? '/admin/categories/new' : `/admin/categories/${c.id}`}">
+      <div class="ad-cat-ed-h"><h2 class="sz-h2">${isNew ? (newParent ? `Новая подкатегория в «${newParent.name}»` : 'Новая категория') : c.name}</h2>${!isNew ? html`<a href="/c/${c.slug}" target="_blank" rel="noopener" data-no-spa class="sz-muted">${I.ext} /c/${c.slug}</a>` : ''}</div>
+      <input type="hidden" name="parent" value="${c.parent_id || ''}">
+      <div class="sz-row2"><label class="sz-field"><span>Название</span><input name="name" value="${c.name}" required maxlength="60"></label>
+        <label class="sz-field"><span>Адрес ${tip('Латиница, цифры и дефис. Будет /c/адрес.')}</span><input name="slug" value="${c.slug}" required pattern="[a-z0-9][a-z0-9-]{1,60}" maxlength="61"></label></div>
+      <label class="sz-field"><span>Коротко о категории</span><input name="short" value="${c.short || ''}" maxlength="140"></label>
+      <div class="sz-field"><span>Комиссия ${tip('Берётся с продаж в этой категории, если у магазина нет своей. Пусто — по умолчанию из настроек.')}</span>
+        <div class="ad-fees"><label class="ad-fee"><input type="radio" name="fee" value="" ${c.fee_pct == null ? 'checked' : ''}><span>${c.parent_id ? 'Как у родителя' : 'По умолчанию'}</span></label>${FEES.map((f) => html`<label class="ad-fee"><input type="radio" name="fee" value="${f}" ${c.fee_pct === f ? 'checked' : ''}><span>${f}%</span></label>`)}</div></div>
+      <label class="sz-field"><span>Другие названия для поиска ${tip('Через запятую: гта, gta5, гта 6. Покупатель найдёт категорию по любому из них.')}</span><input name="aliases" value="${c.aliases || ''}" maxlength="400" placeholder="гта, gta 6, вайс сити"></label>
+      <div class="sz-row2"><label class="sz-field"><span>Быстрый фильтр ${tip('Характеристика товаров, по которой будут чипсы над списком. Например: Платформа.')}</span><input name="chip_attr" value="${c.chip_attr || ''}" maxlength="40"></label>
+        <div class="sz-field"><span>Оформление</span><div class="sz-seg">${[['default', 'Обычное'], ['vice', 'GTA (закат)']].map(([k, t]) => html`<label class="ad-seg-i"><input type="radio" name="theme" value="${k}" ${c.theme === k ? 'checked' : ''}><span>${t}</span></label>`)}</div></div></div>
+      <details class="cp-help ad-seo"><summary>SEO: заголовок и описание для поиска</summary>
+        <label class="sz-field"><span>Заголовок страницы</span><input name="seo_title" value="${c.seo_title || ''}" maxlength="90"></label>
+        <label class="sz-field"><span>Описание</span><textarea name="seo_desc" rows="2" maxlength="300">${c.seo_desc || ''}</textarea></label></details>
+      <label class="ad-tgl-row"><span><b>Показывать на сайте</b><small>Скрытая категория не видна покупателям, товары в ней тоже.</small></span>${toggle('visible', c.visibility !== 'hidden')}</label>
+      <div class="sz-form-foot">${!isNew ? html`<span class="ad-acts"><button class="sz-ibtn" formaction="/admin/categories/${c.id}/move?dir=up" data-tip="Выше">${A.up}</button><button class="sz-ibtn ad-flip" formaction="/admin/categories/${c.id}/move?dir=down" data-tip="Ниже">${A.up}</button></span>` : ''}
+        ${isNew ? html`<a class="sz-btn sz-btn-ghost" href="/admin/categories${newParent ? `?c=${newParent.id}` : ''}">Отмена</a>` : ''}<button class="sz-btn sz-btn-main">${isNew ? 'Создать' : 'Сохранить'}</button></div>
+    </form>
+    ${!isNew ? html`<div class="sz-card ad-cat-more">
+      <div class="ad-cat-stat"><span><b>${n[c.id] || 0}</b> товаров</span><span><b>${children.length}</b> подкатегорий</span></div>
+      ${n[c.id] ? html`<form method="post" action="/admin/categories/${c.id}/products" class="ad-row-form"><select name="to" aria-label="Куда перенести">${catOptions(all.filter((x) => x.id !== c.id), '', 'Перенести товары в…')}</select><button class="sz-btn sz-btn-line">Перенести</button></form>` : ''}
+      ${!n[c.id] && !children.length ? html`<form method="post" action="/admin/categories/${c.id}/delete" data-confirm="Удалить категорию «${c.name}»?"><button class="sz-btn sz-btn-ghost ad-danger">${I.trash} Удалить категорию</button></form>` : html`<p class="sz-muted">Удалить можно пустую категорию без подкатегорий.</p>`}
+    </div>` : ''}` : html`<div class="sz-card ad-cat-hint">${A.tree}<b>Выберите категорию слева</b><p>Нажмите на категорию, чтобы увидеть её подкатегории и настройки. «+» над колонкой добавляет новую.</p></div>`;
+  send(req, res, { title: 'Категории', active: 'categories', body: html`
+    ${pageHead('Категории', html`<a class="sz-btn sz-btn-line" href="/admin/categories/export" data-no-spa download>${A.download} Скачать</a><button type="button" class="sz-btn sz-btn-line" data-import="/admin/categories/import">${A.upload} Загрузить из файла</button><a class="sz-btn sz-btn-main" href="/admin/categories?new=">${I.plus} Категория</a>`)}
+    <form class="sz-filters" method="get" action="/admin/categories"><label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${q}" placeholder="Найти категорию по названию или другому названию" data-debounce aria-label="Поиск"></label></form>
+    ${q ? html`<div class="sz-card ad-found">${found.length ? found.map((x) => html`<a href="/admin/categories?c=${x.id}">${catName(all, x.id)}</a>`) : html`<span class="sz-muted">Ничего не нашли</span>`}</div>` : ''}
+    <div class="ad-cats">
+      <div class="ad-cols">${col(null, kids(null), 1)}${path[0] || newParent ? col(path[0] || newParent, kids((path[0] || newParent).id), 2) : ''}${path[1] && kids(path[1].id).length ? col(path[1], kids(path[1].id), 3) : ''}</div>
+      <div class="ad-cat-side">${editor}</div>
+    </div>` });
+});
+function readCat(b) {
+  const fee = b.fee === '' || b.fee == null ? null : Number(b.fee);
+  return { name: str(b.name, 60), slug: str(b.slug, 61).toLowerCase(), short: str(b.short, 140) || null, fee_pct: FEES.includes(fee) ? fee : null, aliases: str(b.aliases, 400) || null,
+    chip_attr: str(b.chip_attr, 40) || null, theme: b.theme === 'vice' ? 'vice' : 'default', seo_title: str(b.seo_title, 90) || null, seo_desc: str(b.seo_desc, 300) || null, visibility: b.visible ? 'visible' : 'hidden' };
+}
+const catErr = (v, id) => (!v.name ? 'Укажите название.' : !/^[a-z0-9][a-z0-9-]{1,60}$/.test(v.slug) ? 'Адрес — латиница, цифры и дефис, от 2 символов.'
+  : db.prepare('SELECT 1 FROM categories WHERE slug = ? AND id != ?').get(v.slug, id || '') ? 'Такой адрес уже занят.' : null);
+adminV2.post('/categories/new', form, (req, res) => {
+  const v = readCat(req.body); const parent = req.body.parent ? db.prepare('SELECT * FROM categories WHERE id = ?').get(req.body.parent) : null;
+  const e = catErr(v); if (e) return back(res, `/admin/categories?new=${parent?.id || ''}`, null, e);
+  const id = newId('cat'); const sort = (db.prepare('SELECT MAX(sort) AS m FROM categories WHERE parent_id IS ?').get(parent?.id || null).m || 0) + 1;
+  db.prepare('INSERT INTO categories (id, slug, name, short, theme, chip_attr, sort, visibility, parent_id, fee_pct, aliases, seo_title, seo_desc, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(id, v.slug, v.name, v.short, v.theme, v.chip_attr, sort, v.visibility, parent?.id || null, v.fee_pct, v.aliases, v.seo_title, v.seo_desc, now());
+  AC.audit(req, 'Создал категорию', { area: 'categories', type: 'category', id, label: v.name, after: v });
+  back(res, `/admin/categories?c=${id}`, 'added');
+});
+adminV2.post('/categories/:id', form, (req, res, next) => {
+  if (req.params.id === 'import') return next();
+  const c = db.prepare('SELECT * FROM categories WHERE id = ?').get(req.params.id); if (!c) return res.redirect('/admin/categories');
+  const v = readCat(req.body); const e = catErr(v, c.id); if (e) return back(res, `/admin/categories?c=${c.id}`, null, e);
+  db.prepare('UPDATE categories SET name = ?, slug = ?, short = ?, theme = ?, chip_attr = ?, visibility = ?, fee_pct = ?, aliases = ?, seo_title = ?, seo_desc = ? WHERE id = ?')
+    .run(v.name, v.slug, v.short, v.theme, v.chip_attr, v.visibility, v.fee_pct, v.aliases, v.seo_title, v.seo_desc, c.id);
+  const changed = Object.fromEntries(Object.keys(v).filter((k) => String(v[k] ?? '') !== String(c[k] ?? '')).map((k) => [k, v[k]]));
+  if (Object.keys(changed).length) AC.audit(req, 'Изменил категорию', { area: 'categories', type: 'category', id: c.id, label: v.name, before: Object.fromEntries(Object.keys(changed).map((k) => [k, c[k]])), after: changed });
+  back(res, `/admin/categories?c=${c.id}`, 'saved');
+});
+adminV2.post('/categories/:id/move', form, (req, res) => {
+  const c = db.prepare('SELECT * FROM categories WHERE id = ?').get(req.params.id); if (!c) return res.redirect('/admin/categories');
+  const sib = db.prepare('SELECT id, sort FROM categories WHERE parent_id IS ? ORDER BY sort, name').all(c.parent_id || null);
+  const i = sib.findIndex((x) => x.id === c.id); const j = req.query.dir === 'up' ? i - 1 : i + 1;
+  if (j >= 0 && j < sib.length) { [sib[i], sib[j]] = [sib[j], sib[i]]; tx(() => sib.forEach((x, k) => db.prepare('UPDATE categories SET sort = ? WHERE id = ?').run(k + 1, x.id))); }
+  res.redirect(`/admin/categories?c=${c.id}`);
+});
+adminV2.post('/categories/:id/products', form, (req, res) => {
+  const c = db.prepare('SELECT * FROM categories WHERE id = ?').get(req.params.id); const to = db.prepare('SELECT * FROM categories WHERE id = ?').get(String(req.body.to || ''));
+  if (!c || !to) return back(res, `/admin/categories?c=${req.params.id}`, null, 'Выберите, куда перенести.');
+  const n1 = db.prepare('UPDATE store_products SET category_id = ? WHERE category_id = ?').run(to.id, c.id).changes; const n2 = db.prepare('UPDATE products SET category_id = ? WHERE category_id = ?').run(to.id, c.id).changes;
+  AC.audit(req, `Перенёс ${n1 + n2} товаров в «${to.name}»`, { area: 'categories', type: 'category', id: c.id, label: c.name });
+  back(res, `/admin/categories?c=${to.id}`, 'moved');
+});
+adminV2.post('/categories/:id/delete', form, (req, res) => {
+  const c = db.prepare('SELECT * FROM categories WHERE id = ?').get(req.params.id); if (!c) return res.redirect('/admin/categories');
+  const busy = catCounts()[c.id] || db.prepare('SELECT 1 FROM categories WHERE parent_id = ?').get(c.id);
+  if (busy) return back(res, `/admin/categories?c=${c.id}`, null, 'В категории есть товары или подкатегории.');
+  db.prepare('DELETE FROM categories WHERE id = ?').run(c.id);
+  AC.audit(req, 'Удалил категорию', { area: 'categories', type: 'category', id: c.id, label: c.name, before: c });
+  back(res, `/admin/categories${c.parent_id ? `?c=${c.parent_id}` : ''}`, 'deleted');
+});
+// Импорт и экспорт категорий (12.11): JSON, сначала предпросмотр, потом применить. Ничего не удаляет.
+const CAT_FIELDS = ['slug', 'name', 'short', 'theme', 'chip_attr', 'sort', 'visibility', 'fee_pct', 'aliases', 'seo_title', 'seo_desc'];
+adminV2.get('/categories/export', (req, res) => {
+  const all = cats();
+  const items = all.map((c) => ({ ...Object.fromEntries(CAT_FIELDS.map((k) => [k, c[k] ?? null])), parent: all.find((p) => p.id === c.parent_id)?.slug || null }));
+  res.set('Content-Disposition', `attachment; filename="reset-categories-${new Date().toISOString().slice(0, 10)}.json"`).json({ type: 'reset-categories', version: 1, items });
+});
+adminV2.get('/categories/new', (req, res) => res.redirect('/admin/categories?new='));
+adminV2.get('/categories/:id', (req, res) => res.redirect(`/admin/categories?c=${encodeURIComponent(req.params.id)}`));
+adminV2.get('/tickets/:id', (req, res) => res.redirect(`/admin/support?open=ticket:${encodeURIComponent(req.params.id)}`));
+adminV2.post('/categories/import', json, (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items : null;
+  if (req.body?.type !== 'reset-categories' || !items) return res.json({ ok: false, error: 'Это не файл категорий RESET. Скачайте пример кнопкой «Скачать».' });
+  const all = cats(); const bySlug = new Map(all.map((c) => [c.slug, c])); const fileSlugs = new Set(items.map((x) => x.slug));
+  const plan = []; const errors = [];
+  items.slice(0, 2000).forEach((x, i) => {
+    const v = { ...readCat({ ...x, fee: x.fee_pct ?? '', visible: x.visibility !== 'hidden' ? '1' : '' }), sort: Number(x.sort) || 0 };
+    if (!v.name || !/^[a-z0-9][a-z0-9-]{1,60}$/.test(v.slug)) return errors.push(`Строка ${i + 1}: нет названия или неверный адрес`);
+    if (x.parent && !bySlug.has(x.parent) && !fileSlugs.has(x.parent)) return errors.push(`«${v.name}»: нет родителя ${x.parent}`);
+    const cur = bySlug.get(v.slug);
+    const diff = cur ? CAT_FIELDS.filter((k) => String(v[k] ?? '') !== String(cur[k] ?? '')) : [];
+    plan.push({ v, parent: x.parent || null, cur, diff, kind: !cur ? 'new' : diff.length || (bySlug.get(x.parent)?.id || null) !== (cur.parent_id || null) ? 'change' : 'same' });
+  });
+  const sum = { new: plan.filter((p) => p.kind === 'new').length, change: plan.filter((p) => p.kind === 'change').length, same: plan.filter((p) => p.kind === 'same').length };
+  if (req.query.apply !== '1' || errors.length) return res.json({ ok: !errors.length, preview: true, sum, errors: errors.slice(0, 20), items: plan.filter((p) => p.kind !== 'same').slice(0, 50).map((p) => ({ kind: p.kind, name: p.v.name, slug: p.v.slug, diff: p.diff })) });
+  tx(() => {
+    for (const p of plan.filter((x) => x.kind === 'new')) db.prepare('INSERT INTO categories (id, slug, name, short, theme, chip_attr, sort, visibility, fee_pct, aliases, seo_title, seo_desc, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(newId('cat'), p.v.slug, p.v.name, p.v.short, p.v.theme, p.v.chip_attr, p.v.sort, p.v.visibility, p.v.fee_pct, p.v.aliases, p.v.seo_title, p.v.seo_desc, now());
+    for (const p of plan.filter((x) => x.kind === 'change')) db.prepare('UPDATE categories SET name = ?, short = ?, theme = ?, chip_attr = ?, sort = ?, visibility = ?, fee_pct = ?, aliases = ?, seo_title = ?, seo_desc = ? WHERE slug = ?')
+      .run(p.v.name, p.v.short, p.v.theme, p.v.chip_attr, p.v.sort, p.v.visibility, p.v.fee_pct, p.v.aliases, p.v.seo_title, p.v.seo_desc, p.v.slug);
+    for (const p of plan) { const par = p.parent ? db.prepare('SELECT id FROM categories WHERE slug = ?').get(p.parent) : null; db.prepare('UPDATE categories SET parent_id = ? WHERE slug = ?').run(par?.id || null, p.v.slug); }
+  });
+  AC.audit(req, `Загрузил категории из файла: новых ${sum.new}, изменено ${sum.change}`, { area: 'categories', type: 'import' });
+  res.json({ ok: true, sum });
+});
+
+// ---------- Заказы (12.12) ----------
+const ORD_P = ['q', 'status', 'store', 'from', 'to', 'amin', 'amax', 'sort', 'dir', 'page', 'size'];
+export const OST = { ...S.OSTATUS, pending: { label: 'Не оплачен', tone: 'gray' } };
+adminV2.get('/orders', (req, res) => {
+  const P = params(req.query, ORD_P); const base = '/admin/orders'; const [a, b] = dateRange(P);
+  let list = db.prepare(`SELECT o.*, s.name AS store_name, u.email FROM orders o LEFT JOIN stores s ON s.id = o.store_id LEFT JOIN users u ON u.id = o.user_id
+    WHERE o.created_at >= ? AND o.created_at <= ? ORDER BY o.created_at DESC LIMIT 20000`).all(a, Number.isFinite(b) ? b : 8.64e15);
+  list.forEach((o) => { o.no = orderNo(o.id); const r = JSON.parse(o.raw || '{}') || {}; o.title = r.title || 'Товар'; o.image = r.images?.[0] || null; });
+  const counts = Object.fromEntries(['paid', 'delivered', 'completed', 'dispute', 'refunding', 'refunded'].map((k) => [k, list.filter((o) => o.status === k).length]));
+  if (OST[P.status]) list = list.filter((o) => o.status === P.status);
+  if (P.store) list = list.filter((o) => o.store_id === P.store);
+  if (P.amin) list = list.filter((o) => o.amount >= Number(P.amin)); if (P.amax) list = list.filter((o) => o.amount <= Number(P.amax));
+  const q = P.q.toLowerCase().replace(/^№\s*/, '');
+  if (q) list = list.filter((o) => `${o.no} ${o.id} ${o.email || ''} ${o.store_name || ''} ${o.title}`.toLowerCase().includes(q));
+  if (P.sort === 'amount') list.sort((x, y) => (P.dir === 'asc' ? x.amount - y.amount : y.amount - x.amount)); else if (P.sort === 'date' && P.dir === 'asc') list.reverse();
+  const d = paginate(list, P); const Q = { ...P, page: '' }; const stores = db.prepare('SELECT id, name FROM stores ORDER BY name').all();
+  const filtered = ['q', 'store', 'from', 'to', 'amin', 'amax'].some((k) => P[k]);
+  const st = [['', 'Все', null], ['paid', 'Оплачен', counts.paid], ['delivered', 'Доставлен', counts.delivered], ['completed', 'Завершён', counts.completed], ['dispute', 'Спор', counts.dispute], ['refunded', 'Возврат', counts.refunded]];
+  send(req, res, { title: 'Заказы', active: 'orders', body: html`
+    ${pageHead('Заказы')}
+    <form class="sz-filters" method="get" action="${base}"><input type="hidden" name="status" value="${P.status}">
+      <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Номер заказа, почта покупателя, магазин, товар" data-debounce aria-label="Поиск"></label>
+      <select name="store" data-autosubmit aria-label="Магазин"><option value="">Все магазины</option>${stores.map((s) => html`<option value="${s.id}" ${P.store === s.id ? 'selected' : ''}>${s.name}</option>`)}</select>
+      <span class="ad-range" data-tip="Сумма от и до"><input name="amin" value="${P.amin}" inputmode="decimal" placeholder="Сумма от" data-debounce aria-label="Сумма от"><span>—</span><input name="amax" value="${P.amax}" inputmode="decimal" placeholder="до" data-debounce aria-label="Сумма до"></span>
+      ${dateInputs(P)}<input type="hidden" name="sort" value="${P.sort}"><input type="hidden" name="dir" value="${P.dir}">${resetLink(base, filtered)}
+    </form>
+    <div class="sz-bar"><nav class="sz-tabs ad-tabbar">${st.map(([k, t, n]) => html`<a href="${qs(base, Q, { status: k })}" class="${P.status === k ? 'is-on' : ''}">${t}${n != null ? html`<i>${n}</i>` : ''}</a>`)}</nav><span class="sz-muted">Найдено: ${d.total} на ${rub(list.reduce((s, o) => s + (o.amount || 0), 0))}</span></div>
+    ${d.list.length ? html`<div class="sz-card sz-table ad-t-orders"><div class="sz-tr sz-th">${sortTh(base, Q, 'date', 'Заказ')}<span>Товар</span><span>Покупатель</span><span>Магазин</span>${sortTh(base, Q, 'amount', 'Сумма', 'sz-num')}<span>Статус</span></div>
+      ${d.list.map((o) => html`<div class="sz-tr sz-click" data-href="/admin/orders/${o.id}"><span class="sz-ord-n"><b>№ ${o.no}</b><small>${fmtDT(o.created_at)}</small></span>
+        <a class="sz-prod" href="/admin/orders/${o.id}">${thumb(o.image)}<span><b>${o.title}</b>${o.variant ? html`<small>${o.variant}</small>` : ''}</span></a>
+        <span data-label="Покупатель">${o.user_id ? html`<a href="/admin/users/${o.user_id}">${o.email}</a>` : '—'}</span>
+        <span data-label="Магазин">${o.store_id ? html`<a href="/admin/sellers/${o.store_id}">${o.store_name}</a>` : html`<span class="sz-muted">RESET</span>`}</span>
+        <span class="sz-num" data-label="Сумма"><b>${rub(o.amount)}</b>${o.refund_amount ? html`<small class="ad-neg">−${rub(o.refund_amount)}</small>` : ''}</span><span data-label="Статус">${pill(OST[o.status] || { label: o.status, tone: 'gray' })}</span></div>`)}</div>${pager(base, Q, d, [20, 50, 100])}`
+      : empty(I.bag, filtered || P.status ? 'Ничего не нашли' : 'Заказов пока нет', filtered ? 'Измените фильтры.' : '')}` });
+});
+
+export const msgWho = { buyer: 'Покупатель', seller: 'Продавец', system: 'Система', support: 'Поддержка' };
+export const chatHtml = (msgs) => html`<div class="ad-chat" data-ad-scroll>${msgs.length ? msgs.map((m) => {
+  const who = m.kind === 'support' ? 'support' : m.sender;
+  return html`<div class="ad-msg is-${who}"><div class="ad-msg-h"><b>${msgWho[who] || who}</b><time>${fmtDT(m.created_at)}</time></div>${m.body ? html`<p>${m.body}</p>` : ''}${m.deleted_body ? html`<p class="ad-msg-del" data-tip="Удалено автором, видно только поддержке">${m.deleted_body}</p>` : ''}
+    ${m.images ? JSON.parse(m.images || '[]').map((src) => html`<a href="${src}" target="_blank" rel="noopener" data-no-spa><img class="ad-msg-img" src="${src}" alt="Фото"></a>`) : ''}</div>`;
+}) : html`<p class="sz-muted ad-chat-empty">Сообщений нет.</p>`}</div>`;
+export function orderMoney(o) {
+  const v = S.orderView(o);
+  return kv([['Оплачено покупателем', html`<b>${rub(o.amount)}</b>`], ['Комиссия площадки', rub(v.fee)], ['Продавцу', rub(v.net)], o.refund_amount ? ['Возвращено покупателю', html`<b class="ad-neg">${rub(o.refund_amount)}</b>${o.refund_sent_at ? ' · отправлено' : ' · нужно отправить'}`] : null]);
+}
+adminV2.get('/orders/:id', (req, res) => {
+  const o = db.prepare('SELECT o.*, s.name AS store_name, u.email FROM orders o LEFT JOIN stores s ON s.id = o.store_id LEFT JOIN users u ON u.id = o.user_id WHERE o.id = ?').get(req.params.id);
+  if (!o) return res.status(404).send('Не найдено');
+  const v = S.orderView(o); const base = `/admin/orders/${o.id}`;
+  const msgs = db.prepare('SELECT * FROM order_messages WHERE order_id = ? ORDER BY id').all(o.id);
+  const dsp = db.prepare('SELECT * FROM order_disputes WHERE order_id = ?').get(o.id);
+  const nts = AC.notes(`order:${o.id}`);
+  const canRefund = o.store_id && o.refund_amount == null && ['paid', 'delivered', 'completed', 'dispute'].includes(o.status);
+  send(req, res, { title: `Заказ № ${v.number}`, active: 'orders', body: html`
+    <a class="ad-back" href="/admin/orders">${I.back} Заказы</a>
+    <div class="ad-hero sz-card">${thumb(v.image, 'sz-thumb ad-thumb-lg')}
+      <div class="ad-hero-t"><h1 class="sz-h1">Заказ № ${v.number}</h1><div class="ad-hero-m">${pill(OST[o.status] || { label: o.status, tone: 'gray' })}${copyId(o.id)}<span>${v.title}${v.variant ? ` · ${v.variant}` : ''}</span></div></div>
+      <div class="ad-hero-acts">${dsp && dsp.status === 'open' ? html`<a class="sz-btn sz-btn-ink" href="/admin/support?open=dispute:${o.id}">${A.scale} Решить спор</a>` : ''}
+        ${canRefund ? html`<button type="button" class="sz-btn sz-btn-line" data-modal-open="refund">${I.refund} Вернуть деньги покупателю</button>` : ''}</div>
+    </div>
+    <div class="ad-order">
+      <section class="sz-card ad-order-chat"><div class="sz-card-h"><h2 class="sz-h2">Переписка покупателя и продавца</h2><span class="sz-muted">${msgs.length}</span></div>${chatHtml(msgs)}
+        ${o.store_id ? html`<form method="post" action="${base}/say" class="ad-say"><textarea name="body" rows="1" maxlength="2000" placeholder="Написать в чат заказа от поддержки — увидят обе стороны" required data-grow></textarea><button class="sz-btn sz-btn-ink">${I.send}</button></form>` : ''}</section>
+      <aside class="ad-order-side">
+        <section class="sz-card"><h2 class="sz-h2">Деньги</h2>${orderMoney(o)}</section>
+        <section class="sz-card"><h2 class="sz-h2">Участники</h2>${kv([['Покупатель', o.user_id ? html`<a href="/admin/users/${o.user_id}">${o.email}</a>` : '—'], ['Магазин', o.store_id ? html`<a href="/admin/sellers/${o.store_id}">${o.store_name}</a>` : 'RESET (Digiseller)'], ['Выдача', v.deliveryType === 'manual' ? 'Ручная' : 'Автоматическая']])}</section>
+        <section class="sz-card"><h2 class="sz-h2">Как шёл заказ</h2><ul class="ad-steps">${[['Создан', o.created_at], ['Оплачен', o.paid_at], ['Доставлен', o.delivered_at], ['Завершён', o.completed_at], dsp ? [dsp.kind === 'dispute' ? 'Открыт спор' : 'Запрошен возврат', dsp.created_at] : null, o.refund_sent_at ? ['Деньги отправлены покупателю', o.refund_sent_at] : null].filter(Boolean)
+          .map(([t, at]) => html`<li class="${at ? 'is-done' : ''}"><i></i><span>${t}</span><time>${at ? fmtDT(at) : '—'}</time></li>`)}</ul></section>
+        ${v.delivery ? html`<section class="sz-card"><h2 class="sz-h2">Что выдано покупателю</h2><pre class="ad-pre">${v.delivery.value}</pre></section>` : ''}
+        <section class="sz-card"><h2 class="sz-h2">Заметки команды ${tip('Видят только сотрудники. Покупатель и продавец не видят.')}</h2>
+          ${nts.map((n) => html`<div class="ad-note">${staffChip(n.actor)}<time>${fmtDT(n.created_at)}</time><p>${n.body}</p></div>`)}
+          <form method="post" action="${base}/note" class="ad-say"><textarea name="body" rows="1" maxlength="2000" placeholder="Служебная заметка" required data-grow></textarea><button class="sz-btn sz-btn-line">${I.plus}</button></form></section>
+      </aside>
+    </div>
+    ${canRefund ? refundModal(o, base) : ''}` });
+});
+export const refundModal = (o, base, tplName = 'refund') => html`<template data-modal-tpl="${tplName}"><form method="post" action="${base}/refund" class="ad-mform">
+  <h2 class="sz-h2">Вернуть деньги покупателю</h2>
+  <p class="sz-muted">Сумма спишется с продавца. Потом отправьте деньги покупателю через платёжную систему и отметьте это в разделе «Возвраты».</p>
+  <div class="ad-refund-kind"><label><input type="radio" name="kind" value="full" checked data-refund-kind><span><b>Всю сумму</b><small>${rub(o.amount)}</small></span></label>${setting('finance_partial_refund') ? html`<label><input type="radio" name="kind" value="part" data-refund-kind><span><b>Часть</b><small>укажите сумму</small></span></label>` : ''}</div>
+  <label class="sz-field" data-refund-amt hidden><span>Сколько вернуть, ₽</span><input name="amount" inputmode="decimal" placeholder="Например, ${Math.round(o.amount / 2)}"></label>
+  <label class="sz-field"><span>Причина (увидят покупатель и продавец)</span><textarea name="reason" rows="2" maxlength="300" required></textarea></label>
+  <div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button class="sz-btn sz-btn-ink">Вернуть деньги</button></div></form></template>`;
+export function doRefund(req, orderId) {
+  const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+  if (!o) return { ok: false, error: 'Заказ не найден.' };
+  const reason = str(req.body.reason, 300); if (!reason) return { ok: false, error: 'Укажите причину.' };
+  if (!o.store_id) { // товар самой RESET (оплата через Digiseller): отмечаем возврат, деньги возвращаются в кабинете Digiseller
+    if (o.refund_amount != null) return { ok: false, error: 'Возврат по заказу уже оформлен.' };
+    db.prepare("UPDATE orders SET status = 'refunded', refund_amount = amount, updated_at = ? WHERE id = ?").run(now(), o.id);
+    db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at) VALUES (?, 'system', ?, ?)").run(o.id, `Поддержка оформила возврат ${o.amount} ₽.`, now());
+    AC.audit(req, `Оформил возврат ${o.amount} ₽ (заказ RESET, вернуть в Digiseller)`, { area: 'refunds', type: 'order', id: o.id, label: `№ ${orderNo(o.id)}`, reason, before: { status: o.status }, after: { refund: o.amount } });
+    return { ok: true };
+  }
+  const store = db.prepare('SELECT * FROM stores WHERE id = ?').get(o.store_id);
+  const r = S.sellerRefund(store, o.id, `Решение поддержки: ${reason}`, req.body.kind === 'part' && setting('finance_partial_refund') ? String(req.body.amount || '') : '');
+  if (!r.ok) return r;
+  const after = db.prepare('SELECT refund_amount FROM orders WHERE id = ?').get(o.id).refund_amount;
+  AC.audit(req, `Вернул покупателю ${after} ₽`, { area: 'refunds', type: 'order', id: o.id, label: `№ ${orderNo(o.id)}`, reason, before: { status: o.status }, after: { refund: after } });
+  return { ok: true };
+}
+adminV2.post('/orders/:id/refund', form, (req, res) => { const r = doRefund(req, req.params.id); back(res, `/admin/orders/${req.params.id}`, r.ok && 'refund', r.error); });
+export function supportSay(req, orderId, body) {
+  const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId); const t = str(body, 2000);
+  if (!o || !t) return false;
+  db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?, 'system', ?, ?, 'support')").run(o.id, `Поддержка: ${t}`, now());
+  if (o.store_id) S.event(o.store_id, 'support', 'Поддержка написала в чат заказа', t.slice(0, 140), o.id);
+  return true;
+}
+adminV2.post('/orders/:id/say', form, (req, res) => { supportSay(req, req.params.id, req.body.body); back(res, `/admin/orders/${req.params.id}`, 'sent'); });
+adminV2.post('/orders/:id/note', form, (req, res) => { if (str(req.body.body)) AC.addNote(`order:${req.params.id}`, req.user.email, req.body.body); back(res, `/admin/orders/${req.params.id}`, 'note'); });
+
+// ---------- Финансы (12.13) ----------
+const FIN_P = ['tab', 'q', 'type', 'store', 'from', 'to', 'amin', 'amax', 'page', 'size'];
+const FTYPE = { sale: 'Продажа (продавцу)', payout: 'Вывод продавцу', payout_return: 'Вывод отклонён', refund: 'Возврат покупателю', ad: 'Оплата рекламы', ad_refund: 'Возврат за рекламу', topup: 'Пополнение баланса' };
+adminV2.get('/finance', (req, res) => {
+  const P = params(req.query, FIN_P); const base = '/admin/finance';
+  if (P.tab === 'payouts') {
+    const pays = S.allPayouts();
+    return send(req, res, { title: 'Финансы', active: 'finance', body: html`${pageHead('Финансы')}
+      ${tabs(base, [['', 'Операции'], ['payouts', 'Заявки на вывод', pays.filter((p) => p.status === 'pending').length]], 'payouts')}
+      <p class="sz-muted ad-p">Выплаты пока вручную: переведите деньги по реквизитам и нажмите «Выплачено». «Отклонить» вернёт сумму на баланс продавца.</p>
+      ${pays.length ? html`<div class="sz-card sz-table ad-t-pay">${pays.map((p) => html`<div class="sz-tr"><span>${fmtDT(p.created_at)}</span><a href="/admin/sellers/${p.store_id}">${p.store_name}</a><b class="sz-num">${rub(p.amount)}</b>
+        <span>${S.PAYOUT_METHODS[p.method]}<br><span class="sz-mono">${p.details}</span></span><span>${pill(S.PAYOUT_STATUS[p.status])}${p.admin_note ? html`<small class="sz-muted"> ${p.admin_note}</small>` : ''}</span>
+        <span class="sz-acts">${p.status === 'pending' ? html`<button type="button" class="sz-btn sz-btn-ink" data-modal-open="paid-${p.id}">Выплачено</button><button type="button" class="sz-btn sz-btn-ghost" data-modal-open="rej-${p.id}">Отклонить</button>
+          ${modalTpl(`paid-${p.id}`, `Выплачено ${rub(p.amount)}?`, html`<p class="sz-muted">${p.store_name} · ${S.PAYOUT_METHODS[p.method]} ${p.details}</p><label class="sz-field"><span>Комментарий</span><input name="note" maxlength="200"></label><input type="hidden" name="action" value="paid">`, `/admin/finance/payouts/${p.id}`, 'Да, выплачено')}
+          ${modalTpl(`rej-${p.id}`, 'Отклонить заявку', html`<label class="sz-field"><span>Причина для продавца</span><input name="note" maxlength="200" required></label><input type="hidden" name="action" value="reject">`, `/admin/finance/payouts/${p.id}`, 'Отклонить')}` : ''}</span></div>`)}</div>`
+        : empty(I.wallet, 'Заявок нет', '')}` });
+  }
+  const [a, b] = dateRange(P); const B = Number.isFinite(b) ? b : 8.64e15;
+  let rows = [
+    ...db.prepare('SELECT l.store_id, l.kind, l.amount, l.order_id, l.note, l.created_at FROM store_ledger l WHERE l.created_at >= ? AND l.created_at <= ?').all(a, B),
+    ...db.prepare("SELECT store_id, 'refund' AS kind, amount, order_id, note, created_at FROM store_refunds WHERE created_at >= ? AND created_at <= ?").all(a, B),
+    ...db.prepare('SELECT store_id, kind, amount, NULL AS order_id, note, created_at FROM store_ad_money WHERE created_at >= ? AND created_at <= ?').all(a, B),
+  ];
+  const names = Object.fromEntries(db.prepare('SELECT id, name FROM stores').all().map((s) => [s.id, s.name]));
+  rows.forEach((r) => { r.store = names[r.store_id] || '—'; r.no = r.order_id ? orderNo(r.order_id) : ''; });
+  if (FTYPE[P.type]) rows = rows.filter((r) => r.kind === P.type);
+  if (P.store) rows = rows.filter((r) => r.store_id === P.store);
+  if (P.amin) rows = rows.filter((r) => Math.abs(r.amount) >= Number(P.amin)); if (P.amax) rows = rows.filter((r) => Math.abs(r.amount) <= Number(P.amax));
+  const q = P.q.toLowerCase().replace(/^№\s*/, '');
+  if (q) rows = rows.filter((r) => `${r.no} ${r.order_id || ''} ${r.store} ${r.note || ''}`.toLowerCase().includes(q));
+  rows.sort((x, y) => y.created_at - x.created_at);
+  const ord = db.prepare('SELECT COALESCE(SUM(amount),0) AS s, COALESCE(SUM(refund_amount),0) AS r, COUNT(*) AS n FROM orders WHERE paid_at IS NOT NULL AND created_at >= ? AND created_at <= ?').get(a, B);
+  const toSellers = db.prepare("SELECT COALESCE(SUM(amount),0) AS s FROM store_ledger WHERE kind = 'sale' AND created_at >= ? AND created_at <= ?").get(a, B).s;
+  const storeOrd = db.prepare('SELECT COALESCE(SUM(amount),0) AS s FROM orders WHERE paid_at IS NOT NULL AND store_id IS NOT NULL AND created_at >= ? AND created_at <= ?').get(a, B).s;
+  const paid = db.prepare("SELECT COALESCE(SUM(amount),0) AS s FROM store_payouts WHERE status = 'paid' AND processed_at >= ? AND processed_at <= ?").get(a, B).s;
+  const d = paginate(rows, P, [50, 100, 200]); const Q = { ...P, page: '' };
+  const stores = db.prepare('SELECT id, name FROM stores ORDER BY name').all(); const filtered = ['q', 'type', 'store', 'from', 'to', 'amin', 'amax'].some((k) => P[k]);
+  send(req, res, { title: 'Финансы', active: 'finance', body: html`${pageHead('Финансы')}
+    ${tabs(base, [['', 'Операции'], ['payouts', 'Заявки на вывод', db.prepare("SELECT COUNT(*) AS n FROM store_payouts WHERE status = 'pending'").get().n]], '')}
+    <div class="ad-stats ad-stats-5">${[['Оборот', rub(ord.s), `${ord.n} заказов`], ['Комиссия площадки', rub(Math.round((storeOrd - toSellers) * 100) / 100), 'с продаж продавцов'], ['Продавцам', rub(toSellers), 'после комиссии'], ['Возвраты', rub(ord.r), ''], ['Выплачено продавцам', rub(paid), '']].map(([t, v, s]) => html`<div class="sz-card ad-kpi"><small>${t}</small><b>${v}</b>${s ? html`<span>${s}</span>` : ''}</div>`)}</div>
+    <form class="sz-filters" method="get" action="${base}">
+      <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Номер заказа, магазин или комментарий" data-debounce aria-label="Поиск"></label>
+      <select name="type" data-autosubmit aria-label="Тип"><option value="">Все операции</option>${Object.entries(FTYPE).map(([k, t]) => html`<option value="${k}" ${P.type === k ? 'selected' : ''}>${t}</option>`)}</select>
+      <select name="store" data-autosubmit aria-label="Магазин"><option value="">Все магазины</option>${stores.map((s) => html`<option value="${s.id}" ${P.store === s.id ? 'selected' : ''}>${s.name}</option>`)}</select>
+      <span class="ad-range" data-tip="Сумма от и до"><input name="amin" value="${P.amin}" inputmode="decimal" placeholder="Сумма от" data-debounce aria-label="Сумма от"><span>—</span><input name="amax" value="${P.amax}" inputmode="decimal" placeholder="до" data-debounce aria-label="Сумма до"></span>
+      ${dateInputs(P)}${resetLink(base, filtered)}
+    </form>
+    ${d.list.length ? html`<div class="sz-card sz-table ad-t-ledger"><div class="sz-tr sz-th"><span>Когда</span><span>Операция</span><span>Магазин и заказ</span><span class="sz-num">Сумма</span></div>
+      ${d.list.map((r) => html`<div class="sz-tr"><span>${fmtDT(r.created_at)}</span><span>${FTYPE[r.kind] || r.kind}<small class="sz-muted ad-block">${r.note || ''}</small></span>
+        <span><a href="/admin/sellers/${r.store_id}">${r.store}</a>${r.order_id ? html` · <a href="/admin/orders/${r.order_id}">№ ${r.no}</a>` : ''}</span><b class="sz-num ${r.amount < 0 ? 'ad-neg' : ''}">${r.amount > 0 ? '+' : ''}${rub(r.amount)}</b></div>`)}</div>${pager(base, Q, d, [50, 100, 200])}`
+      : empty(I.wallet, filtered ? 'Ничего не нашли' : 'Операций пока нет', '')}` });
+});
+adminV2.post('/finance/payouts/:id', form, (req, res) => {
+  const p = db.prepare('SELECT p.*, s.name FROM store_payouts p JOIN stores s ON s.id = p.store_id WHERE p.id = ?').get(req.params.id);
+  if (!p) return res.redirect('/admin/finance?tab=payouts');
+  const act = req.body.action === 'paid' ? 'paid' : 'reject';
+  if (act === 'reject' && !str(req.body.note)) return back(res, '/admin/finance?tab=payouts', null, 'Укажите причину.');
+  S.processPayout(p.id, act, req.body.note);
+  AC.audit(req, act === 'paid' ? `Выплатил продавцу ${p.amount} ₽` : `Отклонил вывод ${p.amount} ₽`, { area: 'finance', type: 'store', id: p.store_id, label: p.name, reason: str(req.body.note) || null });
+  back(res, '/admin/finance?tab=payouts', 'saved');
+});
+
+// ---------- Реклама (12.14) ----------
+adminV2.get('/ads', (req, res) => {
+  const list = ADS.adminList(); const s = ADS.AD;
+  send(req, res, { title: 'Реклама', active: 'ads', body: html`${pageHead('Реклама', '', 'Закрытый аукцион на день: места по убыванию ставки, день начинается в 00:00 по Москве.')}
+    <form class="sz-card ad-form ad-ads-set" method="post" action="/admin/ads/settings">
+      <label class="ad-tgl-row"><span><b>Реклама включена</b><small>Выключите, чтобы остановить показы и приём новых ставок.</small></span><input type="hidden" name="enabled" value="0">${toggle('enabled', s.enabled)}</label>
+      <div class="sz-row3">
+        <label class="sz-field"><span>Каскад в категорию ${tip('Ставка в подкатегории добавляет товару вес в родительской категории. 0,2 = 20%.')}</span><input name="k" value="${String(s.k).replace('.', ',')}" inputmode="decimal"></label>
+        <label class="sz-field"><span>Минимальная ставка, ₽</span><input name="minBid" value="${s.minBid}" inputmode="numeric"></label>
+        <label class="sz-field"><span>Рекламных мест на главной</span><input name="homeSlots" value="${s.homeSlots}" inputmode="numeric"></label>
+      </div>
+      <label class="sz-field"><span>Причина изменения</span><input name="reason" maxlength="200" placeholder="Необязательно"></label>
+      <div class="sz-form-foot"><button class="sz-btn sz-btn-main">Сохранить</button></div></form>
+    <h2 class="sz-h2 ad-h2">Сейчас в рекламе ${list.length}</h2>
+    ${list.length ? html`<div class="sz-card sz-table ad-t-ads"><div class="sz-tr sz-th"><span>Товар</span><span>Магазин</span><span>Где</span><span class="sz-num">Ставка сегодня</span><span class="sz-num">Оплачено вперёд</span><span></span></div>
+      ${list.map((x, i) => html`<div class="sz-tr"><a href="/admin/products/s/${x.product_id}">${x.title}</a><a href="/admin/sellers/${x.store_id}">${x.store}</a><span>${x.cat || '—'}${x.ctx === 'l3' ? ' (подкатегория)' : ''}</span>
+        <b class="sz-num">${rub(x.today_bid)}</b><span class="sz-num">${rub(x.reserved)}</span>
+        <span class="sz-acts"><button type="button" class="sz-btn sz-btn-ghost ad-danger" data-modal-open="stop-${i}">Остановить</button>
+        ${modalTpl(`stop-${i}`, 'Остановить рекламу', html`<p class="sz-muted">Будущие дни отменятся, деньги за них и за сегодня вернутся продавцу.</p><input type="hidden" name="product" value="${x.product_id}"><input type="hidden" name="ctx" value="${x.ctx}">${reasonField('Причина (увидит продавец)')}`, '/admin/ads/stop', 'Остановить')}</span></div>`)}</div>`
+      : empty(I.ads, 'Рекламы сейчас нет', 'Продавцы ставят ставки в своём кабинете, раздел «Реклама».')}` });
+});
+adminV2.post('/ads/settings', form, (req, res) => {
+  const before = { ...ADS.AD }; const r = ADS.saveSettings(req.body);
+  if (r.ok) AC.audit(req, 'Изменил настройки рекламы', { area: 'ads', type: 'settings', reason: str(req.body.reason) || null, before: { k: before.k, minBid: before.minBid, homeSlots: before.homeSlots, enabled: before.enabled }, after: { k: ADS.AD.k, minBid: ADS.AD.minBid, homeSlots: ADS.AD.homeSlots, enabled: ADS.AD.enabled } });
+  back(res, '/admin/ads', r.ok && 'saved', r.error);
+});
+adminV2.post('/ads/stop', form, (req, res) => {
+  const reason = str(req.body.reason, 200); if (!reason) return back(res, '/admin/ads', null, 'Укажите причину.');
+  const r = ADS.adminStop(req.body.product, req.body.ctx, reason);
+  if (r.ok) AC.audit(req, `Остановил рекламу (${r.count} дн.)`, { area: 'ads', type: 'product', id: str(req.body.product), label: db.prepare('SELECT title FROM store_products WHERE id = ?').get(str(req.body.product))?.title, reason });
+  back(res, '/admin/ads', r.ok && 'stopped', r.error);
+});

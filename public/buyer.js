@@ -54,6 +54,7 @@
       no_code: 'Сначала запросите код.',
       expired: 'Срок действия кода истёк. Запросите новый.',
       too_many_attempts: 'Слишком много неверных попыток. Запросите новый код.',
+      blocked: 'Аккаунт заблокирован. Напишите в поддержку.',
     };
     const show = (text, kind = 'warn') => { msg.hidden = !text; msg.className = `auth-msg auth-msg-${kind}`; msg.textContent = text || ''; };
     const busy = (form, on) => { const b = form.querySelector('.auth-btn'); b.disabled = on; b.classList.toggle('is-busy', on); };

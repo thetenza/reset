@@ -10,6 +10,12 @@ import * as views from './views.js';
 import { createTicket } from './support.js';
 import { linkByUniqueCode, handleNotification } from './orders.js';
 import { admin } from './admin.js';
+import { adminV2 } from './admin/index.js';
+import './admin/ops.js';
+import './admin/support.js';
+import './admin/platform.js';
+import * as AC from './admin/core.js';
+import { setting } from './settings.js';
 import * as buyer from './buyer.js';
 import * as seller from './seller.js';
 import * as ADS from './seller-ads.js';
@@ -52,9 +58,17 @@ app.use((req, res, next) => {
   }
   // Вошёл раньше, чем появилась «запомнить меня» — выдаём её сейчас, чтобы не выкидывало после обновления сайта
   if (req.user && !req.cookies[auth.REMEMBER_COOKIE] && req.method === 'GET') setRememberCookie(res, req.user.email);
+  if (req.user) { req.user.isAdmin = AC.isAdminEmail(req.user.email); AC.trackLogin(req); }
   if (req.user) { req.user.favs = buyer.favoriteSlugs(req.user.id); req.user.counts = buyer.counts(req.user.id); req.user.store = seller.storeOf(req.user.id); }
   req.cats = catalog.listCategories();
   next();
+});
+
+// Техработы (12.24): сайт закрыт для всех, кроме команды. Вход и админка работают.
+app.use((req, res, next) => {
+  if (!setting('maintenance_enabled') || req.user?.isAdmin) return next();
+  if (/^\/(static|admin|login|logout|api\/auth|u\/|healthz)/.test(req.path)) return next();
+  res.status(503).set('Retry-After', '600').send(String(views.messagePage({ user: req.user, categories: req.cats, title: 'Технические работы', text: String(setting('maintenance_text') || 'Скоро вернёмся.') })));
 });
 
 // CSRF: POST-запросы принимаются только со своего origin (кроме серверного уведомления Digiseller)
@@ -81,7 +95,8 @@ const setRememberCookie = (res, email) => {
   if (v) res.cookie(auth.REMEMBER_COOKIE, v, { httpOnly: true, sameSite: 'lax', secure: config.baseUrl.startsWith('https://'), path: '/', maxAge: auth.rememberMaxAge });
 };
 
-const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(path.join(config.root, 'config', file), 'utf8')); } catch { return fallback; } };
+// Главная: если баннеры, плитки или главные товары изменены в админке — берём оттуда
+const readJson = (file, fallback) => { const ov = AC.content(file.replace(/\.json$/, '')); if (Array.isArray(ov)) return ov; try { return JSON.parse(fs.readFileSync(path.join(config.root, 'config', file), 'utf8')); } catch { return fallback; } };
 
 // ---------- Витрина ----------
 app.get('/', async (req, res) => {
@@ -495,7 +510,7 @@ app.get('/docs/:name', (req, res) => {
   res.send(String(views.docPage({ user: req.user, categories: req.cats, title, content: fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null })));
 });
 
-app.use('/admin', admin);
+app.use('/admin', adminV2, admin);
 
 app.get('/robots.txt', (req, res) => res.type('text/plain').send(config.demo ? 'User-agent: *\nDisallow: /\n'
   : `User-agent: *\nDisallow: /admin\nDisallow: /account\nDisallow: /api/\nSitemap: ${config.baseUrl}/sitemap.xml\n`));

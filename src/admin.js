@@ -2,7 +2,9 @@
 import express from 'express';
 import { db, now, newId } from './db.js';
 import { html } from './html.js';
-import { layout, qtip } from './views.js';
+import { qtip } from './views.js';
+import { shell } from './admin/ui.js';
+import { menuCounts } from './admin/index.js';
 import { listProductRows, getRowById, resolveProduct, listCategories, getCategoryById, categoryTree } from './catalog.js';
 import { syncReviews, syncStats } from './sync.js';
 import { replyToTicket } from './support.js';
@@ -18,10 +20,8 @@ admin.use((req, res, next) => {
   next();
 });
 
-const page = (req, title, body) => layout({ title: `Админка: ${title}`, user: req.user, categories: req.cats, noindex: true,
-  body: html`<div class="wrap page admin">
-    <nav class="toolbar"><a class="tool" href="/admin">Обзор</a><a class="tool" href="/admin/products/new">+ Товар</a><a class="tool" href="/admin/categories/new">+ Раздел</a><a class="tool" href="/admin/sellers">Продавцы и выводы</a></nav>
-    ${body}</div>` });
+// Старые формы (товары RESET из Digiseller) открываются в новом каркасе админки
+const page = (req, title, body) => shell(req, { title, active: 'products', counts: menuCounts(), body: html`<div class="ad-legacy page admin">${body}</div>` });
 
 const clean = (v) => (String(v ?? '').trim() || null);
 const slugOk = (s) => /^[a-z0-9][a-z0-9-]{1,60}$/.test(s);
@@ -198,7 +198,7 @@ admin.post('/products/:id/delete', (req, res) => {
     db.prepare('DELETE FROM products WHERE id = ?').run(r.id);
     db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); return err(res, e.message); }
-  res.redirect('/admin');
+  res.redirect('/admin/products?tab=reset');
 });
 
 // ---------- Разделы ----------
@@ -258,7 +258,7 @@ admin.post('/categories/:id', form, (req, res) => {
 admin.post('/sync', async (req, res) => {
   await syncReviews();
   await syncStats();
-  res.redirect('/admin');
+  res.redirect('/admin/products?tab=reset');
 });
 
 // ---------- Обращения ----------

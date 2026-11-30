@@ -13,7 +13,8 @@ import * as V from './seller-views.js';
 import * as ADS from './seller-ads.js';
 import { limit } from './ratelimit.js';
 import { orderNo } from './db.js';
-import { adsPage, adminAdsBlock } from './seller-views-ads.js';
+import { adsPage } from './seller-views-ads.js';
+import { setting } from './settings.js';
 import { config } from './config.js';
 
 export const sellerRoutes = express.Router();
@@ -47,6 +48,7 @@ sellerRoutes.get('/u/:file', (req, res) => {
 // ---------- «Стать продавцом»: только из своего аккаунта ----------
 sellerRoutes.get('/sell', (req, res) => {
   if (req.user?.store) return res.redirect('/seller');
+  if (!setting('seller_signup_enabled')) return res.send(String(messagePage({ user: req.user, categories: req.cats, title: 'Приём продавцов на паузе', text: 'Сейчас мы не открываем новые магазины. Загляните позже.' })));
   if (req.user && ensureDemoStore(req.user)) return res.redirect('/seller'); // DEMO: на предпросмотре сразу в кабинет
   res.send(String(V.becomeSellerPage({ user: req.user, categories: req.cats })));
 });
@@ -303,64 +305,5 @@ seller.post('/settings/scripts', form, (req, res) => saved(res, 'scripts', S.sav
 seller.post('/settings/scripts/:id', form, (req, res) => saved(res, 'scripts', S.saveScript(req.store, req.params.id, req.body)));
 seller.post('/settings/scripts/:id/delete', form, (req, res) => { S.deleteScript(req.store, req.params.id); saved(res, 'scripts', {}); });
 
-// ---------- Админка: продавцы, выводы, журнал входов ----------
-const rub = (n) => `${new Intl.NumberFormat('ru-RU').format(n)} ₽`;
-const dt = (t) => new Date(t).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' });
-sellerRoutes.use('/admin/sellers', (req, res, next) => {
-  if (!req.user) return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
-  if (!req.user.isAdmin) return res.status(403).send('Нет доступа');
-  next();
-});
-sellerRoutes.get('/admin/sellers', (req, res) => {
-  const pays = S.allPayouts(); const stores = S.allStores(); const mod = S.moderationQueue(); const rq = S.refundQueue(); const rf = String(req.query.rf || '').slice(0, 120); const log = S.accessLog(100); const sup = SUP.supportThreads();
-  res.send(String(layout({ title: 'Админка: продавцы', user: req.user, categories: req.cats, noindex: true, styles: ['/static/seller.css'],
-    body: html`<div class="wrap page admin sl-admin">
-      <nav class="toolbar"><a class="tool" href="/admin">Обзор</a><a class="tool" href="/admin/sellers">Продавцы</a><a class="tool" href="#ads">Реклама</a></nav>
-      <h1>Заявки на вывод${qtip('Продавцы просят вывести доступный баланс. Переведите деньги на указанные реквизиты и нажмите «Выплачено». «Отклонить» вернёт сумму на баланс продавца.')}</h1>
-      ${pays.length ? html`<table class="sl-atable"><tr><th>Дата</th><th>Магазин</th><th>Сумма</th><th>Куда</th><th>Статус</th><th></th></tr>
-        ${pays.map((p) => html`<tr><td>${dt(p.created_at)}</td><td>${p.store_name}<br><small>${p.email}</small></td><td><b>${rub(p.amount)}</b></td>
-          <td>${S.PAYOUT_METHODS[p.method]}<br><code>${p.details}</code></td><td>${S.PAYOUT_STATUS[p.status].label}${p.admin_note ? html`<br><small>${p.admin_note}</small>` : ''}</td>
-          <td>${p.status === 'pending' ? html`<form method="post" action="/admin/sellers/payouts/${p.id}" class="sl-aform">
-            <input name="note" placeholder="Комментарий" maxlength="200"><button name="action" value="paid">Выплачено</button><button name="action" value="reject">Отклонить</button></form>` : ''}</td></tr>`)}
-      </table>` : html`<p class="muted">Заявок нет.</p>`}
-      <h1 id="refunds">Возвраты покупателям${qtip('Заказы, по которым продавец или поддержка оформили возврат. Отправьте деньги покупателю через платёжную систему и отметьте «Отправлено».')}</h1>
-      ${rf ? html`<p><b>${rf}</b></p>` : ''}
-      ${rq.length ? html`<table class="sl-atable"><tr><th>Заказ</th><th>Магазин</th><th>Отправить покупателю</th><th></th></tr>
-        ${rq.map((o) => html`<tr><td>№ ${orderNo(o.id)}<br><small>${dt(o.created_at)}</small></td><td>${o.store_name}</td><td><b>${rub(o.refund_amount ?? o.amount)}</b>${o.refund_amount != null && o.refund_amount < o.amount ? html`<br><small>из ${rub(o.amount)}</small>` : ''}</td>
-          <td><form method="post" action="/admin/sellers/refund/${o.id}/done" class="sl-aform"><button>Отправлено покупателю</button></form></td></tr>`)}
-      </table>` : html`<p class="muted">Все возвраты отправлены покупателям.</p>`}
-      <form method="post" action="/admin/sellers/refund" class="sl-aform"><input name="order" placeholder="Номер заказа" required maxlength="40"><input name="note" placeholder="Причина (видят продавец и покупатель)" maxlength="200"><button>Полный возврат</button></form>
-      <h1 id="moderation">Модерация товаров${qtip('Товары продавцов. Жалобы и подозрительные товары можно снять с продажи с причиной — продавец увидит её в кабинете.')}</h1>
-      ${mod.length ? html`<table class="sl-atable"><tr><th>Товар</th><th>Магазин</th><th>Статус</th><th></th></tr>
-        ${mod.map((p) => html`<tr><td><a href="/p/${p.slug}" target="_blank" rel="noopener">${p.title}</a></td><td>${p.store_name}</td>
-          <td>${p.mod_status ? S.MOD_STATUS[p.mod_status].label : (S.PSTATUS[p.status] || p.status)}${p.mod_reason ? html`<br><small>${S.MOD_REASONS[p.mod_reason]}${p.mod_note ? `: ${p.mod_note}` : ''}</small>` : ''}</td>
-          <td><form method="post" action="/admin/sellers/moderate/${p.id}" class="sl-aform">${p.mod_status ? html`<button name="action" value="approve">Одобрить</button>` : ''}
-            <select name="reason">${Object.entries(S.MOD_REASONS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select><input name="note" placeholder="Комментарий продавцу" maxlength="300"><button name="action" value="block">Снять с продажи</button></form></td></tr>`)}
-      </table>` : html`<p class="muted">Товаров продавцов пока нет.</p>`}
-      ${adminAdsBlock({ settings: ADS.AD, list: ADS.adminList(), msg: req.query.ok ? 'Сохранено.' : req.query.err ? String(req.query.err).slice(0, 200) : '' })}
-      <h1 id="chatset">Чаты${qtip('Общие правила чатов с покупателями для всех магазинов.')}</h1>
-      <form method="post" action="/admin/sellers/chat/settings" class="sl-aform"><label><input type="checkbox" name="edit" value="1" ${S.CHAT.edit ? 'checked' : ''}> Продавцы могут изменять и удалять свои сообщения</label><button>Сохранить</button></form>
-      <h1>Чаты продавцов с поддержкой${qtip('Вопросы продавцов в поддержку. Сверху — те, кто ждёт ответа.')}</h1>
-      ${sup.length ? sup.map((t) => html`<div class="sl-asup ${t.waiting ? 'is-wait' : ''}"><b>${t.name}</b>${t.waiting ? html` <small>ждёт ответа: ${t.waiting}</small>` : ''}
-        ${t.messages.map((m) => html`<p class="${m.sender}"><small>${dt(m.created_at)} · ${m.sender === 'support' ? 'Поддержка' : 'Продавец'}</small>${m.body}${m.images.length ? ` [фото: ${m.images.length}]` : ''}</p>`)}
-        <form method="post" action="/admin/sellers/support/${t.store_id}" class="sl-aform"><input name="body" placeholder="Ответ от поддержки" maxlength="2000" required><button>Ответить</button></form></div>`) : html`<p class="muted">Переписок нет.</p>`}
-      <h1>Магазины</h1>
-      ${stores.length ? html`<table class="sl-atable"><tr><th>Магазин</th><th>Владелец</th><th>Товаров в продаже</th><th>Заказов</th><th>Открыт</th></tr>
-        ${stores.map((s) => html`<tr><td><a href="/store/${s.slug}">${s.name}</a></td><td>${s.email}</td><td>${s.active_products}</td><td>${s.orders_count}</td><td>${dt(s.created_at)}</td></tr>`)}</table>` : html`<p class="muted">Магазинов пока нет.</p>`}
-      <h1>Журнал: заявки и входы продавцов${qtip('Кто и с какого IP и устройства открывал магазин и входил в кабинет. Помогает при спорах и взломах.')}</h1>
-      ${log.length ? html`<table class="sl-atable"><tr><th>Время</th><th>Аккаунт</th><th>Событие</th><th>IP</th><th>Устройство</th></tr>
-        ${log.map((l) => html`<tr><td>${dt(l.created_at)}</td><td>${l.email}${l.store_name ? html`<br><small>${l.store_name}</small>` : ''}</td>
-          <td>${{ apply: 'Открыл магазин', apply_failed: 'Заявка с ошибкой', enter: 'Вход в кабинет' }[l.event] || l.event}</td><td><code>${l.ip}</code></td><td><small>${l.user_agent}</small></td></tr>`)}</table>` : html`<p class="muted">Записей нет.</p>`}
-    </div>` })));
-});
-sellerRoutes.post('/admin/sellers/support/:id', form, (req, res) => { if (SUP.supportReply(req.params.id, req.body.body).ok) S.event(req.params.id, 'support', 'Ответ поддержки', String(req.body.body || '').slice(0, 140), null); res.redirect('/admin/sellers'); });
-sellerRoutes.post('/admin/sellers/refund/:id/done', form, (req, res) => { S.completeRefund(req.params.id); res.redirect('/admin/sellers#refunds'); });
-sellerRoutes.post('/admin/sellers/refund', form, (req, res) => { const r = S.adminRefund(req.body.order, req.body.note); res.redirect(`/admin/sellers?rf=${encodeURIComponent(r.ok ? 'Возврат выполнен.' : r.error)}#refunds`); });
-sellerRoutes.post('/admin/sellers/moderate/:id', form, (req, res) => { S.moderate(req.params.id, req.body.action, req.body.reason, req.body.note); res.redirect('/admin/sellers#moderation'); });
-sellerRoutes.post('/admin/sellers/chat/settings', form, (req, res) => { S.saveChatSettings(req.body); res.redirect('/admin/sellers#chatset'); });
-sellerRoutes.post('/admin/sellers/ads/settings', form, (req, res) => { const r = ADS.saveSettings(req.body); res.redirect(r.ok ? '/admin/sellers?ok=adset#ads' : `/admin/sellers?err=${encodeURIComponent(r.error)}#ads`); });
-sellerRoutes.post('/admin/sellers/ads/stop', form, (req, res) => { const r = ADS.adminStop(req.body.product, req.body.ctx, req.body.reason); res.redirect(r.ok ? '/admin/sellers?ok=adadm#ads' : `/admin/sellers?err=${encodeURIComponent(r.error)}#ads`); });
-sellerRoutes.post('/admin/sellers/payouts/:id', form, (req, res) => {
-  S.processPayout(req.params.id, req.body.action === 'paid' ? 'paid' : 'reject', req.body.note);
-  res.redirect('/admin/sellers');
-});
+// Админка продавцов переехала в src/admin (раздел «Продавцы»)
+

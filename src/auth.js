@@ -68,6 +68,7 @@ export function verifyCode(rawEmail, rawCode) {
   return tx(() => {
     db.prepare('UPDATE auth_codes SET consumed_at = ? WHERE id = ?').run(now(), row.id);
     let user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    if (user?.blocked_at) return { ok: false, error: 'blocked' };
     if (!user) { // первый вход — создаём запись
       const id = newId('usr');
       db.prepare('INSERT INTO users (id, email, email_verified_at, created_at) VALUES (?,?,?,?)').run(id, email, now(), now());
@@ -94,7 +95,7 @@ export function getSessionUser(token) {
   if (!token) return null;
   const h = sha256(token);
   const s = db.prepare(`SELECT s.*, u.email, u.nickname, u.avatar FROM sessions s JOIN users u ON u.id = s.user_id
-    WHERE s.token_hash = ? AND s.revoked_at IS NULL AND u.deleted_at IS NULL AND s.expires_at > ?`).get(h, now());
+    WHERE s.token_hash = ? AND s.revoked_at IS NULL AND u.deleted_at IS NULL AND u.blocked_at IS NULL AND s.expires_at > ?`).get(h, now());
   if (!s) return null;
   // Продление по активности (не чаще раза в час, чтобы не писать на каждый запрос)
   if (now() - s.last_seen_at > 3_600_000) {
@@ -141,8 +142,8 @@ export function userFromRemember(token) {
   if (good.length !== got.length || !crypto.timingSafeEqual(good, got)) return null;
   const [email, exp] = Buffer.from(data, 'base64url').toString().split('|');
   if (!isEmail(email) || !(Number(exp) > now())) return null;
-  let user = db.prepare('SELECT id, deleted_at FROM users WHERE email = ?').get(email);
-  if (user?.deleted_at) return null;
+  let user = db.prepare('SELECT id, deleted_at, blocked_at FROM users WHERE email = ?').get(email);
+  if (user?.deleted_at || user?.blocked_at) return null;
   if (!user) {
     const id = newId('usr');
     db.prepare('INSERT INTO users (id, email, email_verified_at, created_at) VALUES (?,?,?,?)').run(id, email, now(), now());

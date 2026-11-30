@@ -69,7 +69,7 @@
   }
 
   // ---------- Переходы без перезагрузки ----------
-  const inZone = (u) => u.origin === location.origin && u.pathname.startsWith('/seller');
+  const inZone = (u) => u.origin === location.origin && u.pathname.startsWith(document.querySelector('[data-sl]')?.dataset.zone || '/seller');
   async function leave() { for (const h of leaveHooks) { try { await h(); } catch {} } }
   async function load(url, { push = true, method = 'GET', body = null } = {}) {
     await leave();

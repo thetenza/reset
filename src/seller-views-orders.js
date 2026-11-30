@@ -1,7 +1,7 @@
 // Заказы продавца (блок 6) и чаты (блок 7): список с фильтрами и быстрым просмотром, чат в 3 колонки с тегами, скриптами и уведомлениями.
 import { html, raw } from './html.js';
 import { config } from './config.js';
-import { OSTATUS, TAG_COLORS, FEE_PCT, SLA_MS, HOLD_MS, canDeleteReview, REPLY_EDITS, CHAT } from './seller.js';
+import { OSTATUS, TAG_COLORS, FEE_PCT, SLA_MS, HOLD_MS, canDeleteReview, REPLY_EDITS, chatEdit } from './seller.js';
 import { I, rub, fmtDT, timeShort, leftTime, pill, thumb, flash, copyId, qs, pager, sortTh, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 const stars = (n) => html`<span class="sz-rate" aria-label="${n} из 5">${n} ${I.star}</span>`;
@@ -30,7 +30,7 @@ function orderInfo(o, { full = true, withTimers = true } = {}) {
     ${Object.entries(o.fields).map(([k, v]) => html`<div><dt>${k}</dt><dd><button type="button" class="sz-id" data-copy="${v}">${v}${I.copy}</button></dd></div>`)}
     <div><dt>Выдача</dt><dd>${typeLabel(o)}</dd></div>
     <div><dt>Сумма</dt><dd>${rub(o.amount)}</dd></div>
-    <div><dt>Комиссия ${FEE_PCT}%</dt><dd>−${rub(o.fee)}</dd></div>
+    <div><dt>Комиссия ${o.feePct ?? FEE_PCT}%</dt><dd>−${rub(o.fee)}</dd></div>
     <div><dt>Ваша выручка</dt><dd><b>${rub(o.net)}</b></dd></div>
     <div><dt>Оплачен</dt><dd>${fmtDT(o.paidAt)}</dd></div>
     ${o.deliveredAt ? html`<div><dt>Доставлен</dt><dd>${fmtDT(o.deliveredAt)}${o.deliverySource === 'system_auto_delivered' ? html`<small>автоматически</small>` : ''}</dd></div>` : ''}
@@ -104,7 +104,8 @@ export function bubbles(messages, readUpTo, prevDay = '') {
   return messages.filter((m) => m.sender !== 'system').map((m) => {
     const d = dayLabel(m.created_at); const sep = d !== day ? html`<div class="sc-day" data-day="${d}"><span>${d}</span></div>` : ''; day = d;
     const me = m.sender === 'seller';
-    return html`${sep}<div class="msg ${me ? 'msg-me' : 'msg-them'} ${m.kind === 'deleted' ? 'is-del' : ''}" data-mid="${m.id}" ${CHAT.edit && me && !m.read_at && m.kind !== 'deleted' ? raw('data-del') : ''} ${CHAT.edit && me && !m.kind ? raw(`data-edit="${m.created_at}"`) : ''}><div class="msg-b">${m.kind === 'auto' ? html`<span class="sc-auto-tag" data-tip="Отправлено автоматически по вашим настройкам">Автосообщение</span>` : ''}${m.quote ? (m.reply_to ? html`<button type="button" class="sc-quote" data-goto="${m.reply_to}">${m.quote}</button>` : html`<span class="sc-quote">${m.quote}</span>`) : ''}${m.images?.length ? html`<span class="sc-imgs">${m.images.map((src) => html`<a href="${src}" target="_blank" rel="noopener" data-no-spa><img src="${src}" alt="Фото" loading="lazy"></a>`)}</span>` : ''}${m.body}<span class="msg-t">${m.edited_at && m.kind !== 'deleted' ? html`<span class="sc-edited" data-tip="Изменено: ${fmtDT(m.edited_at)}">изменено</span>` : ''}${timeShort(m.created_at)}${me ? tick(m.id <= readUpTo) : ''}</span></div></div>`;
+    const ce = chatEdit();
+    return html`${sep}<div class="msg ${me ? 'msg-me' : 'msg-them'} ${m.kind === 'deleted' ? 'is-del' : ''}" data-mid="${m.id}" ${ce && me && !m.read_at && m.kind !== 'deleted' ? raw('data-del') : ''} ${ce && me && !m.kind ? raw(`data-edit="${m.created_at}"`) : ''}><div class="msg-b">${m.kind === 'auto' ? html`<span class="sc-auto-tag" data-tip="Отправлено автоматически по вашим настройкам">Автосообщение</span>` : ''}${m.quote ? (m.reply_to ? html`<button type="button" class="sc-quote" data-goto="${m.reply_to}">${m.quote}</button>` : html`<span class="sc-quote">${m.quote}</span>`) : ''}${m.images?.length ? html`<span class="sc-imgs">${m.images.map((src) => html`<a href="${src}" target="_blank" rel="noopener" data-no-spa><img src="${src}" alt="Фото" loading="lazy"></a>`)}</span>` : ''}${m.body}<span class="msg-t">${m.edited_at && m.kind !== 'deleted' ? html`<span class="sc-edited" data-tip="Изменено: ${fmtDT(m.edited_at)}">изменено</span>` : ''}${timeShort(m.created_at)}${me ? tick(m.id <= readUpTo) : ''}</span></div></div>`;
   });
 }
 const sysEvents = (messages) => messages.filter((m) => m.sender === 'system');
@@ -168,7 +169,7 @@ function historyBox(o, events = []) {
           <div><dt>Оплачен</dt><dd>${fmtDT(o.paidAt)}</dd></div>
           ${o.deliveredAt ? html`<div><dt>Доставлен</dt><dd>${fmtDT(o.deliveredAt)}${o.deliverySource === 'system_auto_delivered' ? html`<small>автоматически</small>` : ''}</dd></div>` : ''}
           ${o.completedAt ? html`<div><dt>Завершён</dt><dd>${fmtDT(o.completedAt)}</dd></div>` : ''}
-          <div><dt>Комиссия ${FEE_PCT}%</dt><dd>−${rub(o.fee)}</dd></div>
+          <div><dt>Комиссия ${o.feePct ?? FEE_PCT}%</dt><dd>−${rub(o.fee)}</dd></div>
           <div><dt>Ваша выручка</dt><dd><b>${rub(o.net)}</b></dd></div>
         </dl>
         ${events.length ? html`<ol class="sc-tl">${events.map((m) => html`<li><span>${m.body}</span><time>${fmtDT(m.created_at)}</time></li>`)}</ol>` : ''}
