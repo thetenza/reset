@@ -1,7 +1,7 @@
 // Заказы продавца (блок 6) и чаты (блок 7): список с фильтрами и быстрым просмотром, чат в 3 колонки с тегами, скриптами и уведомлениями.
 import { html, raw } from './html.js';
 import { config } from './config.js';
-import { OSTATUS, TAG_COLORS, FEE_PCT, SLA_MS, HOLD_MS } from './seller.js';
+import { OSTATUS, TAG_COLORS, FEE_PCT, SLA_MS, HOLD_MS, canDeleteReview, REPLY_EDITS } from './seller.js';
 import { I, rub, fmtDT, timeShort, leftTime, pill, thumb, flash, copyId, qs, pager, sortTh, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 const stars = (n) => html`<span class="sz-rate" aria-label="${n} из 5">${n} ${I.star}</span>`;
@@ -273,8 +273,8 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
       ${o.instruction ? html`<details class="sc-acc"><summary>${I.msg} Инструкция покупателю ${I.chevD}</summary><div class="sc-clamp ${longIns ? 'is-long' : ''}"><p class="sc-ins">${o.instruction}</p>${longIns ? html`<button type="button" class="sc-more" data-clamp>Показать полностью</button>` : ''}</div></details>` : ''}
       ${o.review ? html`<section class="sc-box sc-rev"><div class="sc-rev-h"><span class="sc-stars" aria-label="Оценка ${o.review.rating} из 5">${[1, 2, 3, 4, 5].map((n) => html`<i class="${n <= o.review.rating ? 'is-on' : ''}">★</i>`)}</span><time>${fmtDT(o.review.created_at)}</time></div>
           ${o.review.text ? html`<p class="sc-rev-t">${o.review.text}</p>` : html`<p class="sc-rev-t sz-muted">Без текста</p>`}
-          ${o.review.seller_reply ? html`<div class="sc-reply"><small>Ваш ответ</small><p>${o.review.seller_reply}</p></div>`
-            : html`<form method="post" action="/seller/orders/${o.id}/reply" class="sc-rform"><textarea name="text" rows="1" maxlength="1000" placeholder="Ответить на отзыв…" aria-label="Ответ на отзыв" required></textarea><button class="sc-rsend" type="submit" aria-label="Отправить ответ" data-tip="Ответ можно оставить один раз">${I.send}</button></form>`}</section>` : ''}
+          ${o.review.seller_reply ? html`<div class="sc-reply"><small>Ваш ответ${o.review.seller_reply_edits ? ' · изменён' : ''}</small><p>${o.review.seller_reply}</p>${o.review.seller_reply_edits < REPLY_EDITS ? html`<details class="sc-redit"><summary class="sz-link" data-tip="Ответ можно изменить один раз">Изменить</summary><form method="post" action="/seller/orders/${o.id}/reply" class="sc-rform"><textarea name="text" rows="2" maxlength="1000" aria-label="Новый ответ" required>${o.review.seller_reply}</textarea><button class="sz-btn sz-btn-ink" type="submit">Сохранить</button></form></details>` : ''}</div>`
+            : html`<form method="post" action="/seller/orders/${o.id}/reply" class="sc-rform"><textarea name="text" rows="1" maxlength="1000" placeholder="Ответить на отзыв…" aria-label="Ответ на отзыв" required></textarea><button class="sc-rsend" type="submit" aria-label="Отправить ответ" data-tip="Ответ увидят все. Изменить его можно один раз">${I.send}</button></form>`}${canDeleteReview(o) ? html`<form method="post" action="/seller/orders/${o.id}/review/delete" class="sc-rev-del" data-confirm="Удалить отзыв? Он пропадёт со страницы товара. Вернуть нельзя."><button type="submit" class="sz-link">Удалить отзыв</button><small class="sz-muted">по заказу возвращена вся сумма</small></form>` : ''}</section>` : ''}
       ${historyBox(o, events)}
     </aside>`;
   } else {

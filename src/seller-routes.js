@@ -28,7 +28,7 @@ const FLASH = {
   saved: 'Изменения сохранены.', published: 'Товар опубликован и виден на сайте.', draft: 'Товар перенесён в черновики.', duplicated: 'Товар продублирован в черновики. Склад, статистика и история цен не копируются.',
   status: 'Статус товара изменён.', deleted: 'Товар удалён.', refund: 'Возврат оформлен. Поддержка вернёт деньги покупателю.', delivered: 'Доставка подтверждена. Деньги поступят на баланс через 48 часов.', data: 'Данные заказа сохранены — покупатель видит их на странице заказа.',
   ad: 'Реклама оплачена. Товар поднимется наверх категории со следующего дня.', adstop: 'Реклама остановлена. Деньги за будущие дни вернулись на баланс.',
-  reply: 'Ответ на отзыв опубликован.', tag: 'Тег создан и добавлен покупателю.', payout: 'Заявка на вывод отправлена. Обычно выплачиваем в течение суток.',
+  reply: 'Ответ на отзыв опубликован.', replyedit: 'Ответ на отзыв изменён.', revdel: 'Отзыв удалён.', tag: 'Тег создан и добавлен покупателю.', payout: 'Заявка на вывод отправлена. Обычно выплачиваем в течение суток.',
 };
 const flashOf = (req) => (req.query.err ? { ok: false, text: str(req.query.err, 300) } : FLASH[str(req.query.ok, 20)] ? { ok: true, text: FLASH[str(req.query.ok, 20)] } : null);
 
@@ -149,7 +149,8 @@ const orderAct = (fn, ok) => (req, res) => {
 };
 seller.post('/orders/:id/delivered', form, orderAct((req) => S.confirmDelivered(req.store, req.params.id), 'delivered'));
 seller.post('/orders/:id/data', form, orderAct((req) => S.setDeliveryData(req.store, req.params.id, req.body.value), 'data'));
-seller.post('/orders/:id/reply', form, orderAct((req) => S.replyReview(req.store, req.params.id, req.body.text), 'reply'));
+seller.post('/orders/:id/reply', form, (req, res) => { const r = S.replyReview(req.store, req.params.id, req.body.text); return orderAct(() => r, r.edited ? 'replyedit' : 'reply')(req, res); });
+seller.post('/orders/:id/review/delete', form, orderAct((req) => S.deleteReview(req.store, req.params.id), 'revdel'));
 const REFUND_WHY = { mistake: 'Ошибка в товаре или описании', out: 'Не могу выполнить заказ', buyer: 'По просьбе покупателя', other: '' };
 seller.post('/orders/:id/refund', form, orderAct((req) => S.sellerRefund(req.store, req.params.id, [REFUND_WHY[req.body.why] || '', String(req.body.reason || '').trim()].filter(Boolean).join('. '), String(req.body.amount ?? '').trim()), 'refund'));
 

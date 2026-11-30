@@ -12,6 +12,7 @@ import { linkByUniqueCode, handleNotification } from './orders.js';
 import { admin } from './admin.js';
 import * as buyer from './buyer.js';
 import * as seller from './seller.js';
+import * as ADS from './seller-ads.js';
 import { sellerRoutes } from './seller-routes.js';
 import { startScheduler } from './sync.js';
 import { formatPrice } from './html.js';
@@ -118,6 +119,13 @@ app.get('/c/:slug', async (req, res) => {
   for (const [k, v] of Object.entries(req.query)) if (k.startsWith('f_') && typeof v === 'string' && v.length < 100) filters[k.slice(2)] = v;
   const sort = catalog.SORTS[req.query.sort] ? req.query.sort : 'popular';
   const { list, facets } = await catalog.categoryProducts(cat, { attrs: filters, sort });
+  // Реклама: до 3 товаров продавцов с лучшей ставкой на сегодня — первыми, с меткой «Реклама»
+  if (!Object.keys(filters).length) {
+    const ads = ADS.promoted(cat.id).map((id) => db.prepare('SELECT slug FROM store_products WHERE id = ?').get(id)?.slug)
+      .map((slug) => slug && seller.publicProduct(slug)).filter((sp) => sp && sp.status === 'active')
+      .map((sp) => { const p = seller.asResolved(sp); p.row.badge = 'Реклама'; p.ad = true; return p; });
+    list.unshift(...ads);
+  }
   // Быстрый выбор: если у товаров раздела есть характеристики, подбираем лучшее предложение на клиенте
   const all = Object.keys(filters).length ? (await catalog.categoryProducts(cat)).list : list;
   const attrKeys = Object.keys(facets).slice(0, 3);

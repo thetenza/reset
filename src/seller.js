@@ -177,6 +177,7 @@ addCol('order_messages', 'reply_to', 'INTEGER');
 addCol('order_messages', 'quote', 'TEXT');
 addCol('order_reviews', 'seller_reply', 'TEXT');
 addCol('order_reviews', 'seller_reply_at', 'INTEGER');
+addCol('order_reviews', 'seller_reply_edits', 'INTEGER NOT NULL DEFAULT 0');
 addCol('users', 'name', 'TEXT');
 
 const parse = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
@@ -854,7 +855,7 @@ const maskEmail = (e) => { const [a, d] = String(e || '').split('@'); return d ?
 function orderView(o) {
   const raw = parse(o.raw, {}) || {};
   const u = db.prepare('SELECT email, nickname, name FROM users WHERE id = ?').get(o.user_id);
-  const rv = db.prepare('SELECT rating, text, created_at, seller_reply FROM order_reviews WHERE order_id = ?').get(o.id);
+  const rv = db.prepare('SELECT rating, text, created_at, seller_reply, seller_reply_edits FROM order_reviews WHERE order_id = ?').get(o.id);
   const deliveredT = o.delivered_at ? Date.parse(o.delivered_at) : null;
   const snap = raw.snapshot || {};
   return {
@@ -963,8 +964,22 @@ export function setDeliveryData(store, id, text) {
 export function replyReview(store, id, text) {
   const r = orderFor(store, id);
   if (r.error || !r.order.review) return { ok: false };
-  if (r.order.review.seller_reply) return { ok: false, error: 'Ответ уже оставлен.' };
-  db.prepare('UPDATE order_reviews SET seller_reply = ?, seller_reply_at = ? WHERE order_id = ?').run(clean(text, 1000) || null, now(), r.order.id);
+  const t = clean(text, 1000);
+  if (!t) return { ok: false, error: 'Напишите ответ.' };
+  const had = Boolean(r.order.review.seller_reply);
+  if (had && r.order.review.seller_reply_edits >= REPLY_EDITS) return { ok: false, error: 'Ответ уже изменён. Больше изменить нельзя.' };
+  db.prepare('UPDATE order_reviews SET seller_reply = ?, seller_reply_at = ?, seller_reply_edits = seller_reply_edits + ? WHERE order_id = ?').run(t, now(), had ? 1 : 0, r.order.id);
+  return { ok: true, edited: had };
+}
+export const REPLY_EDITS = 1;
+// 6.13.2: отзыв можно удалить, если по заказу оформлен возврат всей суммы
+export const canDeleteReview = (o) => Boolean(o.review) && ['refunding', 'refunded'].includes(o.status) && Number(o.refundAmount) >= Number(o.amount) - 0.001;
+export function deleteReview(store, id) {
+  const r = orderFor(store, id);
+  if (r.error) return { ok: false, error: r.error };
+  if (!canDeleteReview(r.order)) return { ok: false, error: 'Удалить отзыв можно только после возврата всей суммы.' };
+  db.prepare('DELETE FROM order_reviews WHERE order_id = ?').run(r.order.id);
+  message(r.order.id, 'system', 'Отзыв удалён продавцом после полного возврата средств');
   return { ok: true };
 }
 
