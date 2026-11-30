@@ -235,6 +235,14 @@ seller.get('/finance', (req, res) => {
   const params = pick(req.query, ['mode', 'period', 'type', 'pstatus']);
   send(res, V.financePage({ ...base(req), b: S.balance(req.store), ledger: S.ledger(req.store, params), payouts: S.payouts(req.store, params), params, flash: flashOf(req) }));
 });
+seller.get('/finance/export.csv', (req, res) => {
+  const params = pick(req.query, ['period', 'type']);
+  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const d = (t) => new Date(t + 3 * 3600_000).toISOString().slice(0, 16).replace('T', ' ');
+  const rows = S.ledger(req.store, params).map((e) => [d(e.created_at), S.LEDGER_KIND[e.type] || e.type, e.order_id || '', String(e.amount).replace('.', ','), e.note || ''].map(q).join(';'));
+  res.set('Content-Type', 'text/csv; charset=utf-8').set('Content-Disposition', 'attachment; filename="reset-operations.csv"');
+  res.send('\ufeff' + ['Дата (МСК)', 'Операция', 'Заказ', 'Сумма, ₽', 'Комментарий'].map(q).join(';') + '\n' + rows.join('\n'));
+});
 seller.post('/finance/payout', form, (req, res) => {
   const r = S.requestPayout(req.store, req.body);
   res.redirect(r.ok ? '/seller/finance?mode=payouts&ok=payout' : withFlash('/seller/finance', 'err', r.error));

@@ -165,7 +165,7 @@ export function financePage({ user, store, b, ledger, payouts, counts, flash: f,
         ${card('available', 'Баланс', b.available, b.inPayout ? `В обработке вывод ${rub(b.inPayout)}` : `Вывод от ${rub(PAYOUT_MIN)}`,
           html`<button type="button" class="sz-btn sz-btn-main sz-kpi-btn" data-modal-open="payout" ${can ? '' : 'disabled'}>Вывести</button>`)}
         ${card('pending', 'К зачислению', b.pending, b.nextAt ? `Ближайшее через ${leftTime(b.nextAt - now)}` : `Через ${HOLD_MS / 3_600_000}\u00a0ч после выдачи`)}
-        ${card('frozen', 'Заморожено', b.frozen, b.frozen ? 'По заказам в споре' : 'Споров нет')}
+        ${card('frozen', 'Заморожено', b.frozen, b.frozen ? 'По спорам и возвратам' : 'Споров нет')}
         ${card('withdrawn', 'Выведено', b.withdrawn, 'За всё время')}
       </div>
       <form class="sz-filters" method="get" action="/seller/finance">
@@ -175,6 +175,7 @@ export function financePage({ user, store, b, ledger, payouts, counts, flash: f,
         ${mode === 'ops' ? html`<select name="type" data-autosubmit aria-label="Тип операции"><option value="">Все операции</option>${Object.entries(LEDGER_KIND).map(([k, t]) => html`<option value="${k}" ${params.type === k ? 'selected' : ''}>${t}</option>`)}</select>`
           : html`<select name="pstatus" data-autosubmit aria-label="Статус"><option value="">Все статусы</option>${Object.entries(PAYOUT_STATUS).map(([k, s]) => html`<option value="${k}" ${params.pstatus === k ? 'selected' : ''}>${s.label}</option>`)}</select>`}
         ${params.period || params.type || params.pstatus ? html`<a class="sz-btn sz-btn-ghost" href="/seller/finance?mode=${mode}">Сбросить</a>` : ''}
+        ${mode === 'ops' && ledger.length ? html`<a class="sz-btn sz-btn-ghost sz-csv" href="${qs('/seller/finance/export.csv', { period: params.period, type: params.type })}" download data-no-spa>${I.download || ''}Скачать CSV</a>` : ''}
       </form>
       ${mode === 'ops' ? (ledger.length ? html`<div class="sz-card sz-table sz-t-fin">
           <div class="sz-tr sz-th"><span>Дата</span><span>Операция</span><span>Заказ</span><span class="sz-r">Сумма</span></div>
