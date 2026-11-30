@@ -1097,3 +1097,5 @@ body.sz-resizing .sz-side, body.sz-resizing .sz-body-col { transition: none !imp
 .ch-ghost { pointer-events: none; }
 .ch-card.is-expanded { animation: ch-pop .18s cubic-bezier(.2, .9, .25, 1); }
 .ch-card.is-closing { animation: ch-pop-out .14s ease-in forwards; }
+.sc-price dd.sc-dlt { font-size: .78rem; font-weight: 400; color: var(--muted); }
+.sz-rz:hover::after, .sz-rz.is-drag::after { background: var(--sz-line); box-shadow: 0 0 0 1px var(--sz-line); }
