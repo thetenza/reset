@@ -11,6 +11,7 @@ import * as SUP from './seller-support.js';
 import { ensureDemoStore } from './seller-demo.js';
 import * as V from './seller-views.js';
 import * as ADS from './seller-ads.js';
+import { limit } from './ratelimit.js';
 import { adsPage } from './seller-views-ads.js';
 
 export const sellerRoutes = express.Router();
@@ -177,7 +178,7 @@ seller.get('/api/support', (req, res) => {
   const t = SUP.supportThread(req.store, req.query.after);
   res.json({ ok: true, html: String(html`${V.bubbles(t.messages, t.readUpTo, str(req.query.day, 40))}`), last: t.messages.at(-1)?.id || 0, readUpTo: t.readUpTo });
 });
-seller.post('/api/support', express.json({ limit: '8mb' }), (req, res) => res.json(SUP.supportSend(req.store, req.body?.body, req.body?.images)));
+seller.post('/api/support', limit('ssup', 60_000, 20, 'user'), express.json({ limit: '8mb' }), (req, res) => res.json(SUP.supportSend(req.store, req.body?.body, req.body?.images)));
 seller.get('/chats/:id', (req, res) => {
   const t = S.thread(req.store, req.params.id);
   if (t.error === 404) return notFound(req, res, 'Такого чата нет.');
@@ -213,7 +214,7 @@ seller.get('/api/messages/:id', (req, res) => {
 });
 seller.post('/api/messages/:id/edit', express.json({ limit: '16kb' }), (req, res) => res.json(S.editMessage(req.store, req.params.id, req.body?.mid, req.body?.body)));
 seller.post('/api/messages/:id/delete', express.json({ limit: '2kb' }), (req, res) => res.json(S.deleteMessage(req.store, req.params.id, req.body?.mid)));
-seller.post('/api/messages/:id', express.json({ limit: '8mb' }), (req, res) => {
+seller.post('/api/messages/:id', limit('smsg', 60_000, 40, 'user'), express.json({ limit: '8mb' }), (req, res) => {
   const r = S.reply(req.store, req.params.id, req.body?.body, req.body?.images, { replyTo: req.body?.replyTo, quote: req.body?.quote });
   if (!r.ok) return res.json(r);
   res.json({ ok: true, id: r.message.id });

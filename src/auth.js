@@ -11,9 +11,18 @@ export const SESSION_COOKIE = 'reset_sid';
 export const normalizeEmail = (e) => String(e || '').trim().toLowerCase();
 export const isEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 254;
 
+// 2.18.1: после 3 кодов, исчерпанных неверными попытками за 15 минут, вход по этому email блокируется на 15 минут
+const LOCK_MS = 15 * 60_000; const LOCK_CODES = 3;
+export function lockedFor(email) {
+  const rows = db.prepare('SELECT created_at FROM auth_codes WHERE email = ? AND attempts >= ? AND created_at > ? ORDER BY created_at DESC').all(email, A.maxAttempts, now() - LOCK_MS);
+  if (rows.length < LOCK_CODES) return 0;
+  return Math.max(0, Math.ceil((rows[0].created_at + LOCK_MS - now()) / 1000));
+}
 export async function requestCode(rawEmail) {
   const email = normalizeEmail(rawEmail);
   if (!isEmail(email)) return { ok: false, error: 'invalid_email' };
+  const locked = lockedFor(email);
+  if (locked) return { ok: false, error: 'locked', retryAfter: locked };
   const last = db.prepare('SELECT created_at FROM auth_codes WHERE email = ? ORDER BY created_at DESC LIMIT 1').get(email);
   const wait = last ? Math.ceil((last.created_at + A.resendCooldownSec * 1000 - now()) / 1000) : 0;
   if (wait > 0) return { ok: false, error: 'cooldown', retryAfter: wait };
@@ -49,7 +58,7 @@ export function verifyCode(rawEmail, rawCode) {
   const row = db.prepare('SELECT * FROM auth_codes WHERE email = ? AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1').get(email);
   if (!row) return { ok: false, error: 'no_code' };
   if (row.expires_at < now()) return { ok: false, error: 'expired' };
-  if (row.attempts >= A.maxAttempts) return { ok: false, error: 'too_many_attempts' };
+  if (row.attempts >= A.maxAttempts) return { ok: false, error: lockedFor(email) ? 'locked' : 'too_many_attempts', retryAfter: lockedFor(email) || undefined };
   const good = crypto.timingSafeEqual(Buffer.from(row.code_hash), Buffer.from(sha256(`${email}:${code}`)));
   if (!good) {
     db.prepare('UPDATE auth_codes SET attempts = attempts + 1 WHERE id = ?').run(row.id);

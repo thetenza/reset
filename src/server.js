@@ -16,6 +16,7 @@ import * as ADS from './seller-ads.js';
 import { sellerRoutes } from './seller-routes.js';
 import { startScheduler } from './sync.js';
 import { formatPrice } from './html.js';
+import { limit } from './ratelimit.js';
 
 seedProducts();
 
@@ -177,7 +178,7 @@ app.get('/p/:slug', async (req, res) => {
 });
 
 // ---------- Переход к оплате (S.4.2) ----------
-app.post('/api/checkout', express.json({ limit: '20kb' }), async (req, res) => {
+app.post('/api/checkout', limit('checkout', 60_000, 20), express.json({ limit: '20kb' }), async (req, res) => {
   const { slug, options = {}, shownPrice, idempotencyKey } = req.body || {};
   if (typeof slug !== 'string' || typeof idempotencyKey !== 'string' || idempotencyKey.length < 16 || idempotencyKey.length > 100 || typeof options !== 'object') {
     return res.status(400).json({ status: 'error', code: 'bad_request' });
@@ -246,11 +247,11 @@ app.get('/login', (req, res) => {
   res.send(String(views.authGatePage({ user: null, next, categories: req.cats })));
 });
 
-app.post('/api/auth/request', express.json({ limit: '2kb' }), async (req, res) => {
+app.post('/api/auth/request', limit('auth-req', 10 * 60_000, 10), express.json({ limit: '2kb' }), async (req, res) => {
   res.json(await auth.requestCode(req.body?.email));
 });
 
-app.post('/api/auth/verify', express.json({ limit: '2kb' }), (req, res) => {
+app.post('/api/auth/verify', limit('auth-verify', 10 * 60_000, 30), express.json({ limit: '2kb' }), (req, res) => {
   const r = auth.verifyCode(req.body?.email, req.body?.code);
   if (!r.ok) return res.json(r);
   setSessionCookie(res, auth.createSession(r.user.id, req.headers['user-agent']));
@@ -322,7 +323,7 @@ app.get('/account/orders/:id/repeat', buyerOnly, async (req, res) => {
 app.get(['/account/orders/:id/dispute', '/account/orders/:id/review'], (req, res) => res.redirect(`/account/orders/${encodeURIComponent(req.params.id)}`));
 app.get(['/account/settings/:any', '/account/sessions/:any', '/account/delete', '/logout-all'], (req, res) => res.redirect('/account/settings'));
 
-app.post('/account/orders/:id/dispute', buyerOnly, express.urlencoded({ extended: false, limit: '10kb' }), async (req, res) => {
+app.post('/account/orders/:id/dispute', buyerOnly, limit('dispute', 60 * 60_000, 10, 'user'), express.urlencoded({ extended: false, limit: '10kb' }), async (req, res) => {
   const kind = req.body.kind === 'refund' ? 'refund' : 'dispute';
   const r = buyer.openDispute(req.user.id, req.params.id, { kind, reason: req.body.reason, text: req.body.text });
   const back = `/account/orders/${encodeURIComponent(req.params.id)}`;
@@ -412,7 +413,7 @@ app.get('/api/messages/:id', (req, res) => {
   if (t.error) return res.status(t.error).json({ ok: false });
   res.json({ ok: true, messages: t.messages, readUpTo: t.readUpTo, typing: t.typing, unread: buyer.unreadTotal(req.user.id) });
 });
-app.post('/api/messages/:id', express.json({ limit: '8mb' }), (req, res) => {
+app.post('/api/messages/:id', limit('msg', 60_000, 30, 'user'), express.json({ limit: '8mb' }), (req, res) => {
   if (!req.user) return res.status(401).json({ ok: false, error: 'auth' });
   const b = req.body || {};
   const sent = buyer.sendMessage(req.user.id, req.params.id, b.body, { images: b.images, replyTo: b.replyTo, quote: b.quote });
@@ -453,7 +454,7 @@ app.get('/support', async (req, res) => {
   res.send(String(views.supportPage({ user: req.user, categories: req.cats, products, selected: req.query.product, orderId: order, form })));
 });
 
-app.post('/support', express.urlencoded({ extended: false, limit: '20kb' }), async (req, res) => {
+app.post('/support', limit('support', 60 * 60_000, 10), express.urlencoded({ extended: false, limit: '20kb' }), async (req, res) => {
   const products = (await catalog.categoryProducts(null)).list.filter((p) => !p.demo);
   const form = { email: req.user ? req.user.email : auth.normalizeEmail(req.body.email), message: String(req.body.message || '').trim().slice(0, 5000) };
   const selected = String(req.body.product || '');
@@ -474,7 +475,7 @@ app.get('/api/support/orders', (req, res) => {
   if (!req.user) return res.json({ orders: [] });
   res.json({ orders: buyer.purchases(req.user.id).slice(0, 20).map((o) => ({ id: o.id, number: o.number, title: o.title })) });
 });
-app.post('/api/support', express.json({ limit: '20kb' }), async (req, res) => {
+app.post('/api/support', limit('support', 60 * 60_000, 10), express.json({ limit: '20kb' }), async (req, res) => {
   const b = req.body || {};
   const email = req.user ? req.user.email : auth.normalizeEmail(b.email);
   const text = String(b.message || '').trim().slice(0, 5000);
