@@ -107,3 +107,12 @@ document.addEventListener('click', (e) => {
   const row = e.target.closest?.('.sc-fields > div');
   if (row && !e.target.closest('button, a') && e.detail === 1) row.querySelector('.sc-copy')?.click();
 });
+
+
+// Окно возврата: «Всю сумму» / «Часть»
+document.addEventListener('change', (e) => {
+  const r = e.target.closest?.('.sz-refund input[name=rk]'); if (!r) return;
+  const f = r.form; const amt = f.querySelector('input[name=amount]'); const full = r.value === 'full';
+  f.classList.toggle('is-part', !full);
+  if (full) amt.value = amt.dataset.max; else { amt.value = ''; amt.focus(); }
+});

@@ -157,6 +157,8 @@ CREATE INDEX IF NOT EXISTS store_events_store ON store_events(store_id, id);
 `);
 const addCol = (t, c, def) => { if (!db.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`); };
 addCol('orders', 'store_id', 'TEXT');
+addCol('orders', 'seller_seen_at', 'INTEGER');
+addCol('orders', 'refund_amount', 'REAL');
 addCol('orders', 'store_product_id', 'TEXT');
 db.exec('CREATE INDEX IF NOT EXISTS orders_store ON orders(store_id, created_at)');
 addCol('store_products', 'params', "TEXT NOT NULL DEFAULT '[]'");
@@ -250,8 +252,8 @@ export function updateSellerProfile(userId, body) {
 }
 
 // ---------- Уведомления ----------
-export const NOTIFY = { order: 'Новые заказы', dispute: 'Споры и возвраты', review: 'Отзывы', stock: 'Остатки товаров', support: 'Ответы поддержки', finance: 'Выводы средств', credit: 'Зачисления на баланс' };
-const NOTIFY_DEF = { order: 1, dispute: 1, review: 1, stock: 1, support: 1, finance: 1, credit: 0 };
+export const NOTIFY = { order: 'Новые заказы', dispute: 'Споры', refund: 'Возвраты', review: 'Отзывы', stock: 'Остатки товаров', support: 'Ответы поддержки', finance: 'Выводы средств', credit: 'Зачисления на баланс' };
+const NOTIFY_DEF = { order: 1, dispute: 1, refund: 1, review: 1, stock: 1, support: 1, finance: 1, credit: 0 };
 export const notifyPrefs = (store) => ({ ...NOTIFY_DEF, ...parse(store?.notify, {}) });
 export function setNotify(store, body) {
   const prefs = Object.fromEntries(Object.keys(NOTIFY).map((k) => [k, body[`n_${k}`] ? 1 : 0]));
@@ -737,6 +739,8 @@ export function onReview(orderId) {
 
 export function onDispute(orderId) {
   const o = orderStore(orderId); if (!o) return;
+  const dk = db.prepare('SELECT kind FROM order_disputes WHERE order_id = ?').get(orderId)?.kind;
+  if (dk === 'refund') { event(o.store_id, 'refund', 'Покупатель запросил возврат', 'Заказ не выдан за 24 часа. Выдайте товар или оформите возврат.', orderId); return; }
   event(o.store_id, 'dispute', 'Покупатель открыл спор', 'Деньги по заказу заморожены до решения поддержки. Ответьте покупателю в чате.', orderId);
 }
 
@@ -857,7 +861,8 @@ function orderView(o) {
     variant: raw.variant, options: raw.options || [], fields: raw.fields || {}, delivery: raw.delivery, deliverySource: raw.delivery_source || null,
     amount: o.amount, fee: round2(o.amount - net(o.amount)), net: net(o.amount), status: o.status,
     statusInfo: OSTATUS[o.status] || { label: o.status, tone: 'gray' }, paidAt: o.paid_at, deliveredAt: o.delivered_at, completedAt: o.completed_at,
-    buyerId: o.user_id, buyer: buyerName(u, o.user_id), buyerEmail: maskEmail(u?.email), productId: o.store_product_id,
+    buyerId: o.user_id, buyer: buyerName(u, o.user_id), buyerEmail: maskEmail(u?.email), productId: o.store_product_id, refundAmount: o.refund_amount ?? null,
+    dispute: db.prepare('SELECT kind, reason, text, created_at FROM order_disputes WHERE order_id = ?').get(o.id) || null,
     deliveryType: snap.delivery_type || 'auto', manualMode: snap.manual_mode || null, created: o.created_at,
     slaDue: o.paid_at ? Date.parse(o.paid_at) + SLA_MS : null, releaseAt: deliveredT ? deliveredT + HOLD_MS : null,
     review: rv || null, instruction: raw.instruction || snap.instruction || null,
@@ -926,15 +931,19 @@ export function confirmDelivered(store, id) {
   });
 }
 // Возврат по инициативе продавца: заказ уходит «В процессе возврата», деньги заморожены, поддержка проводит возврат
-export function sellerRefund(store, id, reason) {
+export function sellerRefund(store, id, reason, amountRaw = '') {
   return tx(() => {
     const r = orderFor(store, id);
     if (r.error) return { ok: false, error: r.error };
-    if (!['paid', 'delivered', 'completed'].includes(r.order.status)) return { ok: false, error: 'По этому заказу возврат уже оформлен или идёт спор.' };
-    db.prepare("UPDATE orders SET status = 'refunding' WHERE id = ?").run(r.order.id);
+    if (!['paid', 'delivered', 'completed', 'dispute'].includes(r.order.status)) return { ok: false, error: 'По этому заказу возврат уже оформлен.' };
+    const total = Number(r.order.amount);
+    const amt = amountRaw === '' ? total : Math.round(Number(String(amountRaw).replace(',', '.').replace(/\s/g, '')) * 100) / 100;
+    if (!(amt > 0) || amt > total) return { ok: false, error: `Сумма возврата — от 1 до ${total} ₽.` };
+    db.prepare("UPDATE orders SET status = 'refunding', refund_amount = ? WHERE id = ?").run(amt, r.order.id);
     const why = clean(reason, 300);
-    message(r.order.id, 'system', `Продавец оформил возврат${why ? `: ${why}` : ''}. Поддержка вернёт деньги покупателю`);
-    event(store.id, 'dispute', `Оформлен возврат по заказу № ${r.order.number || ''}`.trim(), why || null, r.order.id);
+    const part = amt < total ? `частичный возврат ${amt} ₽ из ${total} ₽` : `возврат ${amt} ₽`;
+    message(r.order.id, 'system', `Продавец оформил ${part}${why ? `: ${why}` : ''}. Поддержка вернёт деньги покупателю`);
+    event(store.id, 'refund', `Оформлен ${part}`, why || null, r.order.id);
     return { ok: true };
   });
 }
@@ -1183,3 +1192,11 @@ export const accessLog = (limit = 200) => db.prepare(`SELECT l.*, u.email, s.nam
   LEFT JOIN stores s ON s.id = l.store_id ORDER BY l.id DESC LIMIT ?`).all(limit);
 export const allStores = () => db.prepare(`SELECT s.*, u.email, (SELECT COUNT(*) FROM store_products p WHERE p.store_id = s.id AND p.status = 'active') AS active_products,
   (SELECT COUNT(*) FROM orders o WHERE o.store_id = s.id) AS orders_count FROM stores s JOIN users u ON u.id = s.owner_user_id ORDER BY s.created_at DESC`).all();
+
+// Новые заказы: значок в меню «Заказы» гаснет, когда продавец открыл список заказов или чат заказа
+const SEEN_ST = "('paid','delivered','completed','dispute','refunding','refunded')";
+export const newOrders = (store) => db.prepare(`SELECT COUNT(*) AS n FROM orders WHERE store_id = ? AND seller_seen_at IS NULL AND status IN ${SEEN_ST}`).get(store.id).n;
+export function markOrdersSeen(store, orderId = null) {
+  if (orderId) db.prepare('UPDATE orders SET seller_seen_at = ? WHERE id = ? AND store_id = ? AND seller_seen_at IS NULL').run(Date.now(), orderId, store.id);
+  else db.prepare(`UPDATE orders SET seller_seen_at = ? WHERE store_id = ? AND seller_seen_at IS NULL AND status IN ${SEEN_ST}`).run(Date.now(), store.id);
+}

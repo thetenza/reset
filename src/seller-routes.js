@@ -73,7 +73,7 @@ seller.use((req, res, next) => {
 });
 const base = (req) => ({
   user: req.user, store: req.store,
-  counts: { toDeliver: S.orders(req.store, { status: 'paid' }).counts.paid, unread: S.unreadTotal(req.store), available: S.balance(req.store).available, events: S.unreadEvents(req.store) },
+  counts: { toDeliver: S.newOrders(req.store), unread: S.unreadTotal(req.store), available: S.balance(req.store).available, events: S.unreadEvents(req.store) },
 });
 const cats = () => listCategories();
 const send = (res, page) => res.send(String(page));
@@ -131,6 +131,7 @@ seller.get('/products/:id/stock.txt', (req, res) => {
 // ---------- Заказы ----------
 const OKEYS = ['period', 'from', 'to', 'product', 'status', 'review', 'type', 'unread', 'q', 'buyer', 'sort', 'dir', 'page', 'size', 'view'];
 seller.get('/orders', (req, res) => {
+  S.markOrdersSeen(req.store);
   const params = pick(req.query, OKEYS);
   const view = params.view ? S.orderFor(req.store, params.view).order || null : null;
   send(res, V.ordersPage({ ...base(req), data: S.orders(req.store, params), params, productList: S.productOptions(req.store.id), view }));
@@ -147,7 +148,7 @@ seller.post('/orders/:id/delivered', form, orderAct((req) => S.confirmDelivered(
 seller.post('/orders/:id/data', form, orderAct((req) => S.setDeliveryData(req.store, req.params.id, req.body.value), 'data'));
 seller.post('/orders/:id/reply', form, orderAct((req) => S.replyReview(req.store, req.params.id, req.body.text), 'reply'));
 const REFUND_WHY = { mistake: 'Ошибка в товаре или описании', out: 'Не могу выполнить заказ', buyer: 'По просьбе покупателя', other: '' };
-seller.post('/orders/:id/refund', form, orderAct((req) => S.sellerRefund(req.store, req.params.id, [REFUND_WHY[req.body.why] || '', String(req.body.reason || '').trim()].filter(Boolean).join('. ')), 'refund'));
+seller.post('/orders/:id/refund', form, orderAct((req) => S.sellerRefund(req.store, req.params.id, [REFUND_WHY[req.body.why] || '', String(req.body.reason || '').trim()].filter(Boolean).join('. '), String(req.body.amount ?? '').trim()), 'refund'));
 
 // ---------- Чаты ----------
 const CKEYS = ['unread', 'status', 'tag', 'tagged', 'period', 'sort'];
@@ -158,7 +159,7 @@ const chatBase = (req) => {
 seller.get('/chats', (req, res) => send(res, V.chatsPage(chatBase(req))));
 seller.get('/chats/notifications', (req, res) => {
   const b = chatBase(req);
-  const kind = ['order', 'dispute', 'review', 'stock', 'finance', 'support'].includes(req.query.kind) ? req.query.kind : '';
+  const kind = ['order', 'dispute', 'refund', 'review', 'stock', 'finance', 'support'].includes(req.query.kind) ? req.query.kind : '';
   const events = S.events(req.store, 100, kind);
   S.readAllEvents(req.store);
   send(res, V.chatsPage({ ...b, events, eventsKind: kind, eventsUnread: 0, counts: { ...b.counts, events: 0 } }));
@@ -177,6 +178,7 @@ seller.get('/chats/:id', (req, res) => {
   const t = S.thread(req.store, req.params.id);
   if (t.error === 404) return notFound(req, res, 'Такого чата нет.');
   if (t.error === 403) return forbidden(req, res, 'Этот заказ из другого магазина.');
+  S.markOrdersSeen(req.store, req.params.id);
   const b = chatBase(req);
   const f = flashOf(req);
   send(res, V.chatsPage({ ...b, active: t, buyerTags: S.buyerTagIds(req.store, t.order.buyerId), history: S.buyerOrders(req.store, t.order.buyerId, 6), flash: f }));

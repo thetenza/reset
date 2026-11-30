@@ -114,7 +114,6 @@ const NAV = [
 ];
 export function shell({ user, store, title, active, body, counts = {}, wide = false, bare = false }) {
   const n = { orders: counts.toDeliver, chats: counts.unread };
-  const NTIP = { orders: 'Ждут выдачи. Выдайте товар и включите «Доставлено» в заказе', chats: 'Непрочитанные сообщения' };
   const nick = user.name || user.nickname || user.email.split('@')[0];
   return html`<!doctype html>
 <html lang="ru">
@@ -140,7 +139,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
     <a class="sz-bal" href="/seller/finance" title="Доступно к выводу">${I.wallet}<span class="sz-bal-t"><small>Доступно к выводу</small><b>${rub(counts.available || 0)}</b></span></a>
     <nav class="sz-nav">
       ${NAV.map(([key, href, icon, label]) => html`<a href="${href}" class="sz-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''} title="${label}">
-        ${I[icon]}<span class="sz-link-t">${label}</span>${n[key] ? html`<span class="sz-n" data-tip="${NTIP[key]}">${n[key]}</span>` : ''}</a>`)}
+        ${I[icon]}<span class="sz-link-t">${label}</span>${n[key] ? html`<span class="sz-n">${n[key]}</span>` : ''}</a>`)}
     </nav>
     <div class="sz-side-foot">
       <div class="sz-foot-row">

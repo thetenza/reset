@@ -10,12 +10,13 @@
 
   // ---------- Тосты, окна, подтверждения ----------
   // Всплывашка справа снизу: полоска времени, пауза при наведении, крестик
-  function toast(text, ok = true) {
+  function toast(text, ok = true, ms = 3500) {
     const t = $('[data-toast]'); if (!t) return;
     t.innerHTML = `<span class="sz-toast-t">${esc(text)}</span><button type="button" class="sz-toast-x" aria-label="Закрыть"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><i class="sz-toast-bar"></i>`;
-    t.className = `sz-toast ${ok ? '' : 'is-warn'}`; t.hidden = false;
-    t.querySelector('.sz-toast-x').onclick = () => { t.hidden = true; };
-    t.onanimationend = (e) => { if (e.target.classList.contains('sz-toast-bar')) t.hidden = true; };
+    t.className = `sz-toast ${ok ? '' : 'is-warn'}`; t.style.setProperty('--d', `${ms}ms`); t.hidden = false;
+    const out = () => { t.classList.add('is-out'); setTimeout(() => { if (t.classList.contains('is-out')) t.hidden = true; }, 260); };
+    t.querySelector('.sz-toast-x').onclick = out;
+    t.onanimationend = (e) => { if (e.target.classList.contains('sz-toast-bar')) out(); };
   }
   const modal = $('[data-modal]'); const mbody = $('[data-modal-body]');
   let onClose = null;
@@ -149,7 +150,7 @@
     const ss = t.closest('[data-side-set]');
     if (ss) { if (ss.dataset.sideSet === 'mini') root.dataset.side = 'mini'; else delete root.dataset.side; store.set('reset:side', ss.dataset.sideSet); syncSegs(); return; }
     const cp = t.closest('[data-copy]');
-    if (cp) { e.preventDefault(); navigator.clipboard?.writeText(cp.dataset.copy).then(() => toast('Скопировано'), () => toast('Не удалось скопировать', false)); return; }
+    if (cp) { e.preventDefault(); navigator.clipboard?.writeText(cp.dataset.copy).then(() => toast('Скопировано', true, 1400), () => toast('Не удалось скопировать', false)); return; }
     const mo = t.closest('[data-modal-open]');
     if (mo) { const tpl = $(`[data-modal-tpl="${mo.dataset.modalOpen}"]`); if (tpl) openModal(tpl.content.cloneNode(true)); return; }
     const kd = t.closest('[data-key-del]');
