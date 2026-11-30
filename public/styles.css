@@ -2560,3 +2560,27 @@ body:has(.sup-fab) .footer-chat { display: none; }
   .od .cp-goods { order: 1; } .od .cp-instr { order: 2; } .od .od-rate { order: 3; } .od .deal { order: 4; } .od .od-help { order: 5; } .od .od-chat { order: 6; } .od .cp-desc { order: 7; }
 }
 @media (max-width: 980px) { .od .cp-sec { width: 100%; box-sizing: border-box; align-self: stretch; } }
+
+/* правки 42: плашки категорий под шапкой — во всю ширину до «Профиля», в стиле RESET */
+.quicknav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; padding-top: 2px; padding-bottom: 14px; overflow: visible; }
+.qn { position: relative; display: flex; align-items: center; gap: 11px; min-width: 0; padding: 8px 12px 8px 8px; border-radius: 16px; background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--text) 6%, transparent); font-weight: 600; font-size: .9rem; transition: background .2s, border-color .2s; }
+.qn:hover { background: color-mix(in srgb, var(--q-c, #ff6a13) 9%, var(--surface-2)); border-color: color-mix(in srgb, var(--q-c, #ff6a13) 28%, transparent); }
+.qn-ico { width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; color: #fff; background: var(--q-g); }
+.qn-ico b { font-weight: 800; font-size: .95rem; }
+.qn-vi { font-size: .9rem; letter-spacing: -.02em; font-style: italic; }
+.qn-txt { display: grid; min-width: 0; line-height: 1.2; }
+.qn-txt b { font-size: .95rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.qn-txt small { font-size: .76rem; font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qn-go { margin-left: auto; flex: none; display: grid; color: var(--muted); opacity: 0; transform: translateX(-4px); transition: opacity .2s, transform .2s; }
+.qn:hover .qn-go { opacity: 1; transform: none; color: var(--q-c, #ff6a13); }
+.qn-s-gta, .qn-vice { --q-c: #e632c4; --q-g: linear-gradient(135deg, #e632c4, #ff9a78); }
+.qn-s-games { --q-c: #ff6a13; --q-g: linear-gradient(135deg, #ff9a3c, #ff5a13); }
+.qn-s-topup { --q-c: #7c5cff; --q-g: linear-gradient(135deg, #9d85ff, #6a45f5); }
+.qn-s-subscriptions { --q-c: #12a37f; --q-g: linear-gradient(135deg, #2bd3a6, #0f8f70); }
+.qn:not([class*="qn-s-gta"]):not(.qn-s-games):not(.qn-s-topup):not(.qn-s-subscriptions) { --q-g: linear-gradient(135deg, #ff8a2a, #7c5cff); }
+@media (max-width: 760px) {
+  .quicknav { grid-auto-flow: row; grid-template-columns: 1fr 1fr; gap: 8px; padding-bottom: 12px; }
+  .qn { padding: 6px 10px 6px 6px; border-radius: 14px; }
+  .qn-ico { width: 32px; height: 32px; border-radius: 10px; }
+  .qn-txt small, .qn-go { display: none; }
+}

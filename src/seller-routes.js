@@ -80,7 +80,8 @@ seller.use((req, res, next) => {
 });
 const base = (req) => ({
   user: req.user, store: req.store,
-  counts: { toDeliver: S.newOrders(req.store), unread: S.unreadTotal(req.store), available: S.balance(req.store).available, events: S.unreadEvents(req.store) },
+  counts: (() => { const pr = S.notifyPrefs(req.store); const badges = pr.badges !== 0 && pr.all !== 0; // счётчики в меню можно выключить
+    return { toDeliver: badges ? S.newOrders(req.store) : 0, unread: badges ? S.unreadTotal(req.store) : 0, available: S.balance(req.store).available, events: S.unreadEvents(req.store) }; })(),
 });
 const cats = () => categoryTree();
 const send = (res, page) => res.send(String(page));
@@ -291,7 +292,8 @@ seller.get('/settings', (req, res) => {
   const edit = id ? (tab === 'automsgs' ? automsgs : tab === 'scripts' ? scripts : []).find((x) => x.id === id) || null : null;
   send(res, V.settingsPage({ ...base(req), tab, automsgs, scripts, productList: S.productOptions(req.store.id), edit, flash: flashOf(req), notify: S.notifyPrefs(req.store), sessions: auth.listSessions(req.user.id), sid: req.user.sid }));
 });
-const saved = (res, tab, r) => res.redirect(r.ok === false ? withFlash(`/seller/settings?tab=${tab}`, 'err', r.error || 'Не получилось.') : `/seller/settings?tab=${tab}&ok=saved`);
+// После сохранения автосообщения форма остаётся на нём же (раньше открывалась пустая — казалось, что выбор сбросился)
+const saved = (res, tab, r) => res.redirect(r.ok === false ? withFlash(`/seller/settings?tab=${tab}`, 'err', r.error || 'Не получилось.') : `/seller/settings?tab=${tab}${r.id ? `&edit=${r.id}` : ''}&ok=saved`);
 seller.post('/settings/profile', form, (req, res) => saved(res, 'cabinet', S.updateSellerProfile(req.user.id, req.body)));
 seller.post('/settings/store', form, (req, res) => saved(res, 'store', S.updateStore(req.store, req.body)));
 seller.post('/settings/automsgs', form, (req, res) => saved(res, 'automsgs', S.saveAutomsg(req.store, null, req.body)));
@@ -336,6 +338,8 @@ sellerRoutes.get('/admin/sellers', (req, res) => {
             <select name="reason">${Object.entries(S.MOD_REASONS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select><input name="note" placeholder="Комментарий продавцу" maxlength="300"><button name="action" value="block">Снять с продажи</button></form></td></tr>`)}
       </table>` : html`<p class="muted">Товаров продавцов пока нет.</p>`}
       ${adminAdsBlock({ settings: ADS.AD, list: ADS.adminList(), msg: req.query.ok ? 'Сохранено.' : req.query.err ? String(req.query.err).slice(0, 200) : '' })}
+      <h1 id="chatset">Чаты${qtip('Общие правила чатов с покупателями для всех магазинов.')}</h1>
+      <form method="post" action="/admin/sellers/chat/settings" class="sl-aform"><label><input type="checkbox" name="edit" value="1" ${S.CHAT.edit ? 'checked' : ''}> Продавцы могут изменять и удалять свои сообщения</label><button>Сохранить</button></form>
       <h1>Чаты продавцов с поддержкой${qtip('Вопросы продавцов в поддержку. Сверху — те, кто ждёт ответа.')}</h1>
       ${sup.length ? sup.map((t) => html`<div class="sl-asup ${t.waiting ? 'is-wait' : ''}"><b>${t.name}</b>${t.waiting ? html` <small>ждёт ответа: ${t.waiting}</small>` : ''}
         ${t.messages.map((m) => html`<p class="${m.sender}"><small>${dt(m.created_at)} · ${m.sender === 'support' ? 'Поддержка' : 'Продавец'}</small>${m.body}${m.images.length ? ` [фото: ${m.images.length}]` : ''}</p>`)}
@@ -353,6 +357,7 @@ sellerRoutes.post('/admin/sellers/support/:id', form, (req, res) => { if (SUP.su
 sellerRoutes.post('/admin/sellers/refund/:id/done', form, (req, res) => { S.completeRefund(req.params.id); res.redirect('/admin/sellers#refunds'); });
 sellerRoutes.post('/admin/sellers/refund', form, (req, res) => { const r = S.adminRefund(req.body.order, req.body.note); res.redirect(`/admin/sellers?rf=${encodeURIComponent(r.ok ? 'Возврат выполнен.' : r.error)}#refunds`); });
 sellerRoutes.post('/admin/sellers/moderate/:id', form, (req, res) => { S.moderate(req.params.id, req.body.action, req.body.reason, req.body.note); res.redirect('/admin/sellers#moderation'); });
+sellerRoutes.post('/admin/sellers/chat/settings', form, (req, res) => { S.saveChatSettings(req.body); res.redirect('/admin/sellers#chatset'); });
 sellerRoutes.post('/admin/sellers/ads/settings', form, (req, res) => { const r = ADS.saveSettings(req.body); res.redirect(r.ok ? '/admin/sellers?ok=adset#ads' : `/admin/sellers?err=${encodeURIComponent(r.error)}#ads`); });
 sellerRoutes.post('/admin/sellers/ads/stop', form, (req, res) => { const r = ADS.adminStop(req.body.product, req.body.ctx, req.body.reason); res.redirect(r.ok ? '/admin/sellers?ok=adadm#ads' : `/admin/sellers?err=${encodeURIComponent(r.error)}#ads`); });
 sellerRoutes.post('/admin/sellers/payouts/:id', form, (req, res) => {

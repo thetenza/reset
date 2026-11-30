@@ -97,6 +97,15 @@ function popularTiles() {
 // Значок «?» с подсказкой (покупатель, админка). У продавца — tip() из seller-ui.js
 export const qtip = (text) => html`<button type="button" class="q-tip" data-tip="${text}" aria-label="${text}">?</button>`;
 
+// Плашки категорий под шапкой: иконки (решение Arthur 30.11 — растянуть до профиля, в нашем стиле)
+const svg = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const QN_ICO = {
+  gta: '<b class="qn-vi">VI</b>',
+  games: svg('<path d="M6 11h4M8 9v4"/><circle cx="15.5" cy="12" r=".6" fill="currentColor"/><circle cx="17.5" cy="10" r=".6" fill="currentColor"/><path d="M7 6h10a4 4 0 0 1 4 4l-.6 6a2.6 2.6 0 0 1-4.6 1.4L14.5 16h-5l-1.3 1.4A2.6 2.6 0 0 1 3.6 16L3 10a4 4 0 0 1 4-4z"/>'),
+  topup: svg('<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M12 13v3M10.5 14.5h3"/>'),
+  subscriptions: svg('<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/><path d="M9.5 12.5l2 2 3.5-4"/>'),
+};
+const QN_GO = svg('<path d="M9 6l6 6-6 6"/>');
 export function layout({ title, description, user, body, scripts = [], styles = [], noindex = false, categories = [], q = '', theme = '', home = false, quicknav = true, support = true }) {
   return html`<!doctype html>
 <html lang="ru">
@@ -151,7 +160,7 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
     </div>
   </div>
   ${!home && quicknav && categories.length ? html`<nav class="wrap quicknav" aria-label="Категории">
-    ${categories.map((c) => html`<a href="/c/${c.slug}" class="qn qn-${c.theme}"><span class="cat-ico cat-ico-${c.theme}">${c.name.slice(0, 1)}</span>${c.name}</a>`)}
+    ${categories.map((c) => html`<a href="/c/${c.slug}" class="qn qn-${c.theme} qn-s-${c.slug}"><span class="qn-ico">${raw(QN_ICO[c.slug] || `<b>${c.name.slice(0, 1)}</b>`)}</span><span class="qn-txt"><b>${c.name}</b>${c.short ? html`<small>${c.short}</small>` : ''}</span><span class="qn-go">${raw(QN_GO)}</span></a>`)}
   </nav>` : ''}
 </header>
 <main id="main" class="${theme ? `theme-${theme}` : ''}">${body}</main>

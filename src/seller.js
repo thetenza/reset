@@ -171,7 +171,10 @@ addCol('store_products', 'stock_mode', "TEXT NOT NULL DEFAULT 'unlimited'");
 addCol('store_products', 'stock_limit', 'INTEGER');
 addCol('store_products', 'low_stock_on', 'INTEGER NOT NULL DEFAULT 1');
 addCol('store_products', 'low_stock_n', 'INTEGER NOT NULL DEFAULT 10');
-addCol('store_automsgs', 'time_rule', "TEXT NOT NULL DEFAULT 'any'"); // any | night | offhours
+addCol('store_automsgs', 'time_rule', "TEXT NOT NULL DEFAULT 'any'"); // any | in (в указанные часы) | out (вне указанных часов); старые night/offhours
+addCol('store_automsgs', 'work_from', "TEXT NOT NULL DEFAULT '10:00'"); // часы задаёт сам продавец (решение 30.11)
+addCol('store_automsgs', 'work_to', "TEXT NOT NULL DEFAULT '19:00'");
+addCol('store_automsgs', 'work_days', "TEXT NOT NULL DEFAULT '12345'"); // 1 = пн … 7 = вс
 addCol('stores', 'notify', 'TEXT');
 addCol('order_messages', 'kind', 'TEXT');           // 'auto' — автосообщение продавца
 addCol('order_messages', 'images', 'TEXT');         // фото покупателя (кабинет покупателя)
@@ -291,18 +294,21 @@ export function updateSellerProfile(userId, body) {
 
 // ---------- Уведомления ----------
 export const NOTIFY = { order: 'Новые заказы', dispute: 'Споры', refund: 'Возвраты', review: 'Отзывы', stock: 'Остатки товаров', support: 'Ответы поддержки', finance: 'Выводы средств', credit: 'Зачисления на баланс' };
-const NOTIFY_DEF = { order: 1, dispute: 1, refund: 1, review: 1, stock: 1, support: 1, finance: 1, credit: 0, push: 1, sound: 1 };
+const NOTIFY_DEF = { order: 1, dispute: 1, refund: 1, review: 1, stock: 1, support: 1, finance: 1, credit: 0, push: 1, sound: 1, all: 1, badges: 1 };
+// all — общий выключатель (ответы поддержки приходят всё равно); badges — счётчики на вкладках «Заказы» и «Чаты» в меню (решение 30.11)
+export const NOTIFY_MAIN = { all: 'Уведомления', badges: 'Счётчики на вкладках «Заказы» и «Чаты»' };
 export const NOTIFY_FMT = { push: 'Всплывающие уведомления', sound: 'Звук' };
 export const notifyPrefs = (store) => ({ ...NOTIFY_DEF, ...parse(store?.notify, {}) });
 export function setNotify(store, body) {
-  const prefs = Object.fromEntries([...Object.keys(NOTIFY), ...Object.keys(NOTIFY_FMT)].map((k) => [k, body[`n_${k}`] ? 1 : 0]));
+  const prefs = Object.fromEntries([...Object.keys(NOTIFY), ...Object.keys(NOTIFY_FMT), ...Object.keys(NOTIFY_MAIN)].map((k) => [k, body[`n_${k}`] ? 1 : 0]));
   db.prepare('UPDATE stores SET notify = ? WHERE id = ?').run(JSON.stringify(prefs), store.id);
   return { ok: true };
 }
 export function event(storeId, kind, title, text = null, orderId = null) {
   const key = kind === 'product' ? 'stock' : kind;
   const st = db.prepare('SELECT notify FROM stores WHERE id = ?').get(storeId);
-  if (notifyPrefs(st)[key] === 0) return;
+  const pr = notifyPrefs(st);
+  if (pr[key] === 0 || (pr.all === 0 && key !== 'support')) return;
   db.prepare('INSERT INTO store_events (store_id, kind, title, text, order_id, created_at) VALUES (?,?,?,?,?,?)').run(storeId, kind, title, text, orderId, now());
 }
 export const events = (store, limit = 50, kind = '') => (kind ? db.prepare('SELECT * FROM store_events WHERE store_id = ? AND kind IN (SELECT value FROM json_each(?)) ORDER BY id DESC LIMIT ?').all(store.id, JSON.stringify(kind === 'stock' ? ['stock', 'product'] : kind === 'finance' ? ['finance', 'credit'] : [kind]), limit)
@@ -316,10 +322,11 @@ export function live(store, evAfter, msgAfter) {
   const msgs = fresh ? db.prepare(`SELECT m.id, m.order_id, m.body, m.images, m.created_at FROM order_messages m JOIN orders o ON o.id = m.order_id
     WHERE o.store_id = ? AND m.sender = 'buyer' AND m.id > ? ORDER BY m.id LIMIT 5`).all(store.id, Number(msgAfter) || 0) : [];
   const prefs = notifyPrefs(store);
-  return { ev: maxEv, msg: maxMsg, push: prefs.push, sound: prefs.sound,
+  const on = prefs.all !== 0; const badges = on && prefs.badges !== 0;
+  return { ev: maxEv, msg: maxMsg, push: on ? prefs.push : 0, sound: on ? prefs.sound : 0,
     items: [...ev.map((e) => ({ kind: e.kind, title: e.title, text: e.text || '', link: e.order_id ? `/seller/chats/${e.order_id}` : '/seller/chats/notifications', at: e.created_at })),
       ...msgs.map((m) => ({ kind: 'chat', order: m.order_id, title: `Сообщение по заказу № ${orderNo(m.order_id)}`, text: m.body || (m.images ? 'Фото' : ''), link: `/seller/chats/${m.order_id}`, at: m.created_at }))],
-    counts: { orders: newOrders(store), chats: unreadTotal(store), events: unreadEvents(store) } };
+    counts: { orders: badges ? newOrders(store) : 0, chats: badges ? unreadTotal(store) : 0, events: unreadEvents(store) } };
 }
 export const unreadEvents = (store) => db.prepare('SELECT COUNT(*) AS n FROM store_events WHERE store_id = ? AND read_at IS NULL').get(store.id).n;
 export const readAllEvents = (store) => db.prepare('UPDATE store_events SET read_at = ? WHERE store_id = ? AND read_at IS NULL').run(now(), store.id);
@@ -757,12 +764,25 @@ export function checkout(user, slug, options = {}, shownPrice) {
 
 // ---------- Автосообщения (7.12) ----------
 const DELAY = { now: 0, sec: 1000, min: 60_000, hour: 3_600_000 };
-export const TIME_RULES = { any: 'В любое время', night: 'Только ночью (23:00–8:00)', offhours: 'Только в нерабочее время (до 10:00, после 19:00 и в выходные)' };
-const mskNow = () => { const d = new Date(Date.now() + 3 * 3_600_000); return { h: d.getUTCHours(), wd: d.getUTCDay() }; };
-const timeOk = (rule) => {
+export const TIME_RULES = { any: 'В любое время', in: 'Только в мои часы', out: 'Только когда я не работаю' };
+export const WEEKDAYS = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+const mskNow = () => { const d = new Date(Date.now() + 3 * 3_600_000); return { h: d.getUTCHours(), m: d.getUTCMinutes(), wd: d.getUTCDay() || 7 }; };
+const toMin = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+// Попадает ли «сейчас» (МСК) в рабочие часы продавца; интервал может переходить через полночь (22:00–06:00)
+export function inWork(a, at = mskNow()) {
+  const f = toMin(a.work_from); const t = toMin(a.work_to); const cur = at.h * 60 + at.m;
+  if (f == null || t == null) return true;
+  const overnight = f > t;
+  const day = overnight && cur < t ? (at.wd === 1 ? 7 : at.wd - 1) : at.wd; // ночная часть — к рабочему дню, который начался вчера
+  if (!String(a.work_days || '').includes(String(day))) return false;
+  return overnight ? cur >= f || cur < t : cur >= f && cur < t;
+}
+const timeOk = (a) => {
   const { h, wd } = mskNow();
-  if (rule === 'night') return h >= 23 || h < 8;
-  if (rule === 'offhours') return wd === 0 || wd === 6 || h < 10 || h >= 19;
+  if (a.time_rule === 'night') return h >= 23 || h < 8; // старые правила
+  if (a.time_rule === 'offhours') return wd >= 6 || h < 10 || h >= 19;
+  if (a.time_rule === 'in') return inWork(a);
+  if (a.time_rule === 'out') return !inWork(a);
   return true;
 };
 function fireTrigger(storeId, productId, orderId, trigger) {
@@ -771,7 +791,7 @@ function fireTrigger(storeId, productId, orderId, trigger) {
   list.forEach((a, i) => {
     const prods = parse(a.products, null);
     if (prods && !prods.includes(productId)) return;
-    if (!timeOk(a.time_rule)) return;
+    if (!timeOk(a)) return;
     ins.run(a.id, orderId, now() + (DELAY[a.delay_mode] || 0) * (a.delay_value || 0) + i);
   });
   sendDue();
@@ -833,17 +853,27 @@ export function saveAutomsg(store, id, body) {
   const value = mode === 'now' ? 0 : Math.floor(num(body.delay_value));
   if (mode !== 'now' && !(value > 0)) return { ok: false, error: 'Задержка — целое положительное число.' };
   const ids = [].concat(body.products ?? []).map(String);
-  const prods = body.scope === 'some' ? JSON.stringify(ids.filter((x) => db.prepare('SELECT 1 FROM store_products WHERE id = ? AND store_id = ?').get(x, store.id))) : null;
+  // Отмеченные товары = «Выбранные», даже если переключатель не тронули (иначе выбор терялся при сохранении)
+  const some = body.scope === 'some' || (body.scope !== 'all' && ids.length > 0);
+  const picked = ids.filter((x) => db.prepare('SELECT 1 FROM store_products WHERE id = ? AND store_id = ?').get(x, store.id));
+  if (some && !picked.length) return { ok: false, error: 'Отметьте хотя бы один товар или выберите «Все товары».' };
+  const prods = some ? JSON.stringify(picked) : null;
   const enabled = body.enabled ? 1 : 0;
   const rule = TIME_RULES[body.time_rule] ? body.time_rule : 'any';
+  const hhmm = (v, def) => { const m = toMin(v); return m == null || m >= 24 * 60 ? def : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+  const from = hhmm(body.work_from, '10:00'); const to = hhmm(body.work_to, '19:00');
+  const days = [...new Set([].concat(body.work_days ?? []).map(String).filter((d) => /^[1-7]$/.test(d)))].sort().join('');
+  if (rule !== 'any' && !days) return { ok: false, error: 'Выберите рабочие дни.' };
+  if (rule !== 'any' && from === to) return { ok: false, error: 'Начало и конец рабочего дня совпадают.' };
   if (id) {
     const a = db.prepare('SELECT * FROM store_automsgs WHERE id = ? AND store_id = ?').get(Number(id), store.id);
     if (!a) return { ok: false, error: 'Автосообщение не найдено.' };
-    db.prepare('UPDATE store_automsgs SET name=?, products=?, trigger=?, body=?, delay_mode=?, delay_value=?, enabled=?, time_rule=? WHERE id = ?').run(name, prods, trigger, text, mode, value, enabled, rule, a.id);
-  } else {
-    const sort = db.prepare('SELECT COALESCE(MAX(sort), -1) + 1 AS s FROM store_automsgs WHERE store_id = ?').get(store.id).s;
-    db.prepare('INSERT INTO store_automsgs (store_id, name, products, trigger, body, delay_mode, delay_value, enabled, sort, created_at, time_rule) VALUES (?,?,?,?,?,?,?,?,?,?,?)').run(store.id, name, prods, trigger, text, mode, value, enabled, sort, now(), rule);
+    db.prepare('UPDATE store_automsgs SET name=?, products=?, trigger=?, body=?, delay_mode=?, delay_value=?, enabled=?, time_rule=?, work_from=?, work_to=?, work_days=? WHERE id = ?').run(name, prods, trigger, text, mode, value, enabled, rule, from, to, days || '12345', a.id);
+    return { ok: true, id: a.id };
   }
+  const sort = db.prepare('SELECT COALESCE(MAX(sort), -1) + 1 AS s FROM store_automsgs WHERE store_id = ?').get(store.id).s;
+  const r = db.prepare('INSERT INTO store_automsgs (store_id, name, products, trigger, body, delay_mode, delay_value, enabled, sort, created_at, time_rule, work_from, work_to, work_days) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(store.id, name, prods, trigger, text, mode, value, enabled, sort, now(), rule, from, to, days || '12345');
+  return { ok: true, id: Number(r.lastInsertRowid) };
   return { ok: true };
 }
 export function automsgAction(store, id, action) {
@@ -851,8 +881,11 @@ export function automsgAction(store, id, action) {
   if (!a) return { ok: false };
   if (action === 'toggle') db.prepare('UPDATE store_automsgs SET enabled = 1 - enabled WHERE id = ?').run(a.id);
   if (action === 'delete') db.prepare('DELETE FROM store_automsgs WHERE id = ?').run(a.id);
-  if (action === 'duplicate') db.prepare('INSERT INTO store_automsgs (store_id, name, products, trigger, body, delay_mode, delay_value, enabled, sort, created_at) VALUES (?,?,?,?,?,?,?,0,?,?)')
-    .run(store.id, `${a.name} (копия)`.slice(0, 80), a.products, a.trigger, a.body, a.delay_mode, a.delay_value, a.sort + 1, now());
+  if (action === 'duplicate') {
+    const r = db.prepare('INSERT INTO store_automsgs (store_id, name, products, trigger, body, delay_mode, delay_value, enabled, sort, created_at, time_rule, work_from, work_to, work_days) VALUES (?,?,?,?,?,?,?,0,?,?,?,?,?,?)')
+      .run(store.id, `${a.name} (копия)`.slice(0, 80), a.products, a.trigger, a.body, a.delay_mode, a.delay_value, a.sort + 1, now(), a.time_rule, a.work_from, a.work_to, a.work_days);
+    return { ok: true, id: Number(r.lastInsertRowid) }; // сразу открываем копию на редактирование
+  }
   return { ok: true };
 }
 
@@ -1103,8 +1136,17 @@ export function dialogs(store, q = {}) {
   list.sort((x, y) => (q.sort === 'old' ? key(x) - key(y) : key(y) - key(x)));
   return list;
 }
+// Настройки чатов платформы (админка). edit: можно ли продавцу менять и удалять свои сообщения. По умолчанию выключено (решение Arthur 30.11)
+db.exec('CREATE TABLE IF NOT EXISTS chat_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+export const CHAT = { edit: 0 };
+for (const r of db.prepare('SELECT * FROM chat_settings').all()) if (r.key in CHAT) CHAT[r.key] = Number(r.value) ? 1 : 0;
+export function saveChatSettings(b) {
+  CHAT.edit = b.edit === '1' ? 1 : 0;
+  db.prepare('INSERT INTO chat_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run('edit', String(CHAT.edit));
+}
 // 7.11.1: продавец удаляет своё сообщение, пока покупатель его не прочитал. Поддержка видит удалённый текст.
 export function deleteMessage(store, orderId, mid) {
+  if (!CHAT.edit) return { ok: false, error: 'off' };
   const r = orderFor(store, orderId);
   if (r.error) return { ok: false, error: 'not_found' };
   const m = db.prepare("SELECT * FROM order_messages WHERE id = ? AND order_id = ? AND sender = 'seller'").get(Number(mid) || 0, r.order.id);
@@ -1117,6 +1159,7 @@ export function deleteMessage(store, orderId, mid) {
 // 7.11.3 (режим 2): своё сообщение можно изменить в течение часа после отправки
 export const EDIT_MS = 3_600_000;
 export function editMessage(store, orderId, mid, rawBody) {
+  if (!CHAT.edit) return { ok: false, error: 'off' };
   const r = orderFor(store, orderId);
   if (r.error) return { ok: false, error: 'not_found' };
   const body = String(rawBody || '').replace(/\r\n/g, '\n').trim();
