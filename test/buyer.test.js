@@ -36,6 +36,14 @@ test('заказ: чужой → 403, нет → 404, свой открывае�
   assert.equal(buyer.awaitingReview(a).length, 8);
   const disputed = own.find((o) => o.status === 'paid');
   assert.equal(buyer.leaveReview(a, disputed.id, 4).ok, true); // можно оценить сразу после оплаты
+  // Свой отзыв можно изменить 7 дней, потом он закрыт
+  const ed = buyer.leaveReview(a, done.id, 3, 'поменял');
+  assert.equal(ed.ok, true); assert.equal(ed.edited, true);
+  assert.equal(buyer.orderFor(a, done.id).order.review.rating, 3);
+  assert.equal(buyer.orderFor(a, done.id).order.review.canEdit, true);
+  db.prepare('UPDATE order_reviews SET created_at = ? WHERE order_id = ?').run(Date.now() - 8 * 86_400_000, done.id);
+  assert.equal(buyer.leaveReview(a, done.id, 5).error, 'edit_expired');
+  assert.equal(buyer.orderFor(a, done.id).order.review.canEdit, false);
 });
 
 test('сессии: максимум 3, четвёртая завершает самую старую; «выйти везде»', () => {

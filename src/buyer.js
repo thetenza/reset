@@ -175,11 +175,12 @@ function toView(o) {
     instruction: raw.instruction || o.instruction || row?.instruction || null,
     snapshot: raw.snapshot || null,
     fields: raw.fields || null,            // что покупатель указал при покупке
-    review: o.rating ? { rating: o.rating, text: o.review_text } : null,
+    review: o.rating ? { rating: o.rating, text: o.review_text, at: o.review_at, editUntil: o.review_at + REVIEW_EDIT_MS, canEdit: now() < o.review_at + REVIEW_EDIT_MS } : null,
+    description: raw.snapshot?.description || o.description || row?.description || row?.short || null,
   };
 }
 
-const ORDER_SQL = `SELECT o.*, p.slug, p.title, p.images, p.instruction, r.rating, r.text AS review_text, st.slug AS store_slug, st.name AS store_name FROM orders o
+const ORDER_SQL = `SELECT o.*, p.slug, p.title, p.images, p.instruction, p.description, r.rating, r.text AS review_text, r.created_at AS review_at, st.slug AS store_slug, st.name AS store_name FROM orders o
   LEFT JOIN products p ON p.id = o.product_id LEFT JOIN order_reviews r ON r.order_id = o.id
   LEFT JOIN stores st ON st.id = o.store_id AND st.status = 'active'`;
 
@@ -216,6 +217,7 @@ export function orderFor(userId, id) {
   return { order: toView(o) };
 }
 
+export const REVIEW_EDIT_MS = 7 * 86_400_000;
 export function leaveReview(userId, orderId, rating, text) {
   const r = Number(rating);
   if (!(r >= 1 && r <= 5 && Number.isInteger(r))) return { ok: false, error: 'bad_rating' };
@@ -224,8 +226,15 @@ export function leaveReview(userId, orderId, rating, text) {
   if (o.user_id !== userId) return { ok: false, error: 'forbidden' };
   // Оценить можно сразу после оплаты (решение Arthur 29.11), но не во время спора и не после возврата
   if (!['paid', 'delivered', 'completed'].includes(o.status)) return { ok: false, error: 'not_allowed' };
-  db.prepare('INSERT OR IGNORE INTO order_reviews (order_id, user_id, rating, text, created_at) VALUES (?,?,?,?,?)')
-    .run(String(orderId), userId, r, String(text || '').trim().slice(0, 2000) || null, now());
+  const body = String(text || '').trim().slice(0, 2000) || null;
+  const had = db.prepare('SELECT created_at FROM order_reviews WHERE order_id = ?').get(String(orderId));
+  if (had) {
+    // Свой отзыв можно изменить в течение 7 дней после первой оценки, потом он закрыт (ТЗ: окно редактирования, срок — решение 30.11)
+    if (now() >= had.created_at + REVIEW_EDIT_MS) return { ok: false, error: 'edit_expired' };
+    db.prepare('UPDATE order_reviews SET rating = ?, text = ? WHERE order_id = ?').run(r, body, String(orderId));
+    return { ok: true, edited: true };
+  }
+  db.prepare('INSERT INTO order_reviews (order_id, user_id, rating, text, created_at) VALUES (?,?,?,?,?)').run(String(orderId), userId, r, body, now());
   return { ok: true };
 }
 
@@ -250,7 +259,7 @@ export function seedDemoOrders(userId) {
       delivery: { kind: 'key', value: 'GTA6-7K2Q-PS5T-X9ME' },
       instruction: 'PlayStation Store → «Активировать код» → введите ключ. Игра появится в библиотеке.' },
     { slug: 'demo-9', amount: 2390, status: 'completed', paid: t - 4 * day, delivered: t - 4 * day + 120_000, completed: t - 2 * day,
-      delivery: { kind: 'text', value: 'Подписка активирована на ваш аккаунт ChatGPT.' } },
+      delivery: { kind: 'text', value: 'Продавец отметил заказ выполненным. Проверьте аккаунт ChatGPT — если что-то не так, напишите продавцу в чат.' } },
     { slug: 'demo-10', amount: 490, status: 'completed', paid: t - 12 * day, delivered: t - 12 * day + 60_000, completed: t - 10 * day,
       delivery: { kind: 'key', value: 'SPFY-3M8N-QW2R-LK7P' },
       instruction: 'spotify.com/redeem → войдите в аккаунт → введите код.' },
@@ -264,15 +273,15 @@ export function seedDemoOrders(userId) {
     { slug: 'demo-11', amount: 1000, status: 'completed', paid: t - 1 * day, delivered: t - 1 * day + 30_000, completed: t - 1 * day + 3 * 3_600_000, store: 'GameHub',
       delivery: { kind: 'key', value: 'STM-4QW9-ZX2C-88KL' }, instruction: 'Steam → «Активировать продукт» → введите код.' },
     { slug: 'demo-12', amount: 390, status: 'completed', paid: t - 2 * day, delivered: t - 2 * day + 30_000, completed: t - 2 * day + 3_600_000, store: 'Roblox Market',
-      delivery: { kind: 'key', value: 'RBX-7731-2290-4451' }, instruction: 'roblox.com/redeem → введите код → Robux зачислятся на счёт.' },
+      delivery: { kind: 'key', value: 'RBX-7731-2290-4451' }, instruction: 'roblox.com/redeem → введите код.' },
     { slug: 'demo-17', amount: 1590, status: 'completed', paid: t - 3 * day, delivered: t - 3 * day + 600_000, completed: t - 2 * day, store: 'Neon Keys',
       delivery: { kind: 'account', value: 'Логин: blockfan_77@mail.com\nПароль: Mc!8822qwe' }, instruction: 'Войдите в лаунчер Minecraft и смените пароль.' },
     { slug: 'demo-18', amount: 290, status: 'completed', paid: t - 5 * day, delivered: t - 5 * day + 900_000, completed: t - 4 * day, store: 'Supercell Store',
-      delivery: { kind: 'text', value: 'Алмазы зачислены на ваш аккаунт Brawl Stars.' } },
+      delivery: { kind: 'text', value: 'Продавец отметил заказ выполненным. Проверьте аккаунт Brawl Stars — если что-то не так, напишите продавцу в чат.' } },
     { slug: 'demo-20', amount: 990, status: 'completed', paid: t - 7 * day, delivered: t - 7 * day + 60_000, completed: t - 6 * day, store: 'GameHub',
       delivery: { kind: 'key', value: 'PSN-9XK2-T4L8-Q1MZ' }, instruction: 'PlayStation Store → «Активировать код».' },
     { slug: 'demo-19', amount: 390, status: 'completed', paid: t - 9 * day, delivered: t - 9 * day + 600_000, completed: t - 8 * day, store: 'Supercell Store',
-      delivery: { kind: 'text', value: 'Гемы зачислены на ваш аккаунт Clash Royale.' } },
+      delivery: { kind: 'text', value: 'Продавец отметил заказ выполненным. Проверьте аккаунт Clash Royale — если что-то не так, напишите продавцу в чат.' } },
     { slug: 'demo-13', amount: 990, status: 'completed', paid: t - 14 * day, delivered: t - 14 * day + 60_000, completed: t - 13 * day, store: 'Apple Cards',
       delivery: { kind: 'key', value: 'XQ7M-2KLP-99RT-4ZWN' }, instruction: 'App Store → аватар → «Погасить подарочную карту».' },
   ];
