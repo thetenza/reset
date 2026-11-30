@@ -268,6 +268,6 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
   }
   return shell({
     user, store, counts, title: 'Чаты', active: 'chats', bare: true,
-    body: html`<div class="sc ${o || events ? 'has-active' : ''} ${o ? 'has-side' : ''}" data-sc>${list}${center}${side}</div>${f ? html`<span hidden data-toast-msg="${f.text}" data-toast-ok="${f.ok ? '1' : ''}"></span>` : ''}`,
+    body: html`<div class="sc ${o || events || support ? 'has-active' : ''} ${o ? 'has-side' : ''}" data-sc>${list}${center}${side}<span class="sz-rz" data-rz="list" aria-hidden="true"></span><span class="sz-rz" data-rz="side" aria-hidden="true"></span></div>${f ? html`<span hidden data-toast-msg="${f.text}" data-toast-ok="${f.ok ? '1' : ''}"></span>` : ''}`,
   });
 }

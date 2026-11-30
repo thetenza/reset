@@ -109,7 +109,7 @@ export function dashboardPage({ user, store, d, counts, q }) {
   return shell({
     user, store, counts, title: 'Дашборд', active: 'dashboard',
     body: html`
-      ${pageHead('Дашборд', html`<div class="sz-seg" data-dash-mode role="group" aria-label="Вид"><button type="button" data-mode="compact" class="is-on">Компактный</button><button type="button" data-mode="full">Расширенный</button></div>`)}
+      ${pageHead('Дашборд')}
       <form class="sz-filters" method="get" action="/seller">
         <div class="sz-seg">${Object.entries(DPERIODS).map(([k, t]) => html`<a href="${qs('/seller', { products: d.selected }, { period: k })}" class="${!r.month && r.key === k ? 'is-on' : ''}">${t}</a>`)}</div>
         <details class="sz-dd" data-dd>
@@ -138,7 +138,7 @@ export function dashboardPage({ user, store, d, counts, q }) {
         ${chart('orders', 'Заказы', lineChart(d.series, [{ key: 'views', label: 'Просмотры', color: 'c2' }, { key: 'checkouts', label: 'Переходы на оплату', color: 'c1' }, { key: 'orders', label: 'Заказы', color: 'c0' }], r.gran),
           html`<span class="ch-key"><i class="ch-b-c0"></i>Заказы ${nfmt(total('orders'))}</span><span class="ch-key"><i class="ch-b-c1"></i>Переходы на оплату ${nfmt(total('checkouts'))}</span><span class="ch-key"><i class="ch-b-c2"></i>Просмотры ${nfmt(total('views'))}</span>`)}
         ${chart('cr', 'Конверсия', lineChart(d.series, [{ key: 'cr', label: 'Конверсия', color: 'c0', unit: '%' }], r.gran), html`Доля просмотров, которые закончились покупкой. За период: <b>${d.cur.cr === null ? '–' : `${nfmt(d.cur.cr)}%`}</b>`)}
-        ${chart('pie', 'Распределение продаж', pieChart(d.pie), html`Топ-5 товаров по сумме продаж`)}
+        ${chart('pie', 'Топ товаров по продажам', pieChart(d.pie), html`Доля каждого товара в выручке`)}
       </div>
       <div class="ch-tip" data-ch-tip hidden></div>`,
   });

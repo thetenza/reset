@@ -159,7 +159,7 @@
     if (ins) { const ta = ins.closest('form')?.querySelector('textarea'); if (ta) insertAt(ta, ins.dataset.insert); return; }
     const row = t.closest('.sz-click[data-href]');
     if (row && !t.closest('a, button, input, label, summary')) { load(row.dataset.href); return; }
-    if (t.closest('[data-chart-expand]')) { const c = t.closest('[data-chart]'); if (c.classList.contains('is-expanded')) { c.classList.add('is-closing'); setTimeout(() => { c.classList.remove('is-expanded', 'is-closing'); document.body.classList.remove('sz-noscroll'); }, 170); } else { c.classList.add('is-expanded'); document.body.classList.add('sz-noscroll'); } return; }
+    if (t.closest('[data-chart-expand]')) { const c = t.closest('[data-chart]'); if (c.classList.contains('is-expanded')) { c.classList.add('is-closing'); setTimeout(() => { c.classList.remove('is-expanded', 'is-closing'); c.previousElementSibling?.classList.contains('ch-ghost') && c.previousElementSibling.remove(); document.body.classList.remove('sz-noscroll'); }, 140); } else { const g = c.cloneNode(true); g.classList.add('ch-ghost'); g.removeAttribute('data-chart'); g.setAttribute('aria-hidden', 'true'); g.inert = true; c.before(g); c.classList.add('is-expanded'); document.body.classList.add('sz-noscroll'); } return; }
     const dm = t.closest('[data-dash-mode] [data-mode]');
     if (dm) { store.set('reset:dash', dm.dataset.mode); syncDash(); return; }
     const lc = t.closest('[data-loc]');
@@ -218,11 +218,18 @@
 
   // ---------- Дашборд: режим, подсказки графиков, длинные числа ----------
   function syncDash() {
-    const mode = store.get('reset:dash') === 'full' ? 'full' : 'compact';
+    const mode = 'compact';
     $$('[data-dash-mode] [data-mode]').forEach((b) => b.classList.toggle('is-on', b.dataset.mode === mode));
     $('[data-charts]')?.classList.toggle('is-full', mode === 'full');
   }
   function fit() { $$('[data-fit]').forEach((el) => { el.style.fontSize = ''; let s = parseFloat(getComputedStyle(el).fontSize); while (el.scrollWidth > el.clientWidth && s > 14) { s -= 1; el.style.fontSize = `${s}px`; } }); }
+  // Подписи осей не растягиваются вместе с графиком
+  function fixAxes(svg) {
+    const vb = svg.viewBox.baseVal; const r = svg.getBoundingClientRect(); if (!vb?.width || !r.width) return;
+    const sx = r.width / vb.width; const sy = r.height / vb.height;
+    svg.querySelectorAll('.ch-ax').forEach((t) => { const x = +t.getAttribute('x'); const y = +t.getAttribute('y'); t.setAttribute('transform', `translate(${x} ${y}) scale(${1 / sx} ${1 / sy}) translate(${-x} ${-y})`); });
+  }
+  const axRO = 'ResizeObserver' in window ? new ResizeObserver((es) => es.forEach((e) => fixAxes(e.target))) : null;
   function charts() {
     const tipEl = $('[data-ch-tip]'); if (!tipEl) return;
     const place = (e) => {
@@ -233,6 +240,7 @@
       tipEl.style.left = `${Math.max(8, x)}px`; tipEl.style.top = `${Math.max(8, y)}px`;
     };
     $$('svg.ch').forEach((svg) => {
+      fixAxes(svg); axRO?.observe(svg);
       const cur = svg.querySelector('.ch-cursor');
       svg.addEventListener('pointermove', (e) => {
         const hit = e.target.closest('.ch-hit'); if (!hit) return;

@@ -128,7 +128,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
 </head>
 <body class="sz-body">
 <div class="sz" data-sl data-title="${title} — ${config.brand} Seller">
-  <aside class="sz-side" data-side aria-label="Меню кабинета продавца">
+  <aside class="sz-side" data-side aria-label="Меню кабинета продавца"><span class="sz-rz" data-rz="menu" aria-hidden="true"></span>
     <div class="sz-side-top">
       <a class="sz-logo" href="/seller" aria-label="Кабинет продавца">${logo('sz-logo-svg')}${raw(`<svg class="sz-mark" viewBox="0 0 1111 1282" aria-hidden="true"><path fill="currentColor" d="${RESET_PATH}"/></svg>`)}<span class="sz-logo-tag">Seller</span></a>
       <button type="button" class="sz-ibtn sz-collapse" data-side-toggle aria-label="Свернуть меню" title="Свернуть меню">${I.side}</button>
