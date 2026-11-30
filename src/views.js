@@ -94,7 +94,7 @@ function popularTiles() {
   try { return JSON.parse(fs.readFileSync(path.join(config.root, 'config', 'tiles.json'), 'utf8')).slice(0, 8); } catch { return []; }
 }
 
-export function layout({ title, description, user, body, scripts = [], styles = [], noindex = false, categories = [], q = '', theme = '', home = false, quicknav = true }) {
+export function layout({ title, description, user, body, scripts = [], styles = [], noindex = false, categories = [], q = '', theme = '', home = false, quicknav = true, support = true }) {
   return html`<!doctype html>
 <html lang="ru">
 <head>
@@ -168,6 +168,7 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
 </footer>
 ${user ? '' : authModal()}
 ${reviewModal()}
+${support ? supportWidget(user) : ''}
 ${['/static/site.js', '/static/buyer.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
 </body>
 </html>`;
@@ -551,32 +552,54 @@ export function returnPage({ user, categories }) {
   });
 }
 
+// Поддержка: одна компактная форма — в виджете (круглая кнопка справа внизу) и на странице /support
+const SUP_TOPICS = [['order', 'Заказ'], ['payment', 'Оплата'], ['account', 'Аккаунт и вход'], ['seller', 'Стать продавцом'], ['other', 'Другое']];
+function dropdown(name, items, value, label) {
+  const cur = items.find(([k]) => k === value) || items[0];
+  return html`<div class="dd" data-dd>
+    <input type="hidden" name="${name}" value="${cur[0]}">
+    <button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${label}"><span data-dd-label>${cur[1]}</span>${icon.chevD}</button>
+    <ul class="dd-list" role="listbox" hidden>${items.map(([k, v]) => html`<li role="option" data-v="${k}" aria-selected="${k === cur[0] ? 'true' : 'false'}">${v}</li>`)}</ul>
+  </div>`;
+}
+function supportForm({ user, form = {}, topic = 'order', orderId = '', inline = false }) {
+  return html`<form method="post" action="/support" class="sup-form" data-sup-form>
+    ${user ? '' : html`<label class="sup-field"><span>Почта для ответа</span><input type="email" name="email" required value="${form.email || ''}" autocomplete="email" placeholder="you@mail.ru"></label>`}
+    <div class="sup-field"><span>Тема</span>${dropdown('topic', SUP_TOPICS, topic, 'Тема обращения')}</div>
+    ${user ? html`<div class="sup-field" data-sup-orders ${inline ? '' : raw('hidden')}><span>Заказ</span>
+      <div class="dd" data-dd data-dd-orders data-preset="${orderId}"><input type="hidden" name="order" value="${orderId}">
+        <button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Заказ"><span data-dd-label>${orderId ? 'Заказ выбран' : 'Без заказа'}</span>${icon.chevD}</button>
+        <ul class="dd-list" role="listbox" hidden><li role="option" data-v="" aria-selected="true">Без заказа</li></ul></div></div>` : ''}
+    <label class="sup-field"><span>Сообщение</span><textarea name="message" rows="${inline ? 5 : 4}" required minlength="5" maxlength="5000" placeholder="Опишите вопрос в двух-трёх предложениях">${form.message || ''}</textarea></label>
+    <p class="sup-hint">Не присылайте пароли и ключи — поддержке они не нужны.</p>
+    <p class="sup-err" data-sup-err role="alert" hidden></p>
+    <button class="sup-send" type="submit">Отправить</button>
+  </form>`;
+}
+function supportWidget(user) {
+  return html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${icon.chat}</button>
+  <div class="sup" data-sup hidden>
+    <div class="sup-box" role="dialog" aria-modal="false" aria-labelledby="sup-t">
+      <div class="sup-head"><span class="sup-ava">${mark()}</span><div><b id="sup-t">Поддержка ${config.brand}</b><small>Отвечает человек${S.hours ? html`, ${S.hours}` : ''}. Ответ придёт на почту</small></div>
+        <button type="button" class="sup-x" data-sup-close aria-label="Закрыть">${icon.close}</button></div>
+      ${supportForm({ user })}
+      <div class="sup-done" data-sup-done hidden><span class="sup-ok">${svgIcon('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 26)}</span><b>Обращение отправлено</b><p data-sup-done-text>Ответ придёт на почту.</p><button type="button" class="sup-again" data-sup-again>Написать ещё</button></div>
+    </div>
+  </div>`;
+}
+
 export function supportPage({ user, products, selected, orderId, result, form = {}, categories }) {
   return layout({
-    title: 'Поддержка', user, categories,
+    title: 'Поддержка', user, categories, support: false,
     body: html`
-<div class="wrap narrow page">
-  <h1>Поддержка</h1>
-  <p class="muted">Отвечает человек${S.hours ? html`: ${S.hours}` : ''}. Ответ придёт на указанный email.</p>
-  ${S.email || S.publicTelegram ? html`<p>Напрямую: ${S.email ? html`<a href="mailto:${S.email}">${S.email}</a>` : ''}${S.email && S.publicTelegram ? ' · ' : ''}${S.publicTelegram ? html`<a href="https://t.me/${S.publicTelegram.replace(/^@/, '')}" rel="noopener">${S.publicTelegram}</a>` : ''}</p>` : ''}
-  ${result?.ok ? html`<div class="notice notice-ok" role="status"><b>Обращение отправлено.</b> Номер: ${result.id}. Ответ придёт на ${form.email}.</div>` : ''}
-  ${result && !result.ok ? html`<div class="notice notice-warn" role="alert">
-    ${result.error === 'validation' ? 'Проверьте email и текст сообщения.' : html`<b>Не удалось доставить обращение.</b> Сообщение не отправлено — напишите нам напрямую${S.email ? html` на <a href="mailto:${S.email}">${S.email}</a>` : ''}${S.publicTelegram ? html` или в ${S.publicTelegram}` : ''}.`}
-  </div>` : ''}
-  ${!result?.ok ? html`
-  <form method="post" action="/support" class="stack card-plain">
-    <label class="field"><span class="label">Email для ответа</span>
-      <input type="email" name="email" required value="${form.email || user?.email || ''}" autocomplete="email"></label>
-    <label class="field"><span class="label">Товар</span>
-      <select name="product"><option value="">— не выбран —</option>
-        ${products.map((p) => html`<option value="${p.row.slug}" ${selected === p.row.slug ? 'selected' : ''}>${p.title}</option>`)}
-      </select></label>
-    ${orderId ? html`<input type="hidden" name="order" value="${orderId}"><p class="small muted">Обращение по покупке ${orderId}</p>` : ''}
-    <label class="field"><span class="label">Сообщение</span>
-      <textarea name="message" rows="6" required maxlength="5000">${form.message || ''}</textarea>
-      <span class="hint">Если вопрос о покупке — укажите время оплаты и email, указанный на Digiseller. Не присылайте пароли и ключи.</span></label>
-    <button class="btn btn-big" type="submit">Отправить</button>
-  </form>` : ''}
+<div class="wrap sup-page">
+  <div class="sup-card glass">
+    <div class="sup-head"><span class="sup-ava">${mark()}</span><div><h1>Поддержка</h1><small>Отвечает человек${S.hours ? html`, ${S.hours}` : ''}. Ответ придёт на почту</small></div></div>
+    ${result?.ok ? html`<div class="sup-done"><span class="sup-ok">${svgIcon('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 26)}</span><b>Обращение отправлено</b><p>Номер ${result.id}. Ответ придёт на ${form.email}.</p><a class="sup-again" href="/support">Написать ещё</a></div>` : ''}
+    ${result && !result.ok ? html`<p class="sup-err" role="alert">${result.error === 'validation' ? 'Проверьте почту и текст сообщения.' : 'Не получилось отправить. Попробуйте ещё раз через минуту.'}</p>` : ''}
+    ${!result?.ok ? supportForm({ user, form, topic: form.message?.startsWith('Хочу стать продавцом') ? 'seller' : 'order', orderId: orderId || '', inline: true }) : ''}
+    ${S.email || S.publicTelegram ? html`<p class="sup-direct" id="contacts">Напрямую: ${S.email ? html`<a href="mailto:${S.email}">${S.email}</a>` : ''}${S.email && S.publicTelegram ? ' · ' : ''}${S.publicTelegram ? html`<a href="https://t.me/${S.publicTelegram.replace(/^@/, '')}" rel="noopener">${S.publicTelegram}</a>` : ''}</p>` : ''}
+  </div>
 </div>`,
   });
 }
@@ -651,7 +674,10 @@ function accountMenu(user) {
   const c = user?.counts || {};
   const row = (href, ico, label, cls = '') => html`<a class="am-row ${cls}" href="${href}" role="menuitem">${ico}<span>${label}</span><span class="am-chev">${icon.chevR}</span></a>`;
   // Счётчик — в одной строке с названием («Избранное 3»), серым
-  const tile = (href, label, ico, n, extra = '') => html`<a class="am-tile" href="${href}" ${raw(extra)}><i>${ico}</i><span class="am-tile-label">${label}${n}</span></a>`;
+  const tile = (href, label, ico, n, extra = '') => user
+    ? html`<a class="am-tile" href="${href}" ${raw(extra)}><i>${ico}</i><span class="am-tile-label">${label}${n}</span></a>`
+    // Гость: плитка выглядит закрытой (серая, замок), по нажатию — вход, после входа откроется раздел
+    : html`<button type="button" class="am-tile is-locked" data-auth-open data-next="${href}" aria-label="${label}: нужен вход"><i>${ico}</i><span class="am-tile-label">${label}<span class="am-lock">${icon.lock}</span></span></button>`;
   return html`<div class="acct" data-acct>
     ${user ? html`<a href="/account/purchases" class="hb hb-login acct-btn" aria-haspopup="true">${avatar(user, 'ava-sm')}<span>Профиль</span>${c.messages ? html`<span class="hb-dot" aria-label="Есть непрочитанные сообщения"></span>` : ''}</a>`
       : html`<a href="/login" class="hb hb-login" data-auth-open aria-haspopup="true">${icon.user}<span>Войти</span></a>`}
@@ -660,9 +686,9 @@ function accountMenu(user) {
         : html`<div class="am-head am-head-guest"><span class="am-ava">${mark()}</span><span><b>Профиль</b><small>Вход по коду из письма</small></span></div>
           <button type="button" class="am-login" data-auth-open>Войти</button>`}
       <div class="am-tiles">
-        ${tile('/account/purchases', 'Заказы', ico3d.orders, '', user ? '' : 'data-auth-open data-next="/account/purchases"')}
-        ${tile('/account/messages', 'Сообщения', ico3d.chat, user ? html`<span data-msg-count>${badge(c.messages)}</span>` : '', user ? '' : 'data-auth-open data-next="/account/messages"')}
-        ${tile(user ? '/account/favorites' : '/favorites', 'Избранное', ico3d.heart, user ? html`<span data-fav-count>${badge(c.favorites)}</span>` : html`<span class="acct-badge" data-guest-fav-count hidden></span>`)}
+        ${tile('/account/purchases', 'Заказы', ico3d.orders, '')}
+        ${tile('/account/messages', 'Сообщения', ico3d.chat, user ? html`<span data-msg-count>${badge(c.messages)}</span>` : '')}
+        ${tile('/account/favorites', 'Избранное', ico3d.heart, user ? html`<span data-fav-count>${badge(c.favorites)}</span>` : '')}
       </div>
       <nav class="am-list">
         ${row('/support', icoSupport, 'Поддержка')}
@@ -742,11 +768,11 @@ function reviewModal() {
 }
 
 // Общий каркас кабинета: слева меню, справа содержимое
-function accountShell({ user, categories, title, active, body, scripts = [] }) {
+function accountShell({ user, categories, title, active, body, scripts = [], support = true }) {
   const c = user.counts || {};
   const item = (key, href, ico, label, n) => html`<a href="${href}" title="${label}" class="acc-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''}>${ico}<span>${label}</span>${n ? html`<span class="acc-n">${n}</span>` : ''}</a>`;
   return layout({
-    title, user, categories, noindex: true, scripts, quicknav: false,
+    title, user, categories, noindex: true, scripts, quicknav: false, support,
     body: html`<div class="wrap acc ${active === 'messages' ? 'acc-rail' : ''}">
       <div class="acc-glow" aria-hidden="true"></div>
       <aside class="acc-side glass">
@@ -785,14 +811,24 @@ const thumb = (o, cls = 'o-img') => html`<span class="${cls}">${o.image ? html`<
 const starsView = (n) => html`<span class="stars stars-view" aria-label="${n} из 5">${[1, 2, 3, 4, 5].map((i) => html`<i class="${i <= n ? 'on' : ''}">${glyph('star', 16)}</i>`)}</span>`;
 
 // Оценка заказа без окна: звёзды, по клику ниже раскрывается комментарий (необязательно) и кнопка «Отправить»
-const quickStars = (o, back, size = 24) => html`<div class="stars stars-quick" data-quick-review data-order="${o.id}" data-back="${back}">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-label="Оценить на ${n}">${glyph('star', size)}</button>`)}</div>`;
+const quickStars = (o, back, size = 24, init = null) => html`<div class="stars stars-quick" data-quick-review data-order="${o.id}" data-back="${back}" ${init ? raw(`data-init="${init.rating}" data-sel="${init.rating}"`) : ''} ${init?.text ? html`data-text="${init.text}"` : ''}>${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" class="${init && n <= init.rating ? 'on' : ''}" aria-label="Оценить на ${n}">${glyph('star', size)}</button>`)}</div>`;
 // Оценить можно сразу после оплаты (решение Arthur 29.11)
 const canRate = (o) => ['paid', 'delivered', 'completed'].includes(o.status) || Boolean(o.review);
+const fmtDay = (ms) => new Date(ms).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' });
+// Свой отзыв можно поправить 7 дней (звёзды и текст), потом он закрыт — решение 30.11
 function rateBox(o, back) {
   if (!canRate(o)) return '';
+  const r = o.review;
+  if (r && r.canEdit) return html`<div class="rate-box">
+    <div class="rate-box-h"><b>Ваша оценка</b><small>Изменить можно до ${fmtDay(r.editUntil)}: нажмите на звёзды</small></div>
+    ${quickStars(o, back, 30, r)}${r.text ? html`<p class="rv-text" data-rv-text="${o.id}">${r.text}</p>` : ''}
+  </div>`;
+  if (r) return html`<div class="rate-box">
+    <div class="rate-box-h"><b>Ваша оценка</b><small class="rv-locked">${icon.lock} Срок изменения прошёл</small></div>
+    ${starsView(r.rating)}${r.text ? html`<p class="rv-text">${r.text}</p>` : ''}
+  </div>`;
   return html`<div class="rate-box">
-    ${o.review ? html`<div class="rate-box-h"><b>Ваша оценка</b></div>${starsView(o.review.rating)}${o.review.text ? html`<p class="rv-text">${o.review.text}</p>` : ''}`
-      : html`<div class="rate-box-h"><b>Оцените заказ</b><small>Звёзд достаточно, отзыв по желанию</small></div>${quickStars(o, back, 30)}`}
+    <div class="rate-box-h"><b>Оцените заказ</b><small>Звёзд достаточно, отзыв по желанию</small></div>${quickStars(o, back, 30)}
   </div>`;
 }
 
@@ -862,12 +898,9 @@ const PROTECT = {
 };
 // Компактная строка защиты сделки для панели в «Сообщениях»: по нажатию раскрывается пояснение
 // Один спокойный стиль для всех статусов (решение Arthur 29.11): меняется только текст
-function statusCard(o, help) {
+function statusCard(o) {
   const [, head, text] = PROTECT[o.status] || PROTECT.paid;
-  return html`<section class="cp-status">
-    <div class="cp-safe">${icon.lock}<div><b>${head}</b><p>${text}</p></div></div>
-    ${helpBlock(o, help, 'cp-help cp-help-row')}
-  </section>`;
+  return html`<section class="cp-status"><div class="cp-safe">${icon.lock}<div><b>${head}</b><p>${text}</p></div></div></section>`;
 }
 
 // 2.11.1: тексты карточки защиты сделки по статусам
@@ -886,60 +919,122 @@ function instructionBlock(text) {
   if (!text) return '';
   const lines = String(text).split(/\r?\n/).length;
   const long = lines > 6 || String(text).length > 420;
-  return html`<div class="goods-how ${long ? 'is-long' : ''}" data-instr>
-    <b>Инструкция</b><div class="goods-how-text">${text}</div>
-    ${long ? html`<button type="button" class="goods-more" data-instr-more>Показать полностью</button>` : ''}
-  </div>`;
+  // Длинная инструкция: коротко в панели, целиком — в окне для чтения (вариант A, 30.11)
+  return html`<section class="cp-sec cp-instr ${long ? 'is-long' : ''}" data-instr>
+    <div class="cp-row"><span class="cp-cap">${icon.info || icon.help} Инструкция</span>${long ? html`<button type="button" class="cp-link" data-instr-open>Читать полностью</button>` : ''}</div>
+    <div class="goods-how-text" data-instr-text>${text}</div>
+    ${long ? html`<button type="button" class="goods-more" data-instr-open>Открыть целиком</button>` : ''}
+  </section>`;
 }
+const instrModal = () => html`<div class="rd" data-instr-modal hidden>
+  <div class="rd-backdrop" data-instr-close></div>
+  <div class="rd-box" role="dialog" aria-modal="true" aria-labelledby="rd-t">
+    <div class="rd-head"><b id="rd-t">Инструкция</b><button type="button" class="cp-x" data-instr-close aria-label="Закрыть">${icon.close}</button></div>
+    <div class="rd-body" data-instr-body></div>
+  </div>
+</div>`;
+// Текст при ручной выдаче — нейтральный: не обещаем, что продавец уже выполняет заказ (решение 30.11)
+const WAIT_TEXT = 'Когда продавец выполнит заказ, он напишет вам в чате, а товар появится здесь.';
+// «Ваш товар»: заголовок и кнопки «Показать/Скрыть», «Всё» в одной строке; каждая строка данных — с копированием
 function goods(o) {
   const delivered = ['delivered', 'completed', 'dispute'].includes(o.status);
-  if (o.source === 'digiseller') return html`<p class="muted">Товар выдан на странице Digiseller сразу после оплаты и продублирован в письме от Digiseller.</p>`;
-  if (!delivered || !o.delivery) return html`<p class="muted small">Продавец готовит заказ. Как только товар будет выдан, он появится здесь, а мы пришлём письмо.</p>`;
-  const how = instructionBlock(o.instruction);
-  if (o.delivery.kind === 'text') return html`<p class="goods-note">${o.delivery.value}</p>${how}`;
+  const cap = html`<span class="cp-cap">${icon.key} Ваш товар</span>`;
+  if (o.source === 'digiseller') return html`<section class="cp-sec cp-goods"><div class="cp-row">${cap}</div><p class="muted small">Товар выдан на странице Digiseller сразу после оплаты и продублирован в письме от Digiseller.</p></section>`;
+  if (!delivered || !o.delivery) return html`<section class="cp-sec cp-goods"><div class="cp-row">${cap}</div><p class="muted small">${WAIT_TEXT}</p></section>`;
+  if (o.delivery.kind === 'text') return html`<section class="cp-sec cp-goods"><div class="cp-row">${cap}</div><p class="goods-note">${o.delivery.value}</p></section>`;
   const rows = goodsRows(o.delivery.value);
-  return html`<div class="goods" data-secret>
-      <div class="goods-tools">
+  return html`<section class="cp-sec cp-goods goods" data-secret>
+      <div class="cp-row">${cap}<span class="goods-tools">
         <button type="button" class="goods-tool" data-secret-toggle>${icon.eye}<span data-secret-label>Показать</span></button>
-        ${rows.length > 1 ? html`<button type="button" class="goods-tool" data-copy="${o.delivery.value}">${icon.copy}<span>Всё</span></button>` : ''}
-      </div>
+        ${rows.length > 1 ? html`<button type="button" class="goods-tool" data-copy="${o.delivery.value}" title="Скопировать всё">${icon.copy}<span>Всё</span></button>` : ''}
+      </span></div>
       ${rows.map((r) => html`<div class="goods-row">
         <span class="goods-val">${r.label ? html`<small>${r.label}</small>` : ''}<code>${r.value}</code></span>
         <button type="button" class="sec-btn" data-copy="${r.value}" aria-label="Скопировать${r.label ? ` ${r.label.toLowerCase()}` : ''}" title="Скопировать">${icon.copy}</button>
       </div>`)}
-    </div>${how || html`<p class="small muted">Не передавайте данные третьим лицам.</p>`}`;
+      <p class="small muted goods-warn">Не передавайте данные третьим лицам.</p>
+    </section>`;
+}
+// Описание товара прямо в заказе — чтобы при вопросе к продавцу свериться, не уходя из чата
+function descBlock(o) {
+  if (!o.description && !o.slug) return '';
+  return html`<details class="cp-sec cp-help cp-desc" data-desc>
+    <summary>${svgIcon('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>', 18)} Описание товара ${icon.chevD}</summary>
+    ${o.description ? html`<div class="cp-desc-text">${o.description}</div>` : html`<p class="muted small">Продавец не добавил описание.</p>`}
+    ${o.slug ? html`<a class="cp-more" href="/p/${o.slug}" target="_blank" rel="noopener">Открыть страницу товара ${icon.chevR}</a>` : ''}
+  </details>`;
 }
 
 // 2.11.5: «Помощь с товаром» — поддержка, спор, запрос возврата (по статусу заказа)
 const REASONS = { not_received: 'Товар не пришёл', not_working: 'Не работает', mismatch: 'Не соответствует описанию', other: 'Другое' };
-function helpBlock(o, h = {}, cls = 'acc-card glass ord-help') {
+// Мастер «Помощь с товаром» (30.11): список ситуаций → короткий экран с подсказкой и действием.
+// Сначала — продавцу в чат, если не помог — спор или поддержка. Деньги не уходят продавцу, пока идёт разбор.
+function helpWizard(o, h = {}, inChat = false) {
   const d = h.dispute;
-  return html`<details class="${cls}" ${d ? raw('open') : ''}>
-    <summary>${icon.help} Помощь с товаром ${icon.chevD}</summary>
-    ${d ? html`<div class="help-state">
-        <b>${d.kind === 'dispute' ? 'Спор открыт' : 'Запрос на возврат отправлен'}</b>
-        <p>Причина: ${REASONS[d.reason] || d.reason}. Поддержка разберётся и ответит на почту. Пока идёт разбор, деньги не уходят продавцу.</p>
-        <a class="help-link" href="/support?order=${o.id}">Дополнить обращение</a>
-      </div>`
-      : html`<p class="muted small">Если товар не пришёл, не работает или не совпадает с описанием, напишите нам. Пока идёт проверка, деньги не уходят продавцу.</p>
-        ${o.status === 'paid' ? html`<p class="small help-sla">Продавец должен выполнить заказ в течение 24 часов.${h.canRefund ? ' Срок прошёл, можно запросить возврат.' : ''}</p>` : ''}
-        <div class="help-actions">
-          <a class="acc-btn acc-btn-ink is-wait" href="/support?order=${o.id}" data-read-first="7" aria-disabled="true">Написать в поддержку</a>
-          ${h.canDispute ? html`<button type="button" class="help-link" data-help-open="dispute">Открыть спор</button>` : ''}
-          ${h.canRefund ? html`<button type="button" class="help-link" data-help-open="refund">Запросить возврат</button>` : ''}
-        </div>
-        ${h.canDispute || h.canRefund ? html`<form class="help-form" method="post" action="/account/orders/${o.id}/dispute" data-help-form hidden>
-          <input type="hidden" name="kind" value="dispute">
-          <b data-help-title>Открыть спор</b>
-          <div class="help-reasons" role="radiogroup" aria-label="Причина">${Object.entries(REASONS).map(([k, v], i) => html`<label><input type="radio" name="reason" value="${k}" ${i === 0 ? 'checked' : ''}><span>${v}</span></label>`)}</div>
-          <textarea name="text" rows="3" maxlength="2000" placeholder="Коротко опишите, что не так (необязательно)"></textarea>
-          <div class="help-row"><button class="acc-btn" type="submit">Отправить</button><button type="button" class="acc-btn acc-btn-ghost" data-help-cancel>Отмена</button></div>
-        </form>` : ''}`}
-  </details>`;
+  const chatBtn = html`<a class="hw-btn hw-btn-ink" href="/account/messages/${o.id}" data-hw-chat>${icon.chat} Написать продавцу</a>`;
+  const silent = html`<button type="button" class="hw-link" data-hw-go="silent">Продавец не ответил или не решил проблему</button>`;
+  const supBtn = (cls = 'hw-btn') => html`<button type="button" class="${cls}" data-sup-open data-order="${o.id}" data-hw-close>Написать в поддержку</button>`;
+  const disputeBtn = (reason) => (h.canDispute ? html`<button type="button" class="hw-btn hw-btn-ink" data-hw-go="dispute" data-reason="${reason}">Открыть спор</button>` : '');
+  const step = (key, title, body) => html`<section class="hw-step" data-hw-step="${key}" hidden><h2>${title}</h2>${body}</section>`;
+  const sits = [
+    ['not_received', 'Товар не пришёл'], ['not_working', 'Товар не работает'], ['mismatch', 'Не соответствует описанию'],
+    ['silent', 'Продавец не отвечает или не решил проблему'], ['support', 'Связаться с поддержкой'], ['other', 'Другой вопрос'],
+  ];
+  const modal = html`<div class="hw" data-hw hidden>
+  <div class="hw-backdrop" data-hw-close></div>
+  <div class="hw-box" role="dialog" aria-modal="true" aria-label="Помощь с товаром">
+    <div class="hw-top"><button type="button" class="hw-ico" data-hw-back aria-label="Назад" hidden>${icon.back}</button><button type="button" class="hw-ico" data-hw-close aria-label="Закрыть">${icon.close}</button></div>
+    <section class="hw-step" data-hw-step="menu">
+      <h2>Помощь с товаром</h2>
+      ${d ? html`<div class="hw-state"><b>${d.kind === 'dispute' ? 'Спор открыт' : 'Запрос на возврат отправлен'}</b><p>Причина: ${REASONS[d.reason] || d.reason}. Поддержка разберётся и ответит на почту. Пока идёт разбор, деньги не уходят продавцу.</p></div>` : html`<p class="hw-sub">Что случилось?</p>`}
+      <div class="hw-list">${sits.map(([k, v]) => html`<button type="button" class="hw-item" data-hw-go="${k}"><span>${v}</span>${icon.chevR}</button>`)}</div>
+    </section>
+    ${step('not_received', 'Товар не пришёл', html`
+      <p>${o.status === 'paid' ? 'Продавец выдаёт товар вручную. Напишите ему в чат и уточните срок.' : 'Проверьте блок «Ваш товар» — данные и инструкция лежат там. Если их нет, напишите продавцу в чат.'}</p>
+      <p class="hw-note">Деньги не уйдут продавцу, пока заказ не выполнен.</p>
+      <div class="hw-actions">${inChat ? '' : chatBtn}${h.canRefund ? html`<button type="button" class="hw-btn" data-hw-go="refund">Запросить возврат</button>` : ''}</div>
+      ${inChat ? html`<button type="button" class="hw-btn hw-btn-ink hw-wide" data-hw-chat>${icon.chat} Написать продавцу</button>` : ''}
+      ${silent}`)}
+    ${step('not_working', 'Товар не работает', html`
+      <p>Напишите продавцу, что именно не работает, и приложите скриншот. Продавец поможет разобраться или заменит товар.</p>
+      <button type="button" class="hw-btn hw-btn-ink hw-wide" data-hw-chat>${icon.chat} Написать продавцу</button>
+      ${silent}`)}
+    ${step('mismatch', 'Не соответствует описанию', html`
+      <p>Напишите продавцу: процитируйте описание товара и покажите скриншотом, что получили на деле. Так продавцу проще заменить товар или вернуть деньги.</p>
+      <div class="hw-actions"><button type="button" class="hw-btn" data-hw-desc>Открыть описание</button><button type="button" class="hw-btn hw-btn-ink" data-hw-chat>${icon.chat} Написать продавцу</button></div>
+      ${silent}`)}
+    ${step('silent', 'Продавец не отвечает или не решил проблему', html`
+      <p>${h.canDispute ? 'Откройте спор: поддержка проверит переписку и заказ и примет решение. Пока идёт разбор, деньги не уходят продавцу.' : 'Напишите в поддержку: мы проверим переписку и заказ. Пока идёт разбор, деньги не уходят продавцу.'}</p>
+      <div class="hw-actions">${disputeBtn('not_working')}${supBtn(h.canDispute ? 'hw-btn' : 'hw-btn hw-btn-ink')}</div>`)}
+    ${step('support', 'Связаться с поддержкой', html`
+      <p>Пишите в поддержку, если:</p>
+      <ul class="hw-ul"><li>продавец не отвечает;</li><li>продавец ответил, но не решил проблему;</li><li>вопрос про оплату или работу сайта.</li></ul>
+      ${supBtn('hw-btn hw-btn-ink hw-wide')}`)}
+    ${step('other', 'Другой вопрос', html`
+      <p>Вопрос про товар или активацию — продавцу в чат, он ответит быстрее. Вопрос про оплату или сайт — в поддержку.</p>
+      <div class="hw-actions"><button type="button" class="hw-btn hw-btn-ink" data-hw-chat>${icon.chat} Продавцу</button>${supBtn()}</div>`)}
+    ${h.canDispute || h.canRefund ? html`<section class="hw-step" data-hw-step="dispute" hidden>
+      <h2 data-hw-form-title>Открыть спор</h2>
+      <form class="hw-form" method="post" action="/account/orders/${o.id}/dispute" data-hw-form>
+        <input type="hidden" name="kind" value="dispute">
+        <div class="help-reasons" role="radiogroup" aria-label="Причина">${Object.entries(REASONS).map(([k, v], i) => html`<label><input type="radio" name="reason" value="${k}" ${i === 0 ? 'checked' : ''}><span>${v}</span></label>`)}</div>
+        <textarea name="text" rows="3" maxlength="2000" placeholder="Коротко опишите, что не так (необязательно)"></textarea>
+        <p class="hw-note">Пока идёт разбор, деньги не уходят продавцу. Ответ поддержки придёт на почту.</p>
+        <button class="hw-btn hw-btn-ink hw-wide" type="submit">Отправить</button>
+      </form>
+    </section>` : ''}
+  </div>
+</div>`;
+  const button = html`<section class="cp-sec cp-helpbar">
+    <button type="button" class="cp-help-open" data-hw-open>${icon.help}<span>Помощь с товаром</span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
+    <button type="button" class="cp-help-open cp-help-sup" data-sup-open data-order="${o.id}">${icoSupport}<span>Поддержка</span>${icon.chevR}</button>
+  </section>`;
+  return { button, modal };
 }
 
 // 2.11: Страница заказа
 export function orderPage({ user, categories, o, reviewed, help = {}, notice = '' }) {
+  const hw = helpWizard(o, help);
   const info = [
     ['Магазин', o.store],
     o.variant ? ['Вариант', o.variant] : null,
@@ -963,22 +1058,22 @@ export function orderPage({ user, categories, o, reviewed, help = {}, notice = '
               <div class="o-price">${price(o.amount, o.currency)}</div></div>
           </div>
 
-          <div class="acc-card glass">
-            <div class="acc-sub">${icon.key} Ваш товар</div>
+          <div class="acc-card glass ord-stack">
             ${goods(o)}
+            ${instructionBlock(o.instruction)}
+            ${descBlock(o)}
           </div>
-
-          ${helpBlock(o, help)}
+          ${canRate(o) ? html`<div class="acc-card glass">${rateBox(o, `/account/orders/${o.id}`)}</div>` : ''}
+          <div class="acc-card glass ord-stack">${hw.button}</div>
         </div>
 
         <div class="ord-col">
           ${protection(o)}
           <div class="acc-card glass"><dl class="ord-info">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl></div>
-          ${canRate(o) ? html`<div class="acc-card glass">${rateBox(o, `/account/orders/${o.id}`)}</div>` : ''}
           <a class="acc-btn acc-btn-wide acc-btn-ghost ord-chat" href="/account/messages/${o.id}">${icon.chat} Написать продавцу</a>
           ${o.slug ? html`<a class="acc-btn acc-btn-wide" href="${o.status === 'completed' ? `/account/orders/${o.id}/repeat` : `/p/${o.slug}`}">Купить снова</a>` : ''}
         </div>
-      </div>`,
+      </div>${hw.modal}${instrModal()}`,
   });
 }
 
@@ -1118,6 +1213,7 @@ const bubble = (m, readUpTo, opt = {}) => (m.sender === 'system'
 
 export function messagesPage({ user, categories, dialogs, active }) {
   const o = active?.order;
+  const hw = o ? helpWizard(o, active.help, true) : null;
   const firstSeller = active?.messages.find((m) => m.sender === 'seller')?.id;
   const list = html`<aside class="dlg-list">
     <label class="acc-search dlg-search">${icon.search}<input type="search" placeholder="Поиск" data-dlg-search aria-label="Поиск по диалогам"></label>
@@ -1151,13 +1247,15 @@ export function messagesPage({ user, categories, dialogs, active }) {
       <p class="conv-err" data-chat-err role="alert" hidden></p>
     </section>`
     : html`<section class="conv conv-placeholder"><div class="conv-empty">${ico3d.chat}<b>Выберите диалог</b><span>Слева — переписки по каждому заказу. Новые сообщения отмечены счётчиком.</span></div></section>`;
-  const panel = o ? html`<aside class="conv-panel" aria-label="Детали заказа">
+  const panel = o ? html`<aside class="conv-panel" aria-label="Детали заказа" data-panel>
       <div class="cp-head">
         <b>Детали заказа</b>
         <button type="button" class="cp-x" data-panel-toggle aria-label="Скрыть">${icon.close}</button>
       </div>
-      ${statusCard(o, active.help)}
-      <section class="cp-sec cp-goods"><div class="cp-cap">${icon.key} Ваш товар</div>${goods(o)}</section>
+      ${statusCard(o)}
+      ${goods(o)}
+      ${instructionBlock(o.instruction)}
+      ${descBlock(o)}
       ${canRate(o) ? html`<section class="cp-sec">${rateBox(o, `/account/messages/${o.id}`)}</section>` : ''}
       <details class="cp-sec cp-help cp-about">
         <summary>${icon.info || icon.help} О заказе ${icon.chevD}</summary>
@@ -1170,10 +1268,11 @@ export function messagesPage({ user, categories, dialogs, active }) {
         </dl>
         <a class="cp-more" href="/account/orders/${o.id}">Открыть страницу заказа ${icon.chevR}</a>
       </details>
+      ${hw.button}
     </aside>` : html`<aside class="conv-panel" hidden></aside>`;
   return accountShell({
-    user, categories, title: 'Сообщения', active: 'messages',
-    body: html`<h1 class="acc-h1 msg-h1">Сообщения</h1><div class="chat glass ${o ? 'has-active has-panel' : ''}">${list}${conv}${panel}</div>`,
+    user, categories, title: 'Сообщения', active: 'messages', support: false,
+    body: html`<h1 class="acc-h1 msg-h1">Сообщения</h1><div class="chat glass ${o ? 'has-active has-panel' : ''}">${list}${conv}${panel}</div>${o ? hw.modal : ''}${instrModal()}`,
   });
 }
 

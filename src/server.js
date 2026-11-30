@@ -48,6 +48,8 @@ app.use((req, res, next) => {
       req.user = auth.getSessionUser(token);
     } else res.clearCookie(auth.REMEMBER_COOKIE, { path: '/' });
   }
+  // Вошёл раньше, чем появилась «запомнить меня» — выдаём её сейчас, чтобы не выкидывало после обновления сайта
+  if (req.user && !req.cookies[auth.REMEMBER_COOKIE] && req.method === 'GET') setRememberCookie(res, req.user.email);
   if (req.user) { req.user.favs = buyer.favoriteSlugs(req.user.id); req.user.counts = buyer.counts(req.user.id); req.user.store = seller.storeOf(req.user.id); }
   req.cats = catalog.listCategories();
   next();
@@ -63,6 +65,9 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+// Служебная проверка: работает ли «запомнить меня» (без личных данных)
+app.get('/healthz', (req, res) => res.json({ ok: true, remember: auth.rememberEnabled() }));
 
 app.use('/static', express.static(path.join(config.root, 'public'), { maxAge: config.isProd ? '1d' : 0 }));
 
@@ -96,6 +101,8 @@ app.get('/demo/tile/:key.svg', (req, res) => {
 
 app.get('/favorites', async (req, res) => {
   if (req.user) return res.redirect('/account/favorites');
+  // Избранное гостя хранится в браузере, а смотреть его — после входа (перенесётся в аккаунт)
+  if (!req.query.s) return res.send(String(views.authGatePage({ user: null, next: '/account/favorites', categories: req.cats })));
   const slugs = typeof req.query.s === 'string' ? req.query.s.split(',').filter((x) => /^[a-z0-9-]{1,64}$/.test(x)).slice(0, 60) : null;
   const all = slugs ? (await catalog.categoryProducts(null)).list.filter((p) => slugs.includes(p.row.slug)) : [];
   res.send(String(views.favoritesPage({ user: req.user, categories: req.cats, list: all, loaded: Boolean(slugs) })));
@@ -318,7 +325,7 @@ app.post('/account/orders/:id/dispute', buyerOnly, express.urlencoded({ extended
 
 app.post('/account/orders/:id/review', buyerOnly, express.urlencoded({ extended: false, limit: '10kb' }), (req, res) => {
   const r = buyer.leaveReview(req.user.id, req.params.id, req.body.rating, req.body.text);
-  if (r.ok) seller.onReview(req.params.id);
+  if (r.ok && !r.edited) seller.onReview(req.params.id);
   const back = safeNext(req.body.back, `/account/orders/${encodeURIComponent(req.params.id)}`);
   res.redirect(r.ok ? `${back}${back.includes('?') ? '&' : '?'}reviewed=1` : back);
 });
@@ -436,7 +443,7 @@ app.get('/support', async (req, res) => {
 
 app.post('/support', express.urlencoded({ extended: false, limit: '20kb' }), async (req, res) => {
   const products = (await catalog.categoryProducts(null)).list.filter((p) => !p.demo);
-  const form = { email: auth.normalizeEmail(req.body.email), message: String(req.body.message || '').trim().slice(0, 5000) };
+  const form = { email: req.user ? req.user.email : auth.normalizeEmail(req.body.email), message: String(req.body.message || '').trim().slice(0, 5000) };
   const selected = String(req.body.product || '');
   if (!auth.isEmail(form.email) || form.message.length < 5) {
     return res.status(400).send(String(views.supportPage({ user: req.user, categories: req.cats, products, selected, result: { ok: false, error: 'validation' }, form })));
@@ -444,8 +451,28 @@ app.post('/support', express.urlencoded({ extended: false, limit: '20kb' }), asy
   const productId = catalog.getRowBySlug(selected).row?.id ?? null;
   const orderId = req.user && req.body.order
     ? db.prepare('SELECT id FROM orders WHERE id = ? AND user_id = ?').get(String(req.body.order), req.user.id)?.id : null;
-  const result = await createTicket({ userId: req.user?.id, email: form.email, productId, orderId, message: form.message });
+  const topic = SUPPORT_TOPICS[req.body.topic];
+  const result = await createTicket({ userId: req.user?.id, email: form.email, productId, orderId, message: topic ? `[${topic}] ${form.message}` : form.message });
   res.status(result.ok ? 200 : 502).send(String(views.supportPage({ user: req.user, categories: req.cats, products, selected, result, form })));
+});
+
+// Компактный виджет поддержки (круглая кнопка справа внизу): тема, заказ, сообщение
+const SUPPORT_TOPICS = { order: 'Заказ', payment: 'Оплата', account: 'Аккаунт и вход', seller: 'Стать продавцом', other: 'Другое' };
+app.get('/api/support/orders', (req, res) => {
+  if (!req.user) return res.json({ orders: [] });
+  res.json({ orders: buyer.purchases(req.user.id).slice(0, 20).map((o) => ({ id: o.id, number: o.number, title: o.title })) });
+});
+app.post('/api/support', express.json({ limit: '20kb' }), async (req, res) => {
+  const b = req.body || {};
+  const email = req.user ? req.user.email : auth.normalizeEmail(b.email);
+  const text = String(b.message || '').trim().slice(0, 5000);
+  if (!auth.isEmail(email)) return res.status(400).json({ error: 'email' });
+  if (text.length < 5) return res.status(400).json({ error: 'short' });
+  const topic = SUPPORT_TOPICS[b.topic] || SUPPORT_TOPICS.other;
+  const orderId = req.user && b.order
+    ? db.prepare('SELECT id FROM orders WHERE id = ? AND user_id = ?').get(String(b.order), req.user.id)?.id : null;
+  const r = await createTicket({ userId: req.user?.id, email, productId: null, orderId, message: `[${topic}] ${text}` });
+  res.status(r.ok ? 200 : 502).json(r.ok ? { ok: true, id: r.id, email } : { error: 'send' });
 });
 
 // ---------- Публичные документы ----------

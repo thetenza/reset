@@ -244,14 +244,16 @@
   });
   // Форма комментария: в карточке «Ожидают оценки» — на всю ширину карточки, иначе — сразу под звёздами
   const formOf = (box) => (box.closest('.rate-card') || box.parentElement).querySelector(`[data-rv-inline][data-for="${box.dataset.order}"]`);
-  const resetQuick = (box) => { delete box.dataset.sel; paintQuick(box, 0); const f = formOf(box); if (f) f.remove(); };
+  // Отмена: новая оценка — пустые звёзды; правка своего отзыва — как было
+  const resetQuick = (box) => { if (box.dataset.init) box.dataset.sel = box.dataset.init; else delete box.dataset.sel; paintQuick(box, Number(box.dataset.sel) || 0); const f = formOf(box); if (f) f.remove(); };
   document.addEventListener('click', (e) => {
     const cancel = e.target.closest('[data-rv-cancel]');
     if (cancel) { const f = cancel.closest('[data-rv-inline]'); const box = document.querySelector(`[data-quick-review][data-order="${f.dataset.for}"]`); if (box) resetQuick(box); else f.remove(); return; }
     const b = e.target.closest('[data-quick-review] button'); if (!b) return;
     const box = b.parentElement;
     // Повторный клик по той же звезде — вернуть как было
-    if (box.dataset.sel === b.dataset.star) { resetQuick(box); return; }
+    if (box.dataset.sel === b.dataset.star && formOf(box)) { resetQuick(box); return; }
+    if (box.dataset.sel === b.dataset.star && !box.dataset.init) { resetQuick(box); return; }
     box.dataset.sel = b.dataset.star; paintQuick(box, Number(b.dataset.star));
     let f = formOf(box);
     if (!f) {
@@ -262,6 +264,8 @@
         <label class="rv-inline-cap" for="rv-${box.dataset.order}">Комментарий <span>(необязательно)</span></label>
         <textarea id="rv-${box.dataset.order}" name="text" rows="2" maxlength="2000" placeholder="Всё пришло и работает, рекомендую продавца!"></textarea>
         <div class="rv-inline-row"><button type="button" class="rv-inline-cancel" data-rv-cancel>Отмена</button><button type="submit" class="rv-inline-send">Отправить</button></div>`;
+      if (box.dataset.text) f.text.value = box.dataset.text;
+      if (box.dataset.init) f.querySelector('.rv-inline-send').textContent = 'Сохранить';
       const card = box.closest('.rate-card');
       if (card) card.append(f); else box.after(f);
       const ta = f.text;
@@ -413,6 +417,9 @@
       conv.replaceWith(next);
       const panel = wrap.querySelector('.conv-panel'); const nextPanel = doc.querySelector('.chat .conv-panel');
       if (panel && nextPanel) panel.replaceWith(nextPanel);
+      // Мастер «Помощь с товаром» — свой у каждого заказа
+      document.querySelector('[data-hw]')?.remove();
+      const nextHw = doc.querySelector('[data-hw]'); if (nextHw) document.body.append(nextHw);
       wrap.classList.toggle('has-active', Boolean(next.dataset.chat));
       wrap.classList.toggle('has-panel', Boolean(next.dataset.chat));
       wrap.querySelectorAll('.dlg').forEach((d) => {
@@ -495,36 +502,146 @@
   });
 })();
 
-// «Помощь с товаром»: кнопка поддержки загорается через 7 секунд — сначала прочитать текст
+// Свой выпадающий список (тема, заказ): кнопка + список, значение в скрытом поле
 (() => {
-  const start = (btn) => {
-    if (btn.dataset.started) return; btn.dataset.started = '1';
-    const label = btn.textContent; let left = Number(btn.dataset.readFirst) || 7;
-    const tick = () => {
-      if (left <= 0) { btn.classList.remove('is-wait'); btn.removeAttribute('aria-disabled'); btn.textContent = label; return; }
-      btn.textContent = `Прочитайте текст · ${left}`; left -= 1; setTimeout(tick, 1000);
-    };
-    tick();
+  const close = (dd) => { const l = dd.querySelector('.dd-list'); l.hidden = true; dd.classList.remove('is-open'); dd.querySelector('.dd-btn').setAttribute('aria-expanded', 'false'); };
+  const pick = (dd, li) => {
+    dd.querySelector('input').value = li.dataset.v;
+    dd.querySelector('[data-dd-label]').textContent = li.textContent;
+    dd.querySelectorAll('li').forEach((x) => x.setAttribute('aria-selected', x === li ? 'true' : 'false'));
+    dd.dispatchEvent(new CustomEvent('dd-change', { bubbles: true, detail: li.dataset.v }));
   };
-  document.addEventListener('click', (e) => { const b = e.target.closest('[data-read-first]'); if (b && b.classList.contains('is-wait')) e.preventDefault(); });
-  document.addEventListener('toggle', (e) => { if (e.target.open) e.target.querySelectorAll?.('[data-read-first]').forEach(start); }, true);
-  document.querySelectorAll('[data-read-first]').forEach((b) => { if (!b.closest('details')) start(b); });
+  window.resetDd = { pick };
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.dd-btn');
+    document.querySelectorAll('[data-dd].is-open').forEach((dd) => { if (!dd.contains(e.target)) close(dd); });
+    if (btn) { const dd = btn.closest('[data-dd]'); const l = dd.querySelector('.dd-list'); const on = l.hidden; l.hidden = !on; dd.classList.toggle('is-open', on); btn.setAttribute('aria-expanded', String(on)); return; }
+    const li = e.target.closest('[data-dd] li'); if (li) { const dd = li.closest('[data-dd]'); pick(dd, li); close(dd); }
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('[data-dd].is-open').forEach(close); });
 })();
 
-// «Помощь с товаром»: форма спора / запроса возврата раскрывается на месте
-document.addEventListener('click', (e) => {
-  const open = e.target.closest('[data-help-open]');
-  if (open) {
-    const box = open.closest('details'); const f = box.querySelector('[data-help-form]');
-    const refund = open.dataset.helpOpen === 'refund';
-    f.kind.value = refund ? 'refund' : 'dispute';
-    f.querySelector('[data-help-title]').textContent = refund ? 'Запросить возврат' : 'Открыть спор';
-    f.hidden = false; box.querySelector('.help-actions').hidden = true; f.text.focus();
-    return;
-  }
-  const cancel = e.target.closest('[data-help-cancel]');
-  if (cancel) { const box = cancel.closest('details'); box.querySelector('[data-help-form]').hidden = true; box.querySelector('.help-actions').hidden = false; }
-});
+// Поддержка: круглая кнопка справа внизу → компактное окно обращения. Отправка без перезагрузки
+(() => {
+  const sup = document.querySelector('[data-sup]');
+  const forms = document.querySelectorAll('[data-sup-form]');
+  let ordersLoaded = null;
+  const loadOrders = (f) => {
+    const box = f.querySelector('[data-sup-orders]'); if (!box) return Promise.resolve();
+    const dd = box.querySelector('[data-dd-orders]');
+    ordersLoaded = ordersLoaded || fetch('/api/support/orders').then((r) => r.json()).catch(() => ({ orders: [] }));
+    return ordersLoaded.then((j) => {
+      if (dd.dataset.filled) return;
+      dd.dataset.filled = '1';
+      const ul = dd.querySelector('ul');
+      j.orders.forEach((o) => { const li = document.createElement('li'); li.setAttribute('role', 'option'); li.dataset.v = o.id; li.textContent = `№ ${o.number} · ${o.title}`; ul.append(li); });
+      const pre = dd.dataset.preset && ul.querySelector(`li[data-v="${CSS.escape(dd.dataset.preset)}"]`);
+      if (pre) window.resetDd.pick(dd, pre);
+      if (!j.orders.length) box.hidden = true;
+    });
+  };
+  const topicOf = (f) => f.querySelector('input[name="topic"]')?.value;
+  const syncOrders = (f) => { const box = f.querySelector('[data-sup-orders]'); if (!box) return; const on = topicOf(f) === 'order'; if (on) loadOrders(f).then(() => { if (box.querySelector('li + li')) box.hidden = false; }); else box.hidden = true; };
+  forms.forEach((f) => {
+    f.addEventListener('dd-change', () => syncOrders(f));
+    if (!sup || !sup.contains(f)) syncOrders(f);
+    const err = f.querySelector('[data-sup-err]');
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(f));
+      if ((data.message || '').trim().length < 5) { err.textContent = 'Напишите хотя бы пару слов.'; err.hidden = false; return; }
+      const btn = f.querySelector('.sup-send'); btn.disabled = true; err.hidden = true;
+      try {
+        const r = await fetch('/api/support', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error);
+        const done = f.parentElement.querySelector('[data-sup-done]') || null;
+        if (done) { f.hidden = true; done.hidden = false; const t = done.querySelector('[data-sup-done-text]'); if (t) t.textContent = `Номер ${j.id}. Ответ придёт на ${j.email}.`; f.reset(); f.message.value = ''; }
+        else f.submit();
+      } catch (x) {
+        err.textContent = x.message === 'email' ? 'Проверьте почту.' : x.message === 'short' ? 'Напишите хотя бы пару слов.' : 'Не получилось отправить. Попробуйте ещё раз через минуту.';
+        err.hidden = false;
+      }
+      btn.disabled = false;
+    });
+  });
+  if (!sup) return;
+  const f = sup.querySelector('[data-sup-form]');
+  const open = (orderId) => {
+    sup.hidden = false; requestAnimationFrame(() => sup.classList.add('is-in'));
+    const dd = f.querySelector('[data-dd-orders]');
+    if (orderId && dd) {
+      const topic = f.querySelector('[data-dd]'); const li = topic.querySelector('li[data-v="order"]'); if (li) window.resetDd.pick(topic, li);
+      dd.dataset.preset = orderId;
+      loadOrders(f).then(() => { const pre = dd.querySelector(`li[data-v="${CSS.escape(orderId)}"]`); if (pre) window.resetDd.pick(dd, pre); });
+    }
+    syncOrders(f);
+    setTimeout(() => f.message?.focus(), 60);
+  };
+  const close = () => { sup.classList.remove('is-in'); setTimeout(() => { sup.hidden = true; }, 180); };
+  document.addEventListener('click', (e) => {
+    const o = e.target.closest('[data-sup-open]');
+    if (o) { e.preventDefault(); if (!sup.hidden && !o.dataset.order) close(); else open(o.dataset.order); return; }
+    if (e.target.closest('[data-sup-close]')) close();
+    if (e.target.closest('[data-sup-again]')) { sup.querySelector('[data-sup-done]').hidden = true; f.hidden = false; f.message.focus(); }
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sup.hidden) close(); });
+})();
+
+// Мастер «Помощь с товаром»: список ситуаций → экран с подсказкой → чат, спор или поддержка
+(() => {
+  let hw = null;
+  const show = (key) => {
+    const back = hw.querySelector('[data-hw-back]');
+    hw.querySelectorAll('[data-hw-step]').forEach((s) => { s.hidden = s.dataset.hwStep !== key; });
+    back.hidden = key === 'menu';
+  };
+  const open = () => { show('menu'); hw.hidden = false; document.documentElement.classList.add('modal-open'); requestAnimationFrame(() => hw.classList.add('is-in')); };
+  const close = () => { hw.classList.remove('is-in'); document.documentElement.classList.remove('modal-open'); setTimeout(() => { hw.hidden = true; }, 180); };
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-hw-open]')) { hw = document.querySelector('[data-hw]'); if (hw) open(); return; }
+    if (!hw || hw.hidden) return;
+    const form = hw.querySelector('[data-hw-form]');
+    const go = e.target.closest('[data-hw-go]');
+    if (go) {
+      const k = go.dataset.hwGo;
+      if ((k === 'dispute' || k === 'refund') && form) {
+        form.kind.value = k;
+        hw.querySelector('[data-hw-form-title]').textContent = k === 'refund' ? 'Запросить возврат' : 'Открыть спор';
+        const r = form.querySelector(`input[value="${go.dataset.reason || (k === 'refund' ? 'not_received' : 'not_working')}"]`); if (r) r.checked = true;
+        show('dispute'); return;
+      }
+      show(k); return;
+    }
+    if (e.target.closest('[data-hw-back]')) { show('menu'); return; }
+    const chat = e.target.closest('[data-hw-chat]');
+    if (chat) {
+      const ta = document.querySelector('[data-chat-form] textarea');
+      if (ta) { e.preventDefault(); close(); setTimeout(() => ta.focus(), 200); }
+      return;
+    }
+    if (e.target.closest('[data-hw-desc]')) {
+      close(); const d = document.querySelector('[data-desc]');
+      if (d) { const panel = d.closest('.chat'); if (panel) panel.classList.remove('panel-off'); d.open = true; setTimeout(() => d.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200); }
+      return;
+    }
+    if (e.target.closest('[data-hw-close]')) close();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && hw && !hw.hidden) close(); });
+})();
+
+// Длинная инструкция: окно для чтения
+(() => {
+  const m = document.querySelector('[data-instr-modal]'); if (!m) return;
+  const body = m.querySelector('[data-instr-body]');
+  const close = () => { m.classList.remove('is-in'); document.documentElement.classList.remove('modal-open'); setTimeout(() => { m.hidden = true; }, 180); };
+  document.addEventListener('click', (e) => {
+    const o = e.target.closest('[data-instr-open]');
+    if (o) { body.textContent = o.closest('[data-instr]').querySelector('[data-instr-text]').textContent; m.hidden = false; document.documentElement.classList.add('modal-open'); requestAnimationFrame(() => m.classList.add('is-in')); return; }
+    if (e.target.closest('[data-instr-close]')) close();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !m.hidden) close(); });
+})();
 
 // «Повторная покупка»: подтверждение новой цены и переход к оплате через обычный checkout
 (() => {
