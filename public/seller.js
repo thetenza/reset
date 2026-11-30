@@ -611,10 +611,127 @@
     $('[data-find-next]', conv).addEventListener('click', () => { if (hits.length) { hi = (hi + 1) % hits.length; show(); } });
   }
 
+
+  // ---------- Окно вывода: счета по способу, «Добавить новый счёт» ----------
+  const WD_PH = { card: 'Номер карты', sbp: 'Телефон, например +79001234567', usdt: 'Адрес кошелька TRC-20' };
+  function wdSync(f) {
+    const m = $('[data-wd-method]', f).value;
+    $$('.sz-wd-acc', f).forEach((a) => { a.hidden = a.dataset.method !== m; if (a.hidden) $('input', a).checked = false; });
+    let cur = $('input[name="account"]:checked', f);
+    if (!cur) { cur = $$('.sz-wd-acc:not([hidden]) input', f)[0] || $('input[name="account"][value="new"]', f); cur.checked = true; }
+    $('[data-wd-current]', f).textContent = cur.dataset.wdLabel;
+    const isNew = cur.value === 'new'; const box = $('[data-wd-new]', f); box.hidden = !isNew;
+    const det = $('[data-wd-details]', f); det.required = isNew; det.placeholder = WD_PH[m] || '';
+  }
+  document.addEventListener('change', (e) => {
+    const f = e.target.closest('[data-wd]'); if (!f) return;
+    if (e.target.matches('[data-wd-method], input[name="account"]')) { wdSync(f); if (e.target.name === 'account') $('[data-wd-dd]', f).open = false; }
+  });
+  new MutationObserver(() => { $$('[data-wd]:not([data-wd-ok])').forEach((f) => { f.dataset.wdOk = '1'; wdSync(f); }); }).observe(document.body, { childList: true, subtree: true });
+
+  // ---------- Реклама: таблица ставок товары × дни (/seller/ads) ----------
+  const adRoot = () => $('[data-ad-plan]');
+  const adNum = (v) => { const n = Number(String(v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
+  const adRows = () => $$('[data-row]', adRoot()).filter((r) => !r.hidden);
+  const adChecked = () => adRows().filter((r) => $('[data-ad-chk]', r).checked);
+  function adRecalc() {
+    const R = adRoot(); if (!R) return;
+    const min = +R.dataset.min; let pay = 0; let back = 0; let n = 0; let bad = 0;
+    $$('.ad-cell', R).forEach((c) => {
+      const o = c.dataset.orig === '' ? 0 : +c.dataset.orig; const v = c.value.trim() === '' ? 0 : adNum(c.value);
+      const wrong = Number.isNaN(v) || (v > 0 && v < min);
+      c.classList.toggle('is-changed', !wrong && v !== o); c.classList.toggle('is-bad', wrong);
+      if (wrong) { bad++; return; }
+      if (v !== o) { n++; if (v > o) pay += v - o; else back += o - v; }
+    });
+    const sum = pay - back; const bal = +R.dataset.balance;
+    $('[data-ad-changed]', R).textContent = n ? `Изменено ячеек: ${n}${back && pay ? `, вернётся ${rub(back)}` : ''}` : 'Изменений нет';
+    $('[data-ad-sumlabel]', R).textContent = sum < 0 ? 'Вернётся на баланс' : 'К оплате';
+    $('[data-ad-sum]', R).textContent = rub(Math.abs(sum));
+    const err = $('[data-ad-err]', R); const low = sum > bal + 0.001;
+    err.hidden = !(bad || low); err.textContent = bad ? `Ставка — от ${rub(min)} за день. Исправьте ячейки, выделенные красным.` : low ? `Не хватает ${rub(sum - bal)}. Пополните баланс.` : '';
+    $('[data-ad-topup]', R).hidden = !low;
+    $('[data-ad-save]', R).disabled = !n || bad > 0 || low; $('[data-ad-reset]', R).disabled = !n && !bad;
+    $('[data-ad-foot]', R).classList.toggle('is-dirty', n > 0);
+    const sel = adChecked().length; $('[data-ad-selinfo]', R).textContent = sel ? `Выбрано товаров: ${sel}` : 'Выберите товары галочкой';
+  }
+  function adFill(bids, from, days) {
+    const rows = adChecked();
+    if (!rows.length) { toast('Сначала отметьте товары галочкой', false); return; }
+    const cols = $$('.ad-cell', rows[0]).map((c) => c.dataset.day); const i0 = Math.max(0, cols.indexOf(from));
+    const range = cols.slice(i0, i0 + days);
+    rows.forEach((r) => { const b = bids[r.dataset.ctx]; if (b === undefined) return; $$('.ad-cell', r).forEach((c) => { if (range.includes(c.dataset.day) && !c.disabled) c.value = b === 0 ? '' : b; }); });
+    adRecalc(); if (range.length < days) toast(`В таблице видно ${range.length} дн. Остальные — кнопкой «Ещё даты»`, true);
+  }
+  function adFilter() {
+    const R = adRoot(); if (!R) return; const q = $('[data-ad-search]', R).value.trim().toLowerCase(); const cat = $('[data-ad-cat]', R).value;
+    $$('[data-row]', R).forEach((r) => { r.hidden = Boolean((q && !r.dataset.title.includes(q)) || (cat && r.dataset.catName !== cat)); });
+    adRecalc();
+  }
+  document.addEventListener('input', (e) => {
+    if (e.target.matches('[data-topup-amount]')) { const v = adNum(e.target.value); const tot = e.target.closest('form')?.querySelector('[data-topup-total]'); if (tot) tot.textContent = rub(Number.isNaN(v) ? 0 : v); }
+    if (!adRoot()) return;
+    if (e.target.matches('.ad-cell')) adRecalc();
+    if (e.target.matches('[data-ad-search]')) adFilter();
+  });
+  document.addEventListener('change', (e) => {
+    if (!adRoot()) return;
+    if (e.target.matches('[data-ad-cat]')) adFilter();
+    if (e.target.matches('[data-ad-all]')) { adRows().forEach((r) => { $('[data-ad-chk]', r).checked = e.target.checked; r.classList.toggle('is-sel', e.target.checked); }); adRecalc(); }
+    if (e.target.matches('[data-ad-chk]')) { e.target.closest('tr').classList.toggle('is-sel', e.target.checked); adRecalc(); }
+  });
+  document.addEventListener('keydown', (e) => {
+    const c = e.target; if (!c.matches || !c.matches('.ad-cell')) return; const R = adRoot();
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault(); const step = e.shiftKey ? +R.dataset.stepBig : +R.dataset.step; const v = adNum(c.value || 0) || 0;
+      let nv = Math.max(0, v + (e.key === 'ArrowUp' ? step : -step)); if (nv && nv < +R.dataset.min) nv = e.key === 'ArrowUp' ? +R.dataset.min : 0;
+      c.value = nv || ''; adRecalc();
+    } else if (e.key === 'Enter') {
+      e.preventDefault(); const cells = $$('.ad-cell', c.closest('tr')); const nx = cells[cells.indexOf(c) + 1]; if (nx) nx.focus();
+    }
+  });
+  document.addEventListener('click', async (e) => {
+    const R = adRoot(); if (!R) return; const t = e.target.closest('button'); if (!t || !R.contains(t)) return;
+    const fromSel = $('[data-fill-from]', R); const toSel = $('[data-fill-to]', R);
+    const span = () => toSel.selectedIndex - fromSel.selectedIndex + 1;
+    const ctx = () => $('input[name="fillctx"]:checked', R).value;
+    if (t.matches('[data-fill-days]')) { fromSel.selectedIndex = 0; toSel.selectedIndex = Math.min(+t.dataset.fillDays - 1, toSel.options.length - 1); return; }
+    if (t.matches('[data-fill-go]') || t.matches('[data-fill-clear]')) {
+      const clear = t.matches('[data-fill-clear]'); const b = clear ? 0 : adNum($('[data-fill-bid]', R).value);
+      if (!clear && (!b || b < +R.dataset.min)) { toast(`Впишите ставку от ${rub(+R.dataset.min)}`, false); return; }
+      if (span() < 1) { toast('Дата «по» раньше даты «с»', false); return; }
+      const c = ctx(); adFill({ l3: c === 'l2' ? undefined : b, l2: c === 'l3' ? undefined : b }, fromSel.value, span()); return;
+    }
+    if (t.matches('[data-tpl-go]')) {
+      const o = $('[data-tpl]', R).selectedOptions[0]; if (!o || !o.value) { toast('Выберите шаблон', false); return; }
+      adFill({ l3: +o.dataset.l3 || undefined, l2: +o.dataset.l2 || undefined }, fromSel.value, +o.dataset.days); return;
+    }
+    if (t.matches('[data-ad-reset]')) { $$('.ad-cell', R).forEach((c) => { c.value = c.dataset.orig; }); adRecalc(); return; }
+    if (t.matches('[data-ad-save]')) {
+      const changes = [];
+      $$('.ad-cell', R).forEach((c) => { if (c.classList.contains('is-changed')) { const tr = c.closest('tr'); changes.push({ product: tr.dataset.p, ctx: tr.dataset.ctx, day: c.dataset.day, bid: c.value.trim() === '' ? 0 : adNum(c.value) }); } });
+      if (!changes.length) return; t.disabled = true; t.textContent = 'Сохраняем…';
+      try {
+        const r = await fetch('/seller/ads/plan', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ changes }) });
+        const j = await r.json();
+        if (j.ok) { const u = new URL(location.href); u.searchParams.delete('tpl'); u.searchParams.set('ok', 'adplan'); u.hash = ''; location.href = u.toString(); return; }
+        toast(j.error || 'Не получилось сохранить', false); if (j.need) $('[data-ad-topup]', R).hidden = false;
+      } catch { toast('Нет связи с сервером. Ставки не сохранены.', false); }
+      t.disabled = false; t.textContent = 'Сохранить и оплатить';
+    }
+  });
+  function adInit() {
+    if (new URLSearchParams(location.search).get('open') === 'payout') { const tp = $('[data-modal-tpl="payout"]'); if (tp) openModal(tp.content.cloneNode(true)); }
+    const R = adRoot(); if (!R) return;
+    const tpl = new URLSearchParams(location.search).get('tpl'); if (tpl) { const s = $('[data-tpl]', R); if (s) s.value = tpl; toast('Отметьте товары галочкой и нажмите «Применить»', true); }
+    const m = location.hash.match(/^#p-(.+)$/); if (m) $$(`[data-p="${CSS.escape(decodeURIComponent(m[1]))}"]`, R).forEach((r, i) => { $('[data-ad-chk]', r).checked = true; r.classList.add('is-sel'); if (!i) r.scrollIntoView({ block: 'center' }); });
+    adRecalc();
+  }
+
   function init() {
     $$('.sz-search-in input[type=search]').forEach((i) => { if (!i.parentNode.querySelector('.sz-clear')) i.insertAdjacentHTML('afterend', '<button type="button" class="sz-clear" aria-label="Очистить" data-tip="Очистить"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'); });
     $$('details[data-keep]').forEach((d) => { if (store.get(`reset:acc:${d.dataset.keep}`) === '1') d.open = true; });
-    syncSegs(); syncDash(); fit(); charts(); initEditor(); initChat(); syncBulk();
+    syncSegs(); syncDash(); fit(); charts(); initEditor(); initChat(); syncBulk(); adInit();
     const tm = $('[data-toast-msg]'); if (tm) toast(tm.dataset.toastMsg, tm.dataset.toastOk === '1');
   }
   init();

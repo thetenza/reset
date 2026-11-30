@@ -201,6 +201,7 @@ addColumn('products', 'kind', 'TEXT');                 // «Ключ», «Акт
 addColumn('products', 'badge', 'TEXT');                // короткая плашка на карточке
 addColumn('products', 'attrs', "TEXT NOT NULL DEFAULT '{}'"); // {"Платформа":"PlayStation","Регион":"Турция"}
 addColumn('products', 'featured', 'INTEGER NOT NULL DEFAULT 0'); // показывать на главной
+addColumn('categories', 'parent_id', 'TEXT');           // подкатегория (L3) → категория (L2); пусто — верхний уровень
 
 // Первичное наполнение категорий и товаров из config/*.json (только если таблицы пусты).
 export function seedProducts() {
@@ -209,6 +210,14 @@ export function seedProducts() {
     const ins = db.prepare('INSERT INTO categories (id, slug, name, short, theme, banner_image, chip_attr, sort, visibility, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
     tx(() => readCfg('categories.json').forEach((c, i) => ins.run(c.id || newId('cat'), c.slug, c.name, c.short ?? null, c.theme ?? 'default',
       c.banner_image ?? null, c.chip_attr ?? null, c.sort ?? i, c.visibility ?? 'visible', now())));
+  }
+  // Демо и предпросмотр: подкатегории, чтобы было видно рекламу в подкатегории и каскад в категорию
+  if (config.demo && !db.prepare('SELECT 1 FROM categories WHERE parent_id IS NOT NULL LIMIT 1').get()) {
+    const ins = db.prepare('INSERT OR IGNORE INTO categories (id, slug, name, short, theme, sort, visibility, parent_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)');
+    const subs = [['cat_gta', 'gta-keys', 'Ключи GTA VI', 'vice'], ['cat_gta', 'gta-money', 'Деньги GTA Online', 'vice'], ['cat_gta', 'gta-boost', 'Прокачка аккаунта', 'vice'],
+      ['cat_games', 'games-steam', 'Ключи Steam', 'default'], ['cat_games', 'games-ps', 'Игры PlayStation', 'default'],
+      ['cat_topup', 'topup-steam', 'Пополнение Steam', 'default'], ['cat_topup', 'topup-psn', 'Пополнение PSN', 'default']];
+    tx(() => subs.forEach(([parent, slug, name, theme], i) => { if (db.prepare('SELECT 1 FROM categories WHERE id = ?').get(parent)) ins.run(`sub_${slug.replace(/-/g, '_')}`, slug, name, null, theme, i, 'visible', parent, now()); }));
   }
   if (db.prepare('SELECT COUNT(*) AS n FROM products').get().n > 0) return;
   const list = readCfg('products.json');

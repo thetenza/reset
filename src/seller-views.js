@@ -4,7 +4,8 @@ import { orderNo } from './db.js';
 import { html, raw } from './html.js';
 import { layout, productCard } from './views.js';
 import { config } from './config.js';
-import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, NOTIFY, NOTIFY_FMT, DPERIODS, asResolved } from './seller.js';
+import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_MAX, maskDetails, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, NOTIFY, NOTIFY_FMT, DPERIODS, asResolved } from './seller.js';
+import { topupModal } from './seller-views-ads.js';
 import { I, rub, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 export * from './seller-views-products.js';
@@ -151,7 +152,7 @@ const FTIPS = {
   frozen: 'Деньги по заказам, где открыт спор, пока он не решён.',
   withdrawn: 'Сумма выполненных выплат за всё время.',
 };
-export function financePage({ user, store, b, ledger, payouts, counts, flash: f, params }) {
+export function financePage({ user, store, b, ledger, payouts, accounts = [], canTopup, counts, flash: f, params }) {
   const mode = params.mode === 'payouts' ? 'payouts' : 'ops';
   const now = Date.now();
   const card = (k, t, v, sub, action = '') => html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}${tip(FTIPS[k])}</div><b class="sz-kpi-v" data-fit>${rub(v)}</b><span class="sz-delta">${sub}</span>${action}</div>`;
@@ -163,7 +164,7 @@ export function financePage({ user, store, b, ledger, payouts, counts, flash: f,
       ${flash(f)}
       <div class="sz-kpis">
         ${card('available', 'Баланс', b.available, b.inPayout ? `В обработке вывод ${rub(b.inPayout)}` : `Вывод от ${rub(PAYOUT_MIN)}`,
-          html`<button type="button" class="sz-btn sz-btn-main sz-kpi-btn" data-modal-open="payout" ${can ? '' : 'disabled'}>Вывести</button>`)}
+          html`<span class="sz-kpi-btn sz-kpi-btns"><button type="button" class="sz-btn sz-btn-ghost" data-modal-open="topup">Пополнить</button><button type="button" class="sz-btn sz-btn-main" data-modal-open="payout" ${can ? '' : 'disabled'}>Вывести</button></span>`)}
         ${card('pending', 'К зачислению', b.pending, b.nextAt ? `Ближайшее через ${leftTime(b.nextAt - now)}` : `Через ${HOLD_MS / 3_600_000}\u00a0ч после выдачи`)}
         ${card('frozen', 'Заморожено', b.frozen, b.frozen ? 'По заказам в споре' : 'Споров нет')}
         ${card('withdrawn', 'Выведено', b.withdrawn, 'За всё время')}
@@ -192,15 +193,28 @@ export function financePage({ user, store, b, ledger, payouts, counts, flash: f,
             <span class="sz-r sz-sum" data-label="Сумма">${rub(p.amount)}</span></div>`)}
         </div>` : empty(I.wallet, 'Выводов пока нет', `Когда на балансе будет от ${rub(PAYOUT_MIN)}, нажмите «Вывести».`))}
       <template data-modal-tpl="payout">
-        <form class="sz-form" method="post" action="/seller/finance/payout">
-          <h2 class="sz-h2">Вывод средств</h2>
-          <p class="sz-muted">Доступно: <b>${rub(b.available)}</b>. Минимум ${rub(PAYOUT_MIN)}. Выплаты проверяем вручную, обычно в течение суток.</p>
-          <label class="sz-field"><span>Сумма</span><span class="sz-money"><input name="amount" inputmode="decimal" placeholder="${PAYOUT_MIN}" value="${Math.floor(b.available)}" required><i>₽</i></span></label>
-          <label class="sz-field"><span>Способ получения</span><select name="method">${Object.entries(PAYOUT_METHODS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select></label>
-          <label class="sz-field"><span>Реквизиты</span><input name="details" maxlength="120" placeholder="Номер карты, телефон или адрес кошелька" autocomplete="off" required></label>
-          <div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button class="sz-btn sz-btn-main" type="submit">Отправить заявку</button></div>
+        <form class="sz-form sz-wd" method="post" action="/seller/finance/payout" data-wd>
+          <h2 class="sz-h2">Заявка на вывод</h2>
+          <label class="sz-field"><span>Способ вывода</span><select name="method" data-wd-method>${Object.entries(PAYOUT_METHODS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select></label>
+          <div class="sz-wd-bal"><span>Баланс для вывода</span><b>${rub(b.available)}</b></div>
+          <label class="sz-field"><span>Сумма вывода</span><span class="sz-money sz-money-lg"><input name="amount" inputmode="decimal" placeholder="Сумма" value="${b.available >= PAYOUT_MIN ? Math.min(PAYOUT_MAX, Math.floor(b.available)) : ''}" required autocomplete="off"><i>₽</i></span>
+            <small class="sz-wd-hint"><span>Мин. сумма — ${rub(PAYOUT_MIN)}</span><span>Макс. сумма — ${rub(PAYOUT_MAX)}</span></small></label>
+          <div class="sz-field"><span>Выберите счёт для вывода</span>
+            <details class="sz-wd-dd" data-wd-dd>
+              <summary><span data-wd-current>${accounts.length ? 'Выберите счёт' : 'Добавьте счёт'}</span>${I.down || ''}</summary>
+              <div class="sz-wd-list">
+                ${accounts.map((a, i) => html`<div class="sz-wd-acc" data-method="${a.method}"><label><input type="radio" name="account" value="${a.id}" ${i === 0 ? 'checked' : ''} data-wd-label="${PAYOUT_METHODS[a.method]} · ${maskDetails(a.details)}"><span><b>${maskDetails(a.details)}</b><small>${PAYOUT_METHODS[a.method]}</small></span></label>
+                  <button type="submit" class="sz-wd-x" formaction="/seller/finance/accounts/${a.id}/delete" formnovalidate aria-label="Удалить счёт" data-tip="Удалить счёт">${I.x}</button></div>`)}
+                <label class="sz-wd-add"><input type="radio" name="account" value="new" ${accounts.length ? '' : 'checked'} data-wd-label="Новый счёт">${I.plus} Добавить новый счёт</label>
+              </div>
+            </details>
+            <label class="sz-wd-new" data-wd-new ${accounts.length ? raw('hidden') : ''}><span class="visually-hidden">Реквизиты</span><input name="details" maxlength="60" placeholder="Номер карты" autocomplete="off" data-wd-details></label>
+          </div>
+          <p class="sz-muted sz-wd-note">Заявки проверяем вручную, обычно в течение суток. Новый счёт сохранится для следующих выводов.</p>
+          <div class="sz-form-foot sz-foot-2"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отменить</button><button class="sz-btn sz-btn-main" type="submit">Вывести</button></div>
         </form>
-      </template>`,
+      </template>
+      ${topupModal('/seller/finance', canTopup)}`,
   });
 }
 

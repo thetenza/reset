@@ -33,10 +33,11 @@ export function ensureDemoStore(user) {
   const store = r.store;
   try {
     const cat = listCategories()[0]?.id;
-    const p1 = S.saveProduct(store, null, { title: 'GTA VI ключ PlayStation 5, Турция', category_id: cat, description: 'Ключ активации для PS5, регион Турция. Активация в PS Store.', delivery_type: 'auto', price: '4990',
+    const sub = (slug) => (db.prepare('SELECT id FROM categories WHERE slug = ?').get(slug)?.id) || cat; // подкатегории для каскада рекламы
+    const p1 = S.saveProduct(store, null, { title: 'GTA VI ключ PlayStation 5, Турция', category_id: sub('gta-keys'), description: 'Ключ активации для PS5, регион Турция. Активация в PS Store.', delivery_type: 'auto', price: '4990',
       params_json: JSON.stringify([{ type: 'radio', name: 'Издание', required: true, split: true, variants: [{ id: 'std', name: 'Standard', default: true, value: 0 }, { id: 'dlx', name: 'Deluxe', value: 1500 }] }]),
       instruction: 'Откройте PS Store → Активировать код.', action: 'publish', keys: 'DEMO-AAAA-1111\nDEMO-BBBB-2222\nDEMO-CCCC-3333\nDEMO-DDDD-4444', keys_variant: '' }, user.id);
-    const p2 = S.saveProduct(store, null, { title: 'GTA Online: прокачка аккаунта', category_id: cat, description: 'Валюта, уровень и недвижимость на ваш аккаунт за 1–3 часа.', delivery_type: 'manual', manual_mode: 'full_manual', price: '1500', stock_mode: 'unlimited',
+    const p2 = S.saveProduct(store, null, { title: 'GTA Online: прокачка аккаунта', category_id: sub('gta-boost'), description: 'Валюта, уровень и недвижимость на ваш аккаунт за 1–3 часа.', delivery_type: 'manual', manual_mode: 'full_manual', price: '1500', stock_mode: 'unlimited',
       params_json: JSON.stringify([
         { type: 'select', name: 'Валюта', required: true, variants: [{ id: 'm50', name: '50 млн', default: true, value: 0 }, { id: 'm100', name: '100 млн', value: 900 }] },
         { type: 'select', name: 'Уровень', required: true, variants: [{ id: 'l100', name: '100', default: true, value: 0 }, { id: 'l200', name: '200', value: 600 }] },
@@ -44,7 +45,7 @@ export function ensureDemoStore(user) {
         { type: 'input', name: 'Логин Rockstar', required: true }, { type: 'input', name: 'Пароль', required: true }]),
       action: 'publish' }, user.id);
     S.saveProduct(store, null, { title: 'Черновик без цены', action: 'draft' }, user.id);
-    const p3 = S.saveProduct(store, null, { title: 'GTA Online: деньги на аккаунт', category_id: cat, description: 'Введите сумму или количество — второе посчитается само. Зачисление за 1–2 часа.', delivery_type: 'manual', manual_mode: 'full_manual', price: '10', stock_mode: 'unlimited',
+    const p3 = S.saveProduct(store, null, { title: 'GTA Online: деньги на аккаунт', category_id: sub('gta-money'), description: 'Введите сумму или количество — второе посчитается само. Зачисление за 1–2 часа.', delivery_type: 'manual', manual_mode: 'full_manual', price: '10', stock_mode: 'unlimited',
       params_json: JSON.stringify([{ type: 'qty', name: 'Сколько денег', unit: 'млн $', rate: 15, min: 10, max: 5000, step: 10, presets: [500, 1000, 3000] }, { type: 'input', name: 'Логин Rockstar', required: true }]), action: 'publish' }, user.id);
     const b1 = demoUser('demo-buyer1@reset.local', 'ViceFan'); const b2 = demoUser('demo-buyer2@reset.local', null);
     const P1 = S.publicProduct(S.productFor(store, p1.id).product.slug); const P2 = S.publicProduct(S.productFor(store, p2.id).product.slug);

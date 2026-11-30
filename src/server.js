@@ -134,7 +134,9 @@ app.get('/c/:slug', async (req, res) => {
     attrs: attrKeys,
     items: all.filter((p) => p.live).map((p) => ({ slug: p.row.slug, price: p.live.price, currency: p.live.currency, available: p.state === 'available', attrs: p.row.attrs })),
   } : null;
-  res.send(String(views.categoryPage({ user: req.user, categories: req.cats, cat, list, facets, filters, sort, quick, demo: catalog.isDemoStorefront() })));
+  const parent = cat.parent_id ? catalog.getCategoryById(cat.parent_id) : null;
+  const subs = catalog.subcategories(parent ? parent.id : cat.id);
+  res.send(String(views.categoryPage({ user: req.user, categories: req.cats, cat, list, facets, filters, sort, quick, subs, parent, demo: catalog.isDemoStorefront() })));
 });
 
 app.get('/search', async (req, res) => {
@@ -289,8 +291,8 @@ app.get('/account', buyerOnly, (req, res) => res.redirect('/account/purchases'))
 
 app.get('/account/purchases', buyerOnly, (req, res) => {
   buyer.seedDemoOrders(req.user.id);
-  const filters = { q: str(req.query.q), status: str(req.query.status, 20), sort: str(req.query.sort, 20) || 'new',
-    from: str(req.query.from, 10), to: str(req.query.to, 10), store: str(req.query.store, 80) };
+  // Без фильтров по статусу и дате (решение Arthur 30.11): поиск, магазин, сортировка
+  const filters = { q: str(req.query.q), status: '', sort: str(req.query.sort, 20) || 'new', from: '', to: '', store: str(req.query.store, 80) };
   const f = req.query.linked ? { ok: true, text: 'Покупка привязана к аккаунту.' }
     : req.query.error ? { ok: false, text: linkMessages[req.query.error] || 'Ошибка.' } : null;
   res.send(String(views.purchasesPage({ user: req.user, categories: req.cats, list: buyer.purchases(req.user.id, filters),

@@ -94,6 +94,9 @@ function popularTiles() {
   try { return JSON.parse(fs.readFileSync(path.join(config.root, 'config', 'tiles.json'), 'utf8')).slice(0, 8); } catch { return []; }
 }
 
+// Значок «?» с подсказкой (покупатель, админка). У продавца — tip() из seller-ui.js
+export const qtip = (text) => html`<button type="button" class="q-tip" data-tip="${text}" aria-label="${text}">?</button>`;
+
 export function layout({ title, description, user, body, scripts = [], styles = [], noindex = false, categories = [], q = '', theme = '', home = false, quicknav = true, support = true }) {
   return html`<!doctype html>
 <html lang="ru">
@@ -171,7 +174,7 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
 ${user ? '' : authModal()}
 ${reviewModal()}
 ${support ? supportWidget(user) : ''}
-${['/static/site.js', '/static/buyer.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
+${['/static/site.js', '/static/buyer.js', '/static/tips.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
 </body>
 </html>`;
 }
@@ -356,7 +359,7 @@ export function demoTile(key) {
 }
 
 // ---------- Категория (раздел в стиле маркетплейса) ----------
-export function categoryPage({ user, categories, cat, list, facets, filters, sort, demo, quick }) {
+export function categoryPage({ user, categories, cat, list, facets, filters, sort, demo, quick, subs = [], parent = null }) {
   const chipAttr = cat.chip_attr && facets[cat.chip_attr] ? cat.chip_attr : null;
   const qs = (patch) => {
     const p = new URLSearchParams();
@@ -371,10 +374,11 @@ export function categoryPage({ user, categories, cat, list, facets, filters, sor
     scripts: quick ? ['/static/quickbuy.js'] : [],
     body: html`
 <div class="wrap cat-page">
-  <nav class="crumbs small" aria-label="Навигация"><a href="/">Главная</a> › <a href="/c/${cat.slug}">Каталог</a> › <span>${cat.name}</span></nav>
+  <nav class="crumbs small" aria-label="Навигация"><a href="/">Главная</a> › ${parent ? html`<a href="/c/${parent.slug}">${parent.name}</a>` : html`<a href="/c/${cat.slug}">Каталог</a>`} › <span>${cat.name}</span></nav>
   <h1 class="cat-h1">Купить ${cat.name} <span class="count">${list.length}</span></h1>
   ${themed ? viceBanner(cat, { title: cat.name, sub: cat.short || 'Раздел' }) : ''}
 
+  ${subs.length ? html`<nav class="chips cat-subs" aria-label="Подкатегории">${(parent ? [{ slug: parent.slug, name: 'Все' }, ...subs] : [{ slug: cat.slug, name: 'Все' }, ...subs]).map((c) => html`<a class="chip ${c.slug === cat.slug ? 'is-on' : ''}" href="/c/${c.slug}">${c.name}</a>`)}</nav>` : ''}
   ${chipAttr ? html`<div class="chips" role="list">
     <a role="listitem" class="chip ${!filters[chipAttr] ? 'is-on' : ''}" href="${qs({ [chipAttr]: '' })}">Все</a>
     ${facets[chipAttr].map((v) => html`<a role="listitem" class="chip ${filters[chipAttr] === v ? 'is-on' : ''}" href="${qs({ [chipAttr]: v })}"><span class="chip-ico">${v.slice(0, 2)}</span>${v}</a>`)}
@@ -836,8 +840,6 @@ function rateBox(o, back) {
 
 // 2.10: Покупки
 export function purchasesPage({ user, categories, list, awaiting, filters, flash, total, digi, stores = [] }) {
-  const chips = [['', 'Все'], ['paid', 'Оплачен'], ['delivered', 'Доставлен'], ['completed', 'Завершён'], ['refunded', 'Возврат']];
-  const qs = (st) => { const p = new URLSearchParams(); if (filters.q) p.set('q', filters.q); ['from', 'to', 'store'].forEach((k) => { if (filters[k]) p.set(k, filters[k]); }); if (st) p.set('status', st); if (filters.sort && filters.sort !== 'new') p.set('sort', filters.sort); const s = p.toString(); return s ? `?${s}` : ''; };
   return accountShell({
     user, categories, title: 'Покупки', active: 'purchases',
     body: html`
@@ -854,26 +856,17 @@ export function purchasesPage({ user, categories, list, awaiting, filters, flash
       </div>` : ''}
       ${total ? html`<form class="acc-tools" method="get" action="/account/purchases">
         <label class="acc-search">${icon.search}<input type="search" name="q" value="${filters.q}" placeholder="Товар, магазин или номер заказа" maxlength="80"></label>
-        ${filters.status ? html`<input type="hidden" name="status" value="${filters.status}">` : ''}
-        <div class="acc-sort" data-dd-submit>${dropdown('sort', [['new', 'Сначала новые'], ['old', 'Сначала старые'], ['price_desc', 'Сначала дороже'], ['price_asc', 'Сначала дешевле']], filters.sort || 'new', 'Сортировка')}</div>
-        <details class="acc-filter" ${filters.from || filters.to || filters.store ? raw('open') : ''}>
-          <summary class="acc-filter-btn">${svgIcon('<path d="M4 6h16M7 12h10M10 18h4"/>', 18)}<span>Фильтры</span>${filters.from || filters.to || filters.store ? html`<i class="acc-filter-dot"></i>` : ''}</summary>
-          <div class="acc-filter-pop">
-            <label><span>С даты</span><input type="date" name="from" value="${filters.from}"></label>
-            <label><span>По дату</span><input type="date" name="to" value="${filters.to}"></label>
-            ${stores.length > 1 ? html`<div class="acc-filter-field"><span>Магазин</span>${dropdown('store', [['', 'Все магазины'], ...stores.map((n) => [n, n])], filters.store || '', 'Магазин')}</div>` : ''}
-            <div class="acc-filter-row"><button class="acc-btn" type="submit">Показать</button><a class="acc-btn acc-btn-ghost" href="/account/purchases">Сбросить</a></div>
-          </div>
-        </details>
-      </form>
-      <div class="acc-chips">${chips.map(([k, v]) => html`<a href="/account/purchases${qs(k)}" class="${filters.status === k ? 'is-on' : ''}">${v}</a>`)}</div>` : ''}
-      ${list.length ? html`<div class="olist">${list.map((o) => html`<div class="orow glass">
+        ${stores.length > 1 ? html`<div class="acc-sort" data-dd-submit>${dropdown('store', [['', 'Все магазины'], ...stores.map((n) => [n, n])], filters.store || '', 'Магазин')}</div>` : ''}
+        <div class="acc-sort" data-dd-submit>${dropdown('sort', [['new', 'Сначала новые'], ['old', 'Сначала старые'], ['price_asc', 'Сначала дешевле'], ['price_desc', 'Сначала дороже']], filters.sort || 'new', 'Сортировка')}</div>
+      </form>` : ''}
+      ${list.length ? html`<div class="olist olist-big">${list.map((o) => html`<a class="orow orow-big glass" href="/account/orders/${o.id}">
           ${thumb(o)}
-          <span class="o-main"><a class="o-title o-link" href="/account/orders/${o.id}">${o.title}</a>
-            <span class="o-meta">${o.store} · ${o.paidAt ? fmtDT(o.paidAt) : ''} · № ${o.number}</span></span>
-          <span class="o-side"><span class="o-price">${price(o.amount, o.currency)}</span>${statusPill(o)}</span>
-          <span class="o-go">${o.status === 'completed' && o.slug ? html`<a class="o-repeat" href="/account/orders/${o.id}/repeat">Повторить покупку</a>` : ''}<span class="o-det">Детали заказа ${o.unread ? html`<i class="o-dot" aria-label="Есть непрочитанные сообщения"></i>` : ''}${icon.chevR}</span></span>
-        </div>`)}</div>`
+          <span class="o-main"><span class="o-date">Заказ от ${o.paidAt ? fmtD(o.paidAt) : ''} · № ${o.number}</span>
+            <span class="o-title">${o.title}</span>
+            <span class="o-meta">Продавец: ${o.store}</span></span>
+          <span class="o-side"><span class="o-price">${price(o.amount, o.currency)}</span>
+            <span class="o-det">Детали заказа ${o.unread ? html`<i class="o-dot" aria-label="Есть непрочитанные сообщения"></i>` : ''}${icon.chevR}</span></span>
+        </a>`)}</div>`
         : html`<div class="acc-empty glass"><div class="empty-ico">${mark()}</div>
           ${total ? html`<b>Ничего не нашлось</b><p class="muted">Попробуйте изменить поиск или фильтр.</p><a class="acc-btn acc-btn-ghost" href="/account/purchases">Сбросить</a>`
             : html`<b>Здесь появятся ваши покупки</b><p class="muted">После оплаты заказ сразу окажется в этом разделе — с выдачей товара и статусом.</p><a class="acc-btn acc-btn-ink" href="/">Перейти к товарам</a>`}</div>`}
@@ -967,13 +960,13 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
     <div class="ord-col">
       ${o.status === 'dispute' || o.status === 'refunding' ? protection(o) : ''}
       <section class="cp-sec od-sum">
-        <div class="od-sum-top"><span>Заказ № ${o.number}</span>${statusPill(o)}</div>
+        <div class="od-sum-top"><span>Заказ № ${o.number}</span><span class="od-st">${statusPill(o)}${PROTECT[o.status] ? qtip(PROTECT[o.status][2]) : ''}</span></div>
         <dl class="ord-info">
           ${row('Магазин', o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store)}
           ${row('Сумма', price(o.amount, o.currency))}
-          ${row('Оплачен', o.paidAt ? fmtDT(o.paidAt) : '')}
-          ${row('Доставлен', o.deliveredAt ? fmtDT(o.deliveredAt) : '')}
-          ${row('Завершён', o.completedAt ? fmtDT(o.completedAt) : '')}
+          ${row(html`Оплачен${qtip('Деньги зарезервированы: продавец получит их только после выполнения заказа.')}`, o.paidAt ? fmtDT(o.paidAt) : '')}
+          ${row(html`Доставлен${qtip('С этого момента у вас 48 часов, чтобы проверить товар. Если что-то не так — «Помощь с товаром».')}`, o.deliveredAt ? fmtDT(o.deliveredAt) : '')}
+          ${row(html`Завершён${qtip('Сделка закрыта, деньги переданы продавцу. Вопросы по заказу — в поддержку.')}`, o.completedAt ? fmtDT(o.completedAt) : '')}
         </dl>
         ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ink od-chat" href="/account/messages/${o.id}">${icon.chat} Чат с продавцом</a>` : ''}
       </section>
@@ -1130,28 +1123,31 @@ export function settingsPage({ user, categories, profile, sessions, saved, error
       ${savedText ? html`<div class="notice notice-ok" role="status">${savedText}</div>` : ''}
       ${error ? html`<div class="notice notice-warn" role="alert">${error}</div>` : ''}
 
-      <form class="acc-card glass set-sec" method="post" action="/account/settings/profile" id="profile">
+      <nav class="set-nav" aria-label="Разделы настроек"><a href="#profile">Профиль</a><a href="#notify">Уведомления</a><a href="#security">Безопасность</a><a href="#delete">Удаление аккаунта</a></nav>
+      <div class="set-cols"><div class="set-col">
+      <form class="acc-card glass set-sec set-profile" method="post" action="/account/settings/profile" id="profile">
         <div class="acc-sub">${icon.user} Профиль</div>
-        <div class="set-ava" data-ava-box data-letter="${displayName(user).slice(0, 1).toUpperCase()}">
-          ${avatar(user, 'ava-xl')}
-          <div class="set-ava-main"><b>Фото профиля</b><small>JPG, PNG или WebP</small>
+        <div class="set-prof">
+          <div class="set-grid">
+            <label class="set-field"><span>Никнейм</span><input type="text" name="nickname" value="${profile.nickname || ''}" maxlength="32" placeholder="${displayName(user)}"></label>
+            <label class="set-field"><span>Имя</span><input type="text" name="name" value="${profile.name || ''}" maxlength="60" autocomplete="given-name"></label>
+            <label class="set-field"><span>Дата рождения</span><input type="date" name="birthdate" value="${profile.birthdate || ''}" max="${new Date().toISOString().slice(0, 10)}"></label>
+            <label class="set-field"><span>Электронная почта ${qtip('Почта, с которой вы входите. На неё приходят коды входа и письма о заказах.')}</span><input type="email" value="${profile.email}" readonly aria-readonly="true"></label>
+            <fieldset class="set-field set-gender"><legend>Пол</legend><div class="gseg gseg-auto">
+              ${[['male', 'Мужской'], ['female', 'Женский']].map(([k, v]) => html`<label><input type="radio" name="gender" value="${k}" ${profile.gender === k ? 'checked' : ''}><span>${v}</span></label>`)}
+            </div></fieldset>
+          </div>
+          <div class="set-ava set-ava-side" data-ava-box data-letter="${displayName(user).slice(0, 1).toUpperCase()}">
+            ${avatar(user, 'ava-xl')}
             <div class="set-ava-btns"><label class="acc-btn acc-btn-ghost set-ava-up"><input type="file" accept="image/jpeg,image/png,image/webp" data-ava-input hidden>${user.avatar ? 'Заменить' : 'Загрузить'}</label>
               <button type="button" class="help-link" data-ava-del ${user.avatar ? '' : raw('hidden')}>Удалить</button></div>
-            <small class="set-ava-err" data-ava-err hidden></small></div>
-        </div>
-        <div class="set-grid">
-          <label class="set-field"><span>Никнейм</span><input type="text" name="nickname" value="${profile.nickname || ''}" maxlength="32" placeholder="${displayName(user)}"></label>
-          <label class="set-field"><span>Имя</span><input type="text" name="name" value="${profile.name || ''}" maxlength="60" autocomplete="given-name"></label>
-          <label class="set-field"><span>Дата рождения</span><input type="date" name="birthdate" value="${profile.birthdate || ''}" max="${new Date().toISOString().slice(0, 10)}"></label>
-          <fieldset class="set-field"><legend>Пол</legend><div class="gseg">
-            ${[['', 'Не указан'], ['male', 'Мужской'], ['female', 'Женский']].map(([k, v]) => html`<label><input type="radio" name="gender" value="${k}" ${(profile.gender || '') === k ? 'checked' : ''}><span>${v}</span></label>`)}
-          </div></fieldset>
-          <label class="set-field"><span>Email</span><input type="email" value="${profile.email}" readonly aria-readonly="true"><small>Задан при входе</small></label>
-          <label class="set-field"><span>Телефон</span><input type="tel" name="phone" value="${profile.phone || ''}" maxlength="20" placeholder="+7 900 000-00-00" autocomplete="tel"></label>
+            <small class="muted">JPG, PNG или WebP</small>
+            <small class="set-ava-err" data-ava-err hidden></small>
+          </div>
         </div>
         <button class="acc-btn" type="submit">Сохранить</button>
       </form>
-
+      </div><div class="set-col">
       <form class="acc-card glass set-sec" method="post" action="/account/settings/notifications" id="notify">
         <div class="acc-sub">${icon.bell} Уведомления</div>
         <label class="switch-row"><span><b>Скидки и акции</b><small>Иногда присылать письма о распродажах и новинках</small></span>
@@ -1176,12 +1172,13 @@ export function settingsPage({ user, categories, profile, sessions, saved, error
           ${blockers.hasStore ? html`<p class="small">У вас есть магазин. Сначала закройте его через поддержку.</p>`
             : blockers.openOrders ? html`<p class="small">Есть незавершённые заказы (${blockers.openOrders}). Удалить аккаунт можно, когда они завершатся.</p>`
             : html`<form method="post" action="/account/delete" class="set-del-form">
-              <p class="small muted">Имя, почта, телефон, фото и избранное будут стёрты, все входы завершатся. История заказов останется у продавцов без ваших данных. Отменить нельзя.</p>
+              <p class="small muted">Имя, почта, фото и избранное будут стёрты, все входы завершатся. История заказов останется у продавцов без ваших данных. Отменить нельзя.</p>
               <label class="set-field"><span>Введите УДАЛИТЬ</span><input type="text" name="confirm" autocomplete="off" required pattern="[Уу][Дд][Аа][Лл][Ии][Тт][Ьь]" data-del-confirm></label>
               <button class="acc-btn acc-btn-danger" type="submit" data-del-go disabled>Удалить навсегда</button>
             </form>`}
         </details>
-      </div>`,
+      </div>
+      </div></div>`,
   });
 }
 

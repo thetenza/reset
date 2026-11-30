@@ -2,8 +2,8 @@
 import express from 'express';
 import { db, now, newId } from './db.js';
 import { html } from './html.js';
-import { layout } from './views.js';
-import { listProductRows, getRowById, resolveProduct, listCategories, getCategoryById } from './catalog.js';
+import { layout, qtip } from './views.js';
+import { listProductRows, getRowById, resolveProduct, listCategories, getCategoryById, categoryTree } from './catalog.js';
 import { syncReviews, syncStats } from './sync.js';
 import { replyToTicket } from './support.js';
 import * as ds from './digiseller.js';
@@ -29,15 +29,15 @@ const err = (res, text) => res.status(400).send(`<p style="font-family:sans-seri
 const parseAttrs = (text) => Object.fromEntries(String(text || '').split(/\r?\n/).map((l) => l.split(':')).filter((p) => p.length >= 2 && p[0].trim() && p.slice(1).join(':').trim())
   .map((p) => [p[0].trim().slice(0, 40), p.slice(1).join(':').trim().slice(0, 60)]));
 
-const field = (label, name, value, { textarea = false, hint, rows = 4 } = {}) => html`<label class="field"><span class="label">${label}</span>
+const field = (label, name, value, { textarea = false, hint, rows = 4, tip } = {}) => html`<label class="field"><span class="label">${label}${tip ? qtip(tip) : ''}</span>
   ${textarea ? html`<textarea name="${name}" rows="${rows}">${value ?? ''}</textarea>` : html`<input type="text" name="${name}" value="${value ?? ''}">`}
   ${hint ? html`<span class="hint">${hint}</span>` : ''}</label>`;
-const select = (label, name, value, options) => html`<label class="field"><span class="label">${label}</span><select name="${name}">
+const select = (label, name, value, options, tip) => html`<label class="field"><span class="label">${label}${tip ? qtip(tip) : ''}</span><select name="${name}">
   ${options.map(([v, t]) => html`<option value="${v}" ${String(v) === String(value ?? '') ? 'selected' : ''}>${t}</option>`)}</select></label>`;
 
 // ---------- Обзор ----------
 admin.get('/', async (req, res) => {
-  const cats = listCategories({ includeHidden: true });
+  const cats = categoryTree({ includeHidden: true });
   const rows = listProductRows();
   const resolved = await Promise.all(rows.map((r) => resolveProduct(r, { includeHidden: true })));
   const tickets = db.prepare('SELECT * FROM tickets ORDER BY created_at DESC LIMIT 30').all();
@@ -47,7 +47,7 @@ admin.get('/', async (req, res) => {
     <h1>Управление магазином</h1>
     ${config.demo ? html`<div class="notice notice-warn">Digiseller не подключён (нет ID продавца) — на витрине показываются демо-товары, цены ваших товаров не загружаются.</div>` : ''}
 
-    <div class="section-head"><h2>Товары · ${rows.length}</h2><a class="btn btn-small" href="/admin/products/new">Добавить товар</a></div>
+    <div class="section-head"><h2>Товары · ${rows.length}${qtip('Товары RESET из Digiseller. Здесь — видимость, раздел, описание и картинки. Цена и наличие приходят из Digiseller.')}</h2><a class="btn btn-small" href="/admin/products/new">Добавить товар</a></div>
     ${rows.length ? html`<table class="table"><thead><tr><th>Товар</th><th>Раздел</th><th>Digiseller</th><th>Цена</th><th>Статус</th><th></th></tr></thead><tbody>
     ${resolved.map((p) => html`<tr>
       <td><b>${p.title}</b><div class="small muted">/p/${p.row.slug}${p.row.featured ? ' · на главной' : ''}</div></td>
@@ -59,17 +59,17 @@ admin.get('/', async (req, res) => {
       <td><a href="/admin/products/${p.row.id}">Изменить</a></td></tr>`)}
     </tbody></table>` : html`<p class="muted">Товаров пока нет. Нажмите «Добавить товар» и укажите ID товара из Digiseller.</p>`}
 
-    <div class="section-head section"><h2>Разделы</h2><a class="btn btn-small btn-ghost" href="/admin/categories/new">Добавить раздел</a></div>
+    <div class="section-head section"><h2>Разделы${qtip('Категории и подкатегории каталога. «↳» — подкатегория. Подкатегории нужны для рекламы с каскадом и точного поиска.')}</h2><a class="btn btn-small btn-ghost" href="/admin/categories/new">Добавить раздел</a></div>
     <table class="table"><thead><tr><th>#</th><th>Раздел</th><th>Адрес</th><th>Оформление</th><th>Товаров</th><th>Видимость</th><th></th></tr></thead><tbody>
-    ${cats.map((c) => html`<tr><td>${c.sort}</td><td><b>${c.name}</b></td><td><a href="/c/${c.slug}">/c/${c.slug}</a></td><td>${c.theme === 'vice' ? 'GTA (закат)' : 'Обычное'}</td>
+    ${cats.map((c) => html`<tr><td>${c.sort}</td><td>${c.depth ? html`<span class="muted">↳ ${c.parent.name} /</span> ${c.name}` : html`<b>${c.name}</b>`}</td><td><a href="/c/${c.slug}">/c/${c.slug}</a></td><td>${c.theme === 'vice' ? 'GTA (закат)' : 'Обычное'}</td>
       <td>${rows.filter((r) => r.category_id === c.id).length}</td><td>${c.visibility === 'visible' ? 'Показан' : 'Скрыт'}</td><td><a href="/admin/categories/${c.id}">Изменить</a></td></tr>`)}
     </tbody></table>
 
-    <div class="section"><h2>Синхронизация с Digiseller</h2>
+    <div class="section"><h2>Синхронизация с Digiseller${qtip('Подтягивает из Digiseller отзывы и число продаж. Запускается сама, кнопкой — сразу.')}</h2>
     <form method="post" action="/admin/sync"><button class="btn" type="submit">Обновить отзывы и статистику</button></form>
     <ul class="small">${syncs.map((s) => html`<li>${new Date(s.created_at).toLocaleString('ru-RU')} — ${s.kind}: ${s.ok ? 'ок' : 'ошибки'} <code>${s.details}</code></li>`)}</ul></div>
 
-    <div class="section"><h2>Обращения</h2>
+    <div class="section"><h2>Обращения${qtip('Письма покупателей в поддержку с сайта. Ответ уходит на почту покупателя.')}</h2>
     ${tickets.length ? html`<table class="table"><thead><tr><th>Дата</th><th>Email</th><th>Статус</th><th>Доставка</th><th></th></tr></thead><tbody>
     ${tickets.map((t) => html`<tr><td>${new Date(t.created_at).toLocaleString('ru-RU')}</td><td>${t.email}</td><td>${t.status}</td>
       <td>${t.delivered_at ? 'доставлено' : html`<span class="pcard-price-err">не доставлено</span>`}</td><td><a href="/admin/tickets/${t.id}">Открыть</a></td></tr>`)}
@@ -78,7 +78,7 @@ admin.get('/', async (req, res) => {
 
 // ---------- Товар: создание и редактирование ----------
 function productForm(req, r, { isNew, prefill = {}, note } = {}) {
-  const cats = listCategories({ includeHidden: true });
+  const cats = categoryTree({ includeHidden: true });
   const v = (k) => prefill[k] ?? r?.[k];
   return page(req, isNew ? 'новый товар' : r.slug, html`
     <h1>${isNew ? 'Новый товар' : `Товар ${r.id}`}</h1>
@@ -90,12 +90,12 @@ function productForm(req, r, { isNew, prefill = {}, note } = {}) {
     </form>` : ''}
     <form method="post" action="${isNew ? '/admin/products/new' : `/admin/products/${r.id}`}" class="stack">
       <div class="admin-grid">
-        ${field('ID товара Digiseller', 'digiseller_id', v('digiseller_id'))}
+        ${field('ID товара Digiseller', 'digiseller_id', v('digiseller_id'), { tip: 'Номер товара в Digiseller. По нему подтягиваются цена, наличие, картинки и проходит оплата.' })}
         ${field('Адрес страницы (латиница)', 'slug', v('slug'), { hint: 'Например gta6-ps5-turkey → сайт/p/gta6-ps5-turkey. При смене старая ссылка перенаправит на новую.' })}
-        ${select('Раздел', 'category_id', v('category_id'), [['', '— без раздела —'], ...cats.map((c) => [c.id, c.name])])}
-        ${select('Видимость', 'visibility', v('visibility') || 'hidden', [['visible', 'Показан'], ['hidden', 'Скрыт']])}
-        ${select('Показывать на главной', 'featured', v('featured') ? '1' : '0', [['0', 'Нет'], ['1', 'Да']])}
-        ${field('Порядок', 'sort', v('sort') ?? 0)}
+        ${select('Раздел', 'category_id', v('category_id'), [['', '— без раздела —'], ...cats.map((c) => [c.id, c.label])], 'Категория или подкатегория, где товар показывается. От неё зависят комиссия и реклама.')}
+        ${select('Видимость', 'visibility', v('visibility') || 'hidden', [['visible', 'Показан'], ['hidden', 'Скрыт']], 'Скрытый товар не видно в каталоге и поиске, но заказы по нему сохраняются.')}
+        ${select('Показывать на главной', 'featured', v('featured') ? '1' : '0', [['0', 'Нет'], ['1', 'Да']], 'Товар попадёт в подборку на главной странице.')}
+        ${field('Порядок', 'sort', v('sort') ?? 0, { tip: 'Чем меньше число, тем выше товар в списке. Одинаковые — по дате.' })}
         ${field('Тип (под ценой)', 'kind', v('kind'), { hint: 'Ключ, Активация, Пополнение, Аккаунт…' })}
         ${field('Плашка на картинке', 'badge', v('badge'), { hint: 'Хит, Новинка, Предзаказ… или пусто' })}
       </div>
@@ -209,10 +209,11 @@ function categoryForm(req, c, isNew) {
       <div class="admin-grid">
         ${field('Название', 'name', c?.name)}
         ${field('Адрес (латиница)', 'slug', c?.slug, { hint: 'сайт/c/адрес' })}
+        ${select('Родительская категория', 'parent_id', c?.parent_id || '', [['', '— нет, это категория верхнего уровня —'], ...listCategories({ includeHidden: true }).filter((x) => x.id !== c?.id).map((x) => [x.id, x.name])], 'Пусто — это категория верхнего уровня. Выберите родителя, и это станет подкатегорией. Реклама в подкатегории даёт товару часть веса и в категории (каскад).')}
         ${select('Оформление', 'theme', c?.theme || 'default', [['default', 'Обычное (оранжевое RESET)'], ['vice', 'GTA — закатная палитра']])}
         ${select('Видимость', 'visibility', c?.visibility || 'visible', [['visible', 'Показан'], ['hidden', 'Скрыт']])}
-        ${field('Порядок', 'sort', c?.sort ?? 0)}
-        ${field('Быстрые фильтры по характеристике', 'chip_attr', c?.chip_attr, { hint: 'Например «Платформа» — появятся кнопки PlayStation / Xbox / PC' })}
+        ${field('Порядок', 'sort', c?.sort ?? 0, { tip: 'Чем меньше число, тем левее категория в меню и выше в списке.' })}
+        ${field('Быстрые фильтры по характеристике', 'chip_attr', c?.chip_attr, { tip: 'Кнопки над товарами категории. Берутся из характеристик товаров, например «Платформа: PS5».', hint: 'Например «Платформа» — появятся кнопки PlayStation / Xbox / PC' })}
       </div>
       ${field('Короткое описание', 'short', c?.short)}
       ${field('Картинка баннера (ссылка https://, пусто — рисованный закат)', 'banner_image', c?.banner_image, { hint: 'Используйте только изображения, на которые у вас есть права' })}
@@ -226,14 +227,15 @@ const readCat = (b) => {
   const banner = clean(b.banner_image);
   if (banner && !/^https:\/\//.test(banner)) throw new Error('Картинка — ссылка https://');
   return { slug, name: name.slice(0, 60), short: clean(b.short), theme: b.theme === 'vice' ? 'vice' : 'default', banner_image: banner,
-    chip_attr: clean(b.chip_attr), sort: Number(b.sort) || 0, visibility: b.visibility === 'hidden' ? 'hidden' : 'visible' };
+    chip_attr: clean(b.chip_attr), sort: Number(b.sort) || 0, visibility: b.visibility === 'hidden' ? 'hidden' : 'visible',
+    parent_id: (b.parent_id && getCategoryById(String(b.parent_id)) && !getCategoryById(String(b.parent_id)).parent_id) ? String(b.parent_id) : null };
 };
 admin.get('/categories/new', (req, res) => res.send(String(categoryForm(req, null, true))));
 admin.post('/categories/new', form, (req, res) => {
   let c; try { c = readCat(req.body); } catch (e) { return err(res, e.message); }
   if (db.prepare('SELECT 1 FROM categories WHERE slug = ?').get(c.slug)) return err(res, 'Такой адрес уже занят');
-  db.prepare('INSERT INTO categories (id, slug, name, short, theme, banner_image, chip_attr, sort, visibility, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
-    .run(newId('cat'), c.slug, c.name, c.short, c.theme, c.banner_image, c.chip_attr, c.sort, c.visibility, now());
+  db.prepare('INSERT INTO categories (id, slug, name, short, theme, banner_image, chip_attr, sort, visibility, parent_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+    .run(newId('cat'), c.slug, c.name, c.short, c.theme, c.banner_image, c.chip_attr, c.sort, c.visibility, c.parent_id, now());
   res.redirect('/admin');
 });
 admin.get('/categories/:id', (req, res) => {
@@ -246,8 +248,10 @@ admin.post('/categories/:id', form, (req, res) => {
   if (!old) return res.status(404).send('Не найдено');
   let c; try { c = readCat(req.body); } catch (e) { return err(res, e.message); }
   if (db.prepare('SELECT 1 FROM categories WHERE slug = ? AND id != ?').get(c.slug, old.id)) return err(res, 'Такой адрес уже занят');
-  db.prepare('UPDATE categories SET slug=?, name=?, short=?, theme=?, banner_image=?, chip_attr=?, sort=?, visibility=? WHERE id=?')
-    .run(c.slug, c.name, c.short, c.theme, c.banner_image, c.chip_attr, c.sort, c.visibility, old.id);
+  // Подкатегорией может стать только раздел без своих подкатегорий (глубина 2: категория → подкатегория)
+  if (c.parent_id && (c.parent_id === old.id || db.prepare('SELECT 1 FROM categories WHERE parent_id = ?').get(old.id))) return err(res, 'У этого раздела есть подкатегории — он не может стать подкатегорией.');
+  db.prepare('UPDATE categories SET slug=?, name=?, short=?, theme=?, banner_image=?, chip_attr=?, sort=?, visibility=?, parent_id=? WHERE id=?')
+    .run(c.slug, c.name, c.short, c.theme, c.banner_image, c.chip_attr, c.sort, c.visibility, c.parent_id, old.id);
   res.redirect('/admin');
 });
 

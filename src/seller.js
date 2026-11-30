@@ -13,6 +13,7 @@ export const FEE_PCT = Number(process.env.SELLER_FEE_PCT ?? 10); // комисс
 export const HOLD_MS = 48 * 3_600_000;                             // удержание после доставки
 export const SLA_MS = 24 * 3_600_000;                              // срок ручной выдачи
 export const PAYOUT_MIN = 1000;
+export const PAYOUT_MAX = 100000;
 export const KEYS_PER_UPLOAD = 2000;
 const NEVER = 8.64e15;                                             // «ещё не доставлен» для удержания
 
@@ -1172,7 +1173,7 @@ export function balance(store) {
   const nextAt = db.prepare("SELECT MIN(available_at) AS t FROM store_ledger WHERE store_id = ? AND kind = 'sale' AND available_at > ? AND available_at < ?").get(store.id, t, NEVER).t;
   return { pending: round2(pending), available: round2(available + adMoney(store.id) + refundSum(store.id)), frozen: round2(frozen), withdrawn: round2(withdrawn), inPayout: round2(inPayout), nextAt };
 }
-export const LEDGER_KIND = { sale_pending: 'Средства ожидают зачисления', sale: 'Средства поступили в баланс', payout: 'Вывод средств', payout_return: 'Возврат заявки на вывод', refund: 'Возврат покупателю', ad: 'Оплата рекламы', ad_refund: 'Возврат за рекламу' };
+export const LEDGER_KIND = { sale_pending: 'Средства ожидают зачисления', sale: 'Средства поступили в баланс', payout: 'Вывод средств', payout_return: 'Возврат заявки на вывод', refund: 'Возврат покупателю', ad: 'Оплата рекламы', ad_refund: 'Возврат за рекламу', topup: 'Пополнение баланса' };
 export function ledger(store, q = {}) {
   const [a, b] = periodRange(q.period || 'all', q.from, q.to);
   const t = now();
@@ -1192,18 +1193,38 @@ export function payouts(store, q = {}) {
 export const PAYOUT_METHODS = { card: 'Банковская карта РФ', sbp: 'СБП по номеру телефона', usdt: 'USDT (TRC-20)' };
 export const PAYOUT_STATUS = { pending: { label: 'В обработке', tone: 'blue' }, paid: { label: 'Выполнен', tone: 'green' }, rejected: { label: 'Отклонён', tone: 'gray' } };
 
+// Сохранённые счета для вывода (как на GGSEL): выбрать из списка, удалить ×, добавить новый
+db.exec(`CREATE TABLE IF NOT EXISTS store_payout_accounts (
+  id TEXT PRIMARY KEY, store_id TEXT NOT NULL, method TEXT NOT NULL, details TEXT NOT NULL, created_at INTEGER NOT NULL)`);
+export const payoutAccounts = (store) => db.prepare('SELECT * FROM store_payout_accounts WHERE store_id = ? ORDER BY created_at DESC').all(store.id);
+export const maskDetails = (d) => String(d || '').replace(/\s/g, '').replace(/.(?=.{4})/g, '•').replace(/^•{5,}/, '•••• ');
+export function deletePayoutAccount(store, id) {
+  return db.prepare('DELETE FROM store_payout_accounts WHERE id = ? AND store_id = ?').run(String(id || ''), store.id).changes > 0;
+}
+const DETAILS_RE = { card: /^\d{16,19}$/, sbp: /^\+?\d{10,12}$/, usdt: /^T[1-9A-HJ-NP-Za-km-z]{33}$/ };
+const DETAILS_ERR = { card: 'Номер карты — 16–19 цифр.', sbp: 'Телефон для СБП — например, +79001234567.', usdt: 'Адрес кошелька TRC-20 начинается с T и состоит из 34 символов.' };
+
 export function requestPayout(store, body) {
   const amount = num(body.amount);
-  const method = PAYOUT_METHODS[body.method] ? body.method : null;
-  const details = clean(body.details, 120);
-  if (!method) return { ok: false, error: 'Выберите способ получения.' };
-  if (details.length < 6) return { ok: false, error: 'Укажите реквизиты: номер карты, телефон или адрес кошелька.' };
+  let method = PAYOUT_METHODS[body.method] ? body.method : null;
+  if (!method) return { ok: false, error: 'Выберите способ вывода.' };
+  let details = '';
+  const acc = body.account && body.account !== 'new' ? db.prepare('SELECT * FROM store_payout_accounts WHERE id = ? AND store_id = ?').get(String(body.account), store.id) : null;
+  if (acc) { method = acc.method; details = acc.details; } else {
+    details = clean(body.details, 120).replace(/[\s-]/g, '');
+    if (!details) return { ok: false, error: 'Выберите счёт для вывода или добавьте новый.' };
+    if (!DETAILS_RE[method].test(details)) return { ok: false, error: DETAILS_ERR[method] };
+  }
   if (!(amount >= PAYOUT_MIN)) return { ok: false, error: `Минимальная сумма вывода — ${PAYOUT_MIN} ₽.` };
+  if (amount > PAYOUT_MAX) return { ok: false, error: `Максимальная сумма за один вывод — ${PAYOUT_MAX} ₽.` };
   return tx(() => {
     const b = balance(store);
     if (amount > b.available + 0.001) return { ok: false, error: `На балансе доступно ${b.available} ₽.` };
     if (db.prepare("SELECT 1 FROM store_payouts WHERE store_id = ? AND status = 'pending'").get(store.id)) return { ok: false, error: 'Предыдущая заявка ещё в обработке. Дождитесь её, и можно будет создать новую.' };
     const id = newId('pay'); const t = now();
+    if (!acc && !db.prepare('SELECT 1 FROM store_payout_accounts WHERE store_id = ? AND method = ? AND details = ?').get(store.id, method, details)) {
+      db.prepare('INSERT INTO store_payout_accounts (id, store_id, method, details, created_at) VALUES (?,?,?,?,?)').run(newId('acc'), store.id, method, details, t);
+    }
     db.prepare('INSERT INTO store_payouts (id, store_id, amount, method, details, created_at) VALUES (?,?,?,?,?,?)').run(id, store.id, amount, method, details, t);
     db.prepare("INSERT INTO store_ledger (store_id, kind, amount, payout_id, note, available_at, created_at) VALUES (?, 'payout', ?, ?, ?, ?, ?)")
       .run(store.id, -amount, id, PAYOUT_METHODS[method], t, t);

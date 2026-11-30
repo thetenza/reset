@@ -12,8 +12,16 @@ const parseRow = (r) => r && {
 };
 
 // ---------- Категории ----------
+// Верхний уровень (для шапки, каталога, главной). Подкатегории — через subcategories() и categoryTree().
 export const listCategories = ({ includeHidden = false } = {}) =>
-  db.prepare(`SELECT * FROM categories ${includeHidden ? '' : "WHERE visibility = 'visible'"} ORDER BY sort, created_at`).all();
+  db.prepare(`SELECT * FROM categories WHERE parent_id IS NULL ${includeHidden ? '' : "AND visibility = 'visible'"} ORDER BY sort, created_at`).all();
+export const subcategories = (parentId, { includeHidden = false } = {}) =>
+  db.prepare(`SELECT * FROM categories WHERE parent_id = ? ${includeHidden ? '' : "AND visibility = 'visible'"} ORDER BY sort, created_at`).all(parentId);
+// Плоское дерево: категория, затем её подкатегории; у подкатегории label «Категория / Подкатегория»
+export function categoryTree({ includeHidden = false } = {}) {
+  return listCategories({ includeHidden }).flatMap((c) => [{ ...c, label: c.name, depth: 0 },
+    ...subcategories(c.id, { includeHidden }).map((s) => ({ ...s, label: `${c.name} / ${s.name}`, depth: 1, parent: c }))]);
+}
 export const getCategoryBySlug = (slug) => db.prepare('SELECT * FROM categories WHERE slug = ?').get(slug);
 export const getCategoryById = (id) => db.prepare('SELECT * FROM categories WHERE id = ?').get(id);
 
@@ -153,7 +161,9 @@ export const SORTS = { popular: 'Популярные', price_asc: 'Сначал
 
 // Товары категории с фильтрами по характеристикам, цене и сортировкой.
 export async function categoryProducts(category, { attrs = {}, sort = 'popular', priceMax = null, q = '' } = {}) {
-  let list = (await visibleResolved()).filter((p) => !category || p.row.category_id === category.id);
+  // Категория показывает и товары своих подкатегорий
+  const ids = category ? new Set([category.id, ...subcategories(category.id).map((c) => c.id)]) : null;
+  let list = (await visibleResolved()).filter((p) => !ids || ids.has(p.row.category_id));
   const facets = {};
   for (const p of list) for (const [k, v] of Object.entries(p.row.attrs || {})) (facets[k] ||= new Set()).add(v);
   for (const [k, v] of Object.entries(attrs)) if (v) list = list.filter((p) => p.row.attrs?.[k] === v);

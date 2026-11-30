@@ -28,7 +28,7 @@ export function productsPage({ user, store, data, params, counts, cats, flash: f
   const tabs = [['active', 'В продаже'], ['paused', 'Приостановлено'], ['draft', 'Черновики'], ['archived', 'Архив']];
   const view = params.view === 'cards' ? 'cards' : 'table';
   const filtered = params.q || params.type || params.cat || params.pmin || params.pmax || params.stock;
-  const catName = Object.fromEntries(cats.map((c) => [c.id, c.name]));
+  const catName = Object.fromEntries(cats.map((c) => [c.id, c.label || c.name]));
   const emptyText = { active: 'В продаже пока ничего нет. Опубликуйте товар из черновиков или создайте новый.', paused: 'Приостановленных товаров нет.', draft: 'У вас пока нет черновиков. Начните создавать товар — черновик сохранится автоматически.', archived: 'Архив пуст.' };
   const titleLink = (p) => html`<a class="sz-plink" href="/seller/products/${p.id}/edit">${p.title}</a>`;
   const pvBtn = (p) => html`<a class="sz-ibtn" href="/p/${p.slug}?preview=1" target="_blank" rel="noopener" data-no-spa aria-label="Предпросмотр" data-tip="Предпросмотр">${I.eye}</a>`;
@@ -62,7 +62,7 @@ export function productsPage({ user, store, data, params, counts, cats, flash: f
         <input type="hidden" name="sort" value="${params.sort || ''}"><input type="hidden" name="dir" value="${params.dir || ''}">
         <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${params.q || ''}" placeholder="Название или ID" data-debounce aria-label="Поиск по названию или ID"></label>
         <select name="type" data-autosubmit aria-label="Тип выдачи"><option value="">Любая выдача</option>${Object.entries(DELIVERY).map(([k, t]) => html`<option value="${k}" ${params.type === k ? 'selected' : ''}>${t}</option>`)}</select>
-        <select name="cat" data-autosubmit aria-label="Категория"><option value="">Все категории</option>${cats.map((c) => html`<option value="${c.id}" ${params.cat === c.id ? 'selected' : ''}>${c.name}</option>`)}</select>
+        <select name="cat" data-autosubmit aria-label="Категория"><option value="">Все категории</option>${cats.map((c) => html`<option value="${c.id}" ${params.cat === c.id ? 'selected' : ''}>${c.label || c.name}</option>`)}</select>
         <span class="sz-range"><input name="pmin" value="${params.pmin || ''}" inputmode="decimal" placeholder="Цена от" data-debounce aria-label="Цена от"><i>—</i><input name="pmax" value="${params.pmax || ''}" inputmode="decimal" placeholder="до" data-debounce aria-label="Цена до"></span>
         <details class="sz-dd sz-dd-r"><summary class="sz-btn sz-btn-line ${params.stock ? 'is-on' : ''}">${I.filter}Остаток</summary>
           <div class="sz-dd-pop sz-stockf"><b>Остаток</b>
@@ -107,7 +107,7 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
   const buyerPrice = isNew ? 0 : priceFor(p);
   const loc = (l, k) => p.i18n?.[l]?.[k] || '';
   const variantKeys = sp ? sp.variants.map((v) => [variantKey(sp, v), v.name]) : [];
-  const catName = cats.find((c) => c.id === p.category_id)?.name;
+  const catName = cats.find((c) => c.id === p.category_id)?.label;
   return shell({
     user, store, counts, title: isNew ? 'Новый товар' : 'Редактирование товара', active: 'products',
     body: html`
@@ -122,7 +122,7 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
           <section class="sz-card sz-step" data-step="0">
             <div class="sz-field"><span>Категория</span>
               <div class="sz-row2"><select name="category_id" data-watch="category">
-                <option value="">Выберите категорию</option>${cats.map((c) => html`<option value="${c.id}" ${p.category_id === c.id ? 'selected' : ''}>Каталог / ${c.name}</option>`)}</select>
+                <option value="">Выберите категорию</option>${cats.map((c) => html`<option value="${c.id}" ${p.category_id === c.id ? 'selected' : ''}>Каталог / ${c.label || c.name}</option>`)}</select>
                 <span class="sz-ro sz-fee">Комиссия ${FEE_PCT}%</span></div></div>
             ${locTabs('text')}
             ${LOCALES.map(([l], i) => html`<div data-loc-pane="text:${l}" ${i ? 'hidden' : ''}>

@@ -121,11 +121,12 @@ export function updateProfile(userId, body) {
   if (nickname && !/^[\p{L}\p{N}_.\- ]{2,32}$/u.test(nickname)) return { ok: false, error: 'Ник: от 2 до 32 символов — буквы, цифры, точка, дефис, подчёркивание.' };
   const birthdate = clean(body.birthdate, 10);
   if (birthdate && (!/^\d{4}-\d{2}-\d{2}$/.test(birthdate) || Number.isNaN(Date.parse(birthdate)))) return { ok: false, error: 'Проверьте дату рождения.' };
-  const phone = clean(body.phone, 20);
-  if (phone && !/^\+?[\d\s()-]{7,20}$/.test(phone)) return { ok: false, error: 'Проверьте номер телефона.' };
-  const gender = ['male', 'female'].includes(body.gender) ? body.gender : null;
-  db.prepare('UPDATE users SET nickname = ?, name = ?, birthdate = ?, gender = ?, phone = ? WHERE id = ?')
-    .run(nickname, clean(body.name, 60), birthdate, gender, phone, userId);
+  // Телефон в профиле больше не спрашиваем (решение Arthur 30.11), старое значение не трогаем.
+  // Пол: «не указан» только у нового профиля; выбранный пол убрать нельзя, можно сменить на другой.
+  const cur = db.prepare('SELECT gender FROM users WHERE id = ?').get(userId) || {};
+  const gender = ['male', 'female'].includes(body.gender) ? body.gender : cur.gender || null;
+  db.prepare('UPDATE users SET nickname = ?, name = ?, birthdate = ?, gender = ? WHERE id = ?')
+    .run(nickname, clean(body.name, 60), birthdate, gender, userId);
   return { ok: true };
 }
 

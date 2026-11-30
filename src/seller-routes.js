@@ -3,8 +3,8 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { html } from './html.js';
-import { layout, authGatePage, messagePage } from './views.js';
-import { listCategories } from './catalog.js';
+import { layout, authGatePage, messagePage, qtip } from './views.js';
+import { categoryTree } from './catalog.js';
 import * as auth from './auth.js';
 import * as S from './seller.js';
 import * as SUP from './seller-support.js';
@@ -13,7 +13,8 @@ import * as V from './seller-views.js';
 import * as ADS from './seller-ads.js';
 import { limit } from './ratelimit.js';
 import { orderNo } from './db.js';
-import { adsPage } from './seller-views-ads.js';
+import { adsPage, adminAdsBlock } from './seller-views-ads.js';
+import { config } from './config.js';
 
 export const sellerRoutes = express.Router();
 const form = express.urlencoded({ extended: false, limit: '64kb' });
@@ -29,8 +30,9 @@ const back = (req, fallback) => { const r = str(req.get('referer') || '', 500); 
 const FLASH = {
   saved: 'Изменения сохранены.', modreview: 'Сохранено и отправлено на проверку. После одобрения товар вернётся в продажу.', published: 'Товар опубликован и виден на сайте.', draft: 'Товар перенесён в черновики.', duplicated: 'Товар продублирован в черновики. Склад, статистика и история цен не копируются.',
   status: 'Статус товара изменён.', deleted: 'Товар удалён.', refund: 'Возврат оформлен. Поддержка вернёт деньги покупателю.', delivered: 'Доставка подтверждена. Деньги поступят на баланс через 48 часов.', data: 'Данные заказа сохранены — покупатель видит их на странице заказа.',
-  ad: 'Реклама оплачена. Товар поднимется наверх категории со следующего дня.', adraise: 'Ставка поднята. Новая ставка действует со следующего дня.', adstop: 'Реклама остановлена. Деньги за будущие дни вернулись на баланс.',
-  reply: 'Ответ на отзыв опубликован.', replyedit: 'Ответ на отзыв изменён.', revdel: 'Отзыв удалён.', tag: 'Тег создан и добавлен покупателю.', payout: 'Заявка на вывод отправлена. Обычно выплачиваем в течение суток.',
+  adplan: 'Ставки сохранены. Места определятся в 00:00 МСК.', adtpl: 'Шаблон сохранён.', adtpldel: 'Шаблон удалён.', topup: 'Баланс пополнен.', adset: 'Настройки рекламы сохранены.', adadm: 'Реклама остановлена, деньги вернулись продавцу.',
+  ad: 'Реклама оплачена. Товар поднимется наверх категории со следующего дня.', adraise: 'Ставка поднята. Новая ставка действует со следующего дня.', adstop: 'Будущие дни отменены. Деньги вернулись на баланс.',
+  reply: 'Ответ на отзыв опубликован.', replyedit: 'Ответ на отзыв изменён.', revdel: 'Отзыв удалён.', tag: 'Тег создан и добавлен покупателю.', accdel: 'Счёт удалён.', payout: 'Заявка на вывод отправлена. Обычно выплачиваем в течение суток.',
 };
 const flashOf = (req) => (req.query.err ? { ok: false, text: str(req.query.err, 300) } : FLASH[str(req.query.ok, 20)] ? { ok: true, text: FLASH[str(req.query.ok, 20)] } : null);
 
@@ -80,7 +82,7 @@ const base = (req) => ({
   user: req.user, store: req.store,
   counts: { toDeliver: S.newOrders(req.store), unread: S.unreadTotal(req.store), available: S.balance(req.store).available, events: S.unreadEvents(req.store) },
 });
-const cats = () => listCategories();
+const cats = () => categoryTree();
 const send = (res, page) => res.send(String(page));
 
 seller.get(['/', '/dashboard'], (req, res) => {
@@ -222,28 +224,43 @@ seller.post('/api/messages/:id', limit('smsg', 60_000, 40, 'user'), express.json
 });
 
 // ---------- Финансы ----------
+// ---------- Реклама (блок 9): закрытый аукцион, каскад, таблица ставок, шаблоны ----------
+const ADS_TABS = ['plan', 'list', 'market', 'templates'];
 seller.get('/ads', (req, res) => {
-  const list = ADS.list(req.store);
-  const products = S.productOptions(req.store.id).filter((p) => p.status === 'active');
-  const cats = [...new Set(products.map((p) => p.category_id || ''))];
-  const hints = Object.fromEntries([...cats, ...list.map((c) => c.category_id || '')].map((c) => [c, ADS.placesHint(c || null, req.store.id)]));
-  send(res, adsPage({ ...base(req), list, products, hints, daily: ADS.daily(req.store), balance: S.balance(req.store).available, start: ADS.addDays(ADS.dayKey(), 1), flash: flashOf(req) }));
+  const tab = ADS_TABS.includes(req.query.tab) ? req.query.tab : 'plan';
+  const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from || '')) ? String(req.query.from) : null;
+  const tree = categoryTree();
+  const mcat = tree.find((c) => c.id === req.query.cat) || tree[0] || null;
+  send(res, adsPage({ ...base(req), tab, plan: ADS.plan(req.store, 14, from), list: ADS.list(req.store), summary: ADS.summary(req.store), daily: ADS.daily(req.store),
+    templates: ADS.templates(req.store), tree, mcat, market: tab === 'market' && mcat ? ADS.market(mcat.id, req.store.id) : [], balance: S.balance(req.store).available,
+    canTopup: config.demo || config.isPreview, flash: flashOf(req) }));
 });
-seller.post('/ads', form, (req, res) => {
-  const r = ADS.create(req.store, req.body, S.balance(req.store).available);
-  res.redirect(r.ok ? '/seller/ads?ok=ad' : withFlash('/seller/ads', 'err', r.error));
+seller.post('/ads/plan', express.json({ limit: '512kb' }), (req, res) => {
+  res.json(ADS.savePlan(req.store, req.body?.changes, S.balance(req.store).available));
 });
-seller.post('/ads/:id/raise', form, (req, res) => {
-  const r = ADS.raise(req.store, req.params.id, req.body.bid, S.balance(req.store).available);
-  res.redirect(r.ok ? '/seller/ads?ok=adraise' : withFlash('/seller/ads', 'err', r.error));
+seller.post('/ads/cancel', form, (req, res) => {
+  const r = ADS.cancelFuture(req.store, req.body.product, req.body.ctx);
+  res.redirect(r.ok ? '/seller/ads?tab=list&ok=adstop' : withFlash('/seller/ads?tab=list', 'err', r.error));
 });
-seller.post('/ads/:id/stop', form, (req, res) => {
-  const r = ADS.stop(req.store, req.params.id);
-  res.redirect(r.ok ? '/seller/ads?ok=adstop' : withFlash('/seller/ads', 'err', r.error));
+seller.post('/ads/templates', form, (req, res) => {
+  const r = ADS.saveTemplate(req.store, req.body, req.body.id || null);
+  res.redirect(r.ok ? '/seller/ads?tab=templates&ok=adtpl' : withFlash('/seller/ads?tab=templates', 'err', r.error));
+});
+seller.post('/ads/templates/:id/delete', (req, res) => { ADS.deleteTemplate(req.store, req.params.id); res.redirect('/seller/ads?tab=templates&ok=adtpldel'); });
+seller.post('/ads/templates/:id/duplicate', (req, res) => {
+  const r = ADS.duplicateTemplate(req.store, req.params.id);
+  res.redirect(r.ok ? '/seller/ads?tab=templates&ok=adtpl' : withFlash('/seller/ads?tab=templates', 'err', r.error));
+});
+// Пополнение баланса (8.12): на предпросмотре зачисляется сразу, в бою — после подключения оплаты
+seller.post('/finance/topup', form, (req, res) => {
+  const back = ['/seller/ads', '/seller/finance'].includes(String(req.body.back || '').split('?')[0]) ? String(req.body.back) : '/seller/finance';
+  const r = ADS.topup(req.store, req.body.amount, config.demo || config.isPreview);
+  const sep = back.includes('?') ? '&' : '?';
+  res.redirect(r.ok ? `${back}${sep}ok=topup` : withFlash(back, 'err', r.error));
 });
 seller.get('/finance', (req, res) => {
   const params = pick(req.query, ['mode', 'period', 'type', 'pstatus']);
-  send(res, V.financePage({ ...base(req), b: S.balance(req.store), ledger: S.ledger(req.store, params), payouts: S.payouts(req.store, params), params, flash: flashOf(req) }));
+  send(res, V.financePage({ ...base(req), b: S.balance(req.store), ledger: S.ledger(req.store, params), payouts: S.payouts(req.store, params), accounts: S.payoutAccounts(req.store), canTopup: config.demo || config.isPreview, params, flash: flashOf(req) }));
 });
 seller.get('/finance/export.csv', (req, res) => {
   const params = pick(req.query, ['period', 'type']);
@@ -252,6 +269,10 @@ seller.get('/finance/export.csv', (req, res) => {
   const rows = S.ledger(req.store, params).map((e) => [d(e.created_at), S.LEDGER_KIND[e.type] || e.type, e.order_id || '', String(e.amount).replace('.', ','), e.note || ''].map(q).join(';'));
   res.set('Content-Type', 'text/csv; charset=utf-8').set('Content-Disposition', 'attachment; filename="reset-operations.csv"');
   res.send('\ufeff' + ['Дата (МСК)', 'Операция', 'Заказ', 'Сумма, ₽', 'Комментарий'].map(q).join(';') + '\n' + rows.join('\n'));
+});
+seller.post('/finance/accounts/:id/delete', form, (req, res) => {
+  S.deletePayoutAccount(req.store, req.params.id);
+  res.redirect('/seller/finance?ok=accdel&open=payout');
 });
 seller.post('/finance/payout', form, (req, res) => {
   const r = S.requestPayout(req.store, req.body);
@@ -292,36 +313,37 @@ sellerRoutes.get('/admin/sellers', (req, res) => {
   const pays = S.allPayouts(); const stores = S.allStores(); const mod = S.moderationQueue(); const rq = S.refundQueue(); const rf = String(req.query.rf || '').slice(0, 120); const log = S.accessLog(100); const sup = SUP.supportThreads();
   res.send(String(layout({ title: 'Админка: продавцы', user: req.user, categories: req.cats, noindex: true, styles: ['/static/seller.css'],
     body: html`<div class="wrap page admin sl-admin">
-      <nav class="toolbar"><a class="tool" href="/admin">Обзор</a><a class="tool" href="/admin/sellers">Продавцы</a></nav>
-      <h1>Заявки на вывод</h1>
+      <nav class="toolbar"><a class="tool" href="/admin">Обзор</a><a class="tool" href="/admin/sellers">Продавцы</a><a class="tool" href="#ads">Реклама</a></nav>
+      <h1>Заявки на вывод${qtip('Продавцы просят вывести доступный баланс. Переведите деньги на указанные реквизиты и нажмите «Выплачено». «Отклонить» вернёт сумму на баланс продавца.')}</h1>
       ${pays.length ? html`<table class="sl-atable"><tr><th>Дата</th><th>Магазин</th><th>Сумма</th><th>Куда</th><th>Статус</th><th></th></tr>
         ${pays.map((p) => html`<tr><td>${dt(p.created_at)}</td><td>${p.store_name}<br><small>${p.email}</small></td><td><b>${rub(p.amount)}</b></td>
           <td>${S.PAYOUT_METHODS[p.method]}<br><code>${p.details}</code></td><td>${S.PAYOUT_STATUS[p.status].label}${p.admin_note ? html`<br><small>${p.admin_note}</small>` : ''}</td>
           <td>${p.status === 'pending' ? html`<form method="post" action="/admin/sellers/payouts/${p.id}" class="sl-aform">
             <input name="note" placeholder="Комментарий" maxlength="200"><button name="action" value="paid">Выплачено</button><button name="action" value="reject">Отклонить</button></form>` : ''}</td></tr>`)}
       </table>` : html`<p class="muted">Заявок нет.</p>`}
-      <h1 id="refunds">Возвраты покупателям</h1>
+      <h1 id="refunds">Возвраты покупателям${qtip('Заказы, по которым продавец или поддержка оформили возврат. Отправьте деньги покупателю через платёжную систему и отметьте «Отправлено».')}</h1>
       ${rf ? html`<p><b>${rf}</b></p>` : ''}
       ${rq.length ? html`<table class="sl-atable"><tr><th>Заказ</th><th>Магазин</th><th>Отправить покупателю</th><th></th></tr>
         ${rq.map((o) => html`<tr><td>№ ${orderNo(o.id)}<br><small>${dt(o.created_at)}</small></td><td>${o.store_name}</td><td><b>${rub(o.refund_amount ?? o.amount)}</b>${o.refund_amount != null && o.refund_amount < o.amount ? html`<br><small>из ${rub(o.amount)}</small>` : ''}</td>
           <td><form method="post" action="/admin/sellers/refund/${o.id}/done" class="sl-aform"><button>Отправлено покупателю</button></form></td></tr>`)}
       </table>` : html`<p class="muted">Все возвраты отправлены покупателям.</p>`}
       <form method="post" action="/admin/sellers/refund" class="sl-aform"><input name="order" placeholder="Номер заказа" required maxlength="40"><input name="note" placeholder="Причина (видят продавец и покупатель)" maxlength="200"><button>Полный возврат</button></form>
-      <h1 id="moderation">Модерация товаров</h1>
+      <h1 id="moderation">Модерация товаров${qtip('Товары продавцов. Жалобы и подозрительные товары можно снять с продажи с причиной — продавец увидит её в кабинете.')}</h1>
       ${mod.length ? html`<table class="sl-atable"><tr><th>Товар</th><th>Магазин</th><th>Статус</th><th></th></tr>
         ${mod.map((p) => html`<tr><td><a href="/p/${p.slug}" target="_blank" rel="noopener">${p.title}</a></td><td>${p.store_name}</td>
           <td>${p.mod_status ? S.MOD_STATUS[p.mod_status].label : (S.PSTATUS[p.status] || p.status)}${p.mod_reason ? html`<br><small>${S.MOD_REASONS[p.mod_reason]}${p.mod_note ? `: ${p.mod_note}` : ''}</small>` : ''}</td>
           <td><form method="post" action="/admin/sellers/moderate/${p.id}" class="sl-aform">${p.mod_status ? html`<button name="action" value="approve">Одобрить</button>` : ''}
             <select name="reason">${Object.entries(S.MOD_REASONS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select><input name="note" placeholder="Комментарий продавцу" maxlength="300"><button name="action" value="block">Снять с продажи</button></form></td></tr>`)}
       </table>` : html`<p class="muted">Товаров продавцов пока нет.</p>`}
-      <h1>Чаты продавцов с поддержкой</h1>
+      ${adminAdsBlock({ settings: ADS.AD, list: ADS.adminList(), msg: req.query.ok ? 'Сохранено.' : req.query.err ? String(req.query.err).slice(0, 200) : '' })}
+      <h1>Чаты продавцов с поддержкой${qtip('Вопросы продавцов в поддержку. Сверху — те, кто ждёт ответа.')}</h1>
       ${sup.length ? sup.map((t) => html`<div class="sl-asup ${t.waiting ? 'is-wait' : ''}"><b>${t.name}</b>${t.waiting ? html` <small>ждёт ответа: ${t.waiting}</small>` : ''}
         ${t.messages.map((m) => html`<p class="${m.sender}"><small>${dt(m.created_at)} · ${m.sender === 'support' ? 'Поддержка' : 'Продавец'}</small>${m.body}${m.images.length ? ` [фото: ${m.images.length}]` : ''}</p>`)}
         <form method="post" action="/admin/sellers/support/${t.store_id}" class="sl-aform"><input name="body" placeholder="Ответ от поддержки" maxlength="2000" required><button>Ответить</button></form></div>`) : html`<p class="muted">Переписок нет.</p>`}
       <h1>Магазины</h1>
       ${stores.length ? html`<table class="sl-atable"><tr><th>Магазин</th><th>Владелец</th><th>Товаров в продаже</th><th>Заказов</th><th>Открыт</th></tr>
         ${stores.map((s) => html`<tr><td><a href="/store/${s.slug}">${s.name}</a></td><td>${s.email}</td><td>${s.active_products}</td><td>${s.orders_count}</td><td>${dt(s.created_at)}</td></tr>`)}</table>` : html`<p class="muted">Магазинов пока нет.</p>`}
-      <h1>Журнал: заявки и входы продавцов</h1>
+      <h1>Журнал: заявки и входы продавцов${qtip('Кто и с какого IP и устройства открывал магазин и входил в кабинет. Помогает при спорах и взломах.')}</h1>
       ${log.length ? html`<table class="sl-atable"><tr><th>Время</th><th>Аккаунт</th><th>Событие</th><th>IP</th><th>Устройство</th></tr>
         ${log.map((l) => html`<tr><td>${dt(l.created_at)}</td><td>${l.email}${l.store_name ? html`<br><small>${l.store_name}</small>` : ''}</td>
           <td>${{ apply: 'Открыл магазин', apply_failed: 'Заявка с ошибкой', enter: 'Вход в кабинет' }[l.event] || l.event}</td><td><code>${l.ip}</code></td><td><small>${l.user_agent}</small></td></tr>`)}</table>` : html`<p class="muted">Записей нет.</p>`}
@@ -331,6 +353,8 @@ sellerRoutes.post('/admin/sellers/support/:id', form, (req, res) => { if (SUP.su
 sellerRoutes.post('/admin/sellers/refund/:id/done', form, (req, res) => { S.completeRefund(req.params.id); res.redirect('/admin/sellers#refunds'); });
 sellerRoutes.post('/admin/sellers/refund', form, (req, res) => { const r = S.adminRefund(req.body.order, req.body.note); res.redirect(`/admin/sellers?rf=${encodeURIComponent(r.ok ? 'Возврат выполнен.' : r.error)}#refunds`); });
 sellerRoutes.post('/admin/sellers/moderate/:id', form, (req, res) => { S.moderate(req.params.id, req.body.action, req.body.reason, req.body.note); res.redirect('/admin/sellers#moderation'); });
+sellerRoutes.post('/admin/sellers/ads/settings', form, (req, res) => { const r = ADS.saveSettings(req.body); res.redirect(r.ok ? '/admin/sellers?ok=adset#ads' : `/admin/sellers?err=${encodeURIComponent(r.error)}#ads`); });
+sellerRoutes.post('/admin/sellers/ads/stop', form, (req, res) => { const r = ADS.adminStop(req.body.product, req.body.ctx, req.body.reason); res.redirect(r.ok ? '/admin/sellers?ok=adadm#ads' : `/admin/sellers?err=${encodeURIComponent(r.error)}#ads`); });
 sellerRoutes.post('/admin/sellers/payouts/:id', form, (req, res) => {
   S.processPayout(req.params.id, req.body.action === 'paid' ? 'paid' : 'reject', req.body.note);
   res.redirect('/admin/sellers');
