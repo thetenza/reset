@@ -222,6 +222,7 @@ seller.post('/finance/payout', form, (req, res) => {
 // ---------- Настройки ----------
 seller.post('/settings/sessions/revoke', form, (req, res) => { auth.revokeSessionById(req.user.id, str(req.body.sid, 100)); res.redirect('/seller/settings?ok=saved'); });
 seller.post('/settings/notify', form, (req, res) => { S.setNotify(req.store, req.body); res.redirect('/seller/settings?ok=saved'); });
+seller.post('/settings/sessions/all', form, (req, res) => { auth.revokeAllSessions(req.user.id); res.clearCookie(auth.SESSION_COOKIE, { path: '/' }); res.clearCookie(auth.REMEMBER_COOKIE, { path: '/' }); res.redirect('/'); });
 seller.post('/settings/sessions/others', form, (req, res) => { auth.revokeAllSessions(req.user.id, req.user.sid); res.redirect('/seller/settings?ok=saved'); });
 seller.get('/settings', (req, res) => {
   const tab = str(req.query.tab, 20) || 'cabinet';

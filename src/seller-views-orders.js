@@ -12,9 +12,10 @@ function timers(o) {
   const now = Date.now(); const out = [];
   if (o.status === 'paid' && o.deliveryType === 'manual') {
     out.push(o.manualMode === 'full_manual'
-      ? ['Выдача', o.slaDue > now ? `Рекомендуем выдать в течение ${leftTime(o.slaDue - now)}` : 'Срок 24 ч прошёл — выдайте и нажмите «Доставлено»']
+      ? (o.slaDue > now ? null : ['Выдача', 'Срок 24 ч прошёл — выдайте и нажмите «Доставлено»'])
       : ['Автоподтверждение', `Заказ отметится доставленным через ${leftTime(o.slaDue - now)}`]);
   }
+  const i = out.indexOf(null); if (i >= 0) out.splice(i, 1);
   if (o.status === 'delivered' && o.releaseAt) out.push(['Зачисление', `Деньги поступят на баланс через ${leftTime(o.releaseAt - now)}`]);
   if (o.status === 'completed') out.push(['Деньги', 'Зачислены на баланс']);
   return out;
@@ -246,13 +247,14 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
     const longIns = (o.instruction || '').length > 140;
     const events = sysEvents(active.messages);
     side = html`<aside class="sc-side" data-sc-panel aria-label="Детали заказа">
-      <div class="sc-side-h"><b>Детали заказа</b><button type="button" class="sz-ibtn" data-sc-side aria-label="Закрыть детали заказа" data-tip="Закрыть">${I.x}</button></div>
+      <div class="sc-side-h"><b>Детали заказа</b><span class="sc-side-acts">${['paid', 'delivered'].includes(o.status) ? html`<details class="sz-menu" data-menu><summary class="sz-ibtn" aria-label="Действия с заказом" data-tip="Действия с заказом">${I.dots}</summary><div class="sz-menu-pop">
+        <form method="post" action="/seller/orders/${o.id}/refund" data-confirm="Вернуть деньги покупателю? Заказ перейдёт в статус «В процессе возврата», поддержка проведёт возврат. Отменить это нельзя."><button type="submit">${I.back}Вернуть деньги покупателю</button></form></div></details>` : ''}<button type="button" class="sz-ibtn" data-sc-side aria-label="Закрыть детали заказа" data-tip="Закрыть">${I.x}</button></span></div>
       <section class="sc-box sc-ord">
         <div class="sc-ord-top">${deliveredCtl || html`<span></span>`}${pill(o.statusInfo)}</div>
         <div class="sc-prod">${thumb(o.image, 'sc-prod-img')}<div><a href="${o.slug ? `/p/${o.slug}` : '#'}" target="_blank" rel="noopener" data-no-spa>${o.title}</a><span>${rub(o.amount)}</span></div></div>
         ${sla.map(([t, v]) => html`<div class="sc-sla">${I.clock}<span>${v}</span></div>`)}
       </section>
-      <details class="sc-acc"><summary>${I.bag} Заказы покупателя <i class="sc-acc-n">${history.length || 1}</i> ${I.chevD}</summary>
+      <details class="sc-acc" data-keep="buyer-orders"><summary>${I.bag} Заказы покупателя <i class="sc-acc-n" data-tip="Сколько всего заказов у этого покупателя в вашем магазине">всего ${history.length || 1}</i> ${I.chevD}</summary>
         <div class="sc-hist">${(history.length ? history : [o]).map((h) => html`<a href="${base}/${h.id}" class="${h.id === o.id ? 'is-on' : ''}"><span><b>${h.title}</b><small>${fmtDT(h.paidAt || h.created)}</small></span>${pill(h.statusInfo)}</a>`)}</div></details>
       ${contentBox(o)}
       ${o.instruction ? html`<details class="sc-acc"><summary>${I.msg} Инструкция покупателю ${I.chevD}</summary><div class="sc-clamp ${longIns ? 'is-long' : ''}"><p class="sc-ins">${o.instruction}</p>${longIns ? html`<button type="button" class="sc-more" data-clamp>Показать полностью</button>` : ''}</div></details>` : ''}
@@ -261,7 +263,6 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
           ${o.review.seller_reply ? html`<div class="sc-reply"><small>Ваш ответ</small><p>${o.review.seller_reply}</p></div>`
             : html`<form method="post" action="/seller/orders/${o.id}/reply" class="sc-rform"><textarea name="text" rows="1" maxlength="1000" placeholder="Ответить на отзыв…" aria-label="Ответ на отзыв" required></textarea><button class="sc-rsend" type="submit" aria-label="Отправить ответ" data-tip="Ответ можно оставить один раз">${I.send}</button></form>`}</section>` : ''}
       ${historyBox(o, events)}
-      ${['paid', 'delivered'].includes(o.status) ? html`<form method="post" action="/seller/orders/${o.id}/refund" class="sc-refund" data-confirm="Вернуть деньги покупателю? Заказ перейдёт в статус «В процессе возврата», поддержка проведёт возврат. Отменить это нельзя."><button type="submit" class="sz-btn sz-btn-ghost sz-wide sz-danger">${I.back} Вернуть деньги покупателю</button></form>` : ''}
     </aside>`;
   } else {
     center = html`<section class="sc-conv sc-placeholder"><div class="sc-empty">${I.chat}<b>Выберите чат</b><span>Слева — переписки по каждому заказу. Уведомления — в колокольчике сверху.</span></div></section>`;

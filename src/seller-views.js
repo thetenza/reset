@@ -236,8 +236,11 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
         <div class="sz-card-h">Безопасность</div>
         <p class="sz-muted">Вход — по одноразовому коду на почту ${user.email}. Ниже — где сейчас открыт ваш аккаунт.</p>
         <ul class="sz-sess">${sessions.map((x) => html`<li><span>${I.user}<span><b>${uaName(x.user_agent)}</b><small>${x.token_hash === sid ? 'Это устройство' : `Был активен ${fmtDT(x.last_seen_at || x.created_at)}`}</small></span></span>
-          ${x.token_hash === sid ? html`<i class="sz-sess-cur">Сейчас</i>` : html`<form method="post" action="/seller/settings/sessions/revoke"><input type="hidden" name="sid" value="${x.token_hash}"><button class="sz-btn sz-btn-ghost" type="submit">Выйти</button></form>`}</li>`)}</ul>
-        ${sessions.length > 1 ? html`<form method="post" action="/seller/settings/sessions/others" class="sz-form-foot"><button class="sz-btn sz-btn-line" type="submit">Выйти на всех других устройствах</button></form>` : ''}
+          ${x.token_hash === sid ? html`<span class="sz-sess-me"><i class="sz-sess-cur">Сейчас</i><form method="post" action="/logout" data-no-spa><button class="sz-btn sz-btn-ghost" type="submit">Выйти</button></form></span>` : html`<form method="post" action="/seller/settings/sessions/revoke"><input type="hidden" name="sid" value="${x.token_hash}"><button class="sz-btn sz-btn-ghost" type="submit">Выйти</button></form>`}</li>`)}</ul>
+        <div class="sz-form-foot sz-sess-foot">
+          ${sessions.length > 1 ? html`<form method="post" action="/seller/settings/sessions/others"><button class="sz-btn sz-btn-line" type="submit">Завершить другие сеансы</button></form>` : ''}
+          <form method="post" action="/seller/settings/sessions/all" data-no-spa data-confirm="Выйти со всех устройств, включая это? Чтобы войти снова, понадобится код с почты."><button class="sz-btn sz-btn-ghost sz-danger" type="submit">Выйти со всех устройств</button></form>
+        </div>
       </div>`;
   } else if (t === 'store') {
     body = html`<form class="sz-card sz-form sz-narrow" method="post" action="/seller/settings/store">
