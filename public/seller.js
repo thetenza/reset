@@ -184,7 +184,7 @@
 
   // ---------- Фильтры: автоприменение и поиск с задержкой ----------
   document.addEventListener('change', (e) => {
-    if (e.target.matches('[data-notify]')) { const f = e.target.form; fetch(f.action, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)) }).then((r) => toast(r.ok ? 'Настройки уведомлений сохранены' : 'Не получилось сохранить', r.ok)).catch(() => toast('Нет связи с сервером', false)); return; }
+    if (e.target.matches('[data-notify]')) { const f = e.target.form; if (e.target.matches('[data-notify-all]')) f.classList.toggle('is-off', !e.target.checked); fetch(f.action, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)) }).then((r) => toast(r.ok ? 'Настройки уведомлений сохранены' : 'Не получилось сохранить', r.ok)).catch(() => toast('Нет связи с сервером', false)); return; }
     if (e.target.matches('[data-autosubmit]')) e.target.form?.requestSubmit();
     if (e.target.matches('[data-pick], [data-pick-all]')) {
       if (e.target.matches('[data-pick-all]')) $$('[data-pick]').forEach((c) => { c.checked = e.target.checked; });

@@ -1417,3 +1417,62 @@ td.is-stopped .ad-today, td.is-refunded .ad-today { color: var(--muted); text-de
 /* «Создать товар» и другие оранжевые ссылки-кнопки: белый текст, как у остальных главных кнопок */
 .sz a.sz-btn-main, .sz a.sz-btn-main:visited { color: #fff !important; }
 .sz-new-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #f26b1d; vertical-align: middle; }
+
+/* ---------- правки 41: автосообщения по шагам ---------- */
+.am-list-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.am-list-h > div { display: grid; gap: 2px; } .am-list-h b { font-size: 1rem; } .am-list-h small { font-size: .8rem; }
+.am-li-main { color: inherit; text-decoration: none; display: grid; gap: 2px; min-width: 0; }
+.sz-li.is-cur { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #7c3aed 55%, transparent); }
+.am-form { display: grid; gap: 14px; align-content: start; }
+.am-step { display: grid; gap: 8px; }
+.am-step-h { display: flex; align-items: center; gap: 8px; }
+.am-step-h i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-style: normal; font-size: .74rem; font-weight: 700; color: #fff; background: var(--text); }
+.am-step-h b { font-size: .92rem; } .am-step-h small { color: var(--muted); font-size: .78rem; }
+.am-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.am-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.am-opt span { display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border-radius: 10px; font-size: .86rem; cursor: pointer; border: 1px solid var(--sz-line); background: var(--sz-panel); }
+.am-opt input:checked + span { border-color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--text); }
+.am-opt input:focus-visible + span { outline: 2px solid #7c3aed; }
+.am-delay { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.am-num { width: 100px !important; }
+.am-delay:has(input[value="now"]:checked) .am-num { display: none; }
+.am-hours { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--sz-soft); }
+.am-step:has(.am-rule input[value="any"]:checked) .am-hours { display: none; }
+.am-hours-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .88rem; } .am-hours-row span { font-weight: 600; margin-right: 4px; }
+.am-hours-row input { width: 110px !important; }
+.am-days { display: flex; gap: 4px; flex-wrap: wrap; }
+.am-days input { position: absolute; opacity: 0; pointer-events: none; }
+.am-days span { display: grid; place-items: center; width: 40px; height: 34px; border-radius: 9px; font-size: .84rem; font-weight: 600; cursor: pointer; color: var(--muted); border: 1px solid var(--sz-line); background: var(--sz-panel); }
+.am-days input:checked + span { color: #fff; background: #7c3aed; border-color: #7c3aed; }
+.am-step:has(.am-scope input[value="all"]:checked) .am-prods { display: none; }
+@media (max-width: 760px) { .am-list-h { flex-direction: column; } }
+
+/* правки 42: настройки кабинета в две колонки, общий выключатель уведомлений */
+.sz-cab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;max-width:1120px}
+.sz-cab-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.sz-cab>.sz-cab-col>.sz-card,.sz-cab>form.sz-cab-col{margin:0}
+.sz-cab-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.sz-cab-grid .sz-field{margin:0}
+.sz-cab-save{justify-content:flex-end}
+.sz-cab-save .sz-btn{align-self:flex-start}
+.sz-cab-theme{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:12px;padding-bottom:12px}
+.sz-cab-theme .sz-card-h{margin:0}
+.sz-nmain{border-bottom:1px solid var(--sz-line,rgba(127,127,127,.18));padding-bottom:8px;margin-bottom:4px}
+.sz-nmain b{font-weight:600}
+form.is-off .sz-nrest{opacity:.45;pointer-events:none}
+@media (max-width:900px){.sz-cab{grid-template-columns:1fr}.sz-cab-grid{grid-template-columns:1fr}}
+
+/* правки 43: чат — крупный ×, цитата как в Telegram, метка «Автосообщение», диалоги +10% */
+.sc-replybar [data-reply-x] { width: 34px; height: 34px; flex: none; font-size: 1.6rem; line-height: 1; font-weight: 300; border-radius: 50%; }
+.sc-replybar [data-reply-x]:hover { background: var(--sz-hover); }
+.sc-quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-align: left; word-break: break-word; border-left-color: #7c5cff; background: color-mix(in srgb, #7c5cff 9%, transparent); }
+.sc-auto-tag { display: inline-flex; align-items: center; width: fit-content; margin: 0 0 5px; padding: 2px 9px; border-radius: 999px; font-size: .72rem; font-weight: 650; line-height: 1.5; letter-spacing: .01em; color: #6d4cf0; background: color-mix(in srgb, #7c5cff 14%, transparent); border: 1px solid color-mix(in srgb, #7c5cff 30%, transparent); }
+.msg-me .sc-auto-tag { display: flex; }
+.sc-dlg { padding: 10px 11px; gap: 11px; }
+.sc-dlg .sc-ava { width: 40px; height: 40px; font-size: .92rem; }
+.sc-dlg-top b { font-size: .95rem; }
+.sc-dlg-top time { font-size: .8rem; }
+.sc-dlg-t { font-size: .86rem; }
+.sc-last-row .sc-last, .sc-last { font-size: .88rem; }
+:root[data-theme="dark"] .sc-auto-tag { color: #b6a4ff; }
+.am-hours input[type="time"] { min-width: 128px; }

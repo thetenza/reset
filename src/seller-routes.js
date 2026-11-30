@@ -83,7 +83,8 @@ seller.use((req, res, next) => {
 });
 const base = (req) => ({
   user: req.user, store: req.store,
-  counts: { toDeliver: S.newOrders(req.store), unread: S.unreadTotal(req.store), available: S.balance(req.store).available, events: S.unreadEvents(req.store) },
+  counts: (() => { const pr = S.notifyPrefs(req.store); const badges = pr.badges !== 0 && pr.all !== 0; // счётчики в меню можно выключить
+    return { toDeliver: badges ? S.newOrders(req.store) : 0, unread: badges ? S.unreadTotal(req.store) : 0, available: S.balance(req.store).available, events: S.unreadEvents(req.store) }; })(),
 });
 const cats = () => categoryTree();
 const send = (res, page) => res.send(String(page));
@@ -294,7 +295,8 @@ seller.get('/settings', (req, res) => {
   const edit = id ? (tab === 'automsgs' ? automsgs : tab === 'scripts' ? scripts : []).find((x) => x.id === id) || null : null;
   send(res, V.settingsPage({ ...base(req), tab, automsgs, scripts, productList: S.productOptions(req.store.id), edit, flash: flashOf(req), notify: S.notifyPrefs(req.store), sessions: auth.listSessions(req.user.id), sid: req.user.sid }));
 });
-const saved = (res, tab, r) => res.redirect(r.ok === false ? withFlash(`/seller/settings?tab=${tab}`, 'err', r.error || 'Не получилось.') : `/seller/settings?tab=${tab}&ok=saved`);
+// После сохранения автосообщения форма остаётся на нём же (раньше открывалась пустая — казалось, что выбор сбросился)
+const saved = (res, tab, r) => res.redirect(r.ok === false ? withFlash(`/seller/settings?tab=${tab}`, 'err', r.error || 'Не получилось.') : `/seller/settings?tab=${tab}${r.id ? `&edit=${r.id}` : ''}&ok=saved`);
 seller.post('/settings/profile', form, (req, res) => saved(res, 'cabinet', S.updateSellerProfile(req.user.id, req.body)));
 seller.post('/settings/store', form, (req, res) => saved(res, 'store', S.updateStore(req.store, req.body)));
 seller.post('/settings/automsgs', form, (req, res) => saved(res, 'automsgs', S.saveAutomsg(req.store, null, req.body)));

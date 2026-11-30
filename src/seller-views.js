@@ -4,7 +4,7 @@ import { orderNo } from './db.js';
 import { html, raw } from './html.js';
 import { layout, productCard } from './views.js';
 import { config } from './config.js';
-import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_MAX, maskDetails, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, NOTIFY, NOTIFY_FMT, DPERIODS, asResolved } from './seller.js';
+import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_MAX, maskDetails, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, WEEKDAYS, NOTIFY, NOTIFY_FMT, DPERIODS, asResolved } from './seller.js';
 import { topupModal } from './seller-views-ads.js';
 import { I, rub, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
@@ -221,7 +221,9 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
 const uaName = (ua = '') => { const u = String(ua); const os = /Windows/.test(u) ? 'Windows' : /Mac OS/.test(u) ? 'macOS' : /Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Linux/.test(u) ? 'Linux' : 'Устройство'; const br = /Edg\//.test(u) ? 'Edge' : /YaBrowser/.test(u) ? 'Яндекс Браузер' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'браузер'; return `${br}, ${os}`; };
 const whenText = (m) => {
   const d = m.delay_mode === 'now' || !m.delay_value ? 'сразу' : `через ${m.delay_value} ${DELAY_LABEL[m.delay_mode]}`;
-  const r = { night: ', только ночью', offhours: ', в нерабочее время' }[m.time_rule] || '';
+  const days = (x) => { const d = String(x || ''); if (d === '1234567') return 'каждый день'; if (d === '12345') return 'пн–пт'; return d.split('').map((n) => WEEKDAYS[n - 1]).join(', '); };
+  const hrs = `${m.work_from}–${m.work_to}, ${days(m.work_days)}`;
+  const r = { night: ', только ночью', offhours: ', в нерабочее время', in: `, только в мои часы (${hrs})`, out: `, только когда я не работаю (не ${hrs})` }[m.time_rule] || '';
   return `${TRIGGERS[m.trigger]} → ${d}${r}`;
 };
 // ---------- Настройки (3.11): Кабинет · Магазин · Автосообщения · Скрипты ----------
@@ -232,78 +234,90 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
   const t = tabs.some(([k]) => k === tab) ? tab : 'cabinet';
   let body;
   if (t === 'cabinet') {
-    body = html`<form class="sz-card sz-form sz-narrow" method="post" action="/seller/settings/profile">
-        <div class="sz-card-h">Профиль</div>
-        <label class="sz-field"><span>Почта</span><input value="${user.email}" readonly></label>
-        <label class="sz-field"><span>Имя</span><input name="name" value="${user.name || ''}" maxlength="60" placeholder="Как к вам обращаться"></label>
-        <div class="sz-field"><span>Роль</span><div class="sz-ro">Владелец магазина</div></div>
-        <div class="sz-form-foot"><button class="sz-btn sz-btn-main" type="submit">Сохранить</button></div>
-      </form>
-      <div class="sz-card sz-form sz-narrow">
-        <div class="sz-card-h">Внешний вид</div>
-        <div class="sz-field"><span>Тема</span><div class="sz-seg" data-theme-seg>${[['system', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, l]) => html`<button type="button" data-theme-set="${k}">${l}</button>`)}</div></div>
-      </div>
-      <form class="sz-card sz-form sz-narrow" id="notify" method="post" action="/seller/settings/notify">
-        <div class="sz-card-h">Уведомления <span class="sz-muted">что показывать в колокольчике</span></div>
-        <div class="sz-nlist">${Object.entries(NOTIFY).map(([k, l]) => html`<label class="sz-nrow"><span class="sz-evt-i sz-evt-c-${k}">${I[{ order: 'bag', dispute: 'info', refund: 'refund', review: 'star', stock: 'box', support: 'chat', finance: 'wallet', credit: 'wallet' }[k]]}</span><span>${l}</span><input type="checkbox" class="sz-tgl" name="n_${k}" value="1" ${notify[k] ? 'checked' : ''} data-notify></label>`)}</div>
-        <div class="sz-card-h sz-nfmt-h">Как сообщать</div>
-        <div class="sz-nlist">${Object.entries(NOTIFY_FMT).map(([k, l]) => html`<label class="sz-nrow"><span class="sz-evt-i">${I[k === 'push' ? 'bell' : 'ads']}</span><span>${l}<small class="sz-muted">${k === 'push' ? 'Карточка в углу экрана, пока кабинет открыт' : 'Короткий сигнал при новом заказе или сообщении'}</small></span><input type="checkbox" class="sz-tgl" name="n_${k}" value="1" ${notify[k] ? 'checked' : ''} data-notify></label>`)}</div>
-      </form>
-      <div class="sz-card sz-form sz-narrow">
-        <div class="sz-card-h">Безопасность</div>
-        <p class="sz-muted">Вход — по одноразовому коду на почту ${user.email}. Ниже — где сейчас открыт ваш аккаунт.</p>
-        <ul class="sz-sess">${sessions.map((x) => html`<li><span>${I.user}<span><b>${uaName(x.user_agent)}</b><small>${x.token_hash === sid ? 'Это устройство' : `Был активен ${fmtDT(x.last_seen_at || x.created_at)}`}</small></span></span>
-          ${x.token_hash === sid ? html`<span class="sz-sess-me"><i class="sz-sess-cur">Сейчас</i><form method="post" action="/logout" data-no-spa><button class="sz-btn sz-btn-ghost" type="submit">Выйти</button></form></span>` : html`<form method="post" action="/seller/settings/sessions/revoke"><input type="hidden" name="sid" value="${x.token_hash}"><button class="sz-btn sz-btn-ghost" type="submit">Выйти</button></form>`}</li>`)}</ul>
-        <div class="sz-form-foot sz-sess-foot">
-          ${sessions.length > 1 ? html`<form method="post" action="/seller/settings/sessions/others"><button class="sz-btn sz-btn-line" type="submit">Завершить другие сеансы</button></form>` : ''}
-          <form method="post" action="/seller/settings/sessions/all" data-no-spa data-confirm="Выйти со всех устройств, включая это? Чтобы войти снова, понадобится код с почты."><button class="sz-btn sz-btn-ghost sz-danger" type="submit">Выйти со всех устройств</button></form>
+    // Две колонки (решение Arthur 30.11): слева профиль, тема, безопасность; справа уведомления
+    const off = notify.all === 0;
+    body = html`<div class="sz-cab">
+      <div class="sz-cab-col">
+        <form class="sz-card sz-form" method="post" action="/seller/settings/profile">
+          <div class="sz-card-h">Профиль</div>
+          <div class="sz-cab-grid">
+            <label class="sz-field"><span>Почта</span><input value="${user.email}" readonly></label>
+            <div class="sz-field"><span>Роль</span><div class="sz-ro">Владелец магазина</div></div>
+            <label class="sz-field"><span>Имя</span><input name="name" value="${user.name || ''}" maxlength="60" placeholder="Как к вам обращаться"></label>
+            <div class="sz-field sz-cab-save"><span>&nbsp;</span><button class="sz-btn sz-btn-main" type="submit">Сохранить</button></div>
+          </div>
+        </form>
+        <div class="sz-card sz-cab-theme">
+          <div class="sz-card-h">Тема</div>
+          <div class="sz-seg" data-theme-seg>${[['system', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, l]) => html`<button type="button" data-theme-set="${k}">${l}</button>`)}</div>
         </div>
-      </div>`;
+        <div class="sz-card sz-form">
+          <div class="sz-card-h">Безопасность</div>
+          <p class="sz-muted">Вход — по одноразовому коду на почту ${user.email}. Ниже — где сейчас открыт ваш аккаунт.</p>
+          <ul class="sz-sess">${sessions.map((x) => html`<li><span>${I.user}<span><b>${uaName(x.user_agent)}</b><small>${x.token_hash === sid ? 'Это устройство' : `Был активен ${fmtDT(x.last_seen_at || x.created_at)}`}</small></span></span>
+            ${x.token_hash === sid ? html`<span class="sz-sess-me"><i class="sz-sess-cur">Сейчас</i><form method="post" action="/logout" data-no-spa><button class="sz-btn sz-btn-ghost" type="submit">Выйти</button></form></span>` : html`<form method="post" action="/seller/settings/sessions/revoke"><input type="hidden" name="sid" value="${x.token_hash}"><button class="sz-btn sz-btn-ghost" type="submit">Выйти</button></form>`}</li>`)}</ul>
+          <div class="sz-form-foot sz-sess-foot">
+            ${sessions.length > 1 ? html`<form method="post" action="/seller/settings/sessions/others"><button class="sz-btn sz-btn-line" type="submit">Завершить другие сеансы</button></form>` : ''}
+            <form method="post" action="/seller/settings/sessions/all" data-no-spa data-confirm="Выйти со всех устройств, включая это? Чтобы войти снова, понадобится код с почты."><button class="sz-btn sz-btn-ghost sz-danger" type="submit">Выйти со всех устройств</button></form>
+          </div>
+        </div>
+      </div>
+      <form class="sz-card sz-form sz-cab-col ${off ? 'is-off' : ''}" id="notify" method="post" action="/seller/settings/notify">
+        <div class="sz-card-h">Уведомления</div>
+        <div class="sz-nlist sz-nmain">
+          <label class="sz-nrow"><span class="sz-evt-i">${I.bell}</span><span><b>Все уведомления</b><small class="sz-muted">Выключите, чтобы ничего не приходило. Ответы поддержки придут всё равно</small></span><input type="checkbox" class="sz-tgl" name="n_all" value="1" ${off ? '' : 'checked'} data-notify data-notify-all></label>
+          <label class="sz-nrow"><span class="sz-evt-i">${I.bag}</span><span>Счётчики в меню<small class="sz-muted">Цифры у вкладок «Заказы» и «Чаты»</small></span><input type="checkbox" class="sz-tgl" name="n_badges" value="1" ${notify.badges !== 0 ? 'checked' : ''} data-notify></label>
+        </div>
+        <div class="sz-nrest">
+          <div class="sz-card-h sz-nfmt-h">О чём сообщать <span class="sz-muted">в колокольчике</span></div>
+          <div class="sz-nlist">${Object.entries(NOTIFY).map(([k, l]) => html`<label class="sz-nrow"><span class="sz-evt-i sz-evt-c-${k}">${I[{ order: 'bag', dispute: 'info', refund: 'refund', review: 'star', stock: 'box', support: 'chat', finance: 'wallet', credit: 'wallet' }[k]]}</span><span>${l}</span><input type="checkbox" class="sz-tgl" name="n_${k}" value="1" ${notify[k] ? 'checked' : ''} data-notify></label>`)}</div>
+          <div class="sz-card-h sz-nfmt-h">Как сообщать</div>
+          <div class="sz-nlist">${Object.entries(NOTIFY_FMT).map(([k, l]) => html`<label class="sz-nrow"><span class="sz-evt-i">${I[k === 'push' ? 'bell' : 'ads']}</span><span>${l}<small class="sz-muted">${k === 'push' ? 'Карточка в углу экрана, пока кабинет открыт' : 'Короткий сигнал при новом заказе или сообщении'}</small></span><input type="checkbox" class="sz-tgl" name="n_${k}" value="1" ${notify[k] ? 'checked' : ''} data-notify></label>`)}</div>
+        </div>
+      </form>
+    </div>`;
   } else if (t === 'store') {
     body = html`<form class="sz-card sz-form sz-narrow" method="post" action="/seller/settings/store">
         <div class="sz-card-h">Основное</div>
         <label class="sz-field"><span>Название магазина</span><input name="name" value="${store.name}" maxlength="40" required></label>
-        <label class="sz-field"><span>Коротко о магазине <em>до 120 символов, 1–2 строки</em></span><textarea name="about" rows="2" maxlength="120" data-count placeholder="Например: ключи GTA VI и пополнение Steam за 5 минут">${store.about || ''}</textarea></label>
+        <label class="sz-field"><span>Коротко о магазине <em>до 120 символов</em></span><textarea name="about" rows="3" maxlength="120" data-count="120" placeholder="Например: ключи GTA VI и пополнение Steam за 5 минут">${store.about || ''}</textarea></label>
         <div class="sz-field"><span>Адрес магазина</span><div class="sz-ro"><a href="/store/${store.slug}" target="_blank" rel="noopener" data-no-spa>/store/${store.slug}</a></div></div>
         <div class="sz-form-foot"><button class="sz-btn sz-btn-ink" type="submit">Сохранить</button></div>
       </form>`;
   } else if (t === 'automsgs') {
-    const a = edit || { trigger: 'new_order', delay_mode: 'now', delay_value: 0, enabled: 1, products: null };
-    body = html`<div class="sz-split">
-      <div class="sz-card">
-        <div class="sz-card-h">Автосообщения <span class="sz-muted">Отправляются в чат заказа от вашего имени</span></div>
-        ${automsgs.length ? html`<div class="sz-list">${automsgs.map((m) => html`<div class="sz-li ${m.enabled ? '' : 'is-off'}">
-            <div class="sz-grow"><b>${m.name}</b><small>${whenText(m)} · ${m.products ? `товаров: ${m.products.length}` : 'все товары'}</small><p class="sz-clip">${m.body}</p></div>
+    const a = edit || { trigger: 'new_order', delay_mode: 'now', delay_value: 0, enabled: 1, products: null, time_rule: 'any', work_from: '10:00', work_to: '19:00', work_days: '12345' };
+    const rule = TIME_RULES[a.time_rule] ? a.time_rule : 'any';
+    const step = (n, title, inner, hint = '') => html`<div class="am-step"><div class="am-step-h"><i>${n}</i><b>${title}</b>${hint ? html`<small>${hint}</small>` : ''}</div>${inner}</div>`;
+    body = html`<div class="sz-split am-split">
+      <div class="sz-card am-list">
+        <div class="am-list-h"><div><b>Ваши автосообщения</b><small class="sz-muted">Уходят в чат заказа от вашего имени, покупатель видит метку «Автосообщение»</small></div>
+          <a class="sz-btn sz-btn-main" href="/seller/settings?tab=automsgs">${I.plus} Новое автосообщение</a></div>
+        ${automsgs.length ? html`<div class="sz-list">${automsgs.map((m) => html`<div class="sz-li ${m.enabled ? '' : 'is-off'} ${edit?.id === m.id ? 'is-cur' : ''}">
+            <a class="sz-grow am-li-main" href="/seller/settings?tab=automsgs&edit=${m.id}"><b>${m.name}</b><small>${whenText(m)} · ${m.products ? `товаров: ${m.products.length}` : 'все товары'}</small><p class="sz-clip">${m.body}</p></a>
             <div class="sz-li-acts">
               <form method="post" action="/seller/settings/automsgs/${m.id}/toggle"><button class="sz-switch ${m.enabled ? 'is-on' : ''}" type="submit" role="switch" aria-checked="${m.enabled ? 'true' : 'false'}" aria-label="${m.enabled ? 'Выключить автосообщение' : 'Включить автосообщение'}" data-tip="${m.enabled ? 'Включено — нажмите, чтобы выключить' : 'Выключено — нажмите, чтобы включить'}"><i></i></button></form>
               <a class="sz-ibtn" href="/seller/settings?tab=automsgs&edit=${m.id}" aria-label="Изменить" data-tip="Изменить">${I.gear}</a>
-              <form method="post" action="/seller/settings/automsgs/${m.id}/duplicate"><button class="sz-ibtn" type="submit" aria-label="Дублировать" data-tip="Сделать копию (выключенной)">${I.copy}</button></form>
+              <form method="post" action="/seller/settings/automsgs/${m.id}/duplicate"><button class="sz-ibtn" type="submit" aria-label="Дублировать" data-tip="Сделать копию (выключенной) и открыть её">${I.copy}</button></form>
               <form method="post" action="/seller/settings/automsgs/${m.id}/delete" data-confirm="Удалить автосообщение «${m.name}»?"><button class="sz-ibtn" type="submit" aria-label="Удалить" data-tip="Удалить">${I.trash}</button></form>
-            </div></div>`)}</div>` : html`<p class="sz-muted">Пока нет ни одного. Создайте первое справа.</p>`}
+            </div></div>`)}</div>` : html`<p class="sz-muted">Пока нет ни одного. Заполните форму справа — это займёт минуту.</p>`}
       </div>
-      <form class="sz-card sz-form" method="post" action="/seller/settings/automsgs${edit ? `/${edit.id}` : ''}">
-        <div class="sz-card-h">${edit ? 'Изменить автосообщение' : 'Новое автосообщение'}</div>
-        <label class="sz-field"><span>Название</span><input name="name" value="${a.name || ''}" maxlength="80" required placeholder="Например, Спасибо за покупку"></label>
-        <div class="sz-field"><span>Когда отправить</span>
-          <input type="hidden" name="trigger" value="${a.trigger}"><input type="hidden" name="delay_mode" value="${a.delay_mode}"><input type="hidden" name="delay_value" value="${a.delay_value || 0}"><input type="hidden" name="time_rule" value="${a.time_rule || 'any'}">
-          <button type="button" class="sz-when" data-when>${I.clock}<span data-when-text>${whenText(a)}</span><i>Изменить</i></button></div>
-        <div class="sz-field"><span>Для каких товаров</span>
-          <div class="sz-seg"><label><input type="radio" name="scope" value="all" ${a.products ? '' : 'checked'}><span>Все товары</span></label><label><input type="radio" name="scope" value="some" ${a.products ? 'checked' : ''}><span>Выбранные</span></label></div>
-          <div class="sz-chk-list">${productList.map((p) => html`<label class="sz-chk ${p.status === 'draft' ? 'is-draft' : ''}"><input type="checkbox" name="products" value="${p.id}" ${a.products?.includes(p.id) ? 'checked' : ''}><span>${p.title}</span>${p.status === 'draft' ? html`<i class="sz-draft-tag">Черновик</i>` : p.status === 'paused' ? html`<i class="sz-draft-tag">Приостановлен</i>` : ''}</label>`)}</div></div>
-        <label class="sz-field"><span>Текст</span><textarea name="body" rows="5" maxlength="3000" required data-count="3000">${a.body || ''}</textarea></label>
+      <form class="sz-card sz-form am-form" method="post" action="/seller/settings/automsgs${edit ? `/${edit.id}` : ''}" data-am-form>
+        <div class="sz-card-h">${edit ? html`Изменить «${edit.name}»` : 'Новое автосообщение'}</div>
+        ${step(1, 'Название', html`<input name="name" value="${a.name || ''}" maxlength="80" required placeholder="Например, Спасибо за покупку" aria-label="Название">`, 'видите только вы')}
+        ${step(2, 'Когда отправить', html`<div class="am-opts">${Object.entries(TRIGGERS).map(([k, l]) => html`<label class="am-opt"><input type="radio" name="trigger" value="${k}" ${a.trigger === k ? 'checked' : ''}><span>${l}</span></label>`)}</div>
+          <div class="am-delay"><div class="sz-seg">${[['now', 'Сразу'], ['min', 'Через минуты'], ['hour', 'Через часы']].map(([k, l]) => html`<label><input type="radio" name="delay_mode" value="${k}" ${(a.delay_mode === 'sec' ? 'min' : a.delay_mode) === k ? 'checked' : ''}><span>${l}</span></label>`)}</div>
+            <input name="delay_value" inputmode="numeric" value="${a.delay_value || ''}" placeholder="Сколько" class="am-num" aria-label="Через сколько"></div>`)}
+        ${step(3, 'В какое время', html`<div class="sz-seg am-rule">${Object.entries(TIME_RULES).map(([k, l]) => html`<label><input type="radio" name="time_rule" value="${k}" ${rule === k ? 'checked' : ''}><span>${l}</span></label>`)}</div>
+          <div class="am-hours"><div class="am-hours-row"><span>Мои часы работы</span><input type="time" name="work_from" value="${a.work_from || '10:00'}" aria-label="С"><i>—</i><input type="time" name="work_to" value="${a.work_to || '19:00'}" aria-label="До"></div>
+            <div class="am-days">${WEEKDAYS.map((d, i) => html`<label><input type="checkbox" name="work_days" value="${i + 1}" ${String(a.work_days || '12345').includes(String(i + 1)) ? 'checked' : ''}><span>${d}</span></label>`)}</div>
+            <small class="sz-muted">Время московское. Можно через полночь, например 22:00 — 06:00. Пример: «Только когда я не работаю» + текст «Заказ увидим утром, с 10:00».</small></div>`)}
+        ${step(4, 'Для каких товаров', html`<div class="sz-seg am-scope"><label><input type="radio" name="scope" value="all" ${a.products ? '' : 'checked'}><span>Все товары</span></label><label><input type="radio" name="scope" value="some" ${a.products ? 'checked' : ''}><span>Выбранные</span></label></div>
+          <div class="sz-chk-list am-prods">${productList.map((p) => html`<label class="sz-chk ${p.status === 'draft' ? 'is-draft' : ''}"><input type="checkbox" name="products" value="${p.id}" ${a.products?.includes(p.id) ? 'checked' : ''} data-am-prod><span>${p.title}</span>${p.status === 'draft' ? html`<i class="sz-draft-tag">Черновик</i>` : p.status === 'paused' ? html`<i class="sz-draft-tag">Приостановлен</i>` : ''}</label>`)}</div>`)}
+        ${step(5, 'Текст', html`<textarea name="body" rows="5" maxlength="3000" required data-count="3000" aria-label="Текст">${a.body || ''}</textarea>
+          <small class="sz-muted">Подстановки: ${PLACEHOLDERS.map(([k, l]) => html`<button type="button" class="sz-chip" data-insert="${k}" title="${l}">${k}</button> `)}</small>`)}
         <label class="sz-chk" data-tip="Выключенное автосообщение сохранится, но отправляться не будет"><input type="checkbox" name="enabled" value="1" ${a.enabled ? 'checked' : ''}><span>Включено</span></label>
-        <div class="sz-form-foot">${edit ? html`<a class="sz-btn sz-btn-ghost" href="/seller/settings?tab=automsgs">Отмена</a>` : ''}<button class="sz-btn sz-btn-main" type="submit">${edit ? 'Сохранить' : 'Создать'}</button></div>
-      </form></div>
-      <template data-when-tpl><form class="sz-form sz-when-form" data-when-form data-no-spa>
-        <h2 class="sz-h2">Когда отправить</h2>
-        <div class="sz-field"><span>Событие</span><div class="sz-opts">${Object.entries(TRIGGERS).map(([k, l]) => html`<label><input type="radio" name="w_trigger" value="${k}"><span>${l}</span></label>`)}</div></div>
-        <div class="sz-field"><span>Задержка</span><div class="sz-when-delay"><div class="sz-seg">${[['now', 'Сразу'], ['min', 'Через минуты'], ['hour', 'Через часы']].map(([k, l]) => html`<label><input type="radio" name="w_mode" value="${k}"><span>${l}</span></label>`)}</div>
-          <input name="w_value" inputmode="numeric" placeholder="N" class="sz-w80" aria-label="Сколько"></div></div>
-        <div class="sz-field"><span>Время</span><div class="sz-opts">${Object.entries(TIME_RULES).map(([k, l]) => html`<label><input type="radio" name="w_rule" value="${k}"><span>${l}</span></label>`)}</div>
-          <small class="sz-muted">Время московское. Например, ночью можно отвечать «Заказ увидим утром, с 8:00».</small></div>
-        <p class="sz-err" data-when-err hidden></p>
-        <div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button type="submit" class="sz-btn sz-btn-ink">Готово</button></div>
-      </form></template>`;
+        <div class="sz-form-foot">${edit ? html`<a class="sz-btn sz-btn-ghost" href="/seller/settings?tab=automsgs">Закрыть</a>` : ''}<button class="sz-btn sz-btn-main" type="submit">${edit ? 'Сохранить' : 'Создать'}</button></div>
+      </form></div>`;
   } else {
     const s = edit || {};
     const cats = [...new Set(scripts.map((x) => x.category))];
