@@ -12,6 +12,7 @@ import { ensureDemoStore } from './seller-demo.js';
 import * as V from './seller-views.js';
 import * as ADS from './seller-ads.js';
 import { limit } from './ratelimit.js';
+import { orderNo } from './db.js';
 import { adsPage } from './seller-views-ads.js';
 
 export const sellerRoutes = express.Router();
@@ -284,7 +285,7 @@ sellerRoutes.use('/admin/sellers', (req, res, next) => {
   next();
 });
 sellerRoutes.get('/admin/sellers', (req, res) => {
-  const pays = S.allPayouts(); const stores = S.allStores(); const mod = S.moderationQueue(); const log = S.accessLog(100); const sup = SUP.supportThreads();
+  const pays = S.allPayouts(); const stores = S.allStores(); const mod = S.moderationQueue(); const rq = S.refundQueue(); const rf = String(req.query.rf || '').slice(0, 120); const log = S.accessLog(100); const sup = SUP.supportThreads();
   res.send(String(layout({ title: 'Админка: продавцы', user: req.user, categories: req.cats, noindex: true, styles: ['/static/seller.css'],
     body: html`<div class="wrap page admin sl-admin">
       <nav class="toolbar"><a class="tool" href="/admin">Обзор</a><a class="tool" href="/admin/sellers">Продавцы</a></nav>
@@ -295,6 +296,13 @@ sellerRoutes.get('/admin/sellers', (req, res) => {
           <td>${p.status === 'pending' ? html`<form method="post" action="/admin/sellers/payouts/${p.id}" class="sl-aform">
             <input name="note" placeholder="Комментарий" maxlength="200"><button name="action" value="paid">Выплачено</button><button name="action" value="reject">Отклонить</button></form>` : ''}</td></tr>`)}
       </table>` : html`<p class="muted">Заявок нет.</p>`}
+      <h1 id="refunds">Возвраты покупателям</h1>
+      ${rf ? html`<p><b>${rf}</b></p>` : ''}
+      ${rq.length ? html`<table class="sl-atable"><tr><th>Заказ</th><th>Магазин</th><th>Вернуть</th><th></th></tr>
+        ${rq.map((o) => html`<tr><td>№ ${orderNo(o.id)}<br><small>${dt(o.created_at)}</small></td><td>${o.store_name}</td><td><b>${rub(o.refund_amount ?? o.amount)}</b>${o.refund_amount != null && o.refund_amount < o.amount ? html`<br><small>из ${rub(o.amount)}</small>` : ''}</td>
+          <td><form method="post" action="/admin/sellers/refund/${o.id}/done" class="sl-aform"><button>Деньги возвращены</button></form></td></tr>`)}
+      </table>` : html`<p class="muted">Возвратов в работе нет.</p>`}
+      <form method="post" action="/admin/sellers/refund" class="sl-aform"><input name="order" placeholder="Номер заказа" required maxlength="40"><input name="note" placeholder="Причина (видят продавец и покупатель)" maxlength="200"><button>Полный возврат</button></form>
       <h1 id="moderation">Модерация товаров</h1>
       ${mod.length ? html`<table class="sl-atable"><tr><th>Товар</th><th>Магазин</th><th>Статус</th><th></th></tr>
         ${mod.map((p) => html`<tr><td><a href="/p/${p.slug}" target="_blank" rel="noopener">${p.title}</a></td><td>${p.store_name}</td>
@@ -316,6 +324,8 @@ sellerRoutes.get('/admin/sellers', (req, res) => {
     </div>` })));
 });
 sellerRoutes.post('/admin/sellers/support/:id', form, (req, res) => { if (SUP.supportReply(req.params.id, req.body.body).ok) S.event(req.params.id, 'support', 'Ответ поддержки', String(req.body.body || '').slice(0, 140), null); res.redirect('/admin/sellers'); });
+sellerRoutes.post('/admin/sellers/refund/:id/done', form, (req, res) => { S.completeRefund(req.params.id); res.redirect('/admin/sellers#refunds'); });
+sellerRoutes.post('/admin/sellers/refund', form, (req, res) => { const r = S.adminRefund(req.body.order, req.body.note); res.redirect(`/admin/sellers?rf=${encodeURIComponent(r.ok ? 'Возврат выполнен.' : r.error)}#refunds`); });
 sellerRoutes.post('/admin/sellers/moderate/:id', form, (req, res) => { S.moderate(req.params.id, req.body.action, req.body.reason, req.body.note); res.redirect('/admin/sellers#moderation'); });
 sellerRoutes.post('/admin/sellers/payouts/:id', form, (req, res) => {
   S.processPayout(req.params.id, req.body.action === 'paid' ? 'paid' : 'reject', req.body.note);

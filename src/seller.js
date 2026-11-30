@@ -995,6 +995,36 @@ export function sellerRefund(store, id, reason, amountRaw = '') {
     return { ok: true };
   });
 }
+// L13: поддержка подтверждает, что деньги вернули покупателю. Продавцу остаётся выручка с невозвращённой части.
+export function completeRefund(orderId) {
+  return tx(() => {
+    const o = db.prepare("SELECT * FROM orders WHERE id = ? AND store_id IS NOT NULL").get(String(orderId || ''));
+    if (!o || o.status !== 'refunding') return { ok: false, error: 'Заказ не ждёт возврата.' };
+    const back = Number(o.refund_amount ?? o.amount); const left = round2(Math.max(0, Number(o.amount) - back));
+    db.prepare("UPDATE orders SET status = 'refunded', refunded = 1, updated_at = ? WHERE id = ?").run(now(), o.id);
+    db.prepare("UPDATE store_ledger SET amount = ?, note = ?, available_at = MIN(available_at, ?) WHERE order_id = ? AND kind = 'sale'")
+      .run(left ? net(left) : 0, left ? `Продажа после частичного возврата ${back} ₽, комиссия ${FEE_PCT}%` : `Возврат покупателю ${back} ₽`, now(), o.id);
+    message(o.id, 'system', `Поддержка вернула покупателю ${back} ₽`);
+    event(o.store_id, 'refund', `Возврат выполнен: ${back} ₽`, left ? `Вам остаётся выручка с ${left} ₽` : null, o.id);
+    return { ok: true };
+  });
+}
+// L13: полный возврат вручную из админки (страховка вместо споров)
+export function adminRefund(orderNoOrId, note) {
+  const q = String(orderNoOrId || '').trim();
+  const o = db.prepare('SELECT id, store_id FROM orders WHERE store_id IS NOT NULL AND id = ?').get(q)
+    || db.prepare('SELECT id, store_id FROM orders WHERE store_id IS NOT NULL ORDER BY created_at DESC LIMIT 2000').all().find((x) => orderNo(x.id) === q.replace(/\D/g, ''));
+  if (!o) return { ok: false, error: 'Заказ не найден.' };
+  const store = db.prepare('SELECT * FROM stores WHERE id = ?').get(o.store_id);
+  const cur = db.prepare('SELECT status FROM orders WHERE id = ?').get(o.id).status;
+  if (cur !== 'refunding') {
+    const r = sellerRefund(store, o.id, `Возврат оформлен поддержкой${note ? `: ${clean(note, 200)}` : ''}`);
+    if (!r.ok) return r;
+  }
+  return completeRefund(o.id);
+}
+export const refundQueue = () => db.prepare(`SELECT o.id, o.amount, o.refund_amount, o.updated_at, o.created_at, s.name AS store_name FROM orders o JOIN stores s ON s.id = o.store_id
+  WHERE o.status = 'refunding' ORDER BY o.created_at DESC LIMIT 100`).all();
 // Данные для покупателя (ключ, логин) — показываются в блоке «Ваш товар», статус не меняют
 export function setDeliveryData(store, id, text) {
   const value = clean(text, 5000);

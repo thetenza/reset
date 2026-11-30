@@ -183,7 +183,7 @@ export function financePage({ user, store, b, ledger, payouts, counts, flash: f,
             <span data-label="Дата">${fmtDT(e.created_at)}</span>
             <span data-label="Операция"><b>${LEDGER_KIND[e.type]}</b>${e.type === 'sale_pending' ? html`<small>${e.available_at > 8e15 ? 'Зачислим через 48 ч после выдачи' : `Зачислим через ${leftTime(e.available_at - now)}`}</small>` : e.note ? html`<small>${e.note}</small>` : ''}</span>
             <span data-label="Заказ">${e.order_id ? html`<a href="/seller/orders?q=${e.order_id}">№ ${orderNo(e.order_id)}</a>` : '—'}</span>
-            <span class="sz-r sz-sum ${e.amount < 0 ? 'is-neg' : ''}" data-label="Сумма">${e.amount > 0 ? '+' : '−'}${rub(Math.abs(e.amount))}</span></div>`)}
+            <span class="sz-r sz-sum ${e.amount < 0 ? 'is-neg' : ''}" data-label="Сумма">${e.amount > 0 ? '+' : e.amount < 0 ? '−' : ''}${rub(Math.abs(e.amount))}</span></div>`)}
         </div>` : empty(I.wallet, 'Операций пока нет', 'После первой продажи здесь появится начисление.'))
       : (payouts.length ? html`<div class="sz-card sz-table sz-t-pay">
           <div class="sz-tr sz-th"><span>Дата</span><span>Способ</span><span>Реквизиты</span><span>Статус</span><span class="sz-r">Сумма</span></div>
