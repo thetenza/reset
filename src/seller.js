@@ -167,6 +167,7 @@ addCol('store_products', 'stock_limit', 'INTEGER');
 addCol('store_products', 'low_stock_on', 'INTEGER NOT NULL DEFAULT 1');
 addCol('store_products', 'low_stock_n', 'INTEGER NOT NULL DEFAULT 10');
 addCol('store_automsgs', 'time_rule', "TEXT NOT NULL DEFAULT 'any'"); // any | night | offhours
+addCol('stores', 'notify', 'TEXT');
 addCol('order_messages', 'kind', 'TEXT');           // 'auto' — автосообщение продавца
 addCol('order_messages', 'images', 'TEXT');         // фото покупателя (кабинет покупателя)
 addCol('order_messages', 'reply_to', 'INTEGER');
@@ -249,10 +250,22 @@ export function updateSellerProfile(userId, body) {
 }
 
 // ---------- Уведомления ----------
+export const NOTIFY = { order: 'Новые заказы и споры', review: 'Отзывы', stock: 'Товары и остатки', finance: 'Выводы', credit: 'Деньги зачислены на баланс' };
+const NOTIFY_DEF = { order: 1, review: 1, stock: 1, finance: 1, credit: 0 };
+export const notifyPrefs = (store) => ({ ...NOTIFY_DEF, ...parse(store?.notify, {}) });
+export function setNotify(store, body) {
+  const prefs = Object.fromEntries(Object.keys(NOTIFY).map((k) => [k, body[`n_${k}`] ? 1 : 0]));
+  db.prepare('UPDATE stores SET notify = ? WHERE id = ?').run(JSON.stringify(prefs), store.id);
+  return { ok: true };
+}
 export function event(storeId, kind, title, text = null, orderId = null) {
+  const key = kind === 'product' ? 'stock' : kind;
+  const st = db.prepare('SELECT notify FROM stores WHERE id = ?').get(storeId);
+  if (notifyPrefs(st)[key] === 0) return;
   db.prepare('INSERT INTO store_events (store_id, kind, title, text, order_id, created_at) VALUES (?,?,?,?,?,?)').run(storeId, kind, title, text, orderId, now());
 }
-export const events = (store, limit = 50) => db.prepare('SELECT * FROM store_events WHERE store_id = ? ORDER BY id DESC LIMIT ?').all(store.id, limit);
+export const events = (store, limit = 50, kind = '') => (kind ? db.prepare('SELECT * FROM store_events WHERE store_id = ? AND kind IN (SELECT value FROM json_each(?)) ORDER BY id DESC LIMIT ?').all(store.id, JSON.stringify(kind === 'stock' ? ['stock', 'product'] : kind === 'finance' ? ['finance', 'credit'] : [kind]), limit)
+  : db.prepare('SELECT * FROM store_events WHERE store_id = ? ORDER BY id DESC LIMIT ?').all(store.id, limit));
 export const unreadEvents = (store) => db.prepare('SELECT COUNT(*) AS n FROM store_events WHERE store_id = ? AND read_at IS NULL').get(store.id).n;
 export const readAllEvents = (store) => db.prepare('UPDATE store_events SET read_at = ? WHERE store_id = ? AND read_at IS NULL').run(now(), store.id);
 
@@ -718,7 +731,7 @@ export function onBuyerMessage(orderId) {
 export function onReview(orderId) {
   const o = orderStore(orderId); if (!o) return;
   const r = db.prepare('SELECT rating FROM order_reviews WHERE order_id = ?').get(orderId);
-  event(o.store_id, 'review', `Новый отзыв: ${'★'.repeat(r?.rating || 0)}`, null, orderId);
+  event(o.store_id, 'review', `Новый отзыв: ${r?.rating || 0} ★`, null, orderId);
   fireTrigger(o.store_id, o.store_product_id, orderId, 'review');
 }
 
@@ -825,7 +838,7 @@ export function autoComplete() {
   done.forEach((o) => {
     db.prepare("UPDATE orders SET status = 'completed', completed_at = ?, updated_at = ? WHERE id = ?").run(new Date().toISOString(), t, o.id);
     message(o.id, 'system', 'Заказ завершён', t);
-    event(o.store_id, 'finance', 'Деньги зачислены на баланс', null, o.id);
+    event(o.store_id, 'credit', 'Деньги зачислены на баланс', null, o.id);
   });
   sendDue();
 }
@@ -878,6 +891,7 @@ export function orders(store, q = {}) {
   if (q.type === 'auto' || q.type === 'manual') list = list.filter((o) => o.deliveryType === q.type);
   if (q.unread === '1') list = list.filter((o) => o.unread);
   if (q.unread === '0') list = list.filter((o) => !o.unread);
+  if (q.buyer) list = list.filter((o) => o.buyerId === q.buyer);
   const s = String(q.q || '').trim().toLowerCase();
   if (s) list = list.filter((o) => `${o.number} ${o.id} ${o.productId} ${o.title} ${o.buyer} ${o.buyerId}`.toLowerCase().includes(s));
   if (q.sort === 'amount') list.sort((x, y) => (q.dir === 'asc' ? x.amount - y.amount : y.amount - x.amount));
@@ -908,6 +922,18 @@ export function confirmDelivered(store, id) {
     setDelivered(o, now(), 'seller_confirmed');
     message(o.id, 'system', 'Продавец подтвердил доставку');
     fireTrigger(store.id, o.store_product_id, o.id, 'delivered');
+    return { ok: true };
+  });
+}
+// Возврат по инициативе продавца: заказ уходит «В процессе возврата», деньги заморожены, поддержка проводит возврат
+export function sellerRefund(store, id, reason) {
+  return tx(() => {
+    const r = orderFor(store, id);
+    if (r.error) return { ok: false, error: r.error };
+    if (!['paid', 'delivered'].includes(r.order.status)) return { ok: false, error: 'Возврат можно оформить только до завершения заказа.' };
+    db.prepare("UPDATE orders SET status = 'refunding' WHERE id = ?").run(r.order.id);
+    const why = clean(reason, 300);
+    message(r.order.id, 'system', `Продавец оформил возврат${why ? `: ${why}` : ''}. Поддержка вернёт деньги покупателю`);
     return { ok: true };
   });
 }

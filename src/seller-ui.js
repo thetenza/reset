@@ -66,7 +66,7 @@ export const thumb = (src, cls = 'sz-thumb') => html`<span class="${cls}">${src 
 export const flash = (f) => (f ? html`<div class="sz-flash ${f.ok ? 'is-ok' : 'is-warn'}" role="status">${f.text}</div>` : '');
 export const tip = (text) => html`<button type="button" class="sz-tip" data-tip="${text}" aria-label="${text}">?</button>`;
 export const shortId = (id) => String(id || '').replace(/^[a-z]+_/, '').slice(0, 8).toUpperCase();
-export const copyId = (id, label = shortId(id)) => html`<button type="button" class="sz-id" data-copy="${id}" title="Скопировать ID">${label}${I.copy}</button>`;
+export const copyId = (id, label = shortId(id)) => html`<button type="button" class="sz-id" data-copy="${id}" data-tip="Скопировать">${label}${I.copy}</button>`;
 export const qs = (base, params, patch = {}) => {
   const p = new URLSearchParams();
   Object.entries({ ...params, ...patch }).forEach(([k, v]) => { [].concat(v ?? []).forEach((x) => { if (x !== '' && x !== null && x !== undefined) p.append(k, x); }); });
@@ -93,7 +93,7 @@ export function sortTh(base, params, key, label, cls = '') {
   const on = params.sort === key;
   const next = !on ? { sort: key, dir: 'asc' } : params.dir === 'asc' ? { sort: key, dir: 'desc' } : { sort: '', dir: '' };
   const hint = !on ? 'Сортировать по возрастанию' : params.dir === 'asc' ? 'Сортировать по убыванию' : 'Сбросить сортировку';
-  return html`<a class="sz-sort ${cls} ${on ? `is-${params.dir}` : ''}" href="${qs(base, params, { ...next, page: '' })}" title="${hint}">${label}<i aria-hidden="true"></i></a>`;
+  return html`<a class="sz-sort ${cls} ${on ? `is-${params.dir}` : ''}" href="${qs(base, params, { ...next, page: '' })}" data-tip="${hint}">${label}<i aria-hidden="true"></i></a>`;
 }
 
 export const PERIOD_LABEL = { all: 'За всё время', today: 'Сегодня', yesterday: 'Вчера', d7: '7 дней', d30: '30 дней', m6: '6 месяцев', y1: 'Год' };

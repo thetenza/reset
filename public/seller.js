@@ -166,6 +166,7 @@
     if (lc) { const [g, l] = lc.dataset.loc.split(':'); const f = lc.closest('form, section'); $$(`[data-loc^="${g}:"]`, f).forEach((b) => b.classList.toggle('is-on', b === lc)); $$(`[data-loc-pane^="${g}:"]`, f).forEach((p) => { p.hidden = p.dataset.locPane !== `${g}:${l}`; }); return; }
     if (t.closest('[data-bulk-clear]')) { $$('[data-pick], [data-pick-all]').forEach((c) => { c.checked = false; }); syncBulk(); }
   });
+  document.addEventListener('toggle', (e) => { if (e.target.matches?.('details[data-menu]') && e.target.open) { const r = e.target.getBoundingClientRect(); const pop = e.target.querySelector('.sz-menu-pop'); e.target.classList.toggle('is-up', innerHeight - r.bottom < (pop?.offsetHeight || 300) + 16 && r.top > innerHeight - r.bottom); } }, true);
   document.addEventListener('toggle', (e) => { if (e.target.matches?.('details[data-menu], details.sz-dd') && e.target.open) $$('details[data-menu][open], details.sz-dd[open]').forEach((d) => { if (d !== e.target) d.removeAttribute('open'); }); }, true);
   // Подтверждение для обычных кнопок-ссылок и форм без перехвата
   function insertAt(ta, text) { const s = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, s) + text + ta.value.slice(ta.selectionEnd ?? s); ta.focus(); ta.selectionStart = ta.selectionEnd = s + text.length; ta.dispatchEvent(new Event('input', { bubbles: true })); }

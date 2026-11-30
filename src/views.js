@@ -486,10 +486,13 @@ export function productPage({ p, cat, categories, reviews, user }) {
       <div class="gallery-main">${p.images.length ? html`<img src="${p.images[0]}" alt="${p.title}" data-gallery-main>` : html`<span class="media-placeholder big">${mark()}</span>`}
         ${p.row.badge ? html`<span class="pbadge">${p.row.badge}</span>` : ''}</div>
       ${p.images.length > 1 ? html`<div class="thumbs">${p.images.map((src, i) => html`<button type="button" class="thumb ${i ? '' : 'is-on'}" data-thumb="${src}" aria-label="Изображение ${i + 1}"><img src="${src}" alt="" loading="lazy"></button>`)}</div>` : ''}
+      ${tabs.length ? html`<section class="ptabs pp-tabs" data-tabs>
+        <div class="tablist" role="tablist">${tabs.map(([id, name], i) => html`<button type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${i === 0}" class="tab ${i === 0 ? 'is-on' : ''}" data-tab="${id}">${name}</button>`)}</div>
+        ${tabs.map(([id, , text], i) => html`<div role="tabpanel" id="panel-${id}" aria-labelledby="tab-${id}" class="tabpanel" ${i ? 'hidden' : ''}>${paragraphs(text)}</div>`)}
+      </section>` : ''}
     </div>
 
     <div class="pp-main">
-      ${p.row.kind ? html`<div class="pp-kind">${p.row.kind}</div>` : ''}
       <h1>${p.title}</h1>
       ${avg || sold || reviews.length || attrs.length ? html`<div class="pp-meta">
         ${avg ? html`<span class="pp-rate">★ ${String(avg).replace('.', ',')}</span>` : ''}
@@ -502,10 +505,6 @@ export function productPage({ p, cat, categories, reviews, user }) {
       ${live ? html`<form id="buy-form" class="buy-form pp-form" data-slug="${p.row.slug}" data-base-price="${live.price}" data-currency="${live.currency}" novalidate>
         ${live.options.map(optionField)}
       </form>` : ''}
-      ${tabs.length ? html`<section class="ptabs pp-tabs" data-tabs>
-        <div class="tablist" role="tablist">${tabs.map(([id, name], i) => html`<button type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${i === 0}" class="tab ${i === 0 ? 'is-on' : ''}" data-tab="${id}">${name}</button>`)}</div>
-        ${tabs.map(([id, , text], i) => html`<div role="tabpanel" id="panel-${id}" aria-labelledby="tab-${id}" class="tabpanel" ${i ? 'hidden' : ''}>${paragraphs(text)}</div>`)}
-      </section>` : ''}
     </div>
 
     <aside class="pp-buy" aria-label="Покупка">
