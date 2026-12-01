@@ -1025,7 +1025,7 @@ document.addEventListener('click', (e) => {
       const list = box.querySelector('[data-case-list]'); if (!list) return;
       try { const h = Number(localStorage.getItem(KEY)); if (h) list.style.setProperty('--case-h', `${h}px`); } catch {}
       if (box.querySelector('.case-grip')) return;
-      const g = document.createElement('div'); g.className = 'case-grip'; g.title = 'Потяните, чтобы изменить высоту'; g.setAttribute('role', 'separator'); g.setAttribute('aria-orientation', 'horizontal');
+      const g = document.createElement('div'); g.className = 'case-grip'; g.setAttribute('data-tip', 'Потяните вверх или вниз, чтобы изменить высоту'); g.setAttribute('role', 'separator'); g.setAttribute('aria-orientation', 'horizontal');
       list.after(g);
       g.addEventListener('pointerdown', (e) => {
         e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add('is-drag');

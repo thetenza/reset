@@ -1943,3 +1943,20 @@ details.sc-dispute > small { display: block; margin: 6px 0 0 24px; }
 .sz-body .case-form textarea { field-sizing: fixed !important; }
 .rk-rfill-pop .sz-money input, .rk-rfill-pop .sz-money input:focus, .rk-rfill-pop .sz-money input:focus-visible { outline: none !important; box-shadow: none !important; border: 0 !important; }
 .rk-block { display: block; }
+/* Иконка спора вместо «VS» */
+.sz-disp { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; color: var(--text); }
+.sc-dlg-top .sz-disp { margin-left: 6px; margin-right: auto; }
+.sc-dispute summary .sz-disp { margin-right: 2px; }
+:root[data-theme="dark"] .sz-disp-chat path[fill="#24252b"] { fill: #e7e8ec; } :root[data-theme="dark"] .sz-disp-chat path[fill="#c9cbd1"] { fill: #6b6e78; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sz-disp-chat path[fill="#24252b"] { fill: #e7e8ec; } :root:not([data-theme="light"]) .sz-disp-chat path[fill="#c9cbd1"] { fill: #6b6e78; } }
+/* «Отзыв покупателя» в «Деталях заказа» — сразу под заказом, заметно */
+.sc-rev-top { display: grid; gap: 6px; }
+.sc-rev-cap { font-size: .86rem; font-weight: 650; }
+.sc-rev-top .sc-stars i { font-style: normal; font-size: 1.05rem; color: color-mix(in srgb, var(--text) 18%, transparent); }
+.sc-rev-top .sc-stars i.is-on { color: #f5b301; }
+.sc-rev-top .sc-rev-t { margin: 0; font-size: .88rem; line-height: 1.45; }
+/* Полоса изменения высоты чата поддержки — заметнее */
+.case-grip { height: 16px !important; margin: -2px 0 0 !important; border-radius: 8px; }
+.case-grip::before { width: 56px !important; height: 5px !important; background: color-mix(in srgb, var(--text) 22%, transparent) !important; }
+.case-grip:hover { background: var(--sz-hover); }
+.case-grip:hover::before, .case-grip.is-drag::before { background: color-mix(in srgb, var(--text) 55%, transparent) !important; }

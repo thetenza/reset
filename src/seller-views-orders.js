@@ -44,6 +44,13 @@ function orderInfo(o, { full = true, withTimers = true } = {}) {
 }
 const timerList = (o) => timers(o).map(([t, v]) => html`<div class="sz-timer">${I.clock}<span><b>${t}.</b> ${v}</span></div>`);
 
+// Иконка спора (разбор 7, дополнение): Arthur выбирает между «два пузыря» и «весы» — пока на двух заказах разные
+const DISP_ICO = {
+  chat: raw('<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#24252b" d="M4.5 3h10A2.5 2.5 0 0 1 17 5.5v5a2.5 2.5 0 0 1-2.5 2.5H8l-3 2.6V13h-.5A2.5 2.5 0 0 1 2 10.5v-5A2.5 2.5 0 0 1 4.5 3z"/><path fill="#c9cbd1" d="M5 6.2h7.5v1.3H5zM5 8.7h5v1.3H5z"/><path fill="#ff6a1a" d="M10.5 9.5h9A2.5 2.5 0 0 1 22 12v4.5a2.5 2.5 0 0 1-2.5 2.5H19v2.4L16.2 19h-5.7A2.5 2.5 0 0 1 8 16.5V12a2.5 2.5 0 0 1 2.5-2.5z"/><path fill="#fff" d="M11 12.6h8v1.3h-8zM11 15.1h6v1.3h-6z"/></svg>'),
+  scales: raw('<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v15M8 20h8M5 7h14"/><path d="m5 7-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/><circle cx="12" cy="4" r="2" fill="#ff6a1a" stroke="none"/></svg>'),
+};
+const dispIco = (kind) => html`<span class="sz-disp sz-disp-${kind}" data-tip="Заказ в споре" aria-label="Заказ в споре">${DISP_ICO[kind]}</span>`;
+
 // ---------- Заказы ----------
 // Имя покупателя в списке чатов: ник, если есть, иначе скрытая почта
 const who = (d) => (d.buyer && !d.buyer.startsWith('ID ') ? d.buyer : d.buyerEmail || d.buyer);
@@ -182,6 +189,9 @@ function historyBox(o, events = []) {
 `;
 }
 export function chatsPage({ user, store, dialogs, active, counts, params, tags, scripts, buyerTags = [], history = [], events = null, eventsKind = '', eventsUnread = 0, support = null, supportInfo = { unread: 0, last: null }, flash: f = null }) {
+  // пока Arthur не выбрал: первый заказ в споре — пузыри, второй — весы, дальше по очереди
+  const dispIds = dialogs.filter((d) => d.inDispute).map((d) => d.id);
+  const dispKind = (id) => (dispIds.indexOf(id) % 2 === 1 ? 'scales' : 'chat');
   const o = active?.order;
   const base = '/seller/chats';
   const filtered = ['unread', 'status'].some((k) => params[k]) || (params.period && params.period !== 'all');
@@ -207,7 +217,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
           <span class="sc-last-row"><span class="sc-last">${supportInfo.last ? html`${supportInfo.last.sender === 'seller' ? 'Вы: ' : ''}${supportInfo.last.body || 'Фото'}` : 'Заказы, выплаты, правила площадки'}</span>${supportInfo.unread ? html`<span class="sz-n">${supportInfo.unread}</span>` : ''}</span></span></a>
       ${dialogs.length ? dialogs.map((d) => html`<a class="sc-dlg ${o && o.id === d.id ? 'is-on' : ''} ${d.unread ? 'is-unread' : ''}" href="${base}/${d.id}" data-dlg-text="${`${d.title} ${d.buyer} ${d.buyerEmail || ''} ${d.number}`.toLowerCase()}">
           <span class="sc-ava">${who(d).slice(0, 1).toUpperCase()}</span>
-          <span class="sc-dlg-m"><span class="sc-dlg-top"><b>${who(d)}</b>${d.inDispute ? html`<span class="sz-vs" data-tip="Заказ в споре">VS</span>` : ''}<time>${timeShort(d.last?.created_at || d.created)}</time></span>
+          <span class="sc-dlg-m"><span class="sc-dlg-top"><b>${who(d)}</b>${d.inDispute ? dispIco(dispKind(d.id)) : ''}<time>${timeShort(d.last?.created_at || d.created)}</time></span>
             <span class="sc-last-row"><span class="sc-last">${d.last ? html`${d.last.sender === 'seller' ? 'Вы: ' : ''}${(d.last.kind === 'auto' ? plainText(d.last.body) : d.last.body) || 'Фото'}` : `Заказ № ${d.number}`}</span>${d.unread ? html`<span class="sz-n">${d.unread}</span>` : ''}</span></span>
         </a>`) : html`<p class="sz-muted sz-pad">${filtered ? 'По фильтрам ничего нет.' : 'Здесь появятся чаты с покупателями — по одному на заказ.'}</p>`}
     </div>
@@ -270,18 +280,18 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
         <div class="sc-ord-top">${deliveredCtl || html`<span></span>`}${pill(o.dispute && ['paid', 'delivered'].includes(o.status) ? { label: 'В споре', tone: 'red' } : o.statusInfo)}</div>
         <div class="sc-prod">${thumb(o.image, 'sc-prod-img')}<div><a href="${o.slug ? `/p/${o.slug}` : '#'}" target="_blank" rel="noopener" data-no-spa>${o.title}</a><span>${rub(o.amount)}</span></div></div>
         ${sla.map(([t, v]) => html`<div class="sc-sla">${I.clock}<span>${v}</span></div>`)}
-        ${o.dispute ? html`<details class="sc-dispute ${o.dispute.kind === 'refund' ? 'is-refund' : ''}" data-keep="dispute"><summary>${o.dispute.kind === 'refund' ? I.info : html`<span class="sz-vs">VS</span>`}<b>${o.dispute.kind === 'refund' ? 'Покупатель просит вернуть деньги' : 'Покупатель открыл спор'}</b>${I.chevD}</summary><small>${o.status === 'dispute' ? 'Напишите покупателю в чате и узнайте, что случилось. Помогите решить вопрос или оформите возврат в меню «…». Если не договоритесь, подключится поддержка.' : `Спор открыт ${fmtDT(o.dispute.created_at)}`}</small></details>` : ''}
+        ${o.dispute ? html`<details class="sc-dispute ${o.dispute.kind === 'refund' ? 'is-refund' : ''}" data-keep="dispute"><summary>${o.dispute.kind === 'refund' ? I.info : dispIco(dispKind(o.id))}<b>${o.dispute.kind === 'refund' ? 'Покупатель просит вернуть деньги' : 'Покупатель открыл спор'}</b>${I.chevD}</summary><small>${o.status === 'dispute' ? 'Напишите покупателю в чате и узнайте, что случилось. Помогите решить вопрос или оформите возврат в меню «…». Если не договоритесь, подключится поддержка.' : `Спор открыт ${fmtDT(o.dispute.created_at)}`}</small></details>` : ''}
         ${o.dispute ? caseBox(`/seller/orders/${o.id}/support-msg`, o.caseMsgs || [], 'seller', 'Покупатель эту переписку не видит', { attach: true }) : ''}
         ${o.refundAmount != null ? html`<div class="sc-sla">${I.refund}<span>Оформлен возврат ${rub(o.refundAmount)}${o.refundAmount < o.amount ? ` из ${rub(o.amount)}` : ''}</span></div>` : ''}
       </section>
+      ${o.review ? html`<section class="sc-box sc-rev sc-rev-top"><div class="sc-rev-cap">Отзыв покупателя</div><div class="sc-rev-h"><span class="sc-stars" aria-label="Оценка ${o.review.rating} из 5">${[1, 2, 3, 4, 5].map((n) => html`<i class="${n <= o.review.rating ? 'is-on' : ''}">★</i>`)}</span><time>${fmtDT(o.review.created_at)}</time></div>
+          ${o.review.text ? html`<p class="sc-rev-t">${o.review.text}</p>` : html`<p class="sc-rev-t sz-muted">Без текста</p>`}
+          ${o.review.seller_reply ? html`<div class="sc-reply"><small>Ваш ответ${o.review.seller_reply_edits ? ' · изменён' : ''}</small><p>${o.review.seller_reply}</p>${o.review.seller_reply_edits < REPLY_EDITS ? html`<details class="sc-redit"><summary class="sz-link" data-tip="Ответ можно изменить один раз">Изменить</summary><form method="post" action="/seller/orders/${o.id}/reply" class="sc-rform"><textarea name="text" rows="2" maxlength="1000" aria-label="Новый ответ" required>${o.review.seller_reply}</textarea><button class="sz-btn sz-btn-ink" type="submit">Сохранить</button></form></details>` : ''}</div>`
+            : html`<form method="post" action="/seller/orders/${o.id}/reply" class="sc-rform"><textarea name="text" rows="1" maxlength="1000" placeholder="Ответить на отзыв…" aria-label="Ответ на отзыв" required></textarea><button class="sc-rsend" type="submit" aria-label="Отправить ответ" data-tip="Ответ увидят все. Изменить его можно один раз">${I.send}</button></form>`}${canDeleteReview(o) ? html`<form method="post" action="/seller/orders/${o.id}/review/delete" class="sc-rev-del" data-confirm="Удалить отзыв? Он пропадёт со страницы товара. Вернуть нельзя."><button type="submit" class="sz-link">Удалить отзыв</button><small class="sz-muted">по заказу возвращена вся сумма</small></form>` : ''}</section>` : ''}
       <details class="sc-acc" data-keep="buyer-orders"><summary>${I.bag} Заказы покупателя <i class="sc-acc-n" data-tip="Сколько всего заказов у этого покупателя в вашем магазине">всего ${history.length || 1}</i> ${I.chevD}</summary>
         <div class="sc-hist">${(history.length ? history : [o]).map((h) => html`<a href="${base}/${h.id}" class="${h.id === o.id ? 'is-on' : ''}"><span><b>${h.title}</b><small>${fmtDT(h.paidAt || h.created)}</small></span>${pill(h.statusInfo)}</a>`)}</div></details>
       ${contentBox(o)}
       ${o.instruction ? html`<details class="sc-acc"><summary>${I.msg} Инструкция покупателю ${I.chevD}</summary><div class="sc-clamp ${longIns ? 'is-long' : ''}"><p class="sc-ins">${o.instruction}</p>${longIns ? html`<button type="button" class="sc-more" data-clamp>Показать полностью</button>` : ''}</div></details>` : ''}
-      ${o.review ? html`<section class="sc-box sc-rev"><div class="sc-rev-h"><span class="sc-stars" aria-label="Оценка ${o.review.rating} из 5">${[1, 2, 3, 4, 5].map((n) => html`<i class="${n <= o.review.rating ? 'is-on' : ''}">★</i>`)}</span><time>${fmtDT(o.review.created_at)}</time></div>
-          ${o.review.text ? html`<p class="sc-rev-t">${o.review.text}</p>` : html`<p class="sc-rev-t sz-muted">Без текста</p>`}
-          ${o.review.seller_reply ? html`<div class="sc-reply"><small>Ваш ответ${o.review.seller_reply_edits ? ' · изменён' : ''}</small><p>${o.review.seller_reply}</p>${o.review.seller_reply_edits < REPLY_EDITS ? html`<details class="sc-redit"><summary class="sz-link" data-tip="Ответ можно изменить один раз">Изменить</summary><form method="post" action="/seller/orders/${o.id}/reply" class="sc-rform"><textarea name="text" rows="2" maxlength="1000" aria-label="Новый ответ" required>${o.review.seller_reply}</textarea><button class="sz-btn sz-btn-ink" type="submit">Сохранить</button></form></details>` : ''}</div>`
-            : html`<form method="post" action="/seller/orders/${o.id}/reply" class="sc-rform"><textarea name="text" rows="1" maxlength="1000" placeholder="Ответить на отзыв…" aria-label="Ответ на отзыв" required></textarea><button class="sc-rsend" type="submit" aria-label="Отправить ответ" data-tip="Ответ увидят все. Изменить его можно один раз">${I.send}</button></form>`}${canDeleteReview(o) ? html`<form method="post" action="/seller/orders/${o.id}/review/delete" class="sc-rev-del" data-confirm="Удалить отзыв? Он пропадёт со страницы товара. Вернуть нельзя."><button type="submit" class="sz-link">Удалить отзыв</button><small class="sz-muted">по заказу возвращена вся сумма</small></form>` : ''}</section>` : ''}
       ${historyBox(o, events)}
     </aside>`;
   } else {
