@@ -192,6 +192,7 @@ seller.get('/chats/:id', (req, res) => {
   if (t.error === 404) return notFound(req, res, 'Такого чата нет.');
   if (t.error === 403) return forbidden(req, res, 'Этот заказ из другого магазина.');
   S.markOrdersSeen(req.store, req.params.id);
+  S.caseRead(req.params.id, 'seller');
   const b = chatBase(req);
   const f = flashOf(req);
   send(res, V.chatsPage({ ...b, active: t, buyerTags: S.buyerTagIds(req.store, t.order.buyerId), history: S.buyerOrders(req.store, t.order.buyerId, 6), flash: f }));

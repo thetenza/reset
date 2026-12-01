@@ -1,5 +1,6 @@
 // Заказы продавца (блок 6) и чаты (блок 7): список с фильтрами и быстрым просмотром, чат в 3 колонки с тегами, скриптами и уведомлениями.
 import { formatted, plainText } from './fmt.js';
+import { caseBox } from './views.js';
 import { html, raw } from './html.js';
 import { config } from './config.js';
 import { OSTATUS, TAG_COLORS, FEE_PCT, SLA_MS, HOLD_MS, canDeleteReview, REPLY_EDITS, chatEdit } from './seller.js';
@@ -269,6 +270,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
         <div class="sc-prod">${thumb(o.image, 'sc-prod-img')}<div><a href="${o.slug ? `/p/${o.slug}` : '#'}" target="_blank" rel="noopener" data-no-spa>${o.title}</a><span>${rub(o.amount)}</span></div></div>
         ${sla.map(([t, v]) => html`<div class="sc-sla">${I.clock}<span>${v}</span></div>`)}
         ${o.dispute ? html`<div class="sc-dispute ${o.dispute.kind === 'refund' ? 'is-refund' : ''}">${I.info}<span><b>${o.dispute.kind === 'refund' ? 'Покупатель просит вернуть деньги' : 'Покупатель открыл спор'}</b><small>${o.status === 'dispute' ? 'Напишите покупателю в чате и узнайте, что случилось. Помогите решить вопрос или оформите возврат в меню «…». Если не договоритесь, подключится поддержка.' : fmtDT(o.dispute.created_at)}</small></span></div>` : ''}
+        ${o.dispute ? caseBox(`/seller/orders/${o.id}/support-msg`, o.caseMsgs || [], 'seller', 'Покупатель эту переписку не видит') : ''}
         ${o.refundAmount != null ? html`<div class="sc-sla">${I.refund}<span>Оформлен возврат ${rub(o.refundAmount)}${o.refundAmount < o.amount ? ` из ${rub(o.amount)}` : ''}</span></div>` : ''}
       </section>
       <details class="sc-acc" data-keep="buyer-orders"><summary>${I.bag} Заказы покупателя <i class="sc-acc-n" data-tip="Сколько всего заказов у этого покупателя в вашем магазине">всего ${history.length || 1}</i> ${I.chevD}</summary>

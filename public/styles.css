@@ -2623,3 +2623,22 @@ body:has(.sup-fab) .footer-chat { display: none; }
 .fm-spoiler.is-open { color: inherit; background: color-mix(in srgb, var(--text) 6%, transparent); user-select: text; }
 .fm a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .fm { white-space: normal; }
+
+/* правки 45: спор — личная переписка с поддержкой (видит только эта сторона) */
+.case-box { border-radius: 18px; padding: 14px; background: color-mix(in srgb, #7c5cff 6%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, #7c5cff 18%, transparent); display: grid; gap: 10px; }
+.case-h { display: grid; gap: 2px; }
+.case-h b { font-size: .95rem; }
+.case-h small { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: .78rem; }
+.case-list { display: flex; flex-direction: column-reverse; gap: 6px; max-height: 260px; overflow: auto; }
+.case-m { align-self: flex-start; max-width: 88%; padding: 7px 10px 6px; border-radius: 12px 12px 12px 4px; background: var(--surface); font-size: .88rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: inset 0 0 0 1px var(--border); }
+.case-m i { display: block; font-style: normal; font-weight: 700; font-size: .74rem; color: #6a4fe0; margin-bottom: 1px; }
+.case-m time { display: block; text-align: right; font-size: .68rem; color: var(--muted); margin-top: 2px; }
+.case-m.is-me { align-self: flex-end; border-radius: 12px 12px 4px 12px; background: #e6e6fa; box-shadow: none; }
+:root[data-theme="dark"] .case-m.is-me { background: #3a3550; }
+:root[data-theme="dark"] .case-m i { color: #b6a4ff; }
+.case-empty { margin: 0; font-size: .84rem; color: var(--muted); }
+.case-form { display: flex; gap: 6px; align-items: flex-end; }
+.case-form textarea { flex: 1; min-height: 38px; max-height: 120px; resize: none; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: .88rem; field-sizing: content; }
+.case-form textarea:focus { outline: none; border-color: color-mix(in srgb, var(--text) 30%, transparent); }
+.case-send { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border: 0; border-radius: 12px; background: var(--text); color: var(--surface); cursor: pointer; }
+.case-send:disabled { opacity: .5; }

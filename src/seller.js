@@ -974,6 +974,7 @@ setInterval(() => { try { autoComplete(); } catch {} }, 15_000).unref();
 
 const buyerName = (u, id) => u?.nickname || u?.name || `ID ${String(id || '').slice(4, 12)}`;
 const maskEmail = (e) => { const [a, d] = String(e || '').split('@'); return d ? `${a.slice(0, 1)}***@${d}` : ''; };
+export const caseRead = (orderId, side) => { try { db.prepare("UPDATE case_msgs SET read_at = ? WHERE order_id = ? AND side = ? AND sender = 'support' AND read_at IS NULL").run(now(), orderId, side); } catch {} };
 export function orderView(o) {
   const raw = parse(o.raw, {}) || {};
   const u = db.prepare('SELECT email, nickname, name FROM users WHERE id = ?').get(o.user_id);
@@ -987,6 +988,7 @@ export function orderView(o) {
     statusInfo: OSTATUS[o.status] || { label: o.status, tone: 'gray' }, paidAt: o.paid_at, deliveredAt: o.delivered_at, completedAt: o.completed_at,
     isNew: !o.seller_opened_at, buyerId: o.user_id, buyer: buyerName(u, o.user_id), buyerEmail: maskEmail(u?.email), productId: o.store_product_id, refundAmount: o.refund_amount ?? null,
     dispute: db.prepare('SELECT kind, reason, text, created_at FROM order_disputes WHERE order_id = ?').get(o.id) || null,
+    caseMsgs: (() => { try { return db.prepare("SELECT sender, body, created_at FROM case_msgs WHERE order_id = ? AND side = 'seller' ORDER BY id").all(o.id); } catch { return []; } })(), // спор: переписка с поддержкой, покупатель не видит
     deliveryType: snap.delivery_type || 'auto', manualMode: snap.manual_mode || null, created: o.created_at,
     slaDue: o.paid_at ? Date.parse(o.paid_at) + SLA_MS : null, releaseAt: deliveredT ? deliveredT + HOLD_MS : null,
     review: rv || null, instruction: raw.instruction || snap.instruction || null,

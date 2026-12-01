@@ -49,7 +49,7 @@ export function ensureDemoStore(user) {
     S.saveProduct(store, null, { title: 'Черновик без цены', action: 'draft' }, user.id);
     const p3 = S.saveProduct(store, null, { title: 'GTA Online: деньги на аккаунт', category_id: sub('gta-money'), description: 'Введите сумму или количество — второе посчитается само. Зачисление за 1–2 часа.', delivery_type: 'manual', manual_mode: 'full_manual', price: '10', stock_mode: 'unlimited',
       params_json: JSON.stringify([{ type: 'qty', name: 'Сколько денег', unit: 'млн $', rate: 15, min: 10, max: 5000, step: 10, presets: [500, 1000, 3000] }, { type: 'input', name: 'Логин Rockstar', required: true }]), action: 'publish' }, user.id);
-    const b1 = demoUser('demo-buyer1@reset.local', 'ViceFan'); const b2 = demoUser('demo-buyer2@reset.local', null);
+    const b1 = demoUser('demo-buyer1@reset.local', 'ViceFan'); const b2 = demoUser('demo-buyer2@reset.local', 'Lev_Play');
     const P1 = S.publicProduct(S.productFor(store, p1.id).product.slug); const P2 = S.publicProduct(S.productFor(store, p2.id).product.slug);
     const id = (P, name) => P.params.find((x) => x.label === name || x.name === name)?.id;
     const o1 = buy(b1, P1.slug, { [id(P1, 'Издание')]: 'std' });
@@ -70,7 +70,17 @@ export function ensureDemoStore(user) {
       const P3 = S.publicProduct(S.productFor(store, p3.id).product.slug);
       const o4 = buy(b2, P3.slug, { [id(P3, 'Сколько денег')]: '200', [id(P3, 'Логин Rockstar')]: 'rs_player' });
       if (o4) S.confirmDelivered(store, o4);
-      if (o2 && buyer.openDispute(b2.id, o2, { kind: 'dispute', reason: 'not_working', text: '' }).ok) S.onDispute(o2);
+      if (o2) {
+        backdate(o2, Date.now() - 5.2 * 3600_000);
+        talk(store, o2, b2.id, Date.now() - 5 * 3600_000, [['b', 'Ключ не активируется, пишет «Код недействителен»', 3], ['s', 'Здравствуйте! Пришлите, пожалуйста, скриншот ошибки и в какой регион аккаунт', 12],
+          ['b', 'Аккаунт турецкий, скрин ниже. Ввожу через PS Store на консоли', 4], ['s', 'Ключ проверил — он рабочий, у меня активировался бы. Попробуйте ввести через сайт PlayStation, а не с консоли', 20],
+          ['b', 'Через сайт тоже ошибка. Хочу вернуть деньги', 35]]);
+        if (buyer.openDispute(b2.id, o2, { kind: 'dispute', reason: 'not_working', text: 'Ключ не активируется ни на консоли, ни через сайт' }).ok) S.onDispute(o2);
+        caseTalk(o2, [['buyer', 'support', 'Здравствуйте! Вижу спор по ключу GTA VI. Пришлите, пожалуйста, скриншот ошибки целиком и фото страницы аккаунта, где видна страна.', 10],
+          ['buyer', 'buyer', 'Отправил скрин в чат заказа. Страна — Турция', 6], ['buyer', 'support', 'Спасибо. Проверяем ключ у продавца, ответим в течение часа. Деньги заморожены, продавец их не получит до решения.', 3],
+          ['seller', 'support', 'Здравствуйте! Покупатель пишет, что ключ не активируется. Пришлите, пожалуйста, скриншот из вашего кабинета у поставщика, где видно, что ключ не был активирован раньше.', 12],
+          ['seller', 'seller', 'Сейчас пришлю. Ключ из новой партии, раньше проблем не было', 8]], Date.now() - 3 * 3600_000);
+      }
     } catch (e) { console.error('[demo] третий товар/спор:', e.message); }
     if (o3) {
       S.sendDue();
@@ -98,6 +108,11 @@ function talk(store, orderId, buyerId, startMs, lines) {
   const mins = [0, ...lines.map((l) => l[2] ?? 3)];
   let t = startMs;
   msgs.forEach((m, i) => { t += (mins[Math.min(i, mins.length - 1)] || 1) * 60_000; db.prepare('UPDATE order_messages SET created_at = ?, read_at = COALESCE(read_at, ?) WHERE id = ?').run(t, t + 60_000, m.id); });
+}
+// Спор: личная переписка поддержки с покупателем и с продавцом (таблица case_msgs — src/admin/core.js)
+function caseTalk(orderId, lines, startMs) {
+  let t = startMs;
+  try { for (const [side, sender, body, min] of lines) { t += (min || 2) * 60_000; db.prepare('INSERT INTO case_msgs (order_id, side, sender, actor, body, created_at) VALUES (?,?,?,?,?,?)').run(orderId, side, sender, sender === 'support' ? 'demo' : null, body, t); } } catch {}
 }
 function backdate(orderId, ms) {
   if (!orderId) return;

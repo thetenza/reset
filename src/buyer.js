@@ -510,9 +510,11 @@ export const DISPUTE_REASONS = { not_received: 'Товар не пришёл', n
 const H = 3_600_000; // сроки — из настроек админки
 const H24 = () => Number(setting('buyer_refund_after_hours')) * H; const H48 = () => Number(setting('buyer_dispute_hours')) * H;
 // Какие действия доступны покупателю прямо сейчас
+// Спор: личная переписка покупателя с поддержкой (продавец её не видит). Таблица case_msgs — src/admin/core.js
+export const caseMsgs = (orderId, side) => { try { return db.prepare('SELECT sender, body, created_at FROM case_msgs WHERE order_id = ? AND side = ? ORDER BY id').all(orderId, side); } catch { return []; } };
 export function helpActions(o) {
   const d = db.prepare('SELECT * FROM order_disputes WHERE order_id = ?').get(o.id);
-  if (d) return { dispute: d };
+  if (d) return { dispute: d, support: caseMsgs(o.id, 'buyer') };
   const t = now();
   const paidAt = o.paidAt ? Date.parse(o.paidAt) : 0;
   const deliveredAt = o.deliveredAt ? Date.parse(o.deliveredAt) : 0;

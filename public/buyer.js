@@ -822,3 +822,22 @@ document.addEventListener('input', (e) => {
 // 7.12.9.8: скрытый текст в автосообщении продавца открывается нажатием (при новом открытии чата снова скрыт)
 document.addEventListener('click', (e) => { const s = e.target.closest('.fm-spoiler'); if (s) s.classList.toggle('is-open'); });
 document.addEventListener('keydown', (e) => { const s = e.target.closest?.('.fm-spoiler'); if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); s.classList.toggle('is-open'); } });
+
+// Спор: сообщение поддержке без перезагрузки (блок «Поддержка по спору»)
+document.addEventListener('submit', async (e) => {
+  const f = e.target.closest?.('[data-case-form]'); if (!f) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const ta = f.querySelector('textarea'); const text = ta.value.trim(); if (!text) return;
+  const btn = f.querySelector('button'); btn.disabled = true;
+  try {
+    const r = await fetch(f.action, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ body: text }), credentials: 'same-origin' }).then((x) => x.json());
+    if (r.ok) {
+      const list = f.closest('[data-case]').querySelector('[data-case-list]');
+      list.querySelector('.case-empty')?.remove();
+      const m = document.createElement('div'); m.className = 'case-m is-me'; m.textContent = text;
+      const t = document.createElement('time'); t.textContent = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); m.append(t);
+      list.prepend(m); list.scrollTop = list.scrollHeight; ta.value = '';
+    }
+  } catch {} finally { btn.disabled = false; }
+}, true);
+document.addEventListener('keydown', (e) => { const ta = e.target.closest?.('[data-case-form] textarea'); if (ta && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ta.form.requestSubmit(); } });

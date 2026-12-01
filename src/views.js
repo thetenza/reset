@@ -1025,6 +1025,15 @@ function dealBlock(o) {
 
 // Содержимое заказа. Главное — «Ваш товар» и инструкция (слева, крупно); справа — оценка, сделка, помощь.
 // Используется и на странице заказа, и в «Сообщениях» под перепиской (решение Arthur 30.11).
+// Спор: личная переписка стороны с поддержкой (решение Arthur 01.12) — у покупателя и у продавца одинаковый блок
+export function caseBox(action, msgs, me, note) {
+  return html`<section class="case-box" data-case>
+    <div class="case-h"><b>Поддержка по спору</b><small>${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 13)} ${note}</small></div>
+    <div class="case-list" data-case-list>${msgs.length ? [...msgs].reverse().map((m) => html`<div class="case-m ${m.sender === me ? 'is-me' : ''}">${m.sender === me ? '' : html`<i>Поддержка RESET</i>`}${m.body}<time>${timeShort(m.created_at)}</time></div>`)
+      : html`<p class="case-empty">Поддержка напишет сюда, если понадобятся подробности. Можете сами объяснить, что случилось.</p>`}</div>
+    <form class="case-form" method="post" action="${action}" data-case-form><textarea name="body" rows="1" maxlength="2000" required placeholder="Написать поддержке" aria-label="Сообщение поддержке"></textarea><button type="submit" class="case-send" aria-label="Отправить">${svgIcon('<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>', 16)}</button></form>
+  </section>`;
+}
 function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true } = {}) {
   const d = help.dispute;
   return html`<div class="od">
@@ -1038,6 +1047,7 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
       <div class="od-side">
         ${canRate(o) ? html`<section class="cp-sec od-rate">${rateBox(o, back)}</section>` : ''}
         ${dealBlock(o)}
+        ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит') : ''}
         <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
         ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat" href="/account/messages/${o.id}">${icon.chat} Чат с продавцом</a>` : ''}
         ${repeat && o.slug && o.status === 'completed' ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost" href="/account/orders/${o.id}/repeat">Купить снова</a>` : ''}
