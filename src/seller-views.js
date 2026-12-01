@@ -43,6 +43,7 @@ const short = (n) => (n >= 1e6 ? `${nfmt(Math.round(n / 1e5) / 10)} млн` : n 
 function xLabel(t, gran) {
   const d = new Date(t + MSK);
   if (gran === 'hour') return `${String(d.getUTCHours()).padStart(2, '0')}:00`;
+  if (gran === 'min') return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
   if (gran === 'month') return MONTHS[d.getUTCMonth()].slice(0, 3);
   return `${d.getUTCDate()}.${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
@@ -65,7 +66,7 @@ export function lineChart(series, lines, gran, unit = '') {
   const cols = series.map((s, i) => `<rect x="${x(i) - Math.max(step, 8) / 2}" y="${T}" width="${Math.max(step, 8)}" height="${H - T - B}" class="ch-hit" data-x="${x(i)}" data-label="${xLabel(s.t, gran)}" data-vals="${lines.map((l) => `${l.label}: ${s[l.key] == null ? '—' : nfmt(s[l.key])}${l.unit ?? unit}`).join('|')}"/>`).join('');
   return raw(`<svg class="ch" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img">${grid}${xs}${paths}<line class="ch-cursor" x1="0" x2="0" y1="${T}" y2="${H - B}"/>${cols}</svg>`);
 }
-function pieChart(pie) {
+export function pieChart(pie) {
   const total = pie.reduce((s, p) => s + p.value, 0);
   if (!total) return html`<div class="ch-empty">Нет продаж за период</div>`;
   const C = 2 * Math.PI * 40; let off = 0;

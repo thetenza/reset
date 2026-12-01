@@ -460,3 +460,22 @@ a.ad-kpi:hover { border-color: var(--ad-line2); }
 @media (max-width: 760px) { .ad-modes ul { grid-template-columns: 1fr; } }
 .ad-howto { margin-bottom: 14px; } .ad-howto ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: .9rem; } .ad-howto li b { font-weight: 650; }
 .ad-msg.is-system { box-shadow: none; }
+
+/* ---- Нагрузка сервера и дашборд с периодами ---- */
+.ad-chart-24 { grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; }
+.ad-chart-24 .ad-chart-v { font-size: .6rem; }
+.ad-dash .sz-filters, .ad .sz-filters { margin-bottom: 12px; }
+.ad-load-k { position: relative; }
+.ad-zone { position: absolute; top: 12px; right: 12px; font-style: normal; font-size: .72rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.ad-zone.t-green { background: color-mix(in srgb, #22a559 14%, transparent); color: #1d8a4b; }
+.ad-zone.t-orange { background: color-mix(in srgb, #ff8a00 16%, transparent); color: #c56a00; }
+.ad-zone.t-red { background: color-mix(in srgb, #e5484d 15%, transparent); color: #d1373c; }
+.ad-load-k.is-z2 { border-color: color-mix(in srgb, #e5484d 45%, transparent); }
+.ad-verdict { display: grid; gap: 4px; margin-bottom: 14px; border-left: 4px solid #22a559; }
+.ad-verdict.is-z1 { border-left-color: #ff8a00; } .ad-verdict.is-z2 { border-left-color: #e5484d; }
+.ad-verdict b { font-size: 1.05rem; } .ad-verdict p { margin: 0; color: var(--muted); }
+.ad-kvlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.ad-kvlist li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--sz-line); }
+.ad-kvlist li:last-child { border-bottom: 0; } .ad-kvlist b { font-variant-numeric: tabular-nums; }
+.ad-howto-l { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 8px; }
+.ad-note { margin: 10px 0 0; font-size: .84rem; }

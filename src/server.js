@@ -14,6 +14,7 @@ import { adminV2 } from './admin/index.js';
 import './admin/ops.js';
 import './admin/support.js';
 import './admin/platform.js';
+import './admin/load.js';
 import * as AC from './admin/core.js';
 import { setting } from './settings.js';
 import * as buyer from './buyer.js';
@@ -29,6 +30,9 @@ seedProducts();
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 'loopback');
+
+// Счётчик нагрузки для админки («Нагрузка сервера»)
+app.use(AC.meter);
 
 // ---------- Базовая защита ----------
 app.use((req, res, next) => {

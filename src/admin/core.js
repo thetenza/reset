@@ -170,3 +170,50 @@ export function setCase(ref, patch) {
 export const notes = (ref) => db.prepare('SELECT * FROM admin_notes WHERE ref = ? ORDER BY id').all(ref);
 export const addNote = (ref, actor, body) => db.prepare('INSERT INTO admin_notes (ref, actor, body, created_at) VALUES (?,?,?,?)').run(ref, actor, String(body).trim().slice(0, 2000), now());
 export const templates = () => db.prepare('SELECT * FROM reply_templates ORDER BY sort, id').all();
+
+// ---------- Нагрузка сервера: запросы по минутам (в памяти) и по часам (в базе) ----------
+db.exec(`CREATE TABLE IF NOT EXISTS load_hours (hour INTEGER PRIMARY KEY, requests INTEGER NOT NULL, errors INTEGER NOT NULL, ms_sum INTEGER NOT NULL, ms_max INTEGER NOT NULL,
+  peak_rpm INTEGER NOT NULL, mem_mb INTEGER NOT NULL, users INTEGER NOT NULL DEFAULT 0)`);
+const MIN = 60_000; const HOUR = 3_600_000;
+const minutes = new Map(); // начало минуты → { n, err, ms, max }
+const visitors = new Map(); // ключ посетителя → время последнего запроса
+let hourAcc = null;
+function flushHour(h) {
+  if (!hourAcc || hourAcc.hour === h) return;
+  const a = hourAcc;
+  db.prepare(`INSERT INTO load_hours (hour, requests, errors, ms_sum, ms_max, peak_rpm, mem_mb, users) VALUES (?,?,?,?,?,?,?,?)
+    ON CONFLICT(hour) DO UPDATE SET requests = requests + excluded.requests, errors = errors + excluded.errors, ms_sum = ms_sum + excluded.ms_sum,
+    ms_max = MAX(ms_max, excluded.ms_max), peak_rpm = MAX(peak_rpm, excluded.peak_rpm), mem_mb = MAX(mem_mb, excluded.mem_mb), users = MAX(users, excluded.users)`)
+    .run(a.hour, a.n, a.err, a.ms, a.max, a.peak, a.mem, a.users.size);
+  hourAcc = null;
+}
+export function meter(req, res, next) {
+  if (req.path.startsWith('/static') || req.path === '/healthz') return next();
+  const t0 = process.hrtime.bigint();
+  res.on('finish', () => {
+    const t = Date.now(); const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    const m = Math.floor(t / MIN) * MIN; const h = Math.floor(t / HOUR) * HOUR;
+    const b = minutes.get(m) || { n: 0, err: 0, ms: 0, max: 0 };
+    b.n += 1; b.ms += ms; b.max = Math.max(b.max, ms); if (res.statusCode >= 500) b.err += 1; minutes.set(m, b);
+    const who = req.user?.id || clientIp(req) || 'x'; visitors.set(who, t);
+    flushHour(h);
+    if (!hourAcc) hourAcc = { hour: h, n: 0, err: 0, ms: 0, max: 0, peak: 0, mem: 0, users: new Set() };
+    hourAcc.n += 1; hourAcc.ms += Math.round(ms); hourAcc.max = Math.max(hourAcc.max, Math.round(ms)); if (res.statusCode >= 500) hourAcc.err += 1;
+    hourAcc.peak = Math.max(hourAcc.peak, b.n); hourAcc.users.add(who);
+    hourAcc.mem = Math.max(hourAcc.mem, Math.round(process.memoryUsage().rss / 1048576));
+    if (minutes.size > 1500) for (const k of minutes.keys()) { if (k < m - 1440 * MIN) minutes.delete(k); else break; }
+    if (visitors.size > 50_000) for (const [k, v] of visitors) if (v < t - 15 * MIN) visitors.delete(k);
+  });
+  next();
+}
+// Сводка за последние N минут: запросы в минуту, ошибки, скорость ответа, люди на сайте сейчас (были активны 5 минут)
+export function loadNow(span = 60) {
+  const t = Date.now(); const cur = Math.floor(t / MIN) * MIN;
+  const rows = Array.from({ length: span }, (_, i) => { const k = cur - (span - 1 - i) * MIN; const b = minutes.get(k) || { n: 0, err: 0, ms: 0, max: 0 }; return { t: k, ...b, avg: b.n ? Math.round(b.ms / b.n) : 0 }; });
+  let online = 0; for (const v of visitors.values()) if (v > t - 5 * MIN) online += 1;
+  return { rows, online };
+}
+export function loadHours(fromMs) {
+  if (hourAcc) flushHour(-1);
+  return db.prepare('SELECT * FROM load_hours WHERE hour >= ? ORDER BY hour').all(fromMs);
+}

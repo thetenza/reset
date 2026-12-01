@@ -11,7 +11,7 @@ import { setting } from './settings.js';
 import { clientIp } from './ratelimit.js';
 import { moneySum as adMoney, moneyRows as adRows } from './seller-ads.js';
 
-export const FEE_PCT = Number(process.env.SELLER_FEE_PCT ?? 10); // комиссия площадки, %
+export const FEE_PCT = Number(process.env.SELLER_FEE_PCT ?? 3); // комиссия площадки, %
 export const HOLD_MS = 48 * 3_600_000;                             // удержание после доставки
 export const SLA_MS = 24 * 3_600_000;                              // срок ручной выдачи
 export const PAYOUT_MIN = 1000;

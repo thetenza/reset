@@ -3,6 +3,7 @@ import express from 'express';
 import { db, now, orderNo, tx } from '../db.js';
 import { html } from '../html.js';
 import * as S from '../seller.js';
+import { lineChart as S_line, pieChart as S_pie } from '../seller-views.js';
 import { messagePage } from '../views.js';
 import * as AC from './core.js';
 import { shell, pageHead, A, I, rub, fmtDT, fmtD, pill, copyId, empty, qs, pager, sortTh, tabs, kv, modalTpl, reasonField, staffChip, flash, tip, thumb } from './ui.js';
@@ -58,60 +59,123 @@ export const storeState = (s) => (s.closed_at ? 'closed' : s.status === 'blocked
 export const STORE_ST = { active: { label: 'Работает', tone: 'green' }, limited: { label: 'Продажи ограничены', tone: 'orange' }, blocked: { label: 'Заблокирован', tone: 'red' }, closed: { label: 'Закрыт', tone: 'gray' } };
 export const feeOf = (store, cat) => (store?.fee_pct != null ? store.fee_pct : cat?.fee_pct != null ? cat.fee_pct : null);
 
-// ---------- Дашборд (12.6) ----------
+// ---------- Дашборд (12.6): периоды как у продавца, сравнение с прошлым периодом ----------
 const MSK = 3 * 3_600_000;
 const dayStart = (t) => Math.floor((t + MSK) / 86_400_000) * 86_400_000 - MSK;
+const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+function dashRange(q) {
+  const t = now(); const today = dayStart(t);
+  if (/^\d{4}-\d{2}$/.test(q.month || '')) {
+    const [y, m] = q.month.split('-').map(Number);
+    const a = Date.UTC(y, m - 1, 1) - MSK; const b = Date.UTC(y, m, 1) - MSK;
+    return { a, b, prevA: Date.UTC(y, m - 2, 1) - MSK, prevB: a, gran: 'day', month: q.month, label: `${MONTHS[m - 1]} ${y}` };
+  }
+  const key = S.DPERIODS[q.period] ? q.period : 'd30';
+  if (key === 'today') return { a: today, b: t + 1, prevA: today - 86_400_000, prevB: today, gran: 'hour', key, label: 'сегодня' };
+  const days = { d7: 7, d30: 30, m3: 91, m6: 182, y1: 365 }[key];
+  const a = today - (days - 1) * 86_400_000; const len = t + 1 - a;
+  return { a, b: t + 1, prevA: a - len, prevB: a, gran: days <= 31 ? 'day' : days <= 182 ? 'week' : 'month', key, label: S.DPERIODS[key].toLowerCase() };
+}
+function buckets(r) {
+  const out = []; const step = { hour: 3_600_000, day: 86_400_000, week: 7 * 86_400_000 }[r.gran];
+  if (step) { for (let d = r.a; d < r.b; d += step) out.push([d, Math.min(d + step, r.b)]); return out; }
+  let d = new Date(r.a + MSK);
+  while (d.getTime() - MSK < r.b) { const e = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - MSK; out.push([Math.max(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - MSK, r.a), Math.min(e, r.b)]); d = new Date(e + MSK); }
+  return out;
+}
+const parseJ = (s) => { try { return JSON.parse(s) || {}; } catch { return {}; } };
+function periodData(a, b) {
+  const orders = db.prepare('SELECT * FROM orders WHERE created_at >= ? AND created_at < ? AND paid_at IS NOT NULL').all(a, b);
+  const fee = (o) => (o.store_id && !['refunded', 'canceled'].includes(o.status) ? S.orderView(o).fee || 0 : 0);
+  const gmv = orders.reduce((t, o) => t + (o.amount || 0), 0); const refunds = orders.reduce((t, o) => t + (o.refund_amount || 0), 0);
+  return { orders, gmv, refunds, fee: orders.reduce((t, o) => t + fee(o), 0), feeOf: fee,
+    users: db.prepare('SELECT created_at FROM users WHERE created_at >= ? AND created_at < ?').all(a, b),
+    stores: db.prepare('SELECT created_at FROM stores WHERE created_at >= ? AND created_at < ?').all(a, b),
+    disputes: orders.filter((o) => ['dispute', 'refunding', 'refunded'].includes(o.status)).length };
+}
+const r2 = (n) => Math.round(n * 100) / 100;
+const pctCh = (x, y) => (y === 0 ? (x === 0 ? 0 : null) : r2(((x - y) / y) * 100));
+const deltaEl = (v, inverse = false) => (v == null ? html`<span class="sz-delta">— к прошлому периоду</span>` : html`<span class="sz-delta ${v === 0 ? '' : (v > 0) !== inverse ? 'is-up' : 'is-down'}">${v > 0 ? '+' : ''}${v}% к прошлому периоду</span>`);
 adminV2.get('/', (req, res) => {
-  const t = now(); const today = dayStart(t); const d7 = today - 6 * 86_400_000; const d30 = today - 29 * 86_400_000;
-  const sum = (a) => db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount),0) AS s, COALESCE(SUM(refund_amount),0) AS r FROM orders WHERE created_at >= ? AND paid_at IS NOT NULL").get(a);
-  const [st, s7, s30] = [sum(today), sum(d7), sum(d30)];
-  // комиссия площадки = сумма заказа − доля продавца по снимку ставки на момент покупки (возвраты не считаем)
-  const fee = (a) => Math.round(db.prepare("SELECT * FROM orders WHERE created_at >= ? AND store_id IS NOT NULL AND paid_at IS NOT NULL AND status NOT IN ('refunded', 'canceled')").all(a).reduce((t, o) => t + (S.orderView(o).fee || 0), 0) * 100) / 100;
-  const users = (a) => db.prepare('SELECT COUNT(*) AS n FROM users WHERE created_at >= ?').get(a).n;
+  const r = dashRange(req.query);
+  const cur = periodData(r.a, r.b); const prev = periodData(r.prevA, r.prevB);
   const c = menuCounts();
-  // 14 дней: заказы по дням
-  const days = Array.from({ length: 14 }, (_, i) => today - (13 - i) * 86_400_000);
-  const perDay = days.map((d) => db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(amount),0) AS s FROM orders WHERE created_at >= ? AND created_at < ? AND paid_at IS NOT NULL').get(d, d + 86_400_000));
-  const newU = days.map((d) => db.prepare('SELECT COUNT(*) AS n FROM users WHERE created_at >= ? AND created_at < ?').get(d, d + 86_400_000).n);
-  const dl = (d) => new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'Europe/Moscow' });
-  const dn = (d) => new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', timeZone: 'Europe/Moscow' });
-  // столбики на HTML: у каждого дня подпись снизу и подсказка при наведении
-  const bars = (vals, fmt) => { const mx = Math.max(1, ...vals); return html`<div class="ad-chart">${vals.map((v, i) => html`<div class="ad-chart-c ${i === 13 ? 'is-today' : ''}" data-tip="${dl(days[i])}: ${fmt(v, i)}"><span class="ad-chart-v">${v ? fmt(v, i, true) : ''}</span><i class="h-${v ? Math.max(1, Math.round((v / mx) * 20)) * 5 : 0}"></i><small>${dn(days[i])}</small></div>`)}</div>`; };
-  const short = (n) => (n >= 1e6 ? `${Math.round(n / 1e5) / 10}м` : n >= 1e3 ? `${Math.round(n / 100) / 10}к` : String(Math.round(n)));
-  const chart = bars(perDay.map((x) => x.s), (v, i, sh) => (sh ? short(v) : `${rub(v)}, ${perDay[i].n} зак.`));
-  const chartN = bars(perDay.map((x) => x.n), (v, i, sh) => (sh ? String(v) : `${v} заказов`));
-  const chartU = bars(newU, (v, i, sh) => (sh ? String(v) : `${v} новых`));
-  const kpi = (label, v, sub, href) => html`<a class="sz-card ad-kpi" href="${href}"><small>${label}</small><b>${v}</b>${sub ? html`<span>${sub}</span>` : ''}</a>`;
+  const avg = (d) => (d.orders.length ? d.gmv / d.orders.length : 0);
+  const kpis = [
+    ['Оборот', rub(cur.gmv), pctCh(cur.gmv, prev.gmv), 'Сумма оплаченных заказов за период, до возвратов.', '/admin/orders'],
+    ['Комиссия площадки', rub(r2(cur.fee)), pctCh(cur.fee, prev.fee), 'Наш заработок: сумма заказа минус доля продавца. Возвраты и отмены не считаются.', '/admin/finance'],
+    ['Заказы', String(cur.orders.length), pctCh(cur.orders.length, prev.orders.length), 'Сколько заказов оплатили за период.', '/admin/orders'],
+    ['Средний чек', rub(r2(avg(cur))), pctCh(avg(cur), avg(prev)), 'Оборот ÷ число заказов.', '/admin/orders'],
+    ['Возвраты', rub(cur.refunds), pctCh(cur.refunds, prev.refunds), 'Сколько денег вернули покупателям по заказам этого периода.', '/admin/refunds', true],
+    ['Споры', String(cur.disputes), pctCh(cur.disputes, prev.disputes), 'Заказы периода, по которым открыли спор или вернули деньги.', '/admin/support?type=dispute', true],
+    ['Новые пользователи', String(cur.users.length), pctCh(cur.users.length, prev.users.length), 'Сколько людей зарегистрировалось.', '/admin/users'],
+    ['Новые магазины', String(cur.stores.length), pctCh(cur.stores.length, prev.stores.length), 'Сколько продавцов открыли магазин.', '/admin/sellers'],
+  ];
+  const series = buckets(r).map(([a, b]) => {
+    const o = cur.orders.filter((x) => x.created_at >= a && x.created_at < b);
+    return { t: a, gmv: r2(o.reduce((t, x) => t + x.amount, 0)), fee: r2(o.reduce((t, x) => t + cur.feeOf(x), 0)), orders: o.length,
+      refunds: o.filter((x) => x.refund_amount > 0).length, users: cur.users.filter((x) => x.created_at >= a && x.created_at < b).length,
+      stores: cur.stores.filter((x) => x.created_at >= a && x.created_at < b).length };
+  });
+  // Оборот по разделам каталога (по снимку товара в заказе)
+  const cats = Object.fromEntries(db.prepare('SELECT id, name, parent_id FROM categories').all().map((x) => [x.id, x]));
+  const top = (id) => { let x = cats[id]; while (x?.parent_id && cats[x.parent_id]) x = cats[x.parent_id]; return x?.name || 'Без раздела'; };
+  const byCat = {}; cur.orders.forEach((o) => { const k = o.store_id ? top(parseJ(o.raw).snapshot?.category_id) : 'RESET (Digiseller)'; byCat[k] = (byCat[k] || 0) + o.amount; });
+  const pieRows = Object.entries(byCat).sort((x, y) => y[1] - x[1]);
+  const pie = pieRows.slice(0, 5).map(([label, value]) => ({ label, value: r2(value) }));
+  const restV = pieRows.slice(5).reduce((t, x) => t + x[1], 0); if (restV) pie.push({ label: 'Остальные', value: r2(restV) });
+  // Активность по часам суток: когда покупают
+  const hours = Array(24).fill(0); cur.orders.forEach((o) => { hours[new Date(o.created_at + MSK).getUTCHours()] += 1; });
+  const hMax = Math.max(1, ...hours);
+  const peak = hours.indexOf(Math.max(...hours));
   const attn = [
     ['Споры ждут решения', c.disputes, '/admin/support?type=dispute', A.scale],
     ['Обращения ждут ответа', c.support, '/admin/support', A.head],
     ['Возвраты: отправить деньги покупателю', c.refunds, '/admin/refunds', I.refund],
-    ['Товары на проверке', c.moderation, '/admin/moderation', A.shield],
+    ['Товары на ручной проверке', c.moderation, '/admin/moderation', A.shield],
     ['Заявки на вывод', c.finance, '/admin/finance?tab=payouts', I.wallet],
   ];
   const last = db.prepare('SELECT * FROM admin_audit ORDER BY id DESC LIMIT 10').all();
-  const top = db.prepare(`SELECT s.id, s.name, COUNT(o.id) AS n, COALESCE(SUM(o.amount),0) AS s FROM stores s JOIN orders o ON o.store_id = s.id AND o.created_at >= ? AND o.paid_at IS NOT NULL GROUP BY s.id ORDER BY s DESC LIMIT 5`).all(d30);
+  const topS = db.prepare('SELECT s.id, s.name, COUNT(o.id) AS n, COALESCE(SUM(o.amount),0) AS s FROM stores s JOIN orders o ON o.store_id = s.id AND o.created_at >= ? AND o.created_at < ? AND o.paid_at IS NOT NULL GROUP BY s.id ORDER BY s DESC LIMIT 5').all(r.a, r.b);
+  const topP = db.prepare('SELECT o.store_product_id AS id, p.title, COUNT(*) AS n, SUM(o.amount) AS s FROM orders o LEFT JOIN store_products p ON p.id = o.store_product_id WHERE o.created_at >= ? AND o.created_at < ? AND o.paid_at IS NOT NULL AND o.store_product_id IS NOT NULL GROUP BY o.store_product_id ORDER BY s DESC LIMIT 5').all(r.a, r.b);
+  const monthKey = r.month || (() => { const d = new Date(Date.now() + MSK); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`; })();
+  const [my, mm] = monthKey.split('-').map(Number);
+  const shift = (k) => { const d = new Date(Date.UTC(my, mm - 1 + k, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`; };
+  const total = (k) => series.reduce((t, x) => t + (x[k] || 0), 0);
+  const chart = (key, title, body, foot) => html`<section class="sz-card ch-card" data-chart="${key}"><div class="ch-head"><b>${title}</b><button type="button" class="sz-ibtn" data-chart-expand aria-label="Развернуть">${I.expand || ''}${I.shrink || ''}</button></div><div class="ch-body">${body}</div>${foot ? html`<div class="ch-foot">${foot}</div>` : ''}</section>`;
   send(req, res, { title: 'Дашборд', active: 'dash', body: html`
     ${pageHead('Дашборд', '', `Сегодня, ${new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' })}`)}
-    <div class="ad-stats">
-      ${kpi('Заказы сегодня', st.n, `${s7.n} за 7 дней`, '/admin/orders')}
-      ${kpi('Оборот сегодня', rub(st.s), `${rub(s7.s)} за 7 дней`, '/admin/finance')}
-      ${kpi('Комиссия площадки, 30 дней', rub(fee(d30)), `сегодня ${rub(fee(today))}`, '/admin/finance')}
-      ${kpi('Возвраты, 30 дней', rub(s30.r), s30.s ? `${Math.round((s30.r / s30.s) * 1000) / 10}% оборота` : '', '/admin/refunds')}
-      ${kpi('Новые пользователи', users(today), `${users(d7)} за 7 дней`, '/admin/users')}
+    <div class="sz-filters">
+      <div class="sz-seg">${Object.entries(S.DPERIODS).map(([k, t]) => html`<a href="/admin?period=${k}" class="${!r.month && r.key === k ? 'is-on' : ''}">${t}</a>`)}</div>
+      <div class="sz-month ${r.month ? 'is-on' : ''}" title="История по месяцам">
+        <a class="sz-ibtn" href="/admin?month=${shift(-1)}" aria-label="Предыдущий месяц">${I.chevL}</a>
+        <a class="sz-month-t" href="/admin?month=${monthKey}">${MONTHS[mm - 1]} ${my}</a>
+        <a class="sz-ibtn" href="/admin?month=${shift(1)}" aria-label="Следующий месяц">${I.chevR}</a>
+      </div>
+      <a class="sz-btn sz-btn-ghost" href="/admin/load">${A.pulse || ''}Нагрузка сервера</a>
     </div>
+    <div class="ad-stats ad-stats-4">${kpis.map(([t, v, d, hint, href, inv]) => html`<a class="sz-card ad-kpi" href="${href}"><small>${t}${tip(hint)}</small><b>${v}</b>${deltaEl(d, inv)}</a>`)}</div>
     <div class="ad-dash">
       <section class="sz-card ad-attn"><h2 class="sz-h2">Нужно внимание</h2>
         ${attn.map(([t, n, href, ic]) => html`<a class="ad-attn-row ${n ? 'is-hot' : ''}" href="${href}">${ic}<span>${t}</span><b>${n}</b>${I.chevR}</a>`)}
       </section>
-      <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Оборот за 14 дней</h2><span class="sz-muted">${rub(perDay.reduce((a, x) => a + x.s, 0))}</span></div>${chart}</section>
-      <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Заказы по дням</h2><span class="sz-muted">${perDay.reduce((a, x) => a + x.n, 0)} за 14 дней</span></div>${chartN}</section>
-      <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Новые пользователи</h2><span class="sz-muted">${newU.reduce((a, x) => a + x, 0)} за 14 дней</span></div>${chartU}</section>
-      <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Лучшие продавцы, 30 дней</h2><a class="sz-muted" href="/admin/sellers?sort=turnover&dir=desc">Все</a></div>
-        ${top.length ? html`<ol class="ad-top">${top.map((x) => html`<li><a href="/admin/sellers/${x.id}">${x.name}</a><span class="sz-muted">${x.n} зак.</span><b>${rub(x.s)}</b></li>`)}</ol>` : html`<p class="sz-muted">Продаж за 30 дней пока нет.</p>`}</section>
+      ${chart('gmv', 'Оборот и комиссия', S_line(series, [{ key: 'gmv', label: 'Оборот', color: 'c0', fill: true, unit: ' ₽' }, { key: 'fee', label: 'Комиссия', color: 'c1', unit: ' ₽' }], r.gran),
+        html`<span class="ch-key"><i class="ch-b-c0"></i>Оборот ${rub(r2(total('gmv')))}</span><span class="ch-key"><i class="ch-b-c1"></i>Комиссия ${rub(r2(total('fee')))}</span>`)}
+      ${chart('orders', 'Заказы и возвраты', S_line(series, [{ key: 'orders', label: 'Заказы', color: 'c0', fill: true }, { key: 'refunds', label: 'С возвратом', color: 'c1' }], r.gran),
+        html`<span class="ch-key"><i class="ch-b-c0"></i>Заказы ${total('orders')}</span><span class="ch-key"><i class="ch-b-c1"></i>С возвратом ${total('refunds')}</span>`)}
+      ${chart('users', 'Новые пользователи и магазины', S_line(series, [{ key: 'users', label: 'Пользователи', color: 'c2', fill: true }, { key: 'stores', label: 'Магазины', color: 'c0' }], r.gran),
+        html`<span class="ch-key"><i class="ch-b-c2"></i>Пользователи ${total('users')}</span><span class="ch-key"><i class="ch-b-c0"></i>Магазины ${total('stores')}</span>`)}
+      ${chart('cats', 'Оборот по разделам', S_pie(pie), 'Доля каждого раздела каталога в обороте за период')}
+      <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Когда покупают</h2><span class="sz-muted">${cur.orders.length ? `пик ${String(peak).padStart(2, '0')}:00–${String((peak + 1) % 24).padStart(2, '0')}:00` : 'по Москве'}</span></div>
+        <div class="ad-chart ad-chart-24">${hours.map((v, h) => html`<div class="ad-chart-c ${h === peak && v ? 'is-today' : ''}" data-tip="${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00 — ${v} зак."><span class="ad-chart-v">${v || ''}</span><i class="h-${v ? Math.max(1, Math.round((v / hMax) * 20)) * 5 : 0}"></i><small>${h % 3 === 0 ? h : ''}</small></div>`)}</div></section>
+      <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Лучшие продавцы</h2><a class="sz-muted" href="/admin/sellers?sort=turnover&dir=desc">Все</a></div>
+        ${topS.length ? html`<ol class="ad-top">${topS.map((x) => html`<li><a href="/admin/sellers/${x.id}">${x.name}</a><span class="sz-muted">${x.n} зак.</span><b>${rub(x.s)}</b></li>`)}</ol>` : html`<p class="sz-muted">Продаж за период нет.</p>`}</section>
+      <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Лучшие товары</h2><a class="sz-muted" href="/admin/products">Все</a></div>
+        ${topP.length ? html`<ol class="ad-top">${topP.map((x) => html`<li><a class="ad-clip" href="/admin/products/s/${x.id}">${x.title || 'Товар'}</a><span class="sz-muted">${x.n} зак.</span><b>${rub(x.s)}</b></li>`)}</ol>` : html`<p class="sz-muted">Продаж за период нет.</p>`}</section>
       <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Последние действия команды</h2><a class="sz-muted" href="/admin/audit">Журнал</a></div>
         ${last.length ? html`<ul class="ad-feed">${last.map((a) => html`<li>${staffChip(a.actor)}<span class="ad-clip" title="${a.action}${a.target_label ? ` · ${a.target_label}` : ''}">${a.action}${a.target_label ? html` · <b>${a.target_label}</b>` : ''}</span><time>${fmtDT(a.created_at)}</time></li>`)}</ul>` : html`<p class="sz-muted">Пока пусто. Здесь появится, кто и что менял.</p>`}</section>
-    </div>` });
+    </div>
+    <div class="ch-tip" data-ch-tip hidden></div>` });
 });
 
 // ---------- Пользователи (12.7) ----------
