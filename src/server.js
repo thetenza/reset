@@ -21,11 +21,14 @@ import * as buyer from './buyer.js';
 import * as seller from './seller.js';
 import * as ADS from './seller-ads.js';
 import { sellerRoutes } from './seller-routes.js';
+import { ensureDemoMarket } from './seller-demo.js';
 import { startScheduler } from './sync.js';
 import { formatPrice } from './html.js';
 import { limit, clientIp } from './ratelimit.js';
 
 seedProducts();
+catalog.setExtraProducts(seller.allPublicResolved);
+ensureDemoMarket(); // DEMO: магазины, товары, отзывы и переписка на предпросмотре // товары продавцов — в каталоге, поиске и подкатегориях
 
 const app = express();
 app.disable('x-powered-by');
@@ -64,7 +67,7 @@ app.use((req, res, next) => {
   if (req.user && !req.cookies[auth.REMEMBER_COOKIE] && req.method === 'GET') setRememberCookie(res, req.user.email);
   if (req.user) { req.user.isAdmin = AC.isAdminEmail(req.user.email); AC.trackLogin(req); }
   if (req.user) { req.user.favs = buyer.favoriteSlugs(req.user.id); req.user.counts = buyer.counts(req.user.id); req.user.store = seller.storeOf(req.user.id); }
-  req.cats = catalog.listCategories();
+  req.cats = catalog.listCategories().map((c) => ({ ...c, subs: catalog.subcategories(c.id) })); // подкатегории — в меню «Каталог»
   next();
 });
 
@@ -144,16 +147,20 @@ app.get('/c/:slug', async (req, res) => {
   const filters = {};
   for (const [k, v] of Object.entries(req.query)) if (k.startsWith('f_') && typeof v === 'string' && v.length < 100) filters[k.slice(2)] = v;
   const sort = catalog.SORTS[req.query.sort] ? req.query.sort : 'popular';
-  const { list, facets } = await catalog.categoryProducts(cat, { attrs: filters, sort });
+  const pick = typeof req.query.pick === 'string' ? req.query.pick.slice(0, 60) : '';
+  const { list, facets } = await catalog.categoryProducts(cat, { attrs: filters, sort, q: pick });
   // Продвижение: оплаченные товары продавцов — первыми, без метки (ТЗ 9.5.7, решение Arthur 30.11)
-  if (!Object.keys(filters).length) {
+  if (!Object.keys(filters).length && !pick) {
     const ads = ADS.promoted(cat.id).map((id) => db.prepare('SELECT slug FROM store_products WHERE id = ?').get(id)?.slug)
       .map((slug) => slug && seller.publicProduct(slug)).filter((sp) => sp && sp.status === 'active')
       .map((sp) => { const p = seller.asResolved(sp); p.ad = true; return p; });
+    const adSlugs = new Set(ads.map((p) => p.row.slug));
+    for (let i = list.length - 1; i >= 0; i--) if (adSlugs.has(list[i].row.slug)) list.splice(i, 1);
     list.unshift(...ads);
   }
   // Быстрый выбор: если у товаров раздела есть характеристики, подбираем лучшее предложение на клиенте
-  const all = Object.keys(filters).length ? (await catalog.categoryProducts(cat)).list : list;
+  const all = Object.keys(filters).length || pick ? (await catalog.categoryProducts(cat)).list : list;
+  const pickAll = pick ? (await catalog.categoryProducts(cat, { attrs: filters, sort })).list : list;
   const attrKeys = Object.keys(facets).slice(0, 3);
   const quick = attrKeys.length >= 2 ? {
     attrs: attrKeys,
@@ -161,7 +168,7 @@ app.get('/c/:slug', async (req, res) => {
   } : null;
   const parent = cat.parent_id ? catalog.getCategoryById(cat.parent_id) : null;
   const subs = catalog.subcategories(parent ? parent.id : cat.id);
-  res.send(String(views.categoryPage({ user: req.user, categories: req.cats, cat, list, facets, filters, sort, quick, subs, parent, demo: catalog.isDemoStorefront() })));
+  res.send(String(views.categoryPage({ user: req.user, categories: req.cats, cat, list, facets, filters, sort, quick, subs, parent, pick, all: pickAll, demo: catalog.isDemoStorefront() })));
 });
 
 app.get('/search', async (req, res) => {
@@ -195,12 +202,15 @@ app.get('/p/:slug', async (req, res) => {
     if (sp.status === 'active' && sp.store.owner_user_id !== req.user?.id) seller.trackView(sp.id);
     const p = seller.asResolved(sp);
     if (p.state === 'hidden') p.state = 'unavailable'; // владелец видит свой черновик
+    p.storeStats = seller.storeStats(sp.store_id);
     const cat = sp.category_id ? catalog.getCategoryById(sp.category_id) : null;
-    return res.send(String(views.productPage({ p, cat, categories: req.cats, reviews: [], user: req.user, preview: req.query.preview === '1' && sp.store.owner_user_id === req.user?.id ? sp.id : null })));
+    if (cat?.parent_id) cat.parent = catalog.getCategoryById(cat.parent_id);
+    return res.send(String(views.productPage({ p, cat, categories: req.cats, reviews: seller.productReviews(sp.id), user: req.user, preview: req.query.preview === '1' && sp.store.owner_user_id === req.user?.id ? sp.id : null })));
   }
   const p = await catalog.resolveProduct(found.row);
   if (p.state === 'hidden') return notFound(req, res, 'Товар недоступен', 'Этот товар сейчас скрыт владельцем магазина.');
   const cat = found.row.category_id ? catalog.getCategoryById(found.row.category_id) : null;
+  if (cat?.parent_id) cat.parent = catalog.getCategoryById(cat.parent_id);
   res.send(String(views.productPage({ p, cat, categories: req.cats, reviews: found.demo ? [] : catalog.productReviews(found.row.id), user: req.user })));
 });
 

@@ -129,16 +129,21 @@ export async function resolveProduct(row, opts = {}) {
   }
 }
 
+// Товары продавцов (кабинет продавца): подключаются из server.js, чтобы не было циклического импорта
+let extraProducts = () => [];
+export const setExtraProducts = (fn) => { extraProducts = fn; };
+const safeExtra = () => { try { return extraProducts(); } catch (e) { console.error('[catalog] товары продавцов:', e.message); return []; } };
+
 async function visibleResolved() {
-  if (demoActive()) return Promise.all(DEMO.map((d) => resolveProduct(d.row)));
+  if (demoActive()) return [...await Promise.all(DEMO.map((d) => resolveProduct(d.row))), ...safeExtra()];
   const rows = listProductRows().filter((r) => r.visibility === 'visible');
-  return Promise.all(rows.map((r) => resolveProduct(r)));
+  return [...await Promise.all(rows.map((r) => resolveProduct(r))), ...safeExtra()];
 }
 
 export const isDemoStorefront = () => demoActive();
 
 export async function featured(limit = 12) {
-  const all = await visibleResolved();
+  const all = (await visibleResolved()).filter((p) => !p.store);
   const f = all.filter((p) => p.row.featured);
   return (f.length ? f : all).slice(0, limit);
 }
@@ -165,7 +170,7 @@ export async function categoryProducts(category, { attrs = {}, sort = 'popular',
   const ids = category ? new Set([category.id, ...subcategories(category.id).map((c) => c.id)]) : null;
   let list = (await visibleResolved()).filter((p) => !ids || ids.has(p.row.category_id));
   const facets = {};
-  for (const p of list) for (const [k, v] of Object.entries(p.row.attrs || {})) (facets[k] ||= new Set()).add(v);
+  for (const p of list) for (const [k, v] of Object.entries(p.row.attrs || {})) if (k !== 'Продавец') (facets[k] ||= new Set()).add(v);
   for (const [k, v] of Object.entries(attrs)) if (v) list = list.filter((p) => p.row.attrs?.[k] === v);
   if (priceMax) list = list.filter((p) => p.live && p.live.price <= priceMax);
   if (q) { const s = q.toLowerCase(); list = list.filter((p) => `${p.title} ${p.row.kind || ''} ${Object.values(p.row.attrs || {}).join(' ')}`.toLowerCase().includes(s)); }
