@@ -1681,3 +1681,133 @@ form.is-off .sz-nrest{opacity:.45;pointer-events:none}
 .sz-ed-side { top: 16px !important; } /* было 76px: липкая карточка съезжала ниже формы ещё до прокрутки */
 .sz-field > .sz-ro { display: block; padding: 10px 12px; line-height: 1.45; }
 .sz-ed-side-h { margin-bottom: 4px !important; }
+
+/* правки S10 (6-й разбор) */
+/* плавная смена темы */
+.sz-themeanim, .sz-themeanim *, .sz-themeanim *::before, .sz-themeanim *::after { transition: background-color .35s ease, color .35s ease, border-color .35s ease, fill .35s ease, stroke .35s ease, box-shadow .35s ease !important; }
+/* настройки: «Отображение сумм», значок счётчика как настоящий, подписи в одну строку */
+.sz-cur-h { margin-top: 14px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.sz-cur-h small { font-weight: 400; font-size: .8rem; }
+.sz-evt-num i { font-style: normal; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; display: grid; place-items: center; font-size: .68rem; font-weight: 700; color: #fff; background: #ff6a13; }
+.sz-nlist .sz-nrow > span:nth-child(2) { font-weight: 400; }
+.sz-nlist .sz-nrow small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* статусы заказов: цветной только фон, текст обычный (оплачен — синий, доставлен — жёлтый, завершён — зелёный, спор — красный) */
+.sz-body .st-blue { color: var(--text) !important; background: #dbe8fd !important; box-shadow: none !important; }
+.sz-body .st-orange { color: var(--text) !important; background: #fdf0c4 !important; box-shadow: none !important; }
+.sz-body .st-green { color: var(--text) !important; background: #d7f2df !important; box-shadow: none !important; }
+.sz-body .st-red { color: var(--text) !important; background: #fadcdc !important; box-shadow: none !important; }
+:root[data-theme="dark"] .sz-body .st-blue { color: var(--text) !important; background: #27395c !important; }
+:root[data-theme="dark"] .sz-body .st-orange { color: var(--text) !important; background: #4d4220 !important; }
+:root[data-theme="dark"] .sz-body .st-green { color: var(--text) !important; background: #1f4630 !important; }
+:root[data-theme="dark"] .sz-body .st-red { color: var(--text) !important; background: #552a2c !important; }
+/* список заказов: больше колонок, у каждой заголовок и линия */
+.sz-t-ord .sz-tr { grid-template-columns: 118px minmax(200px, 1fr) minmax(90px, 130px) 90px 84px 66px 112px 70px 50px 76px !important; }
+.sz-t-ord .sz-tr > :nth-child(5) { padding-left: 0; }
+.sz-t-ord .sz-tr > :nth-child(7) { padding-left: 14px; }
+.sz-t-ord .sz-tr > .sz-ochat, .sz-t-ord .sz-tr > .sz-acts, .sz-t-ord .sz-th > :nth-child(9), .sz-t-ord .sz-th > :nth-child(10) { justify-self: stretch !important; display: flex; justify-content: center; text-align: center; }
+@media (min-width: 1101px) {
+  .sz-t-ord .sz-tr > :last-child { position: relative; }
+  .sz-t-ord .sz-tr > :last-child::before { content: ""; position: absolute; left: -6px; top: -10px; bottom: -10px; width: 1px; background: var(--sz-line); }
+}
+.sz-olay.has-view .sz-t-ord .sz-tr { grid-template-columns: 112px minmax(140px, 1fr) 96px 112px 44px 48px !important; }
+.sz-olay.has-view .sz-t-ord .sz-tr > :nth-child(3), .sz-olay.has-view .sz-t-ord .sz-tr > :nth-child(5), .sz-olay.has-view .sz-t-ord .sz-tr > :nth-child(6), .sz-olay.has-view .sz-t-ord .sz-tr > :nth-child(8) { display: none; }
+.sz-olay.has-view .sz-t-ord .sz-tr > :nth-child(7) { padding-left: 0; }
+/* редактор: без прыжков, когда пропадает полоса прокрутки страницы */
+html:has(.sz-body) { scrollbar-gutter: stable; }
+/* редактор: заголовки разделов крупнее, названия вариантов внутри мельче */
+.sz-editor .sz-field > span:first-child, .sz-editor .sz-card-h { font-size: .95rem !important; font-weight: 650 !important; }
+.sz-editor .sz-field > span:first-child em { font-size: .8rem; font-weight: 400; }
+.sz-editor .sz-choice b { font-size: .82rem !important; font-weight: 600 !important; }
+.sz-editor .sz-choice small { font-size: .8rem; }
+/* карточка товара справа: подпись внутри карточки, картинка почти от края до края */
+.sz-ed-side-h { display: none !important; }
+.sz-ed-cap { font-size: .95rem; font-weight: 650; margin: -2px 0 2px; }
+.sz-ed-pv { padding: 6px 12px 6px 6px !important; gap: 12px !important; align-items: stretch !important; }
+.sz-ed-pv > div:last-child { align-content: center; }
+.sz-ed-pv .sz-pv-img { width: 92px !important; height: 92px !important; border-radius: 11px !important; }
+.sz-editor .sz-param-main b { font-size: .82rem !important; font-weight: 600; }
+/* дашборд собраннее: 4 небольшие карточки 2×2 рядом с «Требует внимания», выключенные графики — в один ряд и низкие */
+.sz-dtop .sz-kpi { padding: 12px 14px !important; min-height: 0 !important; }
+.sz-dtop .sz-kpi-v { font-size: 1.45rem !important; }
+.sz-dtop .sz-kpi.sz-off { opacity: .55; }
+.sz-attn2 a { padding-top: 7px !important; padding-bottom: 7px !important; }
+.ch-grid2.sz-off3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+.ch-grid2.sz-off3 .ch-body { height: 110px !important; min-height: 0 !important; flex: none !important; }
+.ch-grid2.sz-off3 .ch-body svg { height: 110px !important; }
+.ch-grid2.sz-off3 > section { min-height: 0 !important; }
+@media (max-width: 1100px) { .ch-grid2.sz-off3 { grid-template-columns: minmax(0, 1fr) !important; } }
+/* чат продавца: спор сворачивается, чат с поддержкой выше */
+details.sc-dispute { display: block; }
+details.sc-dispute > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+details.sc-dispute > summary::-webkit-details-marker { display: none; }
+details.sc-dispute > summary b { flex: 1; }
+details.sc-dispute > summary > svg:last-child { color: var(--muted); transition: transform .2s; }
+details.sc-dispute[open] > summary > svg:last-child { transform: rotate(180deg); }
+details.sc-dispute > small { display: block; margin: 6px 0 0 24px; }
+.sc-side .case-list { min-height: 200px; max-height: 340px; }
+.sc-side .sc-ord:has(details.sc-dispute:not([open])) .case-list { min-height: 280px; max-height: 440px; }
+/* поле ввода растёт в 1,5 раза выше */
+.sc-form textarea, .sc-form-in textarea { max-height: 240px !important; }
+/* сообщения: светлая — свои нейтрально-голубые, тёмная — светлее фона */
+.sc .msg-me .msg-b { background: #e3eaf4 !important; color: #1b1f27 !important; }
+:root[data-theme="dark"] .sc .msg-me .msg-b { background: #3b404c !important; color: #f1f3f7 !important; }
+:root[data-theme="dark"] .sc .msg-them .msg-b { background: #24252b !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sc .msg-me .msg-b { background: #3b404c !important; color: #f1f3f7 !important; } :root:not([data-theme="light"]) .sc .msg-them .msg-b { background: #24252b !important; } }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sz-body .st-blue { color: var(--text) !important; background: #27395c !important; }
+  :root:not([data-theme="light"]) .sz-body .st-orange { color: var(--text) !important; background: #4d4220 !important; }
+  :root:not([data-theme="light"]) .sz-body .st-green { color: var(--text) !important; background: #1f4630 !important; }
+  :root:not([data-theme="light"]) .sz-body .st-red { color: var(--text) !important; background: #552a2c !important; }
+}
+/* всплывашки «Сохранено / Не получилось» — маленькие, в пустом месте меню над колокольчиком (как уведомления о заказах) */
+.sz-toast { left: 20px !important; right: auto !important; bottom: 112px !important; width: calc(var(--sz-side) - 40px); min-width: 0 !important; max-width: none !important; padding: 9px 6px 11px 12px !important; border-radius: 12px !important; font-size: .8rem !important; gap: 6px !important; }
+.sz-toast-x { width: 22px !important; height: 22px !important; }
+:root[data-side="mini"] .sz-toast, :root[data-side="mini"] .sz-pushes { left: auto !important; right: 16px !important; bottom: 16px !important; width: 280px !important; }
+@media (max-width: 860px) { .sz-toast, .sz-pushes { left: 12px !important; right: 12px !important; bottom: 12px !important; width: auto !important; } }
+.sz-push { padding: 10px 30px 12px 12px !important; }
+.sz-push-h b { font-size: .82rem !important; } .sz-push-t { font-size: .78rem !important; }
+/* данные покупателя: значения открыто, только «Скопировать» */
+.sc-fields > div { align-items: center; }
+.sc-val { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 6px 4px 10px; border: 0; border-radius: 8px; background: var(--sz-hover); color: var(--text); font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; text-align: left; }
+.sc-val span { min-width: 0; overflow-wrap: anywhere; }
+.sc-val svg { width: 14px; height: 14px; flex: none; color: var(--muted); }
+.sc-val:hover { background: color-mix(in srgb, var(--text) 10%, transparent); } .sc-val:hover svg { color: var(--text); }
+/* реклама: таблица по дням, «Заполнить» у товара */
+.ad-how { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 4px 0 12px; font-size: .86rem; }
+.ad-how span { display: inline-flex; align-items: center; gap: 7px; }
+.ad-how i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: .72rem; font-weight: 700; color: var(--sz-panel); background: var(--text); }
+.ad-how small { flex-basis: 100%; }
+.ad-tools2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.ad-tools2 .ad-search { width: min(340px, 100%); }
+.ad-grid .ad-c-prod { min-width: 300px; }
+.ad-grid .ad-c-prod { left: 0 !important; max-width: 380px !important; }
+.ad-pcell { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ad-casc { color: #6a4fe0 !important; font-size: .72rem !important; cursor: help; }
+:root[data-theme="dark"] .ad-casc { color: #b6a4ff !important; }
+.ad-rfill { position: relative; flex: none; }
+.ad-rfill > summary { list-style: none; min-height: 30px; padding: 0 10px; font-size: .8rem; gap: 4px; }
+.ad-rfill > summary::-webkit-details-marker { display: none; }
+.ad-rfill > summary svg { width: 14px; height: 14px; }
+.ad-rfill-pop { position: fixed; z-index: 60; width: 280px; display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--sz-panel); box-shadow: 0 16px 40px rgba(0, 0, 0, .16), 0 0 0 1px var(--sz-line); }
+.ad-rfill-pop .sz-field { margin: 0; }
+.ad-rfill-days > label > span { min-width: 40px; justify-content: center; }
+.ad-rfill-acts { display: flex; justify-content: space-between; gap: 8px; }
+.ad-tpl-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.sz-t-tpl .sz-tr { grid-template-columns: minmax(160px, 1fr) 140px 80px auto !important; }
+.ad-cell::placeholder { color: color-mix(in srgb, var(--text) 25%, transparent); }
+/* финансы: таблица тоньше, страницы и «показывать по» */
+.sz-t-fin .sz-tr:not(.sz-th), .sz-t-pay .sz-tr:not(.sz-th) { padding-top: 7px !important; padding-bottom: 7px !important; }
+.sz-t-fin .sz-tr > span small, .sz-t-pay .sz-tr > span small { display: block; }
+.sz-pager2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 2px 0; font-size: .84rem; }
+.sz-pager2 > .sz-muted:last-child { margin-left: auto; }
+.sz-pages { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; }
+.sz-pages a { min-width: 32px; height: 32px; padding: 0 8px; display: inline-grid; place-items: center; border-radius: 9px; color: var(--text); text-decoration: none; font-weight: 550; }
+.sz-pages a:hover { background: var(--sz-hover); }
+.sz-pages a.is-on { color: var(--sz-panel); background: var(--text); }
+.sz-pages svg { width: 16px; height: 16px; }
+/* автосообщения: список одного размера, открыта форма или нет; крестик у формы */
+.am-split.is-closed { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) !important; }
+@media (max-width: 1100px) { .am-split.is-closed { grid-template-columns: minmax(0, 1fr) !important; } }
+.am-form-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.am-x { flex: none; }
+.sz-t-fin .sz-tr > :nth-child(3) a { white-space: nowrap; }

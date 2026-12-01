@@ -201,7 +201,7 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
 ${user ? '' : authModal()}
 ${reviewModal()}
 ${support ? supportWidget(user) : ''}
-${['/static/site.js', '/static/buyer.js', '/static/tips.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
+${['/static/copytip.js', '/static/site.js', '/static/buyer.js', '/static/tips.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
 </body>
 </html>`;
 }
@@ -997,7 +997,7 @@ function rateBox(o, back) {
   const r = o.review;
   if (r && r.canEdit) return html`<div class="rate-box">
     <div class="rate-box-h"><b>Ваша оценка</b></div>
-    ${quickStars(o, back, 30, r)}${r.text ? html`<p class="rv-text" data-rv-text="${o.id}">${r.text}</p>` : ''}
+    <div class="rv-stars-row">${quickStars(o, back, 30, r)}<button type="button" class="rv-del-chip" data-rv-del data-order="${o.id}">Удалить отзыв</button></div>${r.text ? html`<p class="rv-text" data-rv-text="${o.id}">${r.text}</p>` : ''}
   </div>`;
   if (r && r.canRaise) return html`<div class="rate-box">
     <div class="rate-box-h"><b>Ваша оценка</b><small>Можно один раз повысить оценку, если продавец исправил ситуацию. Это изменение будет последним.</small></div>
@@ -1101,9 +1101,8 @@ function goods(o) {
       <a class="goods-link" href="${o.delivery.value}" target="_blank" rel="noopener nofollow">${svgIcon('<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>', 18)}<span><b>Открыть ссылку</b><small>${o.delivery.value.replace(/^https:\/\//, '').slice(0, 60)}</small></span></a>
       <p class="small muted goods-warn">Не передавайте ссылку третьим лицам.</p></section>`;
   const rows = goodsRows(o.delivery.value);
-  return html`<section class="cp-sec cp-goods goods" data-secret>
+  return html`<section class="cp-sec cp-goods goods is-shown" data-secret>
       <div class="cp-row">${cap}<span class="goods-tools">
-        <button type="button" class="goods-tool" data-secret-toggle>${icon.eye}<span data-secret-label>Показать</span></button>
         ${rows.length > 1 ? html`<button type="button" class="goods-tool" data-copy="${o.delivery.value}" title="Скопировать всё">${icon.copy}<span>Всё</span></button>` : ''}
       </span></div>
       ${rows.map((r) => html`<div class="goods-row">
@@ -1152,7 +1151,7 @@ export function caseBox(action, msgs, me, note) {
     <div class="case-h"><b>Поддержка по спору</b><small>${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 13)} ${note}</small></div>
     <div class="case-list" data-case-list>${msgs.length ? [...msgs].reverse().map((m) => html`<div class="case-m ${m.sender === me ? 'is-me' : ''}">${m.sender === me ? '' : html`<i>Поддержка RESET</i>`}${m.body}<time>${timeShort(m.created_at)}</time></div>`)
       : html`<p class="case-empty">Поддержка напишет сюда, если понадобятся подробности. Можете сами объяснить, что случилось.</p>`}</div>
-    <form class="case-form" method="post" action="${action}" data-case-form><textarea name="body" rows="1" maxlength="2000" required placeholder="Написать поддержке" aria-label="Сообщение поддержке"></textarea><button type="submit" class="case-send" aria-label="Отправить">${svgIcon('<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>', 16)}</button></form>
+    <form class="case-form" method="post" action="${action}" data-case-form><textarea name="body" rows="1" maxlength="2000" required placeholder="Написать поддержке" aria-label="Сообщение поддержке"></textarea><button type="submit" class="case-send" aria-label="Отправить">${raw('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M3.5 20.2 21 12 3.5 3.8l.02 6.38L15 12 3.52 13.82z"/></svg>')}</button></form>
   </section>`;
 }
 // Статус заказа одной строкой (вместо блока «Безопасная сделка», решение Arthur 01.12): коротко и без цветных рамок
@@ -1170,15 +1169,17 @@ function statusLine(o) {
 function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true } = {}) {
   const d = help.dispute;
   return html`<div class="od">
+    <div class="od-top2">
+        <section class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main"><b>${o.title}</b><small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-price">${price(o.amount, o.currency)}</span></section>
+        ${statusLine(o)}
+    </div>
     <div class="od-grid">
       <div class="od-main">
-        <section class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main"><b>${o.title}</b><small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-price">${price(o.amount, o.currency)}</span></section>
         ${goods(o)}
         ${instructionBlock(o.instruction)}
         ${descBlock(o)}
       </div>
       <div class="od-side">
-        ${statusLine(o)}
         ${canRate(o) ? html`<section class="cp-sec od-rate">${rateBox(o, back)}</section>` : ''}
         ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит') : ''}
         <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
@@ -1379,6 +1380,8 @@ export function settingsPage({ user, categories, profile, sessions, saved, error
         <p class="small muted">Удаление стирает имя, почту, фото и избранное. Заказы остаются у продавцов без ваших данных.</p>
         <details class="set-del" id="delete" ${error && /удал|УДАЛИТЬ|заказ|магазин/i.test(error) ? raw('open') : ''}>
           <summary>Удалить аккаунт</summary>
+          ${error && /удал|УДАЛИТЬ|заказ|магазин/i.test(error) ? '' : html`<div class="set-del-ask" data-del-ask><p class="small"><b>Точно удалить аккаунт?</b> Это нельзя отменить.</p><div class="set-del-btns"><button type="button" class="acc-btn acc-btn-ghost" data-del-no>Нет, оставить</button><button type="button" class="acc-btn acc-btn-danger" data-del-yes>Да, продолжить</button></div></div>`}
+          <div class="set-del-body" data-del-body ${error && /удал|УДАЛИТЬ|заказ|магазин/i.test(error) ? '' : raw('hidden')}>
           ${blockers.hasStore ? html`<p class="small">У вас есть магазин. Сначала закройте его через поддержку.</p>`
             : blockers.openOrders ? html`<p class="small">Есть незавершённые заказы (${blockers.openOrders}). Удалить аккаунт можно, когда они завершатся.</p>`
             : html`<form method="post" action="/account/delete" class="set-del-form">
@@ -1386,6 +1389,7 @@ export function settingsPage({ user, categories, profile, sessions, saved, error
               <label class="set-field"><span>Введите УДАЛИТЬ</span><input type="text" name="confirm" autocomplete="off" required pattern="[Уу][Дд][Аа][Лл][Ии][Тт][Ьь]" data-del-confirm></label>
               <button class="acc-btn acc-btn-danger" type="submit" data-del-go disabled>Удалить навсегда</button>
             </form>`}
+          </div>
         </details>
       </div>
       </div><div class="set-col">
@@ -1399,8 +1403,8 @@ export function settingsPage({ user, categories, profile, sessions, saved, error
           ${me ? '' : html`<form method="post" action="/account/sessions/revoke"><input type="hidden" name="sid" value="${s.token_hash}"><button class="acc-btn acc-btn-ghost" type="submit">Завершить</button></form>`}
         </div>`; })}</div>
         <div class="set-actions">
-          ${sessions.length > 1 ? html`<form method="post" action="/account/sessions/revoke-others"><button class="acc-btn acc-btn-ghost" type="submit">Завершить другие сессии</button></form>` : ''}
-          <form method="post" action="/logout-all"><button class="acc-btn acc-btn-danger" type="submit">Выйти со всех устройств</button></form>
+          ${sessions.length > 1 ? html`<form method="post" action="/account/sessions/revoke-others"><button class="acc-btn acc-btn-ghost sess-btn" type="submit">Завершить другие сеансы</button></form>` : ''}
+          <form method="post" action="/logout-all"><button class="acc-btn acc-btn-danger sess-btn" type="submit">Выйти со всех устройств</button></form>
         </div>
       </div>
       </div></div>`,

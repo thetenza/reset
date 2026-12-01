@@ -4,7 +4,8 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const root = document.documentElement;
   // Смена темы без плавных переходов: иначе иконки меню на долю секунды «мигают» старым цветом.
-  const noFlash = () => { root.classList.add('sz-notrans'); requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('sz-notrans'))); };
+  // плавная смена темы, как на сайте: все цвета меняются одновременно за 0,35 с
+  const noFlash = () => { root.classList.add('sz-themeanim'); clearTimeout(noFlash.t); noFlash.t = setTimeout(() => root.classList.remove('sz-themeanim'), 420); };
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rub = (n) => `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(Math.round(n * 100) / 100)} ₽`;
@@ -171,7 +172,7 @@
     const spl = t.closest('.fm-spoiler'); // 7.12.9.8: скрытый текст открывается нажатием
     if (spl) { spl.classList.toggle('is-open'); return; }
     const cp = t.closest('[data-copy]');
-    if (cp) { e.preventDefault(); navigator.clipboard?.writeText(cp.dataset.copy).then(() => toast('Скопировано', true, 1400), () => toast('Не удалось скопировать', false)); return; }
+    if (cp) { e.preventDefault(); const v = cp.dataset.copy; const fb = () => { const t = document.createElement('textarea'); t.value = v; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (ok) window.copyTip(cp); else toast('Не удалось скопировать', false); }; if (navigator.clipboard) navigator.clipboard.writeText(v).then(() => window.copyTip(cp), fb); else fb(); return; }
     const mo = t.closest('[data-modal-open]');
     if (mo) { const tpl = $(`[data-modal-tpl="${mo.dataset.modalOpen}"]`); if (tpl) openModal(tpl.content.cloneNode(true)); return; }
     const kd = t.closest('[data-key-del]');
@@ -314,8 +315,7 @@
     const steps = $$('[data-am-step]', form);
     const lock = () => {
       const named = form.elements.name.value.trim().length > 0;
-      const trig = Boolean(form.querySelector('[name=trigger]:checked'));
-      steps.forEach((st) => { const n = Number(st.dataset.amStep); const off = (n >= 2 && !named) || (n >= 3 && !trig); st.classList.toggle('is-locked', off); st.inert = off; });
+      steps.forEach((st) => { const n = Number(st.dataset.amStep); const off = n >= 2 && !named; /* название вписано — открыты все шаги (решение Arthur 01.12) */ st.classList.toggle('is-locked', off); st.inert = off; });
       const nn = $('[data-am-new-name]'); if (nn) nn.textContent = form.elements.name.value.trim() || 'Новое автосообщение';
     };
     const start = JSON.stringify(read());
@@ -707,7 +707,7 @@
     menu.onclick = async (e) => {
       const a = e.target.closest('[data-ctx]'); if (!a || !ctxMsg) return; menu.hidden = true;
       const k = a.dataset.ctx;
-      if (k === 'copy') { try { await navigator.clipboard.writeText(ctxSel || textOf(ctxMsg)); toast('Скопировано', true, 1400); } catch {} }
+      if (k === 'copy') { try { await navigator.clipboard.writeText(ctxSel || textOf(ctxMsg)); window.copyTip(ctxMsg); } catch {} }
       if (k === 'reply') setReply(Number(ctxMsg.dataset.mid), textOf(ctxMsg).slice(0, 120));
       if (k === 'quote') setReply(Number(ctxMsg.dataset.mid), ctxSel.slice(0, 300));
       if (k === 'edit') { reply = null; editing = ctxMsg; const t = textOf(ctxMsg); rbarSet('Изменение сообщения', t.slice(0, 120)); ta.value = t; grow(); }
@@ -777,7 +777,6 @@
   const adRoot = () => $('[data-ad-plan]');
   const adNum = (v) => { const n = Number(String(v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
   const adRows = () => $$('[data-row]', adRoot()).filter((r) => !r.hidden);
-  const adChecked = () => adRows().filter((r) => $('[data-ad-chk]', r).checked);
   function adRecalc() {
     const R = adRoot(); if (!R) return;
     const min = +R.dataset.min; let pay = 0; let back = 0; let n = 0; let bad = 0;
@@ -797,19 +796,16 @@
     $('[data-ad-topup]', R).hidden = !low;
     $('[data-ad-save]', R).disabled = !n || bad > 0 || low; $('[data-ad-reset]', R).disabled = !n && !bad;
     $('[data-ad-foot]', R).classList.toggle('is-dirty', n > 0);
-    const sel = adChecked().length; $('[data-ad-selinfo]', R).textContent = sel ? `Выбрано товаров: ${sel}` : 'Выберите товары галочкой';
   }
-  function adFill(bids, from, days) {
-    const rows = adChecked();
-    if (!rows.length) { toast('Сначала отметьте товары галочкой', false); return; }
-    const cols = $$('.ad-cell', rows[0]).map((c) => c.dataset.day); const i0 = Math.max(0, cols.indexOf(from));
-    const range = cols.slice(i0, i0 + days);
-    rows.forEach((r) => { const b = bids[r.dataset.ctx]; if (b === undefined) return; $$('.ad-cell', r).forEach((c) => { if (range.includes(c.dataset.day) && !c.disabled) c.value = b === 0 ? '' : b; }); });
-    adRecalc(); if (range.length < days) toast(`В таблице видно ${range.length} дн. Остальные — кнопкой «Ещё даты»`, true);
+  // «Заполнить» у строки: ставка на N дней с завтра (или шаблон)
+  function adFillRow(tr, bid, days) {
+    const cells = $$('.ad-cell', tr).filter((c) => !c.disabled);
+    if (!bid) cells.forEach((c) => { c.value = ''; }); else cells.slice(0, days).forEach((c) => { c.value = bid; });
+    adRecalc(); if (bid && cells.length < days) toast(`В таблице видно ${cells.length} дн. Остальные — кнопкой «Следующие 14 дней»`, true);
   }
   function adFilter() {
-    const R = adRoot(); if (!R) return; const q = $('[data-ad-search]', R).value.trim().toLowerCase(); const cat = $('[data-ad-cat]', R).value;
-    $$('[data-row]', R).forEach((r) => { r.hidden = Boolean((q && !r.dataset.title.includes(q)) || (cat && r.dataset.catName !== cat)); });
+    const R = adRoot(); if (!R) return; const q = $('[data-ad-search]', R).value.trim().toLowerCase();
+    $$('[data-row]', R).forEach((r) => { r.hidden = Boolean(q && !r.dataset.title.includes(q)); });
     adRecalc();
   }
   document.addEventListener('input', (e) => {
@@ -820,10 +816,21 @@
   });
   document.addEventListener('change', (e) => {
     if (!adRoot()) return;
-    if (e.target.matches('[data-ad-cat]')) adFilter();
-    if (e.target.matches('[data-ad-all]')) { adRows().forEach((r) => { $('[data-ad-chk]', r).checked = e.target.checked; r.classList.toggle('is-sel', e.target.checked); }); adRecalc(); }
-    if (e.target.matches('[data-ad-chk]')) { e.target.closest('tr').classList.toggle('is-sel', e.target.checked); adRecalc(); }
+    if (e.target.matches('[data-rfill-tpl]')) { const o = e.target.selectedOptions[0]; const box = e.target.closest('.ad-rfill-pop')._box; if (o?.value) { $('[data-rfill-bid]', box._pop).value = o.dataset.bid; $$('input[type=radio]', box._pop).forEach((x) => { x.checked = +x.value === +o.dataset.days; }); box.dataset.days = o.dataset.days; } else delete box.dataset.days; }
+    if (e.target.matches('.ad-rfill-pop input[type=radio]')) delete e.target.closest('.ad-rfill-pop')._box.dataset.days;
   });
+  // окно «Заполнить» — поверх таблицы (таблица прокручивается и обрезала бы его); одно открытое за раз
+  document.addEventListener('toggle', (e) => {
+    const d = e.target; if (!d.matches?.('[data-rfill]') || !d.open) return;
+    $$('[data-rfill][open]').forEach((x) => { if (x !== d) x.open = false; });
+    const r = d.querySelector('summary').getBoundingClientRect(); const pop = d._pop || d.querySelector('.ad-rfill-pop');
+    d._pop = pop; pop._box = d; document.body.append(pop); pop.hidden = false;
+    const z = parseFloat(getComputedStyle(document.body).zoom) || 1; const h = pop.offsetHeight;
+    let top = r.bottom + 6; if (top + h > innerHeight / z - 8) top = Math.max(8, r.top - h - 6);
+    pop.style.left = `${r.left}px`; pop.style.top = `${top}px`; setTimeout(() => pop.querySelector('[data-rfill-bid]')?.focus(), 20);
+  }, true);
+  document.addEventListener('toggle', (e) => { const d = e.target; if (d.matches?.('[data-rfill]') && !d.open && d._pop) d._pop.hidden = true; }, true);
+  document.addEventListener('click', (e) => { if (!e.target.closest('[data-rfill], .ad-rfill-pop')) $$('[data-rfill][open]').forEach((x) => { x.open = false; }); });
   document.addEventListener('keydown', (e) => {
     const c = e.target; if (!c.matches || !c.matches('.ad-cell')) return; const R = adRoot();
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -835,20 +842,14 @@
     }
   });
   document.addEventListener('click', async (e) => {
-    const R = adRoot(); if (!R) return; const t = e.target.closest('button'); if (!t || !R.contains(t)) return;
-    const fromSel = $('[data-fill-from]', R); const toSel = $('[data-fill-to]', R);
-    const span = () => toSel.selectedIndex - fromSel.selectedIndex + 1;
-    const ctx = () => $('input[name="fillctx"]:checked', R).value;
-    if (t.matches('[data-fill-days]')) { fromSel.selectedIndex = 0; toSel.selectedIndex = Math.min(+t.dataset.fillDays - 1, toSel.options.length - 1); return; }
-    if (t.matches('[data-fill-go]') || t.matches('[data-fill-clear]')) {
-      const clear = t.matches('[data-fill-clear]'); const b = clear ? 0 : adNum($('[data-fill-bid]', R).value);
+    const R = adRoot(); if (!R) return; const t = e.target.closest('button'); if (!t || !(R.contains(t) || t.closest('.ad-rfill-pop'))) return;
+    const box = t.closest('.ad-rfill-pop')?._box;
+    if (box && (t.matches('[data-rfill-go]') || t.matches('[data-rfill-clear]'))) {
+      const tr = box.closest('tr'); const clear = t.matches('[data-rfill-clear]');
+      const pop = box._pop; const b = clear ? 0 : adNum($('[data-rfill-bid]', pop).value);
       if (!clear && (!b || b < +R.dataset.min)) { toast(`Впишите ставку от ${rub(+R.dataset.min)}`, false); return; }
-      if (span() < 1) { toast('Дата «по» раньше даты «с»', false); return; }
-      const c = ctx(); adFill({ l3: c === 'l2' ? undefined : b, l2: c === 'l3' ? undefined : b }, fromSel.value, span()); return;
-    }
-    if (t.matches('[data-tpl-go]')) {
-      const o = $('[data-tpl]', R).selectedOptions[0]; if (!o || !o.value) { toast('Выберите шаблон', false); return; }
-      adFill({ l3: +o.dataset.l3 || undefined, l2: +o.dataset.l2 || undefined }, fromSel.value, +o.dataset.days); return;
+      const days = +(box.dataset.days || $('input[type=radio]:checked', pop)?.value || 7);
+      adFillRow(tr, b, days); box.open = false; return;
     }
     if (t.matches('[data-ad-reset]')) { $$('.ad-cell', R).forEach((c) => { c.value = c.dataset.orig; }); adRecalc(); return; }
     if (t.matches('[data-ad-save]')) {
@@ -866,9 +867,9 @@
   });
   function adInit() {
     if (new URLSearchParams(location.search).get('open') === 'payout') { const tp = $('[data-modal-tpl="payout"]'); if (tp) openModal(tp.content.cloneNode(true)); }
+    document.querySelectorAll('body > .ad-rfill-pop').forEach((x) => x.remove()); // остались от прошлой страницы
     const R = adRoot(); if (!R) return;
-    const tpl = new URLSearchParams(location.search).get('tpl'); if (tpl) { const s = $('[data-tpl]', R); if (s) s.value = tpl; toast('Отметьте товары галочкой и нажмите «Применить»', true); }
-    const m = location.hash.match(/^#p-(.+)$/); if (m) $$(`[data-p="${CSS.escape(decodeURIComponent(m[1]))}"]`, R).forEach((r, i) => { $('[data-ad-chk]', r).checked = true; r.classList.add('is-sel'); if (!i) r.scrollIntoView({ block: 'center' }); });
+    const m = location.hash.match(/^#p-(.+)$/); if (m) $$(`[data-p="${CSS.escape(decodeURIComponent(m[1]))}"]`, R).forEach((r, i) => { r.classList.add('is-sel'); if (!i) r.scrollIntoView({ block: 'center' }); });
     adRecalc();
   }
 

@@ -9,7 +9,7 @@ import { config } from './config.js';
 import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_MAX, maskDetails, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, WEEKDAYS, NOTIFY, NOTIFY_FMT, DPERIODS, asResolved } from './seller.js';
 import { topupModal } from './seller-views-ads.js';
 import { holdsBlock } from './money-views.js';
-import { I, rub, toCur, curSym, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect } from './seller-ui.js';
+import { I, rub, toCur, curSym, curNow, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 export * from './seller-views-products.js';
 export * from './seller-views-orders.js';
@@ -137,13 +137,12 @@ export function dashboardPage({ user, store, d, counts, q }) {
         <a class="sz-btn sz-btn-ghost" href="/seller">Сбросить</a>
       </form>
       <div class="sz-dtop">
-  ${setting('cab_seller_kpis') ? html`<div class="sz-kpis">${cards.map(([k, t, v]) => html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}${tip(TIPS[k])}</div><b class="sz-kpi-v" data-fit>${v}</b>${delta(d.change[k])}</div>`)}</div>` : ''}
+  ${setting('cab_seller_kpis') ? html`<div class="sz-kpis">${cards.map(([k, t, v]) => html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}${tip(TIPS[k])}</div><b class="sz-kpi-v" data-fit>${v}</b>${delta(d.change[k])}</div>`)}${on ? '' : [['Просмотры', '0'], ['Конверсия', '0%']].map(([t, v]) => html`<div class="sz-card sz-kpi sz-off" aria-hidden="true"><div class="sz-kpi-h">${t}</div><b class="sz-kpi-v">${v}</b><span class="sz-muted">пока не настроено</span></div>`)}</div>` : ''}
         ${setting('cab_seller_attn') ? html`<section class="sz-card sz-attn2" aria-label="Требует внимания"><div class="sz-card-h">Требует внимания</div>
           ${att.map(([href, icon, t, n]) => html`<a href="${href}" class="${n ? 'is-hot' : ''}">${icon}<span>${t}</span><b>${n}</b>${I.chevR}</a>`)}</section>` : ''}
       </div>
-      ${on ? '' : html`<div class="sz-off-h"><b>Аналитика</b><span>Просмотры, конверсия и графики пока не настроены — включим позже</span></div>
-      <div class="sz-kpis sz-off" aria-hidden="true">${[['Просмотры', '0'], ['Конверсия', '0%']].map(([t, v]) => html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}</div><b class="sz-kpi-v">${v}</b><span class="sz-muted">пока не настроено</span></div>`)}</div>`}
-      <div class="ch-grid2 ${on ? '' : 'sz-off'}" data-charts ${on ? '' : raw('aria-hidden="true"')}>
+      ${on ? '' : html`<div class="sz-off-h"><b>Графики</b><span>пока не настроены, включим позже</span></div>`}
+      <div class="ch-grid2 ${on ? '' : 'sz-off sz-off3'}" data-charts ${on ? '' : raw('aria-hidden="true"')}>
         ${chart('gmv', 'Сумма продаж', lineChart(series, [{ key: 'gmv', label: 'Сумма', color: 'c0', fill: true, unit: ` ${curSym()}` }], r.gran), html`Итого за период: <b>${on ? rub(d.cur.gmv) : rub(0)}</b>`)}
         ${chart('orders', 'Заказы', lineChart(series, [{ key: 'views', label: 'Просмотры', color: 'c0' }, { key: 'checkouts', label: 'Переходы на оплату', color: 'c1' }, { key: 'orders', label: 'Заказы', color: 'c2' }], r.gran),
           html`<span class="ch-key"><i class="ch-b-c0"></i>Просмотры ${nfmt(total('views'))}</span><span class="ch-key"><i class="ch-b-c1"></i>Переходы на оплату ${nfmt(total('checkouts'))}</span><span class="ch-key"><i class="ch-b-c2"></i>Заказы ${nfmt(total('orders'))}</span>`)}
@@ -166,6 +165,15 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
   const now = Date.now();
   const card = (k, t, v, sub, action = '') => html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}${tip(FTIPS[k])}</div><b class="sz-kpi-v" data-fit>${rub(v)}</b><span class="sz-delta">${sub}</span>${action}</div>`;
   const can = b.available >= PAYOUT_MIN && !b.inPayout;
+  // страницы и «сколько показывать» (решение Arthur 01.12)
+  const per = [20, 50, 100].includes(Number(params.per)) ? Number(params.per) : 20;
+  const all = mode === 'payouts' ? payouts : ledger;
+  const pages = Math.max(1, Math.ceil(all.length / per)); const page = Math.min(pages, Math.max(1, Number(params.page) || 1));
+  const cut = (list) => list.slice((page - 1) * per, page * per);
+  const pq = { mode, period: params.period, type: params.type, pstatus: params.pstatus, per: per === 20 ? '' : per };
+  const pager = all.length ? html`<div class="sz-pager2"><span class="sz-muted">Показывать по</span><span class="sz-seg sz-seg-sm">${[20, 50, 100].map((n) => html`<a href="${qs('/seller/finance', pq, { per: n === 20 ? '' : n, page: '' })}" class="${per === n ? 'is-on' : ''}">${n}</a>`)}</span>
+    ${pages > 1 ? html`<nav class="sz-pages" aria-label="Страницы">${page > 1 ? html`<a href="${qs('/seller/finance', pq, { page: page - 1 })}" aria-label="Назад">${I.chevL}</a>` : ''}${Array.from({ length: pages }, (_, i) => i + 1).filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 2).map((n, i, a) => html`${i && n - a[i - 1] > 1 ? html`<span class="sz-muted">…</span>` : ''}<a href="${qs('/seller/finance', pq, { page: n === 1 ? '' : n })}" class="${n === page ? 'is-on' : ''}">${n}</a>`)}${page < pages ? html`<a href="${qs('/seller/finance', pq, { page: page + 1 })}" aria-label="Дальше">${I.chevR}</a>` : ''}</nav>` : ''}
+    <span class="sz-muted">Всего: ${all.length}</span></div>` : '';
   return shell({
     user, store, counts, title: 'Финансы', active: 'finance',
     body: html`
@@ -185,22 +193,21 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
         ${mode === 'ops' ? html`<select name="type" data-autosubmit aria-label="Тип операции"><option value="">Все операции</option>${Object.entries(LEDGER_KIND).map(([k, t]) => html`<option value="${k}" ${params.type === k ? 'selected' : ''}>${t}</option>`)}</select>`
           : mode === 'holds' ? '' : html`<select name="pstatus" data-autosubmit aria-label="Статус"><option value="">Все статусы</option>${Object.entries(PAYOUT_STATUS).map(([k, s]) => html`<option value="${k}" ${params.pstatus === k ? 'selected' : ''}>${s.label}</option>`)}</select>`}
         ${params.period || params.type || params.pstatus ? html`<a class="sz-btn sz-btn-ghost" href="/seller/finance?mode=${mode}">Сбросить</a>` : ''}
-        ${mode === 'ops' && ledger.length ? html`<span class="sz-btn sz-btn-ghost sz-csv is-off" aria-disabled="true" title="Выгрузка появится позже">${I.download || ''}Скачать CSV</span>` : ''}
       </form>
       ${mode === 'holds' ? holdsBlock(store) : mode === 'ops' ? (ledger.length ? html`<div class="sz-card sz-table sz-t-fin">
-          <div class="sz-tr sz-th"><span>Дата</span><span>Операция</span><span>Заказ</span><span class="sz-r">Сумма</span></div>
-          ${ledger.map((e) => html`<div class="sz-tr">
+          <div class="sz-tr sz-th"><span>Дата</span><span>Операция</span><span>Заказ или заявка</span><span class="sz-r">Сумма</span></div>
+          ${cut(ledger).map((e) => html`<div class="sz-tr">
             <span data-label="Дата">${fmtDT(e.created_at)}</span>
             <span data-label="Операция"><b>${LEDGER_KIND[e.type]}</b>${e.type === 'sale_pending' ? html`<small>${e.available_at > 8e15 ? 'Зачислим через 48 ч после выдачи' : `Зачислим через ${leftTime(e.available_at - now)}`}</small>` : e.note ? html`<small>${e.note}</small>` : ''}</span>
-            <span data-label="Заказ">${e.order_id ? html`<a href="/seller/orders?q=${e.order_id}">№ ${orderNo(e.order_id)}</a>` : '—'}</span>
+            <span data-label="Заказ">${e.order_id ? html`<a href="/seller/orders?q=${e.order_id}">№ ${orderNo(e.order_id)}</a>` : e.payout_id ? html`<a href="/seller/finance?mode=payouts" data-tip="Заявка на вывод">Заявка № ${orderNo(e.payout_id)}</a>` : '—'}</span>
             <span class="sz-r sz-sum ${e.amount < 0 ? 'is-neg' : e.amount > 0 ? 'is-pos' : ''}" data-label="Сумма">${e.amount > 0 ? '+' : e.amount < 0 ? '−' : ''}${rub(Math.abs(e.amount))}</span></div>`)}
-        </div>` : empty(I.wallet, 'Операций пока нет', 'После первой продажи здесь появится начисление.'))
+        </div>${pager}` : empty(I.wallet, 'Операций пока нет', 'После первой продажи здесь появится начисление.'))
       : (payouts.length ? html`<div class="sz-card sz-table sz-t-pay">
           <div class="sz-tr sz-th"><span>Дата</span><span>Способ</span><span>Реквизиты</span><span>Статус</span><span class="sz-r">Сумма</span></div>
-          ${payouts.map((p) => html`<div class="sz-tr"><span data-label="Дата">${fmtDT(p.created_at)}</span><span data-label="Способ">${PAYOUT_METHODS[p.method]}</span>
+          ${cut(payouts).map((p) => html`<div class="sz-tr"><span data-label="Дата">${fmtDT(p.created_at)}<small>Заявка № ${orderNo(p.id)}</small></span><span data-label="Способ">${PAYOUT_METHODS[p.method]}</span>
             <span data-label="Реквизиты"><code>${p.details.replace(/.(?=.{4})/g, '•')}</code></span><span data-label="Статус">${pill(PAYOUT_STATUS[p.status])}${p.admin_note ? html`<small>${p.admin_note}</small>` : ''}</span>
             <span class="sz-r sz-sum" data-label="Сумма">${rub(p.amount)}</span></div>`)}
-        </div>` : empty(I.wallet, 'Выводов пока нет', `Когда на балансе будет от ${rub(PAYOUT_MIN)}, нажмите «Вывести».`))}
+        </div>${pager}` : empty(I.wallet, 'Выводов пока нет', `Когда на балансе будет от ${rub(PAYOUT_MIN)}, нажмите «Вывести».`))}
       <template data-modal-tpl="payout">
         <form class="sz-form sz-wd" method="post" action="/seller/finance/payout" data-wd>
           <h2 class="sz-h2">Заявка на вывод</h2>
@@ -263,6 +270,8 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
         <div class="sz-card sz-cab-theme">
           <div class="sz-card-h">Тема</div>
           <div class="sz-seg" data-theme-seg>${[['system', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, l]) => html`<button type="button" data-theme-set="${k}">${l}</button>`)}</div>
+          <div class="sz-card-h sz-cur-h">Отображение сумм <small class="sz-muted">баланс, цены товаров и суммы в чатах</small></div>
+          <div class="sz-seg sz-cur-seg">${[['RUB', '₽ Рубли'], ['USD', '$ Доллары'], ['EUR', '€ Евро']].map(([k, l]) => html`<a href="/seller/currency?c=${k}" class="${curNow() === k ? 'is-on' : ''}" data-no-spa>${l}</a>`)}</div>
         </div>
         <div class="sz-card sz-form">
           <div class="sz-card-h">Безопасность</div>
@@ -278,14 +287,14 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
       <form class="sz-card sz-form sz-cab-col ${off ? 'is-off' : ''}" id="notify" method="post" action="/seller/settings/notify">
         <div class="sz-card-h">Уведомления</div>
         <div class="sz-nlist sz-nmain">
-          <label class="sz-nrow"><span class="sz-evt-i">${I.bell}</span><span><b>Все уведомления</b><small class="sz-muted">Выключите, чтобы ничего не приходило. Ответы поддержки придут всё равно</small></span><input type="checkbox" class="sz-tgl" name="n_all" value="1" ${off ? '' : 'checked'} data-notify data-notify-all></label>
-          <label class="sz-nrow"><span class="sz-evt-i">${I.bag}</span><span>Счётчики в меню<small class="sz-muted">Цифры у вкладок «Заказы» и «Чаты»</small></span><input type="checkbox" class="sz-tgl" name="n_badges" value="1" ${notify.badges !== 0 ? 'checked' : ''} data-notify></label>
+          <label class="sz-nrow"><span class="sz-evt-i">${I.bell}</span><span>Все уведомления<small class="sz-muted">Ответы поддержки придут в любом случае</small></span><input type="checkbox" class="sz-tgl" name="n_all" value="1" ${off ? '' : 'checked'} data-notify data-notify-all></label>
+          <label class="sz-nrow"><span class="sz-evt-i sz-evt-num"><i>3</i></span><span>Счётчики в меню<small class="sz-muted">Цифры у вкладок «Заказы» и «Чаты»</small></span><input type="checkbox" class="sz-tgl" name="n_badges" value="1" ${notify.badges !== 0 ? 'checked' : ''} data-notify></label>
         </div>
         <div class="sz-nrest">
           <div class="sz-card-h sz-nfmt-h">О чём сообщать <span class="sz-muted">в колокольчике</span></div>
           <div class="sz-nlist">${Object.entries(NOTIFY).map(([k, l]) => html`<label class="sz-nrow"><span class="sz-evt-i sz-evt-c-${k}">${I[{ order: 'bag', dispute: 'info', refund: 'refund', review: 'star', stock: 'box', support: 'chat', finance: 'wallet', credit: 'wallet' }[k]]}</span><span>${l}</span><input type="checkbox" class="sz-tgl" name="n_${k}" value="1" ${notify[k] ? 'checked' : ''} data-notify></label>`)}</div>
           <div class="sz-card-h sz-nfmt-h">Как сообщать</div>
-          <div class="sz-nlist">${Object.entries(NOTIFY_FMT).map(([k, l]) => html`<label class="sz-nrow"><span class="sz-evt-i">${I[k === 'push' ? 'bell' : 'ads']}</span><span>${l}<small class="sz-muted">${k === 'push' ? 'Карточка в углу экрана, пока кабинет открыт' : 'Короткий сигнал при новом заказе или сообщении'}</small></span><input type="checkbox" class="sz-tgl" name="n_${k}" value="1" ${notify[k] ? 'checked' : ''} data-notify></label>`)}</div>
+          <div class="sz-nlist">${Object.entries(NOTIFY_FMT).map(([k, l]) => html`<label class="sz-nrow"><span class="sz-evt-i">${I[k === 'push' ? 'bell' : 'ads']}</span><span>${l}<small class="sz-muted">${k === 'push' ? 'Карточка над колокольчиком, пока кабинет открыт' : 'Сигнал при новом заказе или сообщении'}</small></span><input type="checkbox" class="sz-tgl" name="n_${k}" value="1" ${notify[k] ? 'checked' : ''} data-notify></label>`)}</div>
         </div>
       </form>
     </div>`;
@@ -326,7 +335,7 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
             </div></div>`)}${fresh ? html`<div class="sz-li is-cur am-li-new"><div class="sz-grow am-li-main"><b data-am-new-name>Новое автосообщение</b><small>Черновик · ещё не сохранено</small></div></div>` : ''}</div>` : html`<p class="sz-muted">Пока нет ни одного. Нажмите «Новое автосообщение».</p>`}
       </div>
       ${open ? html`<form class="sz-card sz-form am-form" method="post" action="/seller/settings/automsgs${edit ? `/${edit.id}` : ''}" data-am-form data-am-key="${edit ? edit.id : 'new'}">
-        <div class="sz-card-h">${edit ? html`Изменить «${edit.name}»` : 'Новое автосообщение'}</div>
+        <div class="sz-card-h am-form-h"><span>${edit ? html`Изменить «${edit.name}»` : 'Новое автосообщение'}</span><a class="sz-ibtn am-x" href="/seller/settings?tab=automsgs" aria-label="Закрыть" data-tip="Закрыть">${I.x}</a></div>
         ${step(1, 'Название', html`<input name="name" value="${a.name || ''}" maxlength="80" required placeholder="Например, Спасибо за покупку" aria-label="Название">`, 'видите только вы')}
         ${step(2, 'Когда отправить', html`<div class="am-opts">${Object.entries(TRIGGERS).map(([k, l]) => html`<label class="am-opt"><input type="radio" name="trigger" value="${k}" ${a.trigger === k ? 'checked' : ''} required><span>${l}</span></label>`)}</div>
           <div class="am-delay"><div class="sz-seg">${[['now', 'Сразу'], ['min', 'Через минуты'], ['hour', 'Через часы']].map(([k, l]) => html`<label><input type="radio" name="delay_mode" value="${k}" ${(a.delay_mode === 'sec' ? 'min' : a.delay_mode) === k ? 'checked' : ''}><span>${l}</span></label>`)}</div>

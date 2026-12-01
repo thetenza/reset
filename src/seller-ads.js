@@ -184,8 +184,10 @@ export function plan(store, days = 14, from = null) {
   const rows = [];
   for (const p of prods) {
     const issue = productIssue(p.id);
-    for (const c of contexts(p.category_id)) {
-      rows.push({ product: p.id, title: p.title, image: p.image, ctx: c.ctx, cat: c.cat, where: c.full, issue,
+    // одна строка на товар: ставка в его подкатегории (она же добавляет вес в категории); старые ставки «в категории» показываем, только если они есть
+    for (const [i, c] of contexts(p.category_id).entries()) {
+      if (i > 0 && !dates.some((d) => map.get(key(p.id, c.ctx, d)))) continue;
+      rows.push({ product: p.id, title: p.title, image: p.image, ctx: c.ctx, cat: c.cat, where: c.full, parent: c.ctx === 'l3' ? c.full.split(' / ')[0] : '', issue,
         cells: Object.fromEntries(dates.map((d) => { const x = map.get(key(p.id, c.ctx, d)); return [d, x ? { bid: x.bid, status: x.status } : null]; })) });
     }
   }

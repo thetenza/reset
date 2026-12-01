@@ -31,7 +31,7 @@ function orderInfo(o, { full = true, withTimers = true } = {}) {
     ${o.options.map((x) => html`<div><dt>${x.param}</dt><dd>${x.value}</dd></div>`)}
     ${Object.entries(o.fields).map(([k, v]) => html`<div><dt>${k}</dt><dd><button type="button" class="sz-id" data-copy="${v}">${v}${I.copy}</button></dd></div>`)}
     <div><dt>Выдача</dt><dd>${typeLabel(o)}</dd></div>
-    <div><dt>Код оплаты</dt><dd><button type="button" class="sz-id" data-copy="${payCode(o.id)}" data-tip="Подставляется в ссылку выдачи вместо {code}">${payCode(o.id)}${I.copy}</button></dd></div>
+    <div><dt>Уникальный код платежа</dt><dd><button type="button" class="sz-id" data-copy="${payCode(o.id)}" data-tip="Создаётся при оплате, свой для каждого платежа. Подставляется в ссылку выдачи вместо {code}">${payCode(o.id)}${I.copy}</button></dd></div>
     <div><dt>Сумма</dt><dd>${rub(o.amount)}</dd></div>
     <div><dt>Комиссия ${o.feePct ?? FEE_PCT}%</dt><dd>−${rub(o.fee)}</dd></div>
     <div><dt>Ваша выручка</dt><dd><b>${rub(o.net)}</b></dd></div>
@@ -57,9 +57,12 @@ export function ordersPage({ user, store, data, params, counts, productList, vie
       <a class="sz-prod" href="/seller/chats/${o.id}">${thumb(o.image)}<span><b>${o.title}</b>${o.variant ? html`<small>${o.variant}</small>` : ''}</span></a>
       <a data-label="Покупатель" class="sz-buyer" href="${qs(base, P, { buyer: o.buyerId, view: '' })}" data-tip="Показать все заказы покупателя">${o.buyerEmail || o.buyer}</a>
       <span class="sz-num" data-label="Сумма"><b>${rub(o.amount)}</b></span>
+      <span class="sz-num sz-muted" data-label="Вам" data-tip="Сумма минус комиссия ${o.feePct}%">${rub(o.net)}</span>
+      <span data-label="Выдача" class="sz-muted">${o.deliveryType === 'auto' ? 'Авто' : o.deliveryType === 'link' ? 'Ссылка' : 'Ручная'}</span>
       <span data-label="Статус">${pill(o.statusInfo)}</span>
       <span data-label="Отзыв">${o.review ? stars(o.review.rating) : html`<span class="sz-muted">—</span>`}</span>
-      <span class="sz-acts">${o.unread ? html`<span class="sz-n" title="Непрочитанные">${o.unread}</span>` : ''}<a class="sz-ibtn" href="${qs(base, params, { view: o.id })}" data-tip="Быстрый просмотр" aria-label="Быстрый просмотр">${I.eye}</a></span>
+      <span data-label="Чат" class="sz-ochat">${o.unread ? html`<span class="sz-n" data-tip="Непрочитанные сообщения">${o.unread}</span>` : html`<span class="sz-muted">—</span>`}</span>
+      <span class="sz-acts"><a class="sz-ibtn" href="${qs(base, params, { view: o.id })}" data-tip="Быстрый просмотр" aria-label="Быстрый просмотр">${I.eye}</a></span>
     </div>`;
   return shell({
     user, store, counts, title: 'Заказы', active: 'orders',
@@ -83,7 +86,7 @@ export function ordersPage({ user, store, data, params, counts, productList, vie
       <div class="sz-bar"><nav class="sz-tabs">${tabs.map(([k, t, n]) => html`<a href="${qs(base, P, { status: k, view: '' })}" class="${(params.status || '') === k ? 'is-on' : ''}">${t}<i>${n}</i></a>`)}</nav><span class="sz-muted">Результат: ${data.total}</span></div>
       <div class="sz-olay ${view ? 'has-view' : ''}">
         ${data.list.length ? html`<div class="sz-card sz-table sz-t-ord">
-            <div class="sz-tr sz-th">${sortTh(base, P, 'date', 'Заказ')}<span>Товар</span><span>Покупатель</span>${sortTh(base, P, 'amount', 'Сумма', 'sz-num')}<span>Статус</span>${sortTh(base, P, 'review', 'Отзыв')}<span></span></div>
+            <div class="sz-tr sz-th">${sortTh(base, P, 'date', 'Заказ')}<span>Товар</span><span>Покупатель</span>${sortTh(base, P, 'amount', 'Сумма', 'sz-num')}<span class="sz-num">Вам</span><span>Выдача</span><span>Статус</span>${sortTh(base, P, 'review', 'Отзыв')}<span>Чат</span><span>Просмотр</span></div>
             ${data.list.map(row)}</div>`
           : filtered ? empty(I.search, 'Ничего не найдено', 'Измените фильтры или период.', html`<a class="sz-btn sz-btn-ink" href="${base}">Сбросить фильтры</a>`)
             : empty(I.bag, 'Заказов пока нет', 'Новые заказы появятся здесь сразу после оплаты.')}
@@ -159,9 +162,7 @@ function contentBox(o) {
           ${o.options.map((x) => html`<div><dt>${x.param}: <b>${x.value}</b></dt><dd class="sc-dlt">${Number(x.delta) ? sign(Number(x.delta)) : rub(0)}</dd></div>`)}
           <div class="sc-total"><dt>Итого</dt><dd>${rub(o.amount)}</dd></div>
         </dl>
-        ${fields.length ? html`<dl class="sc-kv sc-fields">${fields.map(([k, v]) => { const secret = k === 'Выдано' || /парол|password|pass|ключ|key|код/i.test(k);
-          return html`<div><dt>${k}</dt><dd>${secret ? html`<span class="sc-secret"><button type="button" class="sc-copy" data-copy="${v}" data-tip="Скопировать"><span data-sec="${v}">••••••••</span>${I.copy}</button><button type="button" class="sc-eye" data-reveal aria-label="Показать" data-tip="Показать">${I.eye}</button></span>`
-            : html`<span class="sc-secret"><button type="button" class="sc-copy" data-copy="${v}" data-tip="Скопировать">${v}${I.copy}</button><span class="sc-eye sc-eye-ph" aria-hidden="true"></span></span>`}</dd></div>`; })}</dl>` : ''}
+        ${fields.length ? html`<dl class="sc-kv sc-fields">${fields.map(([k, v]) => html`<div><dt>${k}</dt><dd><button type="button" class="sc-val" data-copy="${v}" data-tip="Скопировать"><span>${v}</span>${I.copy}</button></dd></div>`)}</dl>` : ''}
       </section>
 `;
 }
@@ -267,10 +268,10 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
           <div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button class="sz-btn sz-btn-ink" type="submit">Оформить возврат</button></div>
         </form></template>` : ''}<button type="button" class="sz-ibtn" data-sc-side aria-label="Закрыть детали заказа" data-tip="Закрыть">${I.x}</button></span></div>
       <section class="sc-box sc-ord">
-        <div class="sc-ord-top">${deliveredCtl || html`<span></span>`}${pill(o.statusInfo)}</div>
+        <div class="sc-ord-top">${deliveredCtl || html`<span></span>`}${pill(o.dispute && ['paid', 'delivered'].includes(o.status) ? { label: 'В споре', tone: 'red' } : o.statusInfo)}</div>
         <div class="sc-prod">${thumb(o.image, 'sc-prod-img')}<div><a href="${o.slug ? `/p/${o.slug}` : '#'}" target="_blank" rel="noopener" data-no-spa>${o.title}</a><span>${rub(o.amount)}</span></div></div>
         ${sla.map(([t, v]) => html`<div class="sc-sla">${I.clock}<span>${v}</span></div>`)}
-        ${o.dispute ? html`<div class="sc-dispute ${o.dispute.kind === 'refund' ? 'is-refund' : ''}">${I.info}<span><b>${o.dispute.kind === 'refund' ? 'Покупатель просит вернуть деньги' : 'Покупатель открыл спор'}</b><small>${o.status === 'dispute' ? 'Напишите покупателю в чате и узнайте, что случилось. Помогите решить вопрос или оформите возврат в меню «…». Если не договоритесь, подключится поддержка.' : fmtDT(o.dispute.created_at)}</small></span></div>` : ''}
+        ${o.dispute ? html`<details class="sc-dispute ${o.dispute.kind === 'refund' ? 'is-refund' : ''}" data-keep="dispute"><summary>${I.info}<b>${o.dispute.kind === 'refund' ? 'Покупатель просит вернуть деньги' : 'Покупатель открыл спор'}</b>${I.chevD}</summary><small>${o.status === 'dispute' ? 'Напишите покупателю в чате и узнайте, что случилось. Помогите решить вопрос или оформите возврат в меню «…». Если не договоритесь, подключится поддержка.' : `Спор открыт ${fmtDT(o.dispute.created_at)}`}</small></details>` : ''}
         ${o.dispute ? caseBox(`/seller/orders/${o.id}/support-msg`, o.caseMsgs || [], 'seller', 'Покупатель эту переписку не видит') : ''}
         ${o.refundAmount != null ? html`<div class="sc-sla">${I.refund}<span>Оформлен возврат ${rub(o.refundAmount)}${o.refundAmount < o.amount ? ` из ${rub(o.amount)}` : ''}</span></div>` : ''}
       </section>

@@ -271,7 +271,6 @@
         <div class="rv-inline-row"><button type="button" class="rv-inline-cancel" data-rv-cancel>Отмена</button><button type="submit" class="rv-inline-send">Отправить</button></div>`;
       if (box.dataset.text) f.text.value = box.dataset.text;
       if (box.dataset.init) f.querySelector('.rv-inline-send').textContent = 'Сохранить';
-      if (box.dataset.init) f.querySelector('.rv-inline-row').insertAdjacentHTML('afterbegin', '<button type="button" class="rv-inline-del" data-rv-del>Удалить отзыв</button>');
       const card = box.closest('.rate-card');
       if (card) card.append(f); else box.after(f);
       const ta = f.text;
@@ -285,13 +284,15 @@
   document.addEventListener('click', async (e) => {
     const d = e.target.closest('[data-rv-del]'); if (!d) return;
     if (!d.classList.contains('is-sure')) { d.classList.add('is-sure'); d.textContent = 'Точно удалить?'; return; }
-    const f = d.closest('[data-rv-inline]'); d.disabled = true;
+    const id = d.dataset.order; d.disabled = true;
     try {
-      const r = await fetch(`/account/orders/${f.dataset.for}/review/delete`, { method: 'POST', headers: { 'X-Requested-With': 'fetch' } });
+      const r = await fetch(`/account/orders/${id}/review/delete`, { method: 'POST', headers: { 'X-Requested-With': 'fetch' } });
       if (!r.ok) throw new Error();
-      const box = document.querySelector(`[data-quick-review][data-order="${f.dataset.for}"]`);
+      const box = document.querySelector(`[data-quick-review][data-order="${id}"]`);
       if (box) { delete box.dataset.init; delete box.dataset.sel; delete box.dataset.text; delete box.dataset.min; paintQuick(box, 0); }
-      f.remove(); window.resetToast('Отзыв удалён');
+      document.querySelector(`[data-rv-inline][data-for="${id}"]`)?.remove(); document.querySelector(`[data-rv-text="${id}"]`)?.remove(); d.remove();
+      const h = document.querySelector('.od-rate .rate-box-h b'); if (h) h.textContent = 'Как вам заказ?';
+      window.resetToast('Отзыв удалён');
     } catch { d.disabled = false; window.resetToast('Не получилось удалить отзыв', true); }
   });
   // Отзыв отправляется без перезагрузки: звёзды остаются, форма закрывается, внизу маленькое «Отзыв сохранён»
@@ -325,7 +326,7 @@
   });
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-copy]'); if (!b) return;
-    try { await navigator.clipboard.writeText(b.dataset.copy); b.classList.add('is-done'); setTimeout(() => b.classList.remove('is-done'), 1400); } catch {}
+    try { await navigator.clipboard.writeText(b.dataset.copy); window.copyTip?.(b); b.classList.add('is-done'); setTimeout(() => b.classList.remove('is-done'), 1400); } catch {}
   });
 })();
 
@@ -500,7 +501,7 @@
   menu.addEventListener('click', async (e) => {
     const a = e.target.closest('[data-ctx]'); if (!a || !ctxMsg) return;
     const chat = wrap.querySelector('[data-chat]');
-    if (a.dataset.ctx === 'copy') { try { await navigator.clipboard.writeText(ctxSel || textOf(ctxMsg)); toast('Скопировано'); } catch {} }
+    if (a.dataset.ctx === 'copy') { try { await navigator.clipboard.writeText(ctxSel || textOf(ctxMsg)); window.copyTip?.(ctxMsg); } catch {} }
     if (a.dataset.ctx === 'reply') chat?.setReply(Number(ctxMsg.dataset.mid), textOf(ctxMsg).slice(0, 120));
     if (a.dataset.ctx === 'quote') chat?.setReply(Number(ctxMsg.dataset.mid), ctxSel.slice(0, 300));
     hideMenu();
@@ -954,50 +955,68 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault(); location.href = b.dataset.href;
 });
 
-// Настройки: дата рождения «18 дек. 2000». Окно: год → месяц → день, без листания по месяцам на 40 лет назад
+// Настройки: дата рождения «18 дек. 2000». Барабан: день, месяц, год — крутятся колёсиком, пальцем или стрелками (решение Arthur 01.12)
 (() => {
   const box = document.querySelector('[data-bday]'); if (!box) return;
   const val = box.querySelector('[data-bday-val]'); const btn = box.querySelector('[data-bday-btn]'); const pop = box.querySelector('[data-bday-pop]'); const lbl = box.querySelector('[data-bday-label]');
-  const MS = ['янв.', 'февр.', 'март', 'апр.', 'май', 'июнь', 'июль', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'];
-  const MF = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-  const now = new Date(); const maxY = now.getFullYear();
+  const MF = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  const now = new Date(); const maxY = now.getFullYear(); const H = 36;
+  const YEARS = []; for (let k = 1930; k <= maxY; k += 1) YEARS.push(k);
   const fmt = (y, m, d) => new Date(Date.UTC(y, m, d, 12)).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace(/\s?г\.$/, '');
-  let y; let m; let view;
   const cur = () => { const r = /^(\d{4})-(\d{2})-(\d{2})$/.exec(val.value); return r ? [Number(r[1]), Number(r[2]) - 1, Number(r[3])] : null; };
-  const chev = (d) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="${d}"/></svg>`;
-  const head = (title, nav) => `<div class="bd-head"><button type="button" class="bd-title" data-bd-view="${view === 'year' ? 'day' : 'year'}">${title}${chev(view === 'year' ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6')}</button>${nav ? `<span class="bd-nav"><button type="button" data-bd-step="-1" aria-label="Назад">${chev('m15 6-6 6 6 6')}</button><button type="button" data-bd-step="1" aria-label="Вперёд">${chev('m9 6 6 6-6 6')}</button></span>` : ''}</div>`;
+  let sel = { d: 1, m: 0, y: 2000 };
+  const daysIn = () => new Date(sel.y, sel.m + 1, 0).getDate();
+  const col = (key, items, idx, label) => `<div class="bd-col" data-bd-col="${key}" tabindex="0" role="listbox" aria-label="${label}"><div class="bd-pad"></div>${items.map((t, k) => `<div class="bd-it${k === idx ? ' is-on' : ''}" data-i="${k}">${t}</div>`).join('')}<div class="bd-pad"></div></div>`;
   const draw = () => {
-    const c = cur();
-    if (view === 'year') {
-      let h = ''; for (let k = maxY; k >= 1930; k -= 1) h += `<button type="button" data-bd-y="${k}" class="${k === y ? 'is-on' : ''}">${k}</button>`;
-      pop.innerHTML = `${head('Год', false)}<div class="bd-years">${h}</div>`;
-      const on = pop.querySelector('.bd-years .is-on'); const g = pop.querySelector('.bd-years'); if (on) g.scrollTop = on.offsetTop - g.clientHeight / 2 + 18;
-    } else if (view === 'month') {
-      pop.innerHTML = `${head(String(y), false)}<div class="bd-months">${MS.map((t, k) => `<button type="button" data-bd-m="${k}" class="${c && c[0] === y && c[1] === k ? 'is-on' : ''}">${t}</button>`).join('')}</div>`;
-    } else {
-      const first = (new Date(y, m, 1).getDay() + 6) % 7; const days = new Date(y, m + 1, 0).getDate();
-      let h = '<span></span>'.repeat(first);
-      for (let d = 1; d <= days; d += 1) h += `<button type="button" data-bd-d="${d}" class="${c && c[0] === y && c[1] === m && c[2] === d ? 'is-on' : ''}" ${new Date(y, m, d) > now ? 'disabled' : ''}>${d}</button>`;
-      pop.innerHTML = `${head(`${MF[m]} ${y}`, true)}<div class="bd-wd">${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map((t) => `<span>${t}</span>`).join('')}</div><div class="bd-days">${h}</div>`;
-    }
+    pop.innerHTML = `<div class="bd-drum"><div class="bd-band"></div>${col('d', Array.from({ length: 31 }, (_, k) => k + 1), sel.d - 1, 'День')}${col('m', MF, sel.m, 'Месяц')}${col('y', YEARS, YEARS.indexOf(sel.y), 'Год')}</div>
+      <div class="bd-foot"><button type="button" class="acc-btn acc-btn-ghost" data-bd-cancel>Отмена</button><button type="button" class="acc-btn" data-bd-ok>Готово</button></div>`;
+    pop.querySelectorAll('[data-bd-col]').forEach((c) => {
+      const on = c.querySelector('.is-on'); c.scrollTop = on ? Number(on.dataset.i) * H : 0;
+      let t; c.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => settle(c), 90); paint(c); });
+      c.addEventListener('click', (e) => { const it = e.target.closest('.bd-it'); if (it) c.scrollTo({ top: Number(it.dataset.i) * H, behavior: 'smooth' }); });
+      c.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); c.scrollBy({ top: e.key === 'ArrowDown' ? H : -H, behavior: 'smooth' }); } });
+    });
+    dim();
+  };
+  const paint = (c) => { const i = Math.round(c.scrollTop / H); c.querySelectorAll('.bd-it').forEach((x) => x.classList.toggle('is-on', Number(x.dataset.i) === i)); };
+  // дни, которых нет в выбранном месяце (31 февраля), и будущие даты — серые, барабан к ним не встаёт
+  const dim = () => { const n = daysIn(); pop.querySelectorAll('[data-bd-col="d"] .bd-it').forEach((x) => x.classList.toggle('is-off', Number(x.dataset.i) + 1 > n)); };
+  const settle = (c) => {
+    let i = Math.round(c.scrollTop / H); const k = c.dataset.bdCol;
+    if (k === 'd') { i = Math.min(i, daysIn() - 1); sel.d = i + 1; }
+    if (k === 'm') sel.m = i;
+    if (k === 'y') sel.y = YEARS[Math.min(i, YEARS.length - 1)];
+    if (c.scrollTop !== i * H) c.scrollTo({ top: i * H, behavior: 'smooth' });
+    if (k !== 'd') { dim(); if (sel.d > daysIn()) { sel.d = daysIn(); const dc = pop.querySelector('[data-bd-col="d"]'); dc.scrollTo({ top: (sel.d - 1) * H, behavior: 'smooth' }); } }
   };
   const open = (on) => {
     pop.hidden = !on; btn.setAttribute('aria-expanded', String(on)); box.classList.toggle('is-open', on);
-    if (on) { const c = cur(); y = c ? c[0] : 2000; m = c ? c[1] : 0; view = c ? 'day' : 'year'; draw(); }
+    if (on) { const c = cur(); sel = c ? { y: c[0], m: c[1], d: c[2] } : { y: 2000, m: 0, d: 1 }; draw(); }
   };
   btn.addEventListener('click', () => open(pop.hidden));
   pop.addEventListener('click', (e) => {
-    const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.bdView) { view = t.dataset.bdView === 'year' ? 'year' : 'day'; draw(); return; }
-    if (t.dataset.bdStep) { m += Number(t.dataset.bdStep); if (m < 0) { m = 11; y -= 1; } if (m > 11) { m = 0; y += 1; } draw(); return; }
-    if (t.dataset.bdY) { y = Number(t.dataset.bdY); view = 'month'; draw(); return; }
-    if (t.dataset.bdM) { m = Number(t.dataset.bdM); view = 'day'; draw(); return; }
-    if (t.dataset.bdD) {
-      const d = Number(t.dataset.bdD);
-      val.value = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      lbl.textContent = fmt(y, m, d); lbl.classList.remove('is-ph'); open(false); btn.focus();
-    }
+    if (e.target.closest('[data-bd-cancel]')) { open(false); btn.focus(); return; }
+    if (!e.target.closest('[data-bd-ok]')) return;
+    pop.querySelectorAll('[data-bd-col]').forEach((c) => settle(c));
+    let d = new Date(sel.y, sel.m, sel.d); if (d > now) d = now;
+    const y = d.getFullYear(); const m = d.getMonth(); const dd = d.getDate();
+    val.value = `${y}-${String(m + 1).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+    lbl.textContent = fmt(y, m, dd); lbl.classList.remove('is-ph'); open(false); btn.focus();
+    val.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  document.addEventListener('click', (e) => { if (!e.composedPath().includes(box)) open(false); });
+  document.addEventListener('click', (e) => { if (!pop.hidden && !e.composedPath().includes(box)) open(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { open(false); btn.focus(); } });
 })();
+
+// Удаление аккаунта: сначала «Точно удалить?», потом условия и поле «УДАЛИТЬ»
+document.addEventListener('click', (e) => {
+  const y = e.target.closest('[data-del-yes]'); const n = e.target.closest('[data-del-no]');
+  if (!y && !n) return;
+  const d = e.target.closest('details');
+  if (n) { d.open = false; return; }
+  d.querySelector('[data-del-ask]').hidden = true; d.querySelector('[data-del-body]').hidden = false;
+});
+document.addEventListener('toggle', (e) => {
+  const d = e.target; if (!d.matches?.('.set-del') || d.open) return;
+  const a = d.querySelector('[data-del-ask]'); if (a) { a.hidden = false; d.querySelector('[data-del-body]').hidden = true; }
+}, true);

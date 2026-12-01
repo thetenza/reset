@@ -154,7 +154,7 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
               </div></div>
             <label class="sz-field" data-only="link" ${type === 'link' ? '' : 'hidden'}><span>Ссылка для покупателя ${tip('Её увидит только покупатель на странице заказа сразу после оплаты. Только https://')}</span>
               <input name="link_url" value="${p.link_url || ''}" inputmode="url" placeholder="https://example.com/activate?code={code}" maxlength="500" autocomplete="off">
-              <small class="sz-link-help">Если ваш сервис выдаёт товар по коду, вставьте в ссылку <code>{code}</code>. Для каждой оплаты мы подставим новый уникальный код, например <code>…?code=7KQ2-M9XA-4TPE</code>. Угадать чужой код по номеру заказа нельзя. Этот же код вы увидите в заказе.</small></label>
+              <small class="sz-link-help">Если ваш сервис выдаёт товар по коду, вставьте в ссылку <code>{code}</code>. В момент оплаты создаётся уникальный код платежа (как на Digiseller), и мы подставим его, например <code>…?code=7KQ2-M9XA-4TPE</code>. Угадать чужой код по номеру заказа нельзя. Этот же код вы увидите в заказе.</small></label>
           </section>
 
           <section class="sz-card sz-step" data-step="1" hidden>
@@ -204,15 +204,15 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
                 <label><input type="radio" name="manual_mode" value="automatic_manual" ${p.manual_mode !== 'full_manual' ? 'checked' : ''}><span><b>${MANUAL_MODE.automatic_manual}</b><small>Через 24 часа после оплаты система сама отметит заказ доставленным. Кнопки «Доставлено» у вас не будет. Подходит, если вы всегда успеваете в срок.</small></span></label>
                 <label><input type="radio" name="manual_mode" value="full_manual" ${p.manual_mode === 'full_manual' ? 'checked' : ''}><span><b>${MANUAL_MODE.full_manual}</b><small>Вы сами нажимаете «Доставлено» в чате заказа, когда всё готово.</small></span></label>
               </div>
-              <small class="sz-muted">Деньги приходят на баланс через 48 часов после доставки. Режим фиксируется в заказе в момент оплаты.</small>
+              <small class="sz-muted">У покупателя нет кнопки «Получил»: он не подтверждает заказ. Деньги приходят на баланс через 48 часов после доставки, если покупатель не открыл спор. Режим фиксируется в заказе в момент оплаты.</small>
               ${sp ? html`<small class="sz-muted">Инструкции для каждого варианта «${sp.name}» задаются в окне параметра (шаг 2).</small>` : ''}</div>
           </section>
           <div class="sz-step-foot"><button type="button" class="sz-btn sz-btn-ghost" data-step-prev hidden>${I.chevL} Назад</button><button type="button" class="sz-btn sz-btn-ink" data-step-next>Дальше ${I.chevR}</button></div>
         </div>
 
         <aside class="sz-ed-side">
-          <div class="sz-ed-side-h">Карточка товара</div>
           <div class="sz-card sz-ed-panel">
+            <div class="sz-ed-cap">Карточка товара</div>
             <div class="sz-ed-st">${isNew ? pill({ label: 'Новый', tone: 'gray' }) : stPill(p)}<small class="sz-muted" data-saved>${isNew ? 'Ещё не сохранён' : `Последнее сохранение: ${fmtDT(p.updated_at)}`}</small></div>
             <div class="sz-ed-pv"><div class="sz-pv-img" data-pv-img>${p.image ? html`<img src="${p.image}" alt="">` : I.img}</div><div><b data-pv-title>${isNew ? 'Название товара' : p.title}</b><span data-pv-price>${rubR(buyerPrice)}</span><small>${catName || ''}</small></div></div>
             <ul class="sz-need" data-need>${[['title', 'Название'], ['category', 'Категория'], ['description', 'Описание'], ['price', 'Цена от 10 ₽']].map(([k, t]) => html`<li data-need-item="${k}" class="${m.some((x) => x.startsWith(t.toLowerCase().split(' ')[0])) ? '' : 'is-ok'}">${I.check}${t}</li>`)}</ul>

@@ -24,7 +24,7 @@ export const I = {
   key: ico('<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M16 7l3 3M14 9l2 2"/>'),
   x: ico('<path d="M6 6l12 12M18 6L6 18"/>', 16),
   img: ico('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>', 22),
-  send: ico('<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>', 20),
+  send: raw('<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M3.5 20.2 21 12 3.5 3.8l.02 6.38L15 12 3.52 13.82z"/></svg>'), // тот же самолётик, что у покупателя
   clock: ico('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 16),
   check: ico('<path d="M5 12l5 5L20 7"/>', 16),
   user: ico('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', 16),
@@ -55,11 +55,11 @@ export const I = {
   info: ico('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>', 14),
 };
 
-// Валюта кабинета продавца: по умолчанию доллары, переключатель $ ₽ € внизу меню (решение Arthur 01.12).
+// Валюта кабинета продавца: по умолчанию рубли, выбор ₽ $ € в «Настройках» → «Отображение сумм» (решение Arthur 01.12, 6-й разбор).
 // Деньги хранятся в рублях; на экране пересчитываем по курсу. Курс пока фиксированный — до подключения платёжки.
 export const curStore = new AsyncLocalStorage();
 export const CURS = { USD: { sym: '$', rate: 1 / 80 }, RUB: { sym: '₽', rate: 1 }, EUR: { sym: '€', rate: 1 / 92 } };
-export const curNow = () => (CURS[curStore.getStore()?.cur] ? curStore.getStore().cur : 'USD');
+export const curNow = () => (CURS[curStore.getStore()?.cur] ? curStore.getStore().cur : 'RUB');
 export const curSym = () => CURS[curNow()].sym;
 export const toCur = (n) => Math.round((n ?? 0) * CURS[curNow()].rate * 100) / 100;
 export const rub = (n) => formatPrice(toCur(n), curNow()).replace(',00', '');
@@ -162,7 +162,6 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
           <button type="button" class="sz-ibtn" data-pop-btn data-bell aria-label="Уведомления" title="Уведомления" aria-expanded="false">${I.bell}${counts.events ? html`<span class="sz-dot" data-bell-dot>${counts.events > 99 ? '99+' : counts.events}</span>` : ''}</button>
           <div class="sz-pop sz-bell" data-bell-list><div class="sz-pop-h">Уведомления <a href="/seller/chats/notifications">Все</a></div><div data-bell-items><p class="sz-muted sz-pad">Загружаем…</p></div></div>
         </div>
-        <div class="sz-cur" role="group" aria-label="Валюта">${Object.entries(CURS).map(([k, c]) => html`<a href="/seller/currency?c=${k}" class="${curNow() === k ? 'is-on' : ''}" title="${k}" data-no-spa>${c.sym}</a>`)}</div>
         <button type="button" class="eclipse" data-sz-theme role="switch" aria-label="Тёмная тема" title="Светлая / тёмная тема"><span class="ec-track"><span class="ec-sun"></span><span class="ec-moon"></span></span></button>
       </div>
       <div class="sz-pop-wrap sz-acc" data-pop>
@@ -189,6 +188,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
   <div class="sz-toast" data-toast role="status" aria-live="polite" hidden></div>
 </div>
 <div class="sz-modal" data-modal hidden><div class="sz-modal-card" role="dialog" aria-modal="true"><button type="button" class="sz-ibtn sz-modal-x" data-modal-close aria-label="Закрыть">${I.x}</button><div data-modal-body></div></div></div>
+<script src="/static/copytip.js" defer></script>
 <script src="/static/seller.js" defer></script>
 <script src="/static/seller-select.js" defer></script>
 </body>

@@ -21,10 +21,10 @@ import { config } from './config.js';
 import { curStore } from './seller-ui.js';
 
 export const sellerRoutes = express.Router();
-// валюта кабинета из куки (по умолчанию доллары) — rub() в разметке берёт её отсюда
+// валюта кабинета из куки (по умолчанию рубли) — rub() в разметке берёт её отсюда
 sellerRoutes.use('/seller', (req, res, next) => curStore.run({ cur: req.cookies?.sz_cur }, next));
 sellerRoutes.get('/seller/currency', (req, res) => {
-  const c = ['USD', 'RUB', 'EUR'].includes(req.query.c) ? req.query.c : 'USD';
+  const c = ['USD', 'RUB', 'EUR'].includes(req.query.c) ? req.query.c : 'RUB';
   res.cookie('sz_cur', c, { maxAge: 365 * 86400_000, sameSite: 'lax', httpOnly: true, secure: req.secure });
   res.redirect(back(req, '/seller'));
 });
@@ -278,7 +278,7 @@ seller.post('/finance/topup', form, (req, res) => {
   res.redirect(r.ok ? `${back}${sep}ok=topup` : withFlash(back, 'err', r.error));
 });
 seller.get('/finance', (req, res) => {
-  const params = pick(req.query, ['mode', 'period', 'type', 'pstatus']);
+  const params = pick(req.query, ['mode', 'period', 'type', 'pstatus', 'page', 'per']);
   send(res, V.financePage({ ...base(req), b: S.balance(req.store), ledger: S.ledger(req.store, params), payouts: S.payouts(req.store, params), accounts: S.payoutAccounts(req.store), canTopup: config.demo || config.isPreview, params, flash: flashOf(req) }));
 });
 seller.get('/finance/export.csv', (req, res) => {
