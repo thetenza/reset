@@ -335,7 +335,7 @@
       else {
         el.className = `msg ${m.sender === 'buyer' ? 'msg-me' : 'msg-them'} is-new`;
         const q = m.reply_to ? `<button type="button" class="msg-q" data-goto="${m.reply_to}">${esc(m.quote || 'Сообщение')}</button>` : '';
-        const im = m.images?.length ? `<span class="msg-imgs n${Math.min(m.images.length, 4)}">${m.images.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Фото"></a>`).join('')}</span>` : '';
+        const im = m.images?.length ? `<span class="msg-imgs n${Math.min(m.images.length, 4)}">${m.images.map((u) => (u.startsWith('/u/a/') ? `<button type="button" class="ph-arch" data-arch-src="${esc(u)}"><span>Показать скриншот</span></button>` : `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Фото"></a>`)).join('')}</span>` : '';
         el.innerHTML = `<div class="msg-b">${q}${im}${m.body ? `<span class="msg-text">${m.html || esc(m.body)}</span>` : ''}<span class="msg-t">${time(m.created_at)}${m.sender === 'buyer' ? tick : ''}</span></div>`;
       }
       el.dataset.mid = m.id;
@@ -364,10 +364,10 @@
       rd.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+          const k = Math.min(1, 1280 / Math.max(img.width, img.height)); // 1280 px хватает, чтобы читать скриншоты
           const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          ok(c.toDataURL('image/jpeg', 0.82));
+          const w = c.toDataURL('image/webp', 0.8); ok(w.startsWith('data:image/webp') ? w : c.toDataURL('image/jpeg', 0.8));
         };
         img.onerror = fail; img.src = rd.result;
       };
@@ -842,3 +842,13 @@ document.addEventListener('submit', async (e) => {
   } catch {} finally { btn.disabled = false; }
 }, true);
 document.addEventListener('keydown', (e) => { const ta = e.target.closest?.('[data-case-form] textarea'); if (ta && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ta.form.requestSubmit(); } });
+
+// Фото из архива чата: подгружаем только по нажатию «Показать скриншот»
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-arch-src]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const a = document.createElement('a'); a.href = b.dataset.archSrc; a.target = '_blank'; a.rel = 'noopener'; a.className = 'ph-open';
+  const img = document.createElement('img'); img.alt = 'Фото'; img.src = b.dataset.archSrc;
+  img.onerror = () => { b.querySelector('span').textContent = 'Не удалось загрузить'; a.replaceWith(b); };
+  a.append(img); b.replaceWith(a);
+}, true);

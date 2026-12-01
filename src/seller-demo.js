@@ -5,6 +5,10 @@ import { config } from './config.js';
 import * as S from './seller.js';
 import * as buyer from './buyer.js';
 import { listCategories } from './catalog.js';
+import { runArchive } from './chat-archive.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
 import { demoMoney } from './money-demo.js';
 
 const demoUser = (email, nickname) => {
@@ -114,6 +118,10 @@ function caseTalk(orderId, lines, startMs) {
   let t = startMs;
   try { for (const [side, sender, body, min] of lines) { t += (min || 2) * 60_000; db.prepare('INSERT INTO case_msgs (order_id, side, sender, actor, body, created_at) VALUES (?,?,?,?,?,?)').run(orderId, side, sender, sender === 'support' ? 'demo' : null, body, t); } } catch {}
 }
+// Демо-скриншот для чата: копия картинки сайта в папке загрузок
+function demoShot() {
+  try { const name = `${crypto.randomBytes(12).toString('hex')}.webp`; fs.copyFileSync(path.join(config.root, 'public/img/tiles/steam.webp'), path.join(S.uploadsDir, name)); return `/u/${name}`; } catch { return null; }
+}
 function backdate(orderId, ms) {
   if (!orderId) return;
   S.sendDue(); // автосообщение «Спасибо за покупку» — первым в переписке
@@ -205,7 +213,18 @@ export function ensureDemoMarket() {
         review(vk.store, B.den, o, 5, 'Помогли создать турецкий аккаунт, всё подробно', null, ago(14 * 24 - 3));
         const o2 = buy(B.ols, k2.slug, { [pid(k2, 'Издание')]: 'std' }); backdate(o2, ago(30));
       }
-      if (k3) { for (const [b, h, st, t] of [[B.vic, 200, 5, 'Быстро и дёшево'], [B.mar, 120, 5, ''], [B.nas, 50, 4, 'Ключ рабочий']]) { const o = buy(b, k3.slug, {}); backdate(o, ago(h)); review(vk.store, b, o, st, t, null, ago(h - 1)); } }
+      if (k3) {
+        for (const [b, h, st, t] of [[B.vic, 200, 5, 'Быстро и дёшево'], [B.mar, 120, 5, ''], [B.nas, 50, 4, 'Ключ рабочий']]) { const o = buy(b, k3.slug, {}); backdate(o, ago(h)); review(vk.store, b, o, st, t, null, ago(h - 1)); }
+        // Старый заказ со скриншотом: через 30 дней после завершения фото уходит в архив (src/chat-archive.js)
+        const old = buy(B.kir, k3.slug, {}); backdate(old, ago(45 * 24));
+        const shot = demoShot();
+        if (old && shot) {
+          talk(vk.store, old, B.kir.id, ago(45 * 24), [['b', 'Steam пишет, что ключ уже активирован. Скрин ниже', 3], ['s', 'Проверил: ключ активирован на вашем же аккаунте пять минут назад. Загляните в библиотеку', 6], ['b', 'Точно, игра там. Спасибо!', 4]]);
+          const m = db.prepare("SELECT id FROM order_messages WHERE order_id = ? AND sender = 'buyer' ORDER BY id LIMIT 1").get(old);
+          if (m) db.prepare('UPDATE order_messages SET images = ? WHERE id = ?').run(JSON.stringify([shot]), m.id);
+          db.prepare("UPDATE orders SET status = 'completed', completed_at = ? WHERE id = ?").run(new Date(ago(43 * 24)).toISOString(), old);
+        }
+      }
     }
     // 2. LS Boost — услуги (прокачка), ручная выдача
     const ls = mk('demo-store-ls@reset.local', 'lsboost', 'LS Boost', 'Прокачка GTA Online на ваш аккаунт: деньги, уровень, недвижимость. Работаем вручную, без читов.', 160);
@@ -263,6 +282,7 @@ export function ensureDemoMarket() {
       if (g4) { const o = buy(B.mar, g4.slug, { [pid(g4, 'Почта аккаунта')]: 'marat@example.com' }); backdate(o, ago(18 * 24)); deliver(gh.store, o); review(gh.store, B.mar, o, 5, 'Всё быстро', null, ago(18 * 24 - 1)); }
     }
     S.autoComplete();
+    runArchive().catch(() => {});
     // «Заказ завершён» — через 48 ч после доставки, а не в момент запуска сервера
     db.prepare(`UPDATE order_messages SET created_at = (SELECT CAST(strftime('%s', o.delivered_at) AS INTEGER) * 1000 + ? FROM orders o WHERE o.id = order_messages.order_id)
       WHERE sender = 'system' AND body = 'Заказ завершён' AND order_id IN (SELECT o.id FROM orders o JOIN stores s ON s.id = o.store_id WHERE s.name IN ('ViceKeys', 'LS Boost', 'GiftHub'))`).run(S.HOLD_MS);

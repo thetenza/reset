@@ -1,6 +1,6 @@
 // Заказы продавца (блок 6) и чаты (блок 7): список с фильтрами и быстрым просмотром, чат в 3 колонки с тегами, скриптами и уведомлениями.
 import { formatted, plainText } from './fmt.js';
-import { caseBox } from './views.js';
+import { caseBox, chatPhoto } from './views.js';
 import { html, raw } from './html.js';
 import { config } from './config.js';
 import { OSTATUS, TAG_COLORS, FEE_PCT, SLA_MS, HOLD_MS, canDeleteReview, REPLY_EDITS, chatEdit } from './seller.js';
@@ -109,7 +109,7 @@ export function bubbles(messages, readUpTo, prevDay = '') {
     const d = dayLabel(m.created_at); const sep = d !== day ? html`<div class="sc-day" data-day="${d}"><span>${d}</span></div>` : ''; day = d;
     const me = m.sender === 'seller';
     const ce = chatEdit();
-    return html`${sep}<div class="msg ${me ? 'msg-me' : 'msg-them'} ${m.kind === 'deleted' ? 'is-del' : ''}" data-mid="${m.id}" ${ce && me && !m.read_at && m.kind !== 'deleted' ? raw('data-del') : ''} ${ce && me && !m.kind ? raw(`data-edit="${m.created_at}"`) : ''}><div class="msg-b">${m.kind === 'auto' ? html`<span class="sc-auto-tag" data-tip="Отправлено автоматически по вашим настройкам">Автосообщение</span>` : ''}${m.quote ? (m.reply_to ? html`<button type="button" class="sc-quote" data-goto="${m.reply_to}">${m.quote}</button>` : html`<span class="sc-quote">${m.quote}</span>`) : ''}${m.images?.length ? html`<span class="sc-imgs">${m.images.map((src) => html`<a href="${src}" target="_blank" rel="noopener" data-no-spa><img src="${src}" alt="Фото" loading="lazy"></a>`)}</span>` : ''}${m.kind === 'auto' ? formatted(m.body) : m.body}<span class="msg-t">${m.edited_at && m.kind !== 'deleted' ? html`<span class="sc-edited" data-tip="Изменено: ${fmtDT(m.edited_at)}">изменено</span>` : ''}${timeShort(m.created_at)}${me ? tick(m.id <= readUpTo) : ''}</span></div></div>`;
+    return html`${sep}<div class="msg ${me ? 'msg-me' : 'msg-them'} ${m.kind === 'deleted' ? 'is-del' : ''}" data-mid="${m.id}" ${ce && me && !m.read_at && m.kind !== 'deleted' ? raw('data-del') : ''} ${ce && me && !m.kind ? raw(`data-edit="${m.created_at}"`) : ''}><div class="msg-b">${m.kind === 'auto' ? html`<span class="sc-auto-tag" data-tip="Отправлено автоматически по вашим настройкам">Автосообщение</span>` : ''}${m.quote ? (m.reply_to ? html`<button type="button" class="sc-quote" data-goto="${m.reply_to}">${m.quote}</button>` : html`<span class="sc-quote">${m.quote}</span>`) : ''}${m.images?.length ? html`<span class="sc-imgs">${m.images.map((src) => chatPhoto(src, html`<a href="${src}" target="_blank" rel="noopener" data-no-spa><img src="${src}" alt="Фото" loading="lazy"></a>`))}</span>` : ''}${m.kind === 'auto' ? formatted(m.body) : m.body}<span class="msg-t">${m.edited_at && m.kind !== 'deleted' ? html`<span class="sc-edited" data-tip="Изменено: ${fmtDT(m.edited_at)}">изменено</span>` : ''}${timeShort(m.created_at)}${me ? tick(m.id <= readUpTo) : ''}</span></div></div>`;
   });
 }
 const sysEvents = (messages) => messages.filter((m) => m.sender === 'system');
