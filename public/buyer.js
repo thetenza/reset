@@ -335,7 +335,7 @@
         el.className = `msg ${m.sender === 'buyer' ? 'msg-me' : 'msg-them'} is-new`;
         const q = m.reply_to ? `<button type="button" class="msg-q" data-goto="${m.reply_to}">${esc(m.quote || 'Сообщение')}</button>` : '';
         const im = m.images?.length ? `<span class="msg-imgs n${Math.min(m.images.length, 4)}">${m.images.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Фото"></a>`).join('')}</span>` : '';
-        el.innerHTML = `<div class="msg-b">${q}${im}${m.body ? `<span class="msg-text">${esc(m.body)}</span>` : ''}<span class="msg-t">${time(m.created_at)}${m.sender === 'buyer' ? tick : ''}</span></div>`;
+        el.innerHTML = `<div class="msg-b">${q}${im}${m.body ? `<span class="msg-text">${m.html || esc(m.body)}</span>` : ''}<span class="msg-t">${time(m.created_at)}${m.sender === 'buyer' ? tick : ''}</span></div>`;
       }
       el.dataset.mid = m.id;
       body.insertBefore(el, typing);
@@ -818,3 +818,7 @@ document.addEventListener('input', (e) => {
     try { localStorage.setItem(KEY, JSON.stringify(hidden)); } catch {}
   });
 })();
+
+// 7.12.9.8: скрытый текст в автосообщении продавца открывается нажатием (при новом открытии чата снова скрыт)
+document.addEventListener('click', (e) => { const s = e.target.closest('.fm-spoiler'); if (s) s.classList.toggle('is-open'); });
+document.addEventListener('keydown', (e) => { const s = e.target.closest?.('.fm-spoiler'); if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); s.classList.toggle('is-open'); } });

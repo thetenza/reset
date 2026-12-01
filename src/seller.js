@@ -1155,7 +1155,7 @@ export function toggleTag(store, buyerId, tagId) {
 // ---------- Чаты (блок 7) ----------
 export function dialogs(store, q = {}) {
   const rows = db.prepare('SELECT * FROM orders WHERE store_id = ? ORDER BY created_at DESC LIMIT 500').all(store.id).map(orderView);
-  const last = db.prepare('SELECT sender, body, created_at, kind FROM order_messages WHERE order_id = ? ORDER BY id DESC LIMIT 1');
+  const last = db.prepare("SELECT sender, body, created_at, kind FROM order_messages WHERE order_id = ? ORDER BY sender = 'system', id DESC LIMIT 1");
   const unread = db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender = 'buyer' AND read_at IS NULL");
   const tagMap = {};
   db.prepare('SELECT bt.buyer_id, t.* FROM store_buyer_tags bt JOIN store_tags t ON t.id = bt.tag_id WHERE bt.store_id = ?').all(store.id).forEach((t) => { (tagMap[t.buyer_id] ||= []).push(t); });

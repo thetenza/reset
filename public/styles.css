@@ -2608,3 +2608,18 @@ body:has(.sup-fab) .footer-chat { display: none; }
 .pick-toggle { border: 0; font: inherit; cursor: pointer; }
 .pgrid .pcard[hidden] { display: none; }
 .chip.pick { padding: 8px 14px; font-weight: 600; }
+
+/* правки 44: форматирование автосообщений продавца (7.12.9) — общее для чата покупателя и продавца */
+.fm { display: block; }
+.fm-line { display: block; }
+.fm-gap { display: block; height: .5em; }
+.fm-list { margin: 2px 0; padding-left: 1.3em; }
+.fm-list li { margin: 1px 0; }
+.fm-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; padding: 1px 5px; border-radius: 6px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.fm-copy { font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; color: inherit; cursor: pointer; border: 1px dashed color-mix(in srgb, var(--text) 30%, transparent); background: color-mix(in srgb, var(--text) 5%, transparent); border-radius: 7px; padding: 1px 6px; position: relative; }
+.fm-copy:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.fm-copy.is-done::after { content: 'Скопировано'; position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); font: 500 .72rem/1 Onest, sans-serif; padding: 5px 8px; border-radius: 8px; background: var(--text); color: var(--bg, #fff); white-space: nowrap; }
+.fm-spoiler { cursor: pointer; border-radius: 5px; color: transparent; background: color-mix(in srgb, var(--text) 22%, transparent); transition: color .15s, background .15s; user-select: none; }
+.fm-spoiler.is-open { color: inherit; background: color-mix(in srgb, var(--text) 6%, transparent); user-select: text; }
+.fm a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.fm { white-space: normal; }

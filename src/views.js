@@ -1,3 +1,4 @@
+import { formatted, plainText } from './fmt.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { html, raw, paragraphs, formatPrice, formatDate } from './html.js';
@@ -1264,7 +1265,7 @@ const ticks = (m, readUpTo) => (m.sender !== 'buyer' ? '' : html`<span class="ti
 // Пузырь: цитата (клик — к исходному сообщению), фото, текст; в первом сообщении продавца — «Показать инструкцию» (2.11.8)
 const bubble = (m, readUpTo, opt = {}) => (m.sender === 'system'
   ? html`<div class="msg-sys" data-mid="${m.id}">${m.body}</div>`
-  : html`<div class="msg ${m.sender === 'buyer' ? 'msg-me' : 'msg-them'}" data-mid="${m.id}"><div class="msg-b">${m.reply_to ? html`<button type="button" class="msg-q" data-goto="${m.reply_to}">${m.quote || 'Сообщение'}</button>` : ''}${m.images?.length ? html`<span class="msg-imgs n${Math.min(m.images.length, 4)}">${m.images.map((u) => html`<a href="${u}" target="_blank" rel="noopener" data-img-open><img src="${u}" alt="Фото" loading="lazy"></a>`)}</span>` : ''}${m.body ? html`<span class="msg-text">${m.body}</span>` : ''}<span class="msg-t">${timeShort(m.created_at)}${ticks(m, readUpTo)}</span></div>${opt.instr ? html`<button type="button" class="msg-instr" data-show-instr>${icon.key} Показать инструкцию</button>` : ''}</div>`);
+  : html`<div class="msg ${m.sender === 'buyer' ? 'msg-me' : 'msg-them'}" data-mid="${m.id}"><div class="msg-b">${m.reply_to ? html`<button type="button" class="msg-q" data-goto="${m.reply_to}">${m.quote || 'Сообщение'}</button>` : ''}${m.images?.length ? html`<span class="msg-imgs n${Math.min(m.images.length, 4)}">${m.images.map((u) => html`<a href="${u}" target="_blank" rel="noopener" data-img-open><img src="${u}" alt="Фото" loading="lazy"></a>`)}</span>` : ''}${m.body ? html`<span class="msg-text">${m.kind === 'auto' ? formatted(m.body) : m.body}</span>` : ''}<span class="msg-t">${timeShort(m.created_at)}${ticks(m, readUpTo)}</span></div>${opt.instr ? html`<button type="button" class="msg-instr" data-show-instr>${icon.key} Показать инструкцию</button>` : ''}</div>`);
 
 export function messagesPage({ user, categories, dialogs = [], active, orderMode = false, notice = '', reviewed = false }) {
   const o = active?.order;
@@ -1276,7 +1277,7 @@ export function messagesPage({ user, categories, dialogs = [], active, orderMode
         ${thumb(d, 'dlg-img')}
         <span class="dlg-main"><span class="dlg-top"><b>${d.store}</b><time>${timeShort(d.last?.created_at)}</time></span>
           <span class="dlg-title">${d.title}</span>
-          <span class="dlg-last">${d.last ? html`${d.last.sender === 'buyer' ? 'Вы: ' : ''}${d.last.body}` : 'Нет сообщений — напишите продавцу'}</span></span>
+          <span class="dlg-last">${d.last ? html`${d.last.sender === 'buyer' ? 'Вы: ' : ''}${d.last.kind === 'auto' ? plainText(d.last.body) : d.last.body}` : 'Нет сообщений — напишите продавцу'}</span></span>
         ${d.unread ? html`<span class="acct-badge">${d.unread}</span>` : ''}
       </a>`) : html`<p class="muted small dlg-none">Здесь появятся переписки с продавцами по вашим заказам.</p>`}</div>
   </aside>`;

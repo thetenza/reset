@@ -31,6 +31,7 @@ export function ensureDemoStore(user) {
   if (!r.ok) r = S.createStore(user.id, { name: `Shop ${user.id.slice(-6)}`, agree: '1' });
   if (!r.ok) return null;
   const store = r.store;
+  db.prepare("UPDATE store_automsgs SET body = ? WHERE store_id = ? AND trigger = 'new_order'").run('**Спасибо за покупку!** 🎮\nКлюч и инструкция — в блоке «Ваш товар».\n1. Откройте PS Store → «Активировать код»\n2. Вставьте ключ: нажмите на него, чтобы скопировать\nПромокод на следующую покупку: {{RESET5}}\n*Если что-то не получится — напишите сюда.*', store.id);
   try {
     const cat = listCategories()[0]?.id;
     const sub = (slug) => (db.prepare('SELECT id FROM categories WHERE slug = ?').get(slug)?.id) || cat; // подкатегории для каскада рекламы
@@ -54,8 +55,11 @@ export function ensureDemoStore(user) {
     const o2 = buy(b2, P1.slug, { [id(P1, 'Издание')]: 'dlx' });
     const o3 = buy(b1, P2.slug, { [id(P2, 'Валюта')]: 'm100', [id(P2, 'Уровень')]: 'l200', [id(P2, 'Недвижимость')]: ['villa'], [id(P2, 'Логин Rockstar')]: 'vicefan_rs', [id(P2, 'Пароль')]: 'Qwerty-2026' });
     if (o1) {
-      buyer.sendMessage(b1.id, o1, 'Здравствуйте! Ключ подошёл, спасибо'); S.onBuyerMessage(o1);
       const past = Date.now() - 50 * 3600_000;
+      S.sendDue();
+      talk(store, o1, b1.id, past, [['b', 'Здравствуйте! А ключ точно турецкий? У меня аккаунт российский', 2], ['s', 'Добрый день! Да, Турция. На российский аккаунт не активируется — нужен турецкий. Создать его можно за пару минут, прислать инструкцию?', 5],
+        ['b', 'Да, давайте', 1], ['s', '1) Выйдите из аккаунта на сайте PlayStation.\n2) «Создать аккаунт», страна — Турция.\n3) Зайдите с ним на консоли как второй пользователь и активируйте ключ.\nИграть можно с основного профиля.', 3],
+        ['b', 'Получилось, игра качается. Спасибо!', 18], ['s', 'Отлично, приятной игры! Будем рады отзыву 🙂', 1]]);
       db.prepare('UPDATE orders SET delivered_at = ?, paid_at = ?, created_at = ? WHERE id = ?').run(new Date(past).toISOString(), new Date(past).toISOString(), past, o1);
       db.prepare('UPDATE store_ledger SET available_at = ? WHERE order_id = ?').run(Date.now() - 3600_000, o1);
       S.autoComplete();
@@ -67,7 +71,11 @@ export function ensureDemoStore(user) {
       if (o4) S.confirmDelivered(store, o4);
       if (o2 && buyer.openDispute(b2.id, o2, { kind: 'dispute', reason: 'not_working', text: '' }).ok) S.onDispute(o2);
     } catch (e) { console.error('[demo] третий товар/спор:', e.message); }
-    if (o3) { buyer.sendMessage(b1.id, o3, 'Добрый день! Данные от аккаунта указал, жду прокачку'); S.onBuyerMessage(o3); }
+    if (o3) {
+      S.sendDue();
+      talk(store, o3, b1.id, Date.now() - 40 * 60_000, [['b', 'Добрый день! Данные от аккаунта указал, жду прокачку', 2], ['b', 'Подскажите, сколько примерно по времени?', 6]]);
+      S.onBuyerMessage(o3);
+    }
     S.sendDue();
   } catch (e) { console.error('[demo] магазин создан без части данных:', e.message); }
   return S.storeOf(user.id);
@@ -114,6 +122,12 @@ function review(store, b, orderId, stars, text, replyText, atMs) {
   if (replyText) S.replyReview(store, orderId, replyText);
 }
 
+// Автосообщения демо-магазинов — с форматированием (7.12.9), чтобы было видно, как это выглядит у покупателя
+const AUTO = {
+  ViceKeys: '**Спасибо за покупку!** 🎮\nКлюч уже в заказе, в блоке «Ваш товар».\n1. Включите VPN нужного региона\n2. Откройте [страницу активации](https://redeem.microsoft.com)\n3. Вставьте ключ и подтвердите\nСкидка 5% на следующую покупку: {{VICE5}}\n*Если ключ не активируется — напишите сюда, отвечаем за 10 минут.*',
+  'LS Boost': '**Заказ принят** 💰\nНачнём в течение часа. Пока идёт работа, **не заходите в игру** — иначе прогресс может не сохраниться.\n- Двухэтапную защиту лучше отключить на время работы\n- Когда закончим, напишем сюда\nЗапасной контакт в Discord: ||lsboost_support||',
+  GiftHub: '**Спасибо, что выбрали GiftHub!**\nРаботаем с 9:00 до 23:00 по Москве. Если заказ пришёл ночью, выполним утром.\nКод карты (если он есть) — в блоке «Ваш товар».',
+};
 export function ensureDemoMarket() {
   if (!config.demo) return;
   if (db.prepare("SELECT 1 FROM stores WHERE name = 'ViceKeys'").get()) return;
@@ -124,6 +138,7 @@ export function ensureDemoMarket() {
     const r = S.createStore(u.id, { name, about, agree: '1' });
     if (!r.ok) return null;
     db.prepare('UPDATE stores SET created_at = ? WHERE id = ?').run(Date.now() - ageDays * 24 * H, r.store.id);
+    if (AUTO[name]) db.prepare("UPDATE store_automsgs SET body = ? WHERE store_id = ? AND trigger = 'new_order'").run(AUTO[name], r.store.id);
     return { store: r.store, owner: u };
   };
   const product = (s, body, image) => {
@@ -228,5 +243,8 @@ export function ensureDemoMarket() {
       if (g4) { const o = buy(B.mar, g4.slug, { [pid(g4, 'Почта аккаунта')]: 'marat@example.com' }); backdate(o, ago(18 * 24)); deliver(gh.store, o); review(gh.store, B.mar, o, 5, 'Всё быстро', null, ago(18 * 24 - 1)); }
     }
     S.autoComplete();
+    // «Заказ завершён» — через 48 ч после доставки, а не в момент запуска сервера
+    db.prepare(`UPDATE order_messages SET created_at = (SELECT CAST(strftime('%s', o.delivered_at) AS INTEGER) * 1000 + ? FROM orders o WHERE o.id = order_messages.order_id)
+      WHERE sender = 'system' AND body = 'Заказ завершён' AND order_id IN (SELECT o.id FROM orders o JOIN stores s ON s.id = o.store_id WHERE s.name IN ('ViceKeys', 'LS Boost', 'GiftHub'))`).run(S.HOLD_MS);
   } catch (e) { console.error('[demo] площадка создана не полностью:', e.message); }
 }

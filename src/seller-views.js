@@ -1,5 +1,6 @@
 // Экраны кабинета продавца: «Стать продавцом», дашборд (блок 4), финансы (блок 8), настройки (3.11, 7.12, 7.15), публичный магазин.
 // Товары — seller-views-products.js, заказы и чаты — seller-views-orders.js.
+import { formatted, plainText, formatHtml } from './fmt.js';
 import { orderNo } from './db.js';
 import { html, raw } from './html.js';
 import { layout, productCard } from './views.js';
@@ -230,6 +231,10 @@ const whenText = (m) => {
 // ---------- Настройки (3.11): Кабинет · Магазин · Автосообщения · Скрипты ----------
 const DELAY_LABEL = { now: 'Сразу', sec: 'сек', min: 'мин', hour: 'ч' };
 const PLACEHOLDERS = [['{buyer_nick}', 'имя покупателя'], ['{order_id}', 'номер заказа'], ['{product_title}', 'название товара'], ['{store_name}', 'ваш магазин']];
+// 7.12.9: кнопки форматирования автосообщения (разметка — в src/fmt.js)
+const FMT_TOOLS = [['b', 'Ж', 'Жирный: **текст**'], ['i', 'К', 'Курсив: *текст*'], ['u', 'Ч', 'Подчёркнутый: __текст__'], ['s', 'З', 'Зачёркнутый: ~~текст~~'],
+  ['mono', '</>', 'Моноширинный: `текст`'], ['copy', '⧉', 'Копируемый фрагмент: {{ключ}} — покупатель копирует одним нажатием'], ['spoiler', '▒', 'Скрытый текст: ||пароль|| — виден после нажатия'],
+  ['link', '🔗', 'Ссылка: выделите текст и нажмите'], ['ul', '•', 'Список'], ['ol', '1.', 'Нумерованный список']];
 export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scripts, productList, edit, sessions = [], sid = '', notify = {} }) {
   const tabs = [['cabinet', 'Кабинет'], ['store', 'Магазин'], ['automsgs', 'Автосообщения'], ['scripts', 'Скрипты']];
   const t = tabs.some(([k]) => k === tab) ? tab : 'cabinet';
@@ -294,7 +299,7 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
         <div class="am-list-h"><div><b>Ваши автосообщения</b><small class="sz-muted">Уходят в чат заказа от вашего имени, покупатель видит метку «Автосообщение»</small></div>
           <a class="sz-btn sz-btn-main" href="/seller/settings?tab=automsgs">${I.plus} Новое автосообщение</a></div>
         ${automsgs.length ? html`<div class="sz-list">${automsgs.map((m) => html`<div class="sz-li ${m.enabled ? '' : 'is-off'} ${edit?.id === m.id ? 'is-cur' : ''}">
-            <a class="sz-grow am-li-main" href="/seller/settings?tab=automsgs&edit=${m.id}"><b>${m.name}</b><small>${whenText(m)} · ${m.products ? `товаров: ${m.products.length}` : 'все товары'}</small><p class="sz-clip">${m.body}</p></a>
+            <a class="sz-grow am-li-main" href="/seller/settings?tab=automsgs&edit=${m.id}"><b>${m.name}</b><small>${whenText(m)} · ${m.products ? `товаров: ${m.products.length}` : 'все товары'}</small><p class="sz-clip">${plainText(m.body)}</p></a>
             <div class="sz-li-acts">
               <form method="post" action="/seller/settings/automsgs/${m.id}/toggle"><button class="sz-switch ${m.enabled ? 'is-on' : ''}" type="submit" role="switch" aria-checked="${m.enabled ? 'true' : 'false'}" aria-label="${m.enabled ? 'Выключить автосообщение' : 'Включить автосообщение'}" data-tip="${m.enabled ? 'Включено — нажмите, чтобы выключить' : 'Выключено — нажмите, чтобы включить'}"><i></i></button></form>
               <a class="sz-ibtn" href="/seller/settings?tab=automsgs&edit=${m.id}" aria-label="Изменить" data-tip="Изменить">${I.gear}</a>
@@ -314,7 +319,9 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
             <small class="sz-muted">Время московское. Можно через полночь, например 22:00 — 06:00. Пример: «Только когда я не работаю» + текст «Заказ увидим утром, с 10:00».</small></div>`)}
         ${step(4, 'Для каких товаров', html`<div class="sz-seg am-scope"><label><input type="radio" name="scope" value="all" ${a.products ? '' : 'checked'}><span>Все товары</span></label><label><input type="radio" name="scope" value="some" ${a.products ? 'checked' : ''}><span>Выбранные</span></label></div>
           <div class="sz-chk-list am-prods">${productList.map((p) => html`<label class="sz-chk ${p.status === 'draft' ? 'is-draft' : ''}"><input type="checkbox" name="products" value="${p.id}" ${a.products?.includes(p.id) ? 'checked' : ''} data-am-prod><span>${p.title}</span>${p.status === 'draft' ? html`<i class="sz-draft-tag">Черновик</i>` : p.status === 'paused' ? html`<i class="sz-draft-tag">Приостановлен</i>` : ''}</label>`)}</div>`)}
-        ${step(5, 'Текст', html`<textarea name="body" rows="5" maxlength="3000" required data-count="3000" aria-label="Текст">${a.body || ''}</textarea>
+        ${step(5, 'Текст', html`<div class="am-fmt" role="toolbar" aria-label="Форматирование">${FMT_TOOLS.map(([k, label, tip]) => html`<button type="button" class="am-fmt-b am-fmt-${k}" data-fmt="${k}" data-tip="${tip}" aria-label="${tip}">${label}</button>`)}</div>
+          <textarea name="body" rows="6" maxlength="3000" required data-count="3000" aria-label="Текст" data-fmt-area>${a.body || ''}</textarea>
+          <div class="am-preview"><span class="am-preview-h">Так увидит покупатель</span><div class="msg msg-them"><div class="msg-b"><span class="sc-auto-tag">Автосообщение</span><span data-fmt-preview>${formatted(a.body || '')}</span></div></div></div>
           <small class="sz-muted">Подстановки: ${PLACEHOLDERS.map(([k, l]) => html`<button type="button" class="sz-chip" data-insert="${k}" title="${l}">${k}</button> `)}</small>`)}
         <label class="sz-chk" data-tip="Выключенное автосообщение сохранится, но отправляться не будет"><input type="checkbox" name="enabled" value="1" ${a.enabled ? 'checked' : ''}><span>Включено</span></label>
         <div class="sz-form-foot">${edit ? html`<a class="sz-btn sz-btn-ghost" href="/seller/settings?tab=automsgs">Закрыть</a>` : ''}<button class="sz-btn sz-btn-main" type="submit">${edit ? 'Сохранить' : 'Создать'}</button></div>

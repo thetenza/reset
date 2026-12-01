@@ -1,4 +1,5 @@
 // Кабинет покупателя (MVP 2, блок 2): избранное, покупки, страница заказа, отзыв, профиль.
+import { formatHtml } from './fmt.js';
 import { db, now, newId, tx, orderNo } from './db.js';
 import { config } from './config.js';
 import { setting } from './settings.js';
@@ -360,7 +361,7 @@ const typingUntil = new Map(); // order_id → время, до которого
 
 export function dialogs(userId) {
   const rows = db.prepare(`${ORDER_SQL} WHERE o.user_id = ? ORDER BY o.created_at DESC`).all(userId).map(toView);
-  const last = db.prepare('SELECT sender, body, created_at FROM order_messages WHERE order_id = ? ORDER BY id DESC LIMIT 1');
+  const last = db.prepare("SELECT sender, body, created_at, kind FROM order_messages WHERE order_id = ? ORDER BY sender = 'system', id DESC LIMIT 1"); // в превью — последнее живое сообщение
   const unread = db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender != 'buyer' AND read_at IS NULL");
   return rows.map((o) => ({ ...o, last: last.get(o.id) || null, unread: unread.get(o.id).n }))
     .sort((a, b) => (b.last?.created_at ?? Date.parse(b.paidAt) ?? 0) - (a.last?.created_at ?? Date.parse(a.paidAt) ?? 0));
@@ -393,8 +394,8 @@ const DEMO_REPLIES = [
   if (!cols.includes('reply_to')) db.exec('ALTER TABLE order_messages ADD COLUMN reply_to INTEGER');
   if (!cols.includes('quote')) db.exec('ALTER TABLE order_messages ADD COLUMN quote TEXT');
 }
-const MSG_COLS = 'id, sender, body, created_at, read_at, images, reply_to, quote';
-const msgView = (m) => ({ ...m, images: m.images ? parse(m.images, []) : [] });
+const MSG_COLS = 'id, sender, body, created_at, read_at, images, reply_to, quote, kind';
+const msgView = (m) => ({ ...m, images: m.images ? parse(m.images, []) : [], ...(m.kind === 'auto' && m.body ? { html: `<span class="fm">${formatHtml(m.body)}</span>` } : {}) }); // 7.12.9: автосообщения с форматированием
 export const CHAT_IMAGES_MAX = 4;
 // Фото приходит уже уменьшенным в браузере (data URL jpeg/webp/png, до ~1,5 МБ); хранится рядом с картинками товаров
 export function saveChatImage(dataUrl, maxBytes = 1_500_000) {
