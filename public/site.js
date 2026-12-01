@@ -149,6 +149,7 @@ document.addEventListener('click', (e) => {
       const j = await (await fetch(`/api/suggest?q=${encodeURIComponent(q)}`)).json();
       if (my !== seq) return;
       const rows = [
+        ...(j.fixed ? [`<a class="sugg-row sugg-fix" href="/search?q=${encodeURIComponent(j.fixed)}"><span class="sugg-img sugg-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span>Возможно, вы искали: <b>${esc(j.fixed)}</b></span></a>`] : []),
         ...ranked(q).map(histRow),
         ...j.categories.map((c) => `<a class="sugg-row" href="/c/${esc(c.slug)}"><span class="cat-ico cat-ico-${esc(c.theme)}">${esc(c.name.slice(0, 1))}</span><span>${esc(c.name)}</span><small>Раздел</small></a>`),
         ...j.products.map((p) => `<a class="sugg-row" href="/p/${esc(p.slug)}"><span class="sugg-img">${p.image ? `<img src="${esc(p.image)}" alt="">` : ''}</span><span>${esc(p.title)}</span>${p.price != null ? `<small>${money(p.price, p.currency)}</small>` : ''}</a>`),

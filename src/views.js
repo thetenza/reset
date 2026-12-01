@@ -217,11 +217,12 @@ export function productCard(p) {
       ${img ? html`<img src="${img}" alt="" loading="lazy">` : html`<span class="media-placeholder">${mark()}</span>`}
       ${p.row.badge ? html`<span class="pbadge">${p.row.badge}</span>` : ''}
       ${p.state === 'unavailable' ? html`<span class="pbadge pbadge-muted">Нет в наличии</span>` : ''}
+      ${p.live?.discount ? html`<span class="pdisc">−${p.live.discount}%</span>` : ''}
     </a>
     <button type="button" class="fav" data-fav="${p.row.slug}" aria-label="В избранное" aria-pressed="false">${icon.heart}</button>
     <div class="pcard-body">
       ${p.state === 'error' ? html`<div class="pcard-price pcard-price-err">Цена уточняется</div>`
-        : p.live ? html`<div class="pcard-price">${formatPrice(p.live.price, p.live.currency).replace(',00', '')}</div>` : ''}
+        : p.live ? html`<div class="pcard-price">${formatPrice(p.live.price, p.live.currency).replace(',00', '')}${p.live.discount ? html` <s class="pcard-old">${formatPrice(p.live.fullPrice, p.live.currency).replace(',00', '')}</s>` : ''}</div>` : ''}
       <a class="pcard-title" href="${href}">${p.title}</a>
       <div class="pcard-sales" ${sold ? raw(`title="${sold} — по данным Digiseller"`) : ''}>${sold ? salesShort(p.sales) : p.row.kind || ''}</div>
       <a class="btn btn-buy" href="${href}">${p.state === 'available' ? 'Купить' : 'Подробнее'}</a>
@@ -311,6 +312,7 @@ export const topupBlock = (topup) => (topup.length ? html`<div class="glass topu
         <label class="tp2-input"><input type="text" name="login" autocomplete="off" data-login aria-label="Логин"><a href="/support" class="tp2-info" data-login-help aria-label="Как узнать логин?">i</a></label>
       </div>
       <span class="visually-hidden" data-login-label></span>
+      <a class="tp2-help" href="/support" data-login-help>${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.6-2.4 2-2.4 3.5M12 17h.01"/></svg>')}<span>Где найти логин?</span></a>
       <button type="submit" class="tp2-btn" data-buy>Купить</button>
       <span class="tp-note small muted" data-note></span>
     </form>
@@ -319,7 +321,7 @@ export const topupBlock = (topup) => (topup.length ? html`<div class="glass topu
 
 export function homePage({ user, categories, featured, feedMore = false, demo, banners = [], tiles = [], topup = [], spot = [], catFilter = '', sort = 'popular' }) {
   return layout({
-    user, categories, home: true,
+    user, categories, home: true, support: false, // на главной кнопка поддержки закрывала пополнение; поддержка — в меню профиля
     description: `${config.brand} — игры, подписки и пополнение сервисов. Оплата и получение через Digiseller.`,
     scripts: ['/static/hero.js', '/static/topup.js'],
     body: html`
@@ -372,13 +374,24 @@ ${banners.length ? html`<section class="wrap hero" data-hero aria-roledescriptio
 }
 
 // Нейтральная обложка демо-товара без картинки
-export function demoTile(key) {
-  const t = { apple: ['Apple Gift Card', '#cfd8ff', '#8a7dff'], telegram: ['Telegram Stars', '#7fd3ff', '#2b8fe0'], minecraft: ['Minecraft', '#8bd36a', '#5a3a22'],
-    brawl: ['Brawl Stars', '#ffcf3d', '#7a2ad9'], clash: ['Clash Royale', '#5aa9ff', '#2c3f8f'] }[key];
-  if (!t) return null;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600"><defs><radialGradient id="g" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="${t[1]}"/><stop offset="1" stop-color="${t[2]}"/></radialGradient></defs>
-<rect width="600" height="600" fill="url(#g)"/><text x="300" y="320" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-size="58" fill="#fff">${t[0]}</text>
+// Демо-обложки товаров (до своих картинок продавцов): крупное название, подпись-плашка, «24/7»; квадрат 600×600
+const coverSvg = (lines, sub, c1, c2, ink = '#fff', tag = '24/7 · АВТОВЫДАЧА') => {
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const size = Math.max(...lines.map((l) => l.length)) > 9 ? 74 : 96;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
+<radialGradient id="h" cx="80%" cy="85%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+<rect width="600" height="600" fill="url(#g)"/><rect width="600" height="600" fill="url(#h)"/>
+<circle cx="500" cy="500" r="170" fill="none" stroke="${ink}" stroke-opacity=".14" stroke-width="40"/><circle cx="500" cy="500" r="80" fill="${ink}" fill-opacity=".12"/>
+<rect x="40" y="40" rx="16" width="${tag.length * 13 + 36}" height="44" fill="#000" fill-opacity=".28"/><text x="58" y="70" font-family="Arial, sans-serif" font-weight="700" font-size="20" fill="#fff" letter-spacing="1">${esc(tag)}</text>
+${lines.map((l, i) => `<text x="40" y="${200 + i * (size + 6)}" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="${size}" fill="${ink}" letter-spacing="-1">${esc(l)}</text>`).join('')}
+<rect x="40" y="${222 + lines.length * (size + 6) - size}" rx="14" width="${sub.length * 17 + 40}" height="52" fill="${ink}"/><text x="60" y="${256 + lines.length * (size + 6) - size}" font-family="Arial, sans-serif" font-weight="800" font-size="26" fill="${c2}">${esc(sub)}</text>
 </svg>`;
+};
+export function demoTile(key) {
+  const t = { apple: [['APPLE', 'GIFT CARD'], 'ЛЮБОЙ НОМИНАЛ', '#e9ecf5', '#6f78a8', '#1d2140'], telegram: [['TELEGRAM', 'STARS'], 'НА ВАШ АККАУНТ', '#5ec8ff', '#1f6fd6'],
+    minecraft: [['MINECRAFT'], 'JAVA + BEDROCK', '#7fcf5a', '#2f5a22'], brawl: [['BRAWL', 'STARS'], 'АЛМАЗЫ', '#ffd23f', '#7a2ad9', '#2a0d55'],
+    clash: [['CLASH', 'ROYALE'], 'ГЕМЫ', '#5aa9ff', '#24307a'] }[key];
+  return t ? coverSvg(t[0], t[1], t[2], t[3], t[4] || '#fff') : null;
 }
 
 // ---------- Категория (раздел в стиле маркетплейса) ----------
@@ -453,7 +466,7 @@ export function categoryPage({ user, categories, cat, list, facets, filters, sor
 // ---------- Страница игры (как у GGSEL, решение Arthur 01.12) ----------
 // Обложка и описание игры, «Тип товара» — подкатегории кнопками, подсказка «что ещё нужно», лидеры и «Все предложения» строками.
 const crossOf = (c) => { const [text, href, btn] = String(c?.cross_sell || '').split('|').map((x) => x.trim()); return text && /^(\/|https:\/\/)/.test(href || '') ? { text, href, btn: btn || 'Купить' } : null; };
-const priceOf = (p) => (p.live ? formatPrice(p.live.price, p.live.currency).replace(/,00(?=\s)/, '') : '');
+const priceOf = (p) => (p.live ? html`${p.live.discount ? html`<s class="pcard-old">${formatPrice(p.live.fullPrice, p.live.currency).replace(/,00(?=\s)/, '')}</s> ` : ''}${formatPrice(p.live.price, p.live.currency).replace(/,00(?=\s)/, '')}` : '');
 function offerRow(p, kind, st) {
   const num = (n) => new Intl.NumberFormat('ru-RU').format(n);
   return html`<li class="of-row"><a class="of-link" href="/p/${p.row.slug}" aria-label="${p.title}"></a>
@@ -536,11 +549,12 @@ export function favoritesPage({ user, categories, list, loaded }) {
   });
 }
 
-export function searchPage({ user, categories, q, list }) {
+export function searchPage({ user, categories, q, list, fixed = null }) {
   return layout({
     user, categories, q, title: q ? `Поиск: ${q}` : 'Поиск', noindex: true,
     body: html`<div class="wrap cat-page">
-      <h1 class="cat-h1">${q ? html`Результаты: «${q}» <span class="count">${list.length}</span>` : 'Поиск'}</h1>
+      <h1 class="cat-h1">${q ? html`Результаты: «${fixed || q}» <span class="count">${list.length}</span>` : 'Поиск'}</h1>
+      ${fixed ? html`<p class="muted search-fix">По запросу «${q}» ничего нет, показываем «${fixed}».</p>` : ''}
       ${grid(list, q && q.length >= 2 ? 'Ничего не нашлось. Попробуйте другой запрос.' : 'Введите название товара — от 2 символов.')}
     </div>`,
   });
@@ -647,7 +661,7 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
       </div>` : ''}
       ${p.row.short ? html`<p class="lead-sm">${p.row.short}</p>` : ''}
       ${states[p.state] || ''}
-      ${live ? html`<form id="buy-form" class="buy-form pp-form" data-slug="${p.row.slug}" data-base-price="${live.price}" data-currency="${live.currency}" novalidate>
+      ${live ? html`<form id="buy-form" class="buy-form pp-form" data-slug="${p.row.slug}" data-base-price="${live.fullPrice ?? live.price}" data-discount="${live.discount || 0}" data-currency="${live.currency}" novalidate>
         ${live.options.map(optionField)}
       </form>` : ''}
       ${p.row.hint_title && p.row.hint_text ? html`<button type="button" class="pp-hint" data-hint-open>${raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17h.01"/></svg>')}<span>${p.row.hint_title}</span>${raw('<svg class="pp-hint-go" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>')}</button>
@@ -668,7 +682,8 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
 
     <aside class="pp-buy" aria-label="Покупка">
       <div class="pp-buy-card">
-        ${live ? html`<div class="pp-price" data-price-out>${formatPrice(live.price, live.currency).replace(/,00(?=\s)/, '')}</div>` : ''}
+        ${live ? html`<div class="pp-price-row"><div class="pp-price" data-price-out>${formatPrice(live.price, live.currency).replace(/,00(?=\s)/, '')}</div>${live.discount ? html`<s class="pp-old" data-old-out>${formatPrice(live.fullPrice, live.currency).replace(/,00(?=\s)/, '')}</s>` : ''}</div>
+        ${live.discount ? html`<div class="pp-disc"><span class="pp-disc-pct">−${live.discount}%</span><span>Скидка ещё <b data-disc-left="${live.discountUntil}">${(() => { const m = Math.max(0, Math.round((live.discountUntil - Date.now()) / 60000)); return m >= 1440 ? `${Math.floor(m / 1440)} д ${Math.floor(m % 1440 / 60)} ч` : `${Math.floor(m / 60)} ч ${m % 60} мин`; })()}</b></span></div>` : ''}` : ''}
         ${own ? sellerBlock(p.store, p.storeStats) : ''}
         ${live ? html`<div id="buy-message" class="buy-message" role="status" aria-live="polite" hidden></div>
         <button type="submit" form="buy-form" class="btn btn-wide pp-buy-btn" id="buy-btn" data-short ${canBuy ? '' : 'disabled'}>${canBuy ? 'Купить' : p.state === 'unavailable' ? 'Нет в наличии' : 'Недоступно'}</button>` : ''}
@@ -771,11 +786,9 @@ export function messagePage({ user, title, text, categories = [] }) {
 
 // Обложка демо-товара (квадрат, вырезка из сцены)
 export function demoCover(n) {
-  const scene = scenes[(n - 1) % scenes.length].replace('<svg class="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">', '<svg x="-350" y="0" width="1600" height="900" viewBox="0 0 1600 900">');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 900">${scene}
-<rect width="900" height="900" fill="url(#vg)"/><defs><linearGradient id="vg" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#160c13" stop-opacity="0"/><stop offset="1" stop-color="#160c13" stop-opacity=".75"/></linearGradient></defs>
-<text x="50" y="800" font-family="Impact, Arial Black, sans-serif" font-size="128" fill="#fff" letter-spacing="2">GTA VI</text>
-</svg>`;
+  const sub = ['КЛЮЧ PS5', 'НА ВАШ PS5', 'XBOX SERIES', 'XBOX · БЫСТРО', 'DELUXE PS5', 'ПРЕДЗАКАЗ PC', 'ПОПОЛНЕНИЕ PSN', 'SHARK CARD'][(n - 1) % 8];
+  const pal = [['#ff4fb4', '#5b1c8c'], ['#ff9a5a', '#a2245e'], ['#7ad7ff', '#3a2d8f'], ['#ffd36b', '#c2335d'], ['#f06bff', '#2c1a6b'], ['#ffb36b', '#7a2a2a'], ['#8f7bff', '#241a55'], ['#5ff0c0', '#1f5b6e']][(n - 1) % 8];
+  return coverSvg(['GTA VI'], sub, pal[0], pal[1], '#fff', n === 6 ? 'ПРЕДЗАКАЗ' : '24/7 · АВТОВЫДАЧА');
 }
 
 // =====================================================================

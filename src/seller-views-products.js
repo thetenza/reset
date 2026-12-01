@@ -157,6 +157,9 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
               <dl class="sz-money-rows"><div><dt>Цена для покупателя ${tip('Базовая цена плюс надбавки вариантов, отмеченных «по умолчанию». Её покупатель видит в каталоге.')}</dt><dd data-pv-buyer>${rub(buyerPrice)}</dd></div>
                 <div><dt>Ваша выручка ${tip('Цена для покупателя минус комиссия площадки: товары 3%, услуги 10%.')}</dt><dd data-pv-net>${rub(net(buyerPrice, fee))}</dd></div></dl>
             </div>
+            <div class="sz-field sz-disc"><span>Скидка <em>по желанию</em> ${tip('Покупатель увидит старую цену зачёркнутой, процент скидки и сколько осталось до её конца. Когда время выйдет, цена сама вернётся к обычной. Время — московское.')}</span>
+              <div class="sz-disc-row"><span class="sz-money sz-w120"><input name="discount_pct" value="${p.discount_pct > 0 && p.discount_until > Date.now() ? p.discount_pct : ''}" inputmode="numeric" placeholder="0" maxlength="2" aria-label="Скидка, процентов"><i>%</i></span>
+                <span class="sz-muted">до</span><input type="datetime-local" name="discount_until" value="${p.discount_until > Date.now() ? new Date(p.discount_until + 3 * 3600000).toISOString().slice(0, 16) : ''}" aria-label="Скидка действует до"></div></div>
             <div class="sz-field" data-only="manual" ${type === 'manual' ? '' : 'hidden'}><span>Количество</span>
               <div class="sz-seg"><label><input type="radio" name="stock_mode" value="unlimited" ${p.stock_mode !== 'limited' ? 'checked' : ''}><span>Без ограничений ∞</span></label><label><input type="radio" name="stock_mode" value="limited" ${p.stock_mode === 'limited' ? 'checked' : ''}><span>Ограничено</span></label></div>
               <input name="stock_limit" value="${p.stock_limit ?? ''}" inputmode="numeric" placeholder="Сколько штук можно продать" class="sz-w200"></div>

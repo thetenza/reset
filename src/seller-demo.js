@@ -343,6 +343,11 @@ export function ensureDemoMarket() {
       }
       if (g4) { const o = buy(B.mar, g4.slug, { [pid(g4, 'Почта аккаунта')]: 'marat@example.com' }); backdate(o, ago(18 * 24)); deliver(gh.store, o); review(gh.store, B.mar, o, 5, 'Всё быстро', null, ago(18 * 24 - 1)); }
     }
+    // Скидки с таймером на нескольких товарах — чтобы было видно, как это выглядит в каталоге и на странице товара
+    const disc = db.prepare("UPDATE store_products SET discount_pct = ?, discount_until = ? WHERE title LIKE ? AND discount_pct = 0");
+    disc.run(54, Date.now() + 13 * H + 40 * 60000, 'ТЕСТ: все виды параметров%');
+    disc.run(20, Date.now() + 2 * 24 * H, 'GTA VI — ключ Xbox%');
+    disc.run(15, Date.now() + 5 * H, 'Spotify Premium%');
     // Лидер-блок: 2 товара в GTA (решение Arthur 01.12 — заметнее остальных)
     const lead = db.prepare("SELECT p.slug FROM store_products p JOIN categories c ON c.id = p.category_id WHERE p.status = 'active' AND (c.slug = 'gta' OR c.parent_id = 'cat_gta') ORDER BY p.created_at LIMIT 2").all().map((r) => r.slug);
     if (lead.length) db.prepare("UPDATE categories SET leaders = ? WHERE slug = 'gta' AND leaders IS NULL").run(lead.join('\n'));

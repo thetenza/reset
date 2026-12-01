@@ -231,17 +231,38 @@ app.get('/c/:slug', async (req, res) => {
 
 app.get('/search', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 80) : '';
-  res.send(String(views.searchPage({ user: req.user, categories: req.cats, q, list: await catalog.search(q) })));
+  let list = await catalog.search(q); let fixed = null;
+  if (!list.length && q.trim().length >= 3) { fixed = await fixQuery(q.trim(), req.cats); if (fixed) list = await catalog.search(fixed); }
+  res.send(String(views.searchPage({ user: req.user, categories: req.cats, q, list, fixed })));
 });
+
+// Опечатки в поиске («clayde» → «claude»): ищем ближайшее слово из названий разделов и товаров (расстояние Левенштейна)
+const lev = (a, b) => { const d = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { let prev = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; } } return d[b.length]; };
+async function fixQuery(q, cats) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const dict = new Set();
+  for (const c of cats) `${c.name} ${c.aliases || ''}`.toLowerCase().split(/[\s,]+/).forEach((w) => w.length > 2 && dict.add(w));
+  for (const p of (await catalog.categoryProducts(null)).list) p.title.toLowerCase().split(/[^\p{L}\p{N}+]+/u).forEach((w) => w.length > 2 && dict.add(w));
+  let changed = false;
+  const out = words.map((w) => {
+    if (w.length < 3 || dict.has(w)) return w;
+    let best = null; let bd = w.length >= 6 ? 2 : 1;
+    for (const d of dict) { if (Math.abs(d.length - w.length) > bd) continue; const x = lev(w, d); if (x <= bd && (!best || x < bd)) { best = d; bd = x; } }
+    if (best) { changed = true; return best; } return w;
+  });
+  return changed ? out.join(' ') : null;
+}
 
 // Подсказки для поиска в шапке: категории и товары по текущему каталогу
 app.get('/api/suggest', async (req, res) => {
-  const q = String(req.query.q || '').trim().slice(0, 80);
+  let q = String(req.query.q || '').trim().slice(0, 80);
   if (q.length < 2) return res.json({ categories: [], products: [] });
+  let fixed = null;
+  if (!(await catalog.search(q)).length && !req.cats.some((c) => c.name.toLowerCase().includes(q.toLowerCase()))) { fixed = await fixQuery(q, req.cats); if (fixed) q = fixed; }
   const low = q.toLowerCase();
   const categories = req.cats.filter((c) => c.name.toLowerCase().includes(low)).slice(0, 4).map((c) => ({ name: c.name, slug: c.slug, theme: c.theme }));
   const products = (await catalog.search(q)).slice(0, 6).map((p) => ({ title: p.title, slug: p.row.slug, image: p.images[0] || null, price: p.live ? p.live.price : null, currency: p.live?.currency || 'RUB' }));
-  res.set('Cache-Control', 'no-store').json({ categories, products });
+  res.set('Cache-Control', 'no-store').json({ categories, products, fixed });
 });
 
 app.get('/demo/cover/:n.svg', (req, res) => {

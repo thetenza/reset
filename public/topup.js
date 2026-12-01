@@ -83,7 +83,7 @@
     const ll = box.querySelector('[data-login-label-vis]'); if (ll) ll.textContent = t.loginLabel;
     const tn = box.querySelector('[data-tab-name]'); if (tn) tn.textContent = t.balanceName || t.short || t.name;
     login.placeholder = t.loginLabel;
-    box.querySelector('[data-login-help]').title = t.loginHelp;
+    box.querySelectorAll('[data-login-help]').forEach((a) => { a.title = t.loginHelp; });
     amount.value = t.chips[1] ?? t.chips[0];
     render();
   };
@@ -91,7 +91,7 @@
   chips.addEventListener('click', (e) => { const c = e.target.closest('button'); if (c) { amount.value = c.dataset.v; render(); } });
   amount.addEventListener('input', render);
   cur.addEventListener('change', render);
-  box.querySelector('[data-login-help]').addEventListener('click', (e) => { e.preventDefault(); note.textContent = t.loginHelp; });
+  box.querySelectorAll('[data-login-help]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); note.textContent = t.loginHelp; }));
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!t.slug) { note.textContent = `Пополнение ${t.name} скоро появится в ${document.title.split('—')[0].trim()}`; return; }

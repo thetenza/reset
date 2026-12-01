@@ -4,6 +4,8 @@
   if (!form) return;
   const slug = form.dataset.slug;
   const base = Number(form.dataset.basePrice);
+  const disc = Number(form.dataset.discount) || 0; // скидка продавца, %: считаем полную цену и вычитаем процент
+  const oldOut = document.querySelector('[data-old-out]');
   const currency = form.dataset.currency;
   const msg = document.getElementById('buy-message');
   const btn = document.getElementById('buy-btn');
@@ -52,7 +54,8 @@
       const m = Number(src.dataset.modify || 0);
       p += src.dataset.modifyType === '%' ? (base0 * m) / 100 : m;
     });
-    return Math.round(p * 100) / 100;
+    if (oldOut) oldOut.textContent = fmt(Math.round(p * 100) / 100);
+    return disc ? Math.round(p * (100 - disc)) / 100 : Math.round(p * 100) / 100;
   };
 
   const show = (text, kind = '') => { msg.hidden = !text; msg.className = `buy-message notice ${kind}`; msg.textContent = text || ''; };
@@ -201,3 +204,17 @@ document.querySelector('[data-gp-more]')?.addEventListener('click', (e) => {
   const box = e.currentTarget.closest('[data-gp-about]'); const open = box.classList.toggle('is-open');
   e.currentTarget.firstChild.textContent = open ? 'Свернуть ' : 'Подробнее ';
 });
+
+// Скидка: обратный отсчёт до конца; когда время выйдет — перезагружаем страницу с обычной ценой
+(() => {
+  const el = document.querySelector('[data-disc-left]'); if (!el) return;
+  const end = Number(el.dataset.discLeft);
+  const tick = () => {
+    const s = Math.max(0, Math.floor((end - Date.now()) / 1000));
+    if (!s) { setTimeout(() => location.reload(), 1500); el.textContent = '0 мин'; return; }
+    const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+    el.textContent = d ? `${d} д ${h} ч` : h ? `${h} ч ${m} мин` : `${m} мин ${String(sec).padStart(2, '0')} с`;
+    setTimeout(tick, d || h ? 30000 : 1000);
+  };
+  tick();
+})();

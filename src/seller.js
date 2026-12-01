@@ -184,6 +184,9 @@ addCol('stores', 'logo', 'TEXT');           // логотип магазина (
 addCol('store_products', 'link_url', 'TEXT'); // тип выдачи LINK (5.14): ссылка, которую покупатель получает после оплаты
 addCol('store_products', 'hint_title', 'TEXT'); // подсказка-окно на странице товара («Как оформить…»)
 addCol('store_products', 'hint_text', 'TEXT');
+// Скидка продавца с таймером (решение Arthur 01.12): процент и время окончания; после окончания цена сама возвращается
+addCol('store_products', 'discount_pct', 'INTEGER NOT NULL DEFAULT 0');
+addCol('store_products', 'discount_until', 'INTEGER');
 addCol('order_messages', 'kind', 'TEXT');           // 'auto' — автосообщение продавца
 addCol('order_messages', 'images', 'TEXT');         // фото покупателя (кабинет покупателя)
 addCol('order_messages', 'reply_to', 'INTEGER');
@@ -411,7 +414,11 @@ const delta = (base, v) => (v.sign === '-' ? -1 : 1) * (v.mode === 'pct' ? base 
 // selection: { paramId: variantId | [variantIds] | text }
 export const calcParam = (p) => (p.params || []).find((x) => x.type === 'qty') || null;
 const baseFor = (p, selection) => { const c = calcParam(p); if (!c) return p.price; const q = selection && Number(selection[c.id]) > 0 ? Number(selection[c.id]) : c.min; return round2(q * c.rate); };
-export function priceFor(p, selection = null) {
+// Действующая скидка, %: 0, если не задана или время вышло
+export const discountOf = (p, at = Date.now()) => (p.discount_pct > 0 && p.discount_until > at ? p.discount_pct : 0);
+const applyDiscount = (p, sum) => { const d = discountOf(p); return d ? round2(sum * (100 - d) / 100) : sum; };
+export function priceFor(p, selection = null) { return applyDiscount(p, fullPriceFor(p, selection)); }
+export function fullPriceFor(p, selection = null) {
   const base = baseFor(p, selection);
   let sum = base;
   for (const prm of p.params) {
@@ -429,7 +436,7 @@ export const minPrice = (p) => {
     if (prm.type === 'checkbox') sum += ds.filter((d) => d < 0).reduce((a, b) => a + b, 0);
     else if (ds.length) sum += Math.min(...ds);
   }
-  return round2(sum);
+  return applyDiscount(p, round2(sum));
 };
 const splitParam = (p) => p.params.find((x) => x.split);
 export const variantKey = (prm, v) => `${prm.id}:${v.id}`;
@@ -528,6 +535,8 @@ function readForm(body) {
     category_id: clean(body.category_id, 40) || null,
     description: clean(body.description, 10000),
     hint_title: clean(body.hint_title, 60), hint_text: clean(body.hint_text, 5000), // подсказка-окно на странице товара
+    discount_pct: Math.max(0, Math.min(90, Math.round(num(body.discount_pct)))),
+    discount_until: (() => { const v = String(body.discount_until || ''); if (/^\d{12,14}$/.test(v)) return Number(v); const t = Date.parse(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(v) ? `${v}:00+03:00` : v); return Number.isFinite(t) ? t : null; })(), // время по Москве из поля datetime-local
     delivery_type: ['manual', 'link'].includes(body.delivery_type) ? body.delivery_type : 'auto',
     link_url: /^https:\/\/[^\s"'<>]{4,500}$/i.test(clean(body.link_url, 500)) ? clean(body.link_url, 500) : '', // 5.14 LINK: только https
     manual_mode: body.manual_mode === 'full_manual' ? 'full_manual' : 'automatic_manual',
@@ -586,6 +595,7 @@ export function saveProduct(store, id, body, actor) {
     priceHistory(pid, existing, f, actor);
     if (fixed) db.prepare("UPDATE store_products SET mod_status = 'review', mod_at = ? WHERE id = ?").run(now(), pid);
   });
+  db.prepare('UPDATE store_products SET discount_pct = ?, discount_until = ? WHERE id = ?').run(f.discount_pct && f.discount_until ? f.discount_pct : 0, f.discount_pct && f.discount_until ? f.discount_until : null, pid);
   db.prepare('UPDATE store_products SET link_url = ?, hint_title = ?, hint_text = ? WHERE id = ?').run(f.delivery_type === 'link' ? f.link_url || null : null, f.hint_title && f.hint_text ? f.hint_title : null, f.hint_title && f.hint_text ? f.hint_text : null, pid);
   if (body.keys && f.delivery_type === 'auto') addStock(store, pid, body.keys, body.keys_variant);
   return { ok: true, id: pid, status, published: action === 'publish' && !m.length && status === 'active', review: fixed || existing?.mod_status === 'review', missing: action === 'publish' ? m : [], imageError, savedAt: now() };
@@ -714,7 +724,7 @@ export function asResolved(p) {
       delivery: p.delivery_type === 'auto' ? 'Автоматическая выдача: товар придёт сразу после оплаты.' : p.delivery_type === 'link' ? 'Сразу после оплаты на странице заказа появится ссылка на товар.' : 'Продавец выполнит заказ вручную, обычно в течение 24 часов.',
       instruction: null, hint_title: p.hint_title || null, hint_text: p.hint_text || null, images: p.image ? [p.image] : [], attrs: { Продавец: p.store?.name || '' }, kind: p.delivery_type === 'auto' ? 'Автовыдача' : 'Выдача продавцом',
       badge: null, category_id: p.category_id, visibility: p.status === 'active' ? 'visible' : 'hidden', created_at: p.created_at },
-    live: { price: p.price, currency: 'RUB', available: isAvailable(p), options, addInfo: '', images: [], stats: { sales: p.sales } },
+    live: { price: discountOf(p) ? round2(p.price * (100 - discountOf(p)) / 100) : p.price, fullPrice: p.price, discount: discountOf(p), discountUntil: discountOf(p) ? p.discount_until : null, currency: 'RUB', available: isAvailable(p), options, addInfo: '', images: [], stats: { sales: p.sales } },
     state: p.status !== 'active' ? 'hidden' : isAvailable(p) ? 'available' : 'unavailable',
     title: p.title, images: p.image ? [p.image] : [], description: p.description, sales: p.sales < 1 ? null : p.sales, store: p.store,
   };
