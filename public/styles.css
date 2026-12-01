@@ -2829,3 +2829,69 @@ body:has(.sup-fab) .footer-chat { display: none; }
 .sugg-hrow .sugg-row { padding-right: 40px; }
 .sugg-del { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; opacity: .6; }
 .sugg-del:hover { opacity: 1; background: var(--surface-2); color: var(--text); }
+
+/* правки 53: кабинет покупателя минималистичнее (решение Arthur 01.12: меньше цветов, как у GGSEL — серый, белый, мягкий лавандовый) */
+.acc-h1 { font-size: clamp(1.35rem, 2.4vw, 1.75rem) !important; }
+.acc-sub svg, .acc-link.is-on svg { color: var(--text) !important; }
+.acc-link.is-on { background: color-mix(in srgb, var(--text) 7%, transparent) !important; box-shadow: none !important; }
+.sess-ico { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.sess .st-green { color: var(--muted); background: color-mix(in srgb, var(--text) 6%, transparent); }
+/* настройки: кнопки безопасности — маленькие, в один ряд, внизу карточки на уровне «Удалить аккаунт» */
+.set-col > .acc-card:last-child, .set-delcard { display: flex; flex-direction: column; }
+#security .set-actions, .set-delcard .set-del { margin-top: auto; padding-top: 12px; }
+#security .set-actions { flex-wrap: nowrap; gap: 8px; }
+#security .set-actions .acc-btn { min-height: 36px; padding: 0 14px; font-size: .84rem; white-space: nowrap; }
+/* статусы — нейтральные, без точки; красный — только у спора */
+.st::before { display: none !important; }
+.st-blue, .st-orange, .st-green { color: var(--text) !important; background: color-mix(in srgb, var(--text) 7%, transparent) !important; }
+.st-red { color: var(--bad) !important; background: color-mix(in srgb, var(--bad) 9%, transparent) !important; }
+/* детали заказа: блок товара отделён от фона, без оранжевых и жёлтых рамок */
+.od-prod { background: var(--surface) !important; box-shadow: inset 0 0 0 1px var(--border) !important; }
+.od .cp-sec, .od .rate-box, .od .cp-goods, .od .od-rate { border-color: var(--border) !important; box-shadow: inset 0 0 0 1px var(--border) !important; background: var(--surface) !important; outline: none !important; }
+.od .cp-cap svg { color: var(--muted) !important; }
+.od-status { display: grid; gap: 2px; padding: 14px 16px !important; }
+.od-status-l { font-size: .76rem; color: var(--muted); }
+.od-status b { font-size: .98rem; }
+.od-status small { color: var(--muted); font-size: .82rem; line-height: 1.4; }
+.od .stars-quick button, .od .stars-view i { color: color-mix(in srgb, var(--text) 18%, transparent) !important; }
+.od .stars-quick button.on, .od .stars-view i.on, .od .stars-quick button.is-hover { color: var(--text) !important; }
+.notice.is-hiding { opacity: 0; transform: translateY(-4px); transition: opacity .35s, transform .35s; }
+/* чат: спокойные пузыри, круглая кнопка «Отправить», скрепка без квадрата, ввод отделён линией */
+.msg-them .msg-b { background: #f1f2f4 !important; box-shadow: inset 0 0 0 1px rgba(20, 22, 30, .06) !important; color: var(--text) !important; }
+.msg-me .msg-b { background: #e3e7ef !important; color: #1b1d24 !important; }
+:root[data-theme="dark"] .msg-them .msg-b { background: #2a2b31 !important; box-shadow: none !important; }
+:root[data-theme="dark"] .msg-me .msg-b { background: #3a3e48 !important; color: #eef0f5 !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .msg-them .msg-b { background: #2a2b31 !important; box-shadow: none !important; } :root:not([data-theme="light"]) .msg-me .msg-b { background: #3a3e48 !important; color: #eef0f5 !important; } }
+.msg-me .tick.is-read { color: var(--text) !important; }
+.conv-form { align-items: center !important; gap: 6px !important; padding: 10px 12px !important; border-top: 1px solid var(--border) !important; }
+.conv-form textarea { border: 0 !important; background: transparent !important; padding: 10px 6px !important; min-height: 40px !important; box-shadow: none !important; outline: none !important; }
+.conv-form textarea:focus { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.conv-attach { width: 40px !important; height: 40px !important; border-radius: 50% !important; background: none !important; }
+.conv-attach:hover { background: color-mix(in srgb, var(--text) 7%, transparent) !important; }
+.conv-send { width: 40px !important; height: 40px !important; border-radius: 50% !important; background: var(--text) !important; color: var(--bg, #fff) !important; box-shadow: none !important; filter: none !important; transition: transform .15s, opacity .15s !important; }
+.conv-send:hover { opacity: .85; }
+.dlg.is-on { background: color-mix(in srgb, var(--text) 6%, transparent) !important; box-shadow: none !important; }
+.dlg:focus-visible { outline: 2px solid color-mix(in srgb, var(--text) 30%, transparent); outline-offset: -2px; }
+.acct-badge { min-width: 18px !important; height: 18px !important; padding: 0 5px !important; font-size: .66rem !important; }
+.conv-order.is-blink { animation: detBlink2 1.3s ease-in-out infinite !important; }
+@keyframes detBlink2 { 0%, 100% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent), 0 0 0 0 transparent; } 50% { box-shadow: inset 0 0 0 1.5px var(--text), 0 0 0 5px color-mix(in srgb, var(--text) 10%, transparent); background: color-mix(in srgb, var(--text) 6%, var(--surface)); } }
+.is-flash { animation: flashSoft 1.4s ease !important; }
+@keyframes flashSoft { 0%, 35% { background-color: color-mix(in srgb, var(--text) 7%, var(--surface)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 30%, transparent); } 100% { } }
+.msg-instr { color: var(--text) !important; }
+.msg-instr svg { color: var(--muted) !important; }
+/* поддержка: заметная кнопка с подписью */
+.sup-fab { width: auto !important; height: 46px !important; padding: 0 16px 0 13px !important; border-radius: 99px !important; display: inline-flex !important; align-items: center; gap: 8px; font: inherit; font-weight: 650; font-size: .9rem; --fab-q: var(--text); }
+.sup-fab svg { width: 22px !important; height: 22px !important; }
+@media (max-width: 760px) { .sup-fab span { display: none; } .sup-fab { width: 48px !important; height: 48px !important; padding: 0 !important; justify-content: center; } }
+.od .od-rate .rate-box { box-shadow: none !important; background: none !important; padding: 0 !important; border: 0 !important; }
+.od-prod { background: var(--surface-2) !important; box-shadow: none !important; }
+.od-help svg, .od-help .cp-help-tag { color: var(--muted) !important; }
+.od-help .cp-help-tag { background: color-mix(in srgb, var(--text) 7%, transparent) !important; }
+/* шапка: ровная подсветка профиля в меню, компактное окно «Язык и валюта» */
+.am-head { padding: 8px !important; }
+.region2-pop { width: 210px !important; padding: 10px !important; border-radius: 14px !important; }
+.region2-pop .r2-title { font-size: .72rem; margin: 2px 4px 4px; }
+.region2-pop .r2-list { gap: 2px !important; margin-bottom: 6px; }
+.region2-pop .r2-opt { min-height: 34px !important; padding: 0 8px !important; font-size: .85rem !important; border-radius: 9px !important; gap: 8px !important; }
+.region2-pop .r2-opt b { width: 16px; text-align: center; }
+.region2-pop .r2-soon { margin-left: auto; font-size: .68rem; font-style: normal; color: var(--muted); }

@@ -86,7 +86,7 @@ app.use((req, res, next) => {
 
 // Пункты кабинетов, выключенные в админке («Настройки → Кабинеты»): адрес ведёт на главную кабинета
 const CAB_OFF = [['/seller/chats', 'cab_seller_chats', '/seller'], ['/seller/ads', 'cab_seller_ads', '/seller'], ['/seller/finance', 'cab_seller_finance', '/seller'],
-  ['/account/messages', 'cab_buyer_messages', '/account/purchases'], ['/account/favorites', 'cab_buyer_favorites', '/account/purchases'], ['/account/payments', 'cab_buyer_payments', '/account/purchases']];
+  ['/account/messages', 'cab_buyer_messages', '/account/purchases'], ['/account/favorites', 'cab_buyer_favorites', '/account/purchases']];
 app.use((req, res, next) => {
   if (req.method !== 'GET') return next();
   const off = CAB_OFF.find(([p, k]) => (req.path === p || req.path.startsWith(`${p}/`)) && !setting(k));

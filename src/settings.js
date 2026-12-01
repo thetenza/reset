@@ -74,7 +74,6 @@ const LIST = [
   ['cab_seller_chart_pie', 'cabinets', 'Круг «Топ товаров»', '', 'bool', true, { wired: true, group: 'Продавец: дашборд' }],
   ['cab_buyer_messages', 'cabinets', 'Пункт «Сообщения»', 'Чаты с продавцами. Чат внутри заказа остаётся.', 'bool', true, { wired: true, group: 'Покупатель: меню' }],
   ['cab_buyer_favorites', 'cabinets', 'Пункт «Избранное»', '', 'bool', true, { wired: true, group: 'Покупатель: меню' }],
-  ['cab_buyer_payments', 'cabinets', 'Пункт «Платежи»', 'История оплат и возвратов.', 'bool', true, { wired: true, group: 'Покупатель: меню' }],
 
   // Экстренный маячок: пороги нагрузки и уведомление в Telegram (src/admin/alerts.js)
   ['alert_enabled', 'alerts', 'Маячок включён', 'Раз в минуту проверяет нагрузку. Если показатель выше порога, присылает сообщение в Telegram. Повтор по тому же показателю не чаще раза в час.', 'bool', true, { wired: true }],

@@ -41,7 +41,7 @@ export function getRowBySlug(slug) {
 // Показывается ТОЛЬКО пока Digiseller не подключён и нет ни одного опубликованного товара. Всё помечено «Демо».
 const demoItem = (n, title, price, available, attrs, kind, badge, sales, options = [], extra = {}) => ({
   row: {
-    id: `demo_${n}`, slug: `demo-${n}`, title, short: null, description: 'Описание товара появится здесь: что получает покупатель, способ получения и условия.',
+    id: `demo_${n}`, slug: `demo-${n}`, title, short: null, description: null,
     limitations: null, delivery: null, instruction: null, images: [`/demo/cover/${n}.svg`], attrs, kind, badge,
     category_id: 'cat_gta', featured: n >= 9, visibility: 'visible', digiseller_id: null, ...extra,
   },
