@@ -676,15 +676,15 @@ function detSeen() {
   const k = detKey(); if (!k) return;
   try { localStorage.setItem(k, '1'); } catch {}
   document.querySelectorAll('.conv-order.is-blink').forEach((b) => b.classList.remove('is-blink'));
+  document.querySelectorAll('.conv-order-tip').forEach((t) => t.remove());
 }
 function msgFit() {
   const chat = document.querySelector('.acc-msgs .msg-chat'); if (!chat) return;
   // У body бывает zoom (крупный шрифт сайта): координаты экрана делим на него
   const z = parseFloat(getComputedStyle(document.body).zoom) || 1;
   const top = chat.getBoundingClientRect().top + window.scrollY;
-  // снизу оставляем видимым заголовок «Детали заказа», чтобы было понятно, что ниже есть ещё; на больших экранах чат не выше 820 px
-  const peek = document.querySelector('.msg-details') ? 64 : 16;
-  chat.style.setProperty('--chat-h', `${Math.min(820, Math.max(440, (window.innerHeight - top) / z - peek))}px`);
+  // чат до низа экрана; что под ним есть «Детали заказа», подсказывает мигающая кнопка с подсказкой
+  chat.style.setProperty('--chat-h', `${Math.max(440, (window.innerHeight - top) / z - 16)}px`);
 }
 function msgHints() {
   msgFit();
@@ -692,6 +692,7 @@ function msgHints() {
   if (!k || !btn) return;
   if (!detIsSeen()) {
     btn.classList.add('is-blink');
+    if (!btn.querySelector('.conv-order-tip')) btn.insertAdjacentHTML('beforeend', '<span class="conv-order-tip" role="status">Ваш товар, инструкция и оценка — под чатом. Нажмите, чтобы перейти</span>');
     btn.addEventListener('mouseenter', detSeen, { once: true });
   }
 }

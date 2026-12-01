@@ -91,7 +91,17 @@
   chips.addEventListener('click', (e) => { const c = e.target.closest('button'); if (c) { amount.value = c.dataset.v; render(); } });
   amount.addEventListener('input', render);
   cur.addEventListener('change', render);
-  box.querySelectorAll('[data-login-help]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); note.textContent = t.loginHelp; }));
+  box.querySelectorAll('[data-login-help]').forEach((a) => a.addEventListener('click', (e) => e.preventDefault())); // подсказка — только всплывающая (title), без текста под кнопкой
+  // Нижний край «Купить за …» — на одной линии с нижним краем кнопки «Купить» у карточки слева (только когда они рядом)
+  const buyBtn = box.querySelector('[data-buy]');
+  const alignBuy = () => {
+    buyBtn.style.marginBottom = '';
+    const left = [...document.querySelectorAll('.spot-buy')].filter((b) => b.getBoundingClientRect().right < box.getBoundingClientRect().left).pop();
+    if (!left) return;
+    const d = buyBtn.getBoundingClientRect().bottom - left.getBoundingClientRect().bottom;
+    if (d > 0 && d < 120) buyBtn.style.marginBottom = `${d}px`;
+  };
+  alignBuy(); addEventListener('resize', alignBuy); addEventListener('load', alignBuy); document.fonts?.ready.then(alignBuy);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!t.slug) { note.textContent = `Пополнение ${t.name} скоро появится в ${document.title.split('—')[0].trim()}`; return; }

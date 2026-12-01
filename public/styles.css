@@ -2834,13 +2834,6 @@ body:has(.sup-fab) .footer-chat { display: none; }
 .acc-h1 { font-size: clamp(1.35rem, 2.4vw, 1.75rem) !important; }
 .acc-sub svg, .acc-link.is-on svg { color: var(--text) !important; }
 .acc-link.is-on { background: color-mix(in srgb, var(--text) 7%, transparent) !important; box-shadow: none !important; }
-.sess-ico { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
-.sess .st-green { color: var(--muted); background: color-mix(in srgb, var(--text) 6%, transparent); }
-/* настройки: кнопки безопасности — маленькие, в один ряд, внизу карточки на уровне «Удалить аккаунт» */
-.set-col > .acc-card:last-child, .set-delcard { display: flex; flex-direction: column; }
-#security .set-actions, .set-delcard .set-del { margin-top: auto; padding-top: 12px; }
-#security .set-actions { flex-wrap: nowrap; gap: 8px; }
-#security .set-actions .acc-btn { min-height: 36px; padding: 0 14px; font-size: .84rem; white-space: nowrap; }
 /* статусы — нейтральные, без точки; красный — только у спора */
 .st::before { display: none !important; }
 .st-blue, .st-orange, .st-green { color: var(--text) !important; background: color-mix(in srgb, var(--text) 7%, transparent) !important; }
@@ -2853,8 +2846,6 @@ body:has(.sup-fab) .footer-chat { display: none; }
 .od-status-l { font-size: .76rem; color: var(--muted); }
 .od-status b { font-size: .98rem; }
 .od-status small { color: var(--muted); font-size: .82rem; line-height: 1.4; }
-.od .stars-quick button, .od .stars-view i { color: color-mix(in srgb, var(--text) 18%, transparent) !important; }
-.od .stars-quick button.on, .od .stars-view i.on, .od .stars-quick button.is-hover { color: var(--text) !important; }
 .notice.is-hiding { opacity: 0; transform: translateY(-4px); transition: opacity .35s, transform .35s; }
 /* чат: спокойные пузыри, круглая кнопка «Отправить», скрепка без квадрата, ввод отделён линией */
 .msg-them .msg-b { background: #f1f2f4 !important; box-shadow: inset 0 0 0 1px rgba(20, 22, 30, .06) !important; color: var(--text) !important; }
@@ -2879,22 +2870,10 @@ body:has(.sup-fab) .footer-chat { display: none; }
 @keyframes flashSoft { 0%, 35% { background-color: color-mix(in srgb, var(--text) 7%, var(--surface)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 30%, transparent); } 100% { } }
 .msg-instr { color: var(--text) !important; }
 .msg-instr svg { color: var(--muted) !important; }
-/* поддержка: заметная кнопка с подписью */
-.sup-fab { width: auto !important; height: 46px !important; padding: 0 16px 0 13px !important; border-radius: 99px !important; display: inline-flex !important; align-items: center; gap: 8px; font: inherit; font-weight: 650; font-size: .9rem; --fab-q: var(--text); }
-.sup-fab svg { width: 22px !important; height: 22px !important; }
-@media (max-width: 760px) { .sup-fab span { display: none; } .sup-fab { width: 48px !important; height: 48px !important; padding: 0 !important; justify-content: center; } }
 .od .od-rate .rate-box { box-shadow: none !important; background: none !important; padding: 0 !important; border: 0 !important; }
 .od-prod { background: var(--surface-2) !important; box-shadow: none !important; }
 .od-help svg, .od-help .cp-help-tag { color: var(--muted) !important; }
 .od-help .cp-help-tag { background: color-mix(in srgb, var(--text) 7%, transparent) !important; }
-/* шапка: ровная подсветка профиля в меню, компактное окно «Язык и валюта» */
-.am-head { padding: 8px !important; }
-.region2-pop { width: 210px !important; padding: 10px !important; border-radius: 14px !important; }
-.region2-pop .r2-title { font-size: .72rem; margin: 2px 4px 4px; }
-.region2-pop .r2-list { gap: 2px !important; margin-bottom: 6px; }
-.region2-pop .r2-opt { min-height: 34px !important; padding: 0 8px !important; font-size: .85rem !important; border-radius: 9px !important; gap: 8px !important; }
-.region2-pop .r2-opt b { width: 16px; text-align: center; }
-.region2-pop .r2-soon { margin-left: auto; font-size: .68rem; font-style: normal; color: var(--muted); }
 /* правки 54: скидка продавца — зачёркнутая цена, процент, таймер; без ярких цветов */
 .pcard-old, .pp-old { font-size: .78em; font-weight: 500; color: var(--muted); text-decoration-thickness: 1px; margin-left: 4px; }
 .pp-old { font-size: 1.05rem; margin-left: 10px; }
@@ -2912,3 +2891,29 @@ body:has(.sup-fab) .footer-chat { display: none; }
 .tp2-help { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 2px 0 6px 126px; font-size: .84rem; color: var(--muted); text-decoration: none; }
 .tp2-help:hover { color: var(--text); }
 @media (max-width: 560px) { .tp2-help { margin-left: 0; } }
+
+/* правки 55 (3-й разбор): статус в карточке товара, заметные иконки и заголовки, жёлтые звёзды, «Детали заказа» с подсказкой, подсветка инструкции */
+.sess .st::before { display: block !important; }
+.od-prod { padding: 10px 14px !important; gap: 12px !important; min-height: 0 !important; }
+.od-prod .od-img { width: 52px !important; height: 52px !important; border-radius: 12px !important; }
+.od-prod-st { display: grid; justify-items: end; gap: 1px; text-align: right; padding-left: 14px; margin-left: 4px; border-left: 1px solid var(--border); }
+.od-prod-st b { font-size: .86rem; font-weight: 650; }
+.od-prod-st small { font-size: .74rem; color: var(--muted); max-width: 190px; line-height: 1.3; }
+@media (max-width: 640px) { .od-prod { flex-wrap: wrap; } .od-prod-st { justify-items: start; text-align: left; border-left: 0; padding-left: 0; margin-left: 0; flex-basis: 100%; } }
+.od .cp-cap { font-size: 1.02rem !important; font-weight: 700 !important; color: var(--text) !important; }
+.od .cp-cap svg { box-sizing: content-box; width: 18px !important; height: 18px !important; padding: 6px; border-radius: 9px; color: var(--text) !important; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.od .cp-desc { box-shadow: inset 0 0 0 1px var(--border) !important; }
+.conv-order { position: relative; overflow: visible !important; }
+.conv-order-tip { position: absolute; top: calc(100% + 10px); right: 0; z-index: 30; width: max-content; max-width: 220px; padding: 8px 11px; border-radius: 11px; font-size: .78rem; font-weight: 500; line-height: 1.35; text-align: left; white-space: normal; color: var(--bg); background: var(--text); box-shadow: 0 10px 28px rgba(0, 0, 0, .2); animation: tipIn .25s ease-out; pointer-events: none; }
+.conv-order-tip::before { content: ""; position: absolute; top: -5px; right: 22px; width: 10px; height: 10px; transform: rotate(45deg); background: var(--text); border-radius: 2px; }
+@keyframes tipIn { from { opacity: 0; transform: translateY(-4px); } }
+.is-flash { animation: flashInstr 2.2s ease !important; }
+@keyframes flashInstr { 0%, 45% { box-shadow: inset 0 0 0 2px #ff6a13, 0 0 0 4px rgba(255, 106, 19, .18); background-color: color-mix(in srgb, #ff6a13 7%, var(--surface)); } 100% { } }
+/* настройки: дата рождения тем же размером, выбранный пол тёмно-серый, «Сохранено» в одну строку */
+.set-field input, .set-field input::placeholder { font-size: .95rem !important; }
+.gseg input:checked + span { background: #3a3b40 !important; color: #fff !important; box-shadow: none !important; }
+.set-saved { white-space: nowrap; color: var(--muted) !important; font-weight: 500; }
+
+.am-head { padding: 8px !important; }
+/* в «Сообщениях» круглая кнопка поддержки стоит выше поля ввода, чтобы не закрывать «Отправить» */
+body:has(.acc-msgs .conv) .sup-fab { bottom: 104px !important; }

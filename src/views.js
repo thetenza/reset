@@ -168,9 +168,9 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
           <div class="r2-list">${langs.map(([k, v], i) => (i ? html`<button type="button" class="r2-opt is-soon" disabled aria-disabled="true" title="Скоро"><span class="flag">${raw(flags[k])}</span>${v}</button>`
             : html`<button type="button" class="r2-opt is-on" data-lang="${k}"><span class="flag">${raw(flags[k])}</span>${v}</button>`))}</div>
           <div class="r2-title">Валюта</div>
-          <div class="r2-list r2-cur">${[['RUB', '₽', 'Рубль'], ['USD', '$', 'Доллар'], ['EUR', '€', 'Евро']].map(([k, sy, n], i) => (i ? html`<button type="button" class="r2-opt is-soon" disabled aria-disabled="true" title="Скоро"><b>${sy}</b>${k}<em class="r2-soon">скоро</em></button>`
-            : html`<button type="button" class="r2-opt is-on" data-cur="${k}" data-sym="${sy}"><b>${sy}</b>${k}</button>`))}</div>
-          
+          <div class="r2-list r2-cur">${[['RUB', '₽', 'Рубль'], ['USD', '$', 'Доллар'], ['EUR', '€', 'Евро']].map(([k, sy, n], i) => (i ? html`<button type="button" class="r2-opt is-soon" disabled aria-disabled="true" title="Скоро"><b>${sy}</b>${k} · ${n}<em class="r2-soon">Скоро</em></button>`
+            : html`<button type="button" class="r2-opt is-on" data-cur="${k}" data-sym="${sy}"><b>${sy}</b>${k} · ${n}</button>`))}</div>
+          <p class="r2-note muted small">Другие языки и валюты — скоро. Пока сайт работает на русском и в рублях.</p>
         </div>
       </details>
       <button type="button" class="eclipse" data-theme-toggle role="switch" aria-label="Тёмная тема" title="Светлая / тёмная тема"><span class="ec-track"><span class="ec-sun"></span><span class="ec-moon"></span></span></button>
@@ -312,7 +312,6 @@ export const topupBlock = (topup) => (topup.length ? html`<div class="glass topu
         <label class="tp2-input"><input type="text" name="login" autocomplete="off" data-login aria-label="Логин"><a href="/support" class="tp2-info" data-login-help aria-label="Как узнать логин?">i</a></label>
       </div>
       <span class="visually-hidden" data-login-label></span>
-      <a class="tp2-help" href="/support" data-login-help>${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.6-2.4 2-2.4 3.5M12 17h.01"/></svg>')}<span>Где найти логин?</span></a>
       <button type="submit" class="tp2-btn" data-buy>Купить</button>
       <span class="tp-note small muted" data-note></span>
     </form>
@@ -749,7 +748,7 @@ function supportForm({ user, form = {}, topic = 'order', orderId = '', inline = 
   </form>`;
 }
 function supportWidget(user) {
-  return html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${raw('<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2.5c5.3 0 9.5 3.9 9.5 8.8s-4.2 8.8-9.5 8.8c-1.2 0-2.4-.2-3.5-.6L4 21.3l1.2-4A8.4 8.4 0 0 1 2.5 11.3C2.5 6.4 6.7 2.5 12 2.5Z"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.8.9c0 1.6-2.4 2-2.4 3.4" fill="none" stroke="var(--fab-q, #fff)" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16.2" r="1.15" fill="var(--fab-q, #fff)"/></svg>')}<span>Поддержка</span></button>
+  return html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${icon.chat}</button>
   <div class="sup" data-sup hidden>
     <div class="sup-box" role="dialog" aria-modal="false" aria-labelledby="sup-t">
       <div class="sup-head"><span class="sup-ava">${mark()}</span><div><b id="sup-t">Поддержка ${config.brand}</b><small>Отвечает человек${S.hours ? html`, ${S.hours}` : ''}. Ответ придёт на почту</small></div>
@@ -1076,7 +1075,7 @@ function instructionBlock(text) {
   const long = lines > 6 || String(text).length > 420;
   // Длинная инструкция раскрывается на месте одной кнопкой (вариант B ТЗ 2.11.8, решение Arthur 30.11)
   return html`<section class="cp-sec cp-instr ${long ? 'is-long' : ''}" data-instr>
-    <div class="cp-row"><span class="cp-cap">${icon.info || icon.help} Инструкция</span></div>
+    <div class="cp-row"><span class="cp-cap">${svgIcon('<path d="M12 21V3"/><path d="M5 5h11l3 3-3 3H5z"/><path d="M19 13H8l-3 3 3 3h11z"/>', 18)} Инструкция</span></div>
     <div class="goods-how-text" data-instr-text>${text}</div>
     ${long ? html`<button type="button" class="goods-more" data-instr-toggle aria-expanded="false"><span>Развернуть</span>${icon.chevD}</button>` : ''}
   </section>`;
@@ -1152,19 +1151,18 @@ export function caseBox(action, msgs, me, note) {
 // Статус заказа одной строкой (вместо блока «Безопасная сделка», решение Arthur 01.12): коротко и без цветных рамок
 function statusLine(o) {
   const hint = {
-    paid: o.paidAt ? `Продавец выдаст товар до ${fmtDT(msOf(o.paidAt) + 24 * H)}` : 'Продавец выдаст товар в течение 24 часов',
-    delivered: o.deliveredAt ? `Проверьте товар. Если всё в порядке, заказ закроется сам ${fmtDT(msOf(o.deliveredAt) + 48 * H)}` : 'Проверьте товар',
-    completed: o.completedAt ? `Заказ закрыт ${fmtDT(o.completedAt)}` : 'Заказ закрыт',
-    dispute: 'Идёт спор. Деньги заморожены до решения поддержки',
-    refunding: 'Оформляем возврат тем же способом, которым вы платили',
+    paid: 'Продавец выдаст товар в течение 24 часов',
+    delivered: 'У вас есть 48 часов, чтобы проверить заказ',
+    dispute: 'Идёт спор, деньги заморожены',
+    refunding: 'Оформляем возврат',
     refunded: 'Деньги возвращены',
   }[o.status] || '';
-  return html`<section class="cp-sec od-status"><span class="od-status-l">Статус</span><b>${o.statusInfo.label}</b>${hint ? html`<small>${hint}</small>` : ''}</section>`;
+  return html`<span class="od-prod-st"><b>${o.statusInfo.label}</b>${hint ? html`<small>${hint}</small>` : ''}</span>`;
 }
 function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true } = {}) {
   const d = help.dispute;
   return html`<div class="od">
-    <section class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main"><b>${o.title}</b><small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-price">${price(o.amount, o.currency)}</span></section>
+    <section class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main"><b>${o.title}</b><small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-price">${price(o.amount, o.currency)}</span>${chatLink ? statusLine(o) : ''}</section>
     <div class="od-grid">
       <div class="od-main">
         ${goods(o)}
@@ -1173,7 +1171,6 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
       </div>
       <div class="od-side">
         ${canRate(o) ? html`<section class="cp-sec od-rate">${rateBox(o, back)}</section>` : ''}
-        ${statusLine(o)}
         ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит') : ''}
         <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
         ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat" href="/account/messages/${o.id}">${icon.chat} Чат с продавцом</a>` : ''}
@@ -1333,8 +1330,8 @@ export function settingsPage({ user, categories, profile, sessions, saved, error
     user, categories, title: 'Настройки', active: 'settings',
     body: html`
       <h1 class="acc-h1">Настройки</h1>
-      ${savedText ? html`<div class="notice notice-ok" role="status">${savedText}</div>` : ''}
-      ${error ? html`<div class="notice notice-warn" role="alert">${error}</div>` : ''}
+      ${savedText ? html`<div class="notice notice-ok" role="status" data-autohide>${savedText}</div>` : ''}
+      ${error ? html`<div class="notice notice-warn" role="alert" data-autohide>${error}</div>` : ''}
 
       <form class="acc-card glass set-sec set-profile" method="post" action="/account/settings/profile" id="profile">
         <div class="acc-sub">${icon.user} Профиль</div>
@@ -1435,7 +1432,6 @@ export function messagesPage({ user, categories, dialogs = [], active, orderMode
         <a class="conv-back" href="/account/messages" aria-label="Все диалоги">${icon.back}</a>
         ${thumb(o, 'dlg-img')}
         <div class="conv-info">${o.storeSlug ? html`<a class="conv-store" href="/store/${o.storeSlug}"><b>${o.store}</b></a>` : html`<b>${o.store}</b>`}<span>${o.title} · ${price(o.amount, o.currency)}</span></div>
-        ${statusPill(o)}
         <a class="acc-btn acc-btn-ghost conv-order" href="#order-details" data-scroll-details aria-label="Детали заказа">${icon.key} <span>Детали заказа</span></a>
       </header>
       <div class="conv-body" data-chat-body>
@@ -1447,7 +1443,7 @@ export function messagesPage({ user, categories, dialogs = [], active, orderMode
       <form class="conv-form" data-chat-form>
         <label class="conv-attach" title="Прикрепить фото (до 4)"><input type="file" accept="image/jpeg,image/png,image/webp" multiple data-attach hidden>${svgIcon('<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>', 20)}<span class="visually-hidden">Прикрепить фото</span></label>
         <textarea name="body" rows="1" maxlength="2000" placeholder="Введите сообщение" aria-label="Сообщение"></textarea>
-        <button type="submit" class="conv-send" aria-label="Отправить">${raw('<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>')}</button>
+        <button type="submit" class="conv-send" aria-label="Отправить">${raw('<svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\"><path fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\" d=\"M12 3.5 19 12h-4.2v7.2a1 1 0 0 1-1 1h-3.6a1 1 0 0 1-1-1V12H5z\"/></svg>')}</button>
       </form>
       <p class="conv-err" data-chat-err role="alert" hidden></p>
     </section>`
