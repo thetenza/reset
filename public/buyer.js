@@ -494,7 +494,9 @@
       const box = document.querySelector('.msg-details [data-instr]') || document.querySelector('.msg-details .cp-goods');
       if (box) {
         if (box.matches('[data-instr]') && !box.classList.contains('is-open')) box.querySelector('[data-instr-toggle]')?.click();
-        box.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => flash(box), 350);
+        detSeen();
+        // ждём, пока инструкция раскроется, и прокручиваем один раз — к началу блока
+        requestAnimationFrame(() => { const y = box.getBoundingClientRect().top + window.scrollY - 90; window.scrollTo({ top: y, behavior: 'smooth' }); setTimeout(() => flash(box), 450); });
       }
     }
   });
@@ -680,8 +682,9 @@ function msgFit() {
   // У body бывает zoom (крупный шрифт сайта): координаты экрана делим на него
   const z = parseFloat(getComputedStyle(document.body).zoom) || 1;
   const top = chat.getBoundingClientRect().top + window.scrollY;
-  const peek = document.querySelector('.msg-details') ? 60 : 16;
-  chat.style.setProperty('--chat-h', `${Math.max(440, (window.innerHeight - top) / z - peek)}px`);
+  // снизу оставляем видимым заголовок «Детали заказа», чтобы было понятно, что ниже есть ещё; на больших экранах чат не выше 820 px
+  const peek = document.querySelector('.msg-details') ? 64 : 16;
+  chat.style.setProperty('--chat-h', `${Math.min(820, Math.max(440, (window.innerHeight - top) / z - peek))}px`);
 }
 function msgHints() {
   msgFit();
@@ -690,9 +693,6 @@ function msgHints() {
   if (!detIsSeen()) {
     btn.classList.add('is-blink');
     btn.addEventListener('mouseenter', detSeen, { once: true });
-    // Один раз чуть «подталкиваем» страницу вниз, чтобы было видно, что под чатом есть ещё
-    clearTimeout(msgHints.t);
-    msgHints.t = setTimeout(() => { if (window.scrollY < 10 && !detIsSeen()) { window.scrollBy({ top: 70, behavior: 'smooth' }); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 650); } }, 2500);
   }
 }
 window.addEventListener('resize', msgFit);
@@ -792,7 +792,7 @@ document.addEventListener('input', (e) => {
 
 // «Сообщения»: блок занимает всё окно от заголовка до низа экрана, подвал — сразу под ним
 (() => {
-  const chat = document.querySelector('.chat'); if (!chat) return;
+  const chat = document.querySelector('.chat'); if (!chat || chat.closest('.acc-msgs')) return; // у «Сообщений» своя высота (msgFit)
   const fit = () => { if (window.innerWidth <= 760) { chat.style.removeProperty('--chat-h'); return; } const r = chat.getBoundingClientRect(); const z = (r.height / chat.offsetHeight) || 1; /* на сайте есть масштаб (zoom) */ chat.style.setProperty('--chat-h', `${Math.max(380, (window.innerHeight - (r.top + window.scrollY) - 14) / z)}px`); };
   fit(); window.addEventListener('resize', fit);
 })();
@@ -852,3 +852,10 @@ document.addEventListener('click', (e) => {
   img.onerror = () => { b.querySelector('span').textContent = 'Не удалось загрузить'; a.replaceWith(b); };
   a.append(img); b.replaceWith(a);
 }, true);
+
+// Уведомления «Спасибо! Отзыв сохранён» и т. п.: исчезают через 4 секунды и не возвращаются после обновления страницы
+(() => {
+  const n = document.querySelectorAll('[data-autohide]'); if (!n.length) return;
+  try { const u = new URL(location.href); ['reviewed', 'saved', 'notice', 'ok'].forEach((k) => u.searchParams.delete(k)); history.replaceState(history.state, '', u.pathname + (u.search || '') + u.hash); } catch {}
+  setTimeout(() => n.forEach((el) => { el.classList.add('is-hiding'); setTimeout(() => el.remove(), 400); }), 4000);
+})();
