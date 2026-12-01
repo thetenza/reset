@@ -1,6 +1,7 @@
 // Общие части кабинета продавца: отдельная зона со своим каркасом (ТЗ 3.6–3.11).
 // Левое меню во всю высоту у края экрана, шапка: баланс, уведомления, тема, меню аккаунта. Без каталога и поиска витрины.
 import { html, raw, formatPrice } from './html.js';
+import { setting } from './settings.js';
 import { logo } from './views.js';
 import { config } from './config.js';
 import { RESET_PATH } from './logo.js';
@@ -114,6 +115,7 @@ const NAV = [
   ['ads', '/seller/ads', 'ads', 'Реклама'],
   ['finance', '/seller/finance', 'wallet', 'Финансы'],
 ];
+const NAV_OFF = { chats: 'cab_seller_chats', ads: 'cab_seller_ads', finance: 'cab_seller_finance' };
 export function shell({ user, store, title, active, body, counts = {}, wide = false, bare = false }) {
   const n = { orders: counts.toDeliver, chats: counts.unread };
   const nick = user.name || user.nickname || user.email.split('@')[0];
@@ -139,9 +141,9 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
       <a class="sz-logo" href="/seller" aria-label="Кабинет продавца">${logo('sz-logo-svg')}${raw(`<svg class="sz-mark" viewBox="0 0 1111 1282" aria-hidden="true"><path fill="currentColor" d="${RESET_PATH}"/></svg>`)}<span class="sz-logo-tag">Seller</span></a>
       <button type="button" class="sz-ibtn sz-collapse" data-side-toggle aria-label="Свернуть меню" title="Свернуть меню">${I.side}</button>
     </div>
-    <a class="sz-bal" href="/seller/finance" title="Доступно к выводу">${I.wallet}<span class="sz-bal-t"><small>Доступно к выводу</small><b>${rub(counts.available || 0)}</b></span></a>
+    ${setting('cab_seller_finance') ? html`<a class="sz-bal" href="/seller/finance" title="Доступно к выводу">${I.wallet}<span class="sz-bal-t"><small>Доступно к выводу</small><b>${rub(counts.available || 0)}</b></span></a>` : ''}
     <nav class="sz-nav">
-      ${NAV.map(([key, href, icon, label]) => html`<a href="${href}" class="sz-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''} title="${label}">
+      ${NAV.filter(([key]) => !NAV_OFF[key] || setting(NAV_OFF[key])).map(([key, href, icon, label]) => html`<a href="${href}" class="sz-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''} title="${label}">
         ${I[icon]}<span class="sz-link-t">${label}</span>${n[key] ? html`<span class="sz-n">${n[key]}</span>` : ''}</a>`)}
     </nav>
     <div class="sz-side-foot">

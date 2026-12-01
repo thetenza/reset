@@ -11,6 +11,7 @@ import { lineChart } from '../seller-views.js';
 import * as AC from './core.js';
 import { adminV2, send, params, dateInputs } from './index.js';
 import { pageHead, tip, qs } from './ui.js';
+import { alertsSection } from './alerts.js';
 
 const MSK = 3 * 3_600_000; const DAY = 86_400_000; const HOUR = 3_600_000;
 const MEM_LIMIT = Number(process.env.MEM_LIMIT_MB || 512); // Render free — 512 МБ
@@ -146,6 +147,7 @@ adminV2.get('/load', (req, res) => {
     <h2 class="sz-h2 ad-h2">Что хранится на сайте</h2>
     <div class="ad-inv">${inv.map(([title, list]) => html`<section class="sz-card"><h3 class="ad-inv-h">${title}</h3><ul class="ad-kvlist">${list.map(([t, v]) => html`<li><span>${t}</span><b>${typeof v === 'number' ? nf(v) : v}</b></li>`)}</ul></section>`)}</div>
 
+    ${alertsSection()}
     <section class="sz-card ad-howto"><h2 class="sz-h2">Когда пора обновлять сервер</h2>
       <ul class="ad-howto-l">
         <li><b>Память выше 70%</b> несколько дней подряд в часы пик → тариф с памятью вдвое больше.</li>

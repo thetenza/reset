@@ -15,6 +15,7 @@ import './admin/ops.js';
 import './admin/support.js';
 import './admin/platform.js';
 import './admin/load.js';
+import './admin/alerts.js';
 import { caseChat } from './case-chat.js';
 import './admin/ledger.js';
 import * as money from './money.js';
@@ -81,6 +82,15 @@ app.use((req, res, next) => {
 app.use((req, res, next) => {
   if (req.user?.isAdmin || req.path.startsWith('/static') || !AC.ipBlocked(clientIp(req))) return next();
   res.status(403).send(String(views.messagePage({ user: null, categories: req.cats, title: 'Доступ ограничен', text: 'Доступ с этого адреса ограничен. Если это ошибка, напишите в поддержку.' })));
+});
+
+// Пункты кабинетов, выключенные в админке («Настройки → Кабинеты»): адрес ведёт на главную кабинета
+const CAB_OFF = [['/seller/chats', 'cab_seller_chats', '/seller'], ['/seller/ads', 'cab_seller_ads', '/seller'], ['/seller/finance', 'cab_seller_finance', '/seller'],
+  ['/account/messages', 'cab_buyer_messages', '/account/purchases'], ['/account/favorites', 'cab_buyer_favorites', '/account/purchases'], ['/account/payments', 'cab_buyer_payments', '/account/purchases']];
+app.use((req, res, next) => {
+  if (req.method !== 'GET') return next();
+  const off = CAB_OFF.find(([p, k]) => (req.path === p || req.path.startsWith(`${p}/`)) && !setting(k));
+  return off ? res.redirect(off[2]) : next();
 });
 
 // Техработы (12.24): сайт закрыт для всех, кроме команды. Вход и админка работают.

@@ -588,3 +588,25 @@ a.ad-kpi:hover { border-color: var(--ad-line2); }
 .ad-ws-comp.has-quick { flex-wrap: wrap; }
 .ad-quick { flex: 0 0 100%; display: flex; gap: 6px; flex-wrap: wrap; }
 .ad-quick .ad-fill { font-size: .76rem; padding: 4px 10px; }
+
+/* ---- Маячок и подзаголовки настроек ---- */
+.ad-set-g { padding: 14px 18px 4px; font-size: .78rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+.ad-alerts-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.ad-sets-in { box-shadow: none; padding: 0; }
+.ad-sets-in .ad-set { padding: 10px 0; }
+.ad-alerts-r { display: grid; gap: 10px; align-content: start; }
+.ad-alerts-r .ad-inv-h { margin-top: 6px; }
+.ad-steps-s { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: .9rem; }
+.ad-tg-f { display: flex; gap: 8px; }
+.ad-tg-f input { flex: 1; min-width: 0; }
+.ad-row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.ad-tg-ok { margin: 0; }
+@media (max-width: 900px) { .ad-alerts-g { grid-template-columns: 1fr; } }
+
+/* Быстрые суммы пополнения */
+.ad-amts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px; border-radius: 12px; background: var(--sz-soft); min-height: 44px; }
+.ad-amt { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px 0 12px; border: 0; border-radius: 9px; background: var(--sz-panel); color: var(--text); font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; box-shadow: 0 0 0 1px var(--ad-line2); }
+.ad-amt i { font-style: normal; color: var(--muted); font-size: 1rem; line-height: 1; }
+.ad-amt:hover i { color: var(--text); }
+.ad-amts .ad-amt-in { flex: 1; min-width: 90px; height: 30px; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 6px !important; }
+.ad-topup-ed .sz-form-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

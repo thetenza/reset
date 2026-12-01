@@ -167,9 +167,10 @@ adminV2.get('/content', (req, res) => {
       <div class="ad-sec-h"><h2 class="sz-h2">Пополнение сервисов ${tip('Блок справа от главных товаров. Слева — как на сайте, справа — настройки выбранной вкладки.')}</h2>${changed('topup') ? html`<button class="sz-btn sz-btn-ghost" form="topup-form" formaction="/admin/content/topup/reset" data-confirm="Вернуть пополнение как было?">Вернуть исходные</button>` : ''}</div>
       <div class="ad-topup"><div class="ad-topup-prev" data-topup-prev data-names="${topup.filter((t) => !t.hidden).map((t) => t.name).join('|')}"><small class="sz-muted">Так блок выглядит на сайте. Нажмите на вкладку, чтобы изменить её.</small>${topupBlock(topup.filter((t) => !t.hidden))}</div><form id="topup-form" method="post" action="/admin/content/topup" class="ad-topup-ed"><nav class="ad-chips">${topup.map((t, i) => html`<button type="button" class="ad-chip-f ${i === 0 ? 'is-on' : ''}" data-topup-pick="${t.name}">${t.name}${t.hidden ? html` <i>скрыт</i>` : ''}</button>`)}</nav>${topup.map((t, i) => html`<div class="sz-card ad-ban ad-topup-card ${i === 0 ? 'is-on' : ''}" data-topup-card="${t.name}"><div class="ad-ban-n"><b>${i + 1}. ${t.name}</b><label class="ad-inline-tgl">${toggle('u_on_' + i, t.hidden !== true)} Показывать</label></div>
         <div class="sz-row2"><label class="sz-field"><span>Название вкладки</span><input name="u_name" value="${t.name || ''}" maxlength="30" required data-topup-name></label><label class="sz-field"><span>Подпись</span><input name="u_sub" value="${t.sub || ''}" maxlength="30" placeholder="Баланс"></label></div>
-        <div class="sz-row3"><label class="sz-field"><span>Минимум, ₽</span><input name="u_min" value="${t.min ?? ''}" inputmode="numeric"></label><label class="sz-field"><span>Максимум, ₽</span><input name="u_max" value="${t.max ?? ''}" inputmode="numeric"></label><label class="sz-field"><span>Быстрые суммы</span><input name="u_chips" value="${(t.chips || []).join(', ')}" placeholder="500, 1000, 2000"></label></div>
+        <div class="sz-row2"><label class="sz-field"><span>Минимум, ₽</span><input name="u_min" value="${t.min ?? ''}" inputmode="numeric"></label><label class="sz-field"><span>Максимум, ₽</span><input name="u_max" value="${t.max ?? ''}" inputmode="numeric"></label></div>
+        <div class="sz-field"><span>Быстрые суммы ${tip('Кнопки с готовыми суммами под полем. Нажмите ×, чтобы убрать. Новую сумму впишите в поле и нажмите Enter.')}</span><div class="ad-amts" data-amts><input type="hidden" name="u_chips" value="${(t.chips || []).join(', ')}">${(t.chips || []).map((c) => html`<button type="button" class="ad-amt" data-amt="${c}" aria-label="Убрать ${c} ₽">${c} ₽<i aria-hidden="true">×</i></button>`)}<input class="ad-amt-in" data-amt-add inputmode="numeric" maxlength="7" placeholder="+ сумма" aria-label="Добавить сумму"></div></div>
         <div class="sz-row2"><label class="sz-field"><span>Поле логина</span><input name="u_login" value="${t.loginLabel || ''}" maxlength="40" placeholder="Логин Steam"></label><label class="sz-field"><span>Подсказка про логин</span><input name="u_help" value="${t.loginHelp || ''}" maxlength="200"></label></div></div>`)}
-      <div class="sz-form-foot"><button class="sz-btn sz-btn-main">Сохранить пополнение</button></div></form></div>
+      <div class="sz-form-foot"><span class="sz-muted">Слева предпросмотр. На сайте изменится после сохранения.</span><button class="sz-btn sz-btn-main">Сохранить</button></div></form></div>
     </section>` });
 });
 const arr = (v) => [].concat(v ?? []).map((x) => String(x));
@@ -225,7 +226,7 @@ export function humanFlag(f) {
 }
 const BLOCKS = { 1: 'Витрина', 2: 'Покупатель', 3: 'Продавец: оболочка', 4: 'Продавец: дашборд', 5: 'Продавец: товары', 6: 'Продавец: заказы', 7: 'Продавец: чаты', 8: 'Продавец: финансы', 9: 'Реклама', 10: 'Журналы продавца',
   11: 'Поддержка', 12: 'Админка', 13: 'Безопасность', 14: 'Архитектура', 15: 'Сценарии' };
-const ctl = (key, r, v) => {
+export const ctl = (key, r, v) => {
   const t = r.type;
   if (t === 'bool' || t === 'boolean') return toggle('v', v === true, `data-set="${key}" aria-label="${r.label || key}"`);
   if (t === 'fee') return html`<select data-set="${key}" aria-label="${r.label}">${FEES.map((f) => html`<option value="${f}" ${v === f ? 'selected' : ''}>${f}%</option>`)}</select>`;
@@ -269,10 +270,12 @@ adminV2.get('/settings', (req, res) => {
       <span class="sz-mono">${x.before} → ${x.after}</span><form method="post" action="${base}/rollback/${x.id}" data-confirm="Вернуть «${r?.label || x.key}» к значению ${x.before}?"><button class="sz-btn sz-btn-ghost" data-tip="Вернуть прежнее значение">Вернуть</button></form></div>`; })}</div>`
       : empty(A.sliders, 'Настройки ещё не меняли', '');
   } else {
-    const rows = Object.values(REGISTRY).filter((r) => r.area === area);
-    body = html`<div class="sz-card ad-sets">${rows.map((r) => html`<div class="ad-set"><span class="ad-set-t"><b>${r.label}</b>${r.hint ? html`<small>${r.hint}</small>` : ''}</span>
+    const rows = Object.values(REGISTRY).filter((r) => r.area === area); let lastG = '';
+    body = html`${area === 'cabinets' ? html`<p class="sz-muted ad-p">Что видят продавцы и покупатели в своих кабинетах. Выключенный пункт пропадает из меню, а его адрес ведёт на главную кабинета. Меняется сразу.</p>` : ''}
+      ${area === 'alerts' ? html`<p class="sz-muted ad-p">Пороги экстренного маячка. Куда приходят сообщения и последние срабатывания — на странице <a href="/admin/load#alerts">«Нагрузка сервера»</a>.</p>` : ''}
+      <div class="sz-card ad-sets">${rows.map((r) => { const gh = r.group && r.group !== lastG ? html`<div class="ad-set-g">${r.group}</div>` : ''; lastG = r.group || lastG; return html`${gh}<div class="ad-set"><span class="ad-set-t"><b>${r.label}</b>${r.hint ? html`<small>${r.hint}</small>` : ''}</span>
       <span class="ad-set-b">${r.wired ? html`<span class="ad-badge is-on" data-tip="Уже влияет на сайт">Работает</span>` : html`<span class="ad-badge" data-tip="Значение сохранится, подключим вместе с функцией">Заготовка</span>`}${isChanged(r.key) ? html`<span class="ad-badge is-ch" data-tip="По умолчанию: ${String(r.def)}">изменено</span>` : ''}</span>
-      <span class="ad-set-c">${ctl(r.key, r, setting(r.key))}</span></div>`)}</div>
+      <span class="ad-set-c">${ctl(r.key, r, setting(r.key))}</span></div>`; })}</div>
       ${area === 'maintenance' ? html`<p class="sz-muted ad-p">Когда сайт закрыт, вы как сотрудник всё равно видите сайт и админку.</p>` : ''}
       ${area === 'seller' ? html`<p class="sz-muted ad-p">Свою комиссию можно задать категории (раздел «Категории») или магазину (карточка продавца). Реклама настраивается в разделе <a href="/admin/ads">«Реклама»</a>.</p>` : ''}`;
   }

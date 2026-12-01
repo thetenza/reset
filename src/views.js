@@ -844,8 +844,8 @@ function accountMenu(user) {
           <button type="button" class="am-login" data-auth-open>Войти</button>`}
       <div class="am-tiles">
         ${tile('/account/purchases', 'Заказы', ico3d.orders, '')}
-        ${tile('/account/messages', 'Сообщения', ico3d.chat, user ? html`<span data-msg-count>${badge(c.messages)}</span>` : '')}
-        ${tile('/account/favorites', 'Избранное', ico3d.heart, user ? html`<span data-fav-count>${badge(c.favorites)}</span>` : '')}
+        ${!setting('cab_buyer_messages') ? '' : tile('/account/messages', 'Сообщения', ico3d.chat, user ? html`<span data-msg-count>${badge(c.messages)}</span>` : '')}
+        ${!setting('cab_buyer_favorites') ? '' : tile('/account/favorites', 'Избранное', ico3d.heart, user ? html`<span data-fav-count>${badge(c.favorites)}</span>` : '')}
       </div>
       <nav class="am-list">
         ${row('/support', icoSupport, 'Поддержка')}
@@ -936,9 +936,9 @@ function accountShell({ user, categories, title, active, body, scripts = [], sup
         <a class="acc-user" href="/account/settings">${avatar(user, 'ava-lg')}<span><b>${displayName(user)}</b><small>${user.email}</small></span></a>
         <nav class="acc-nav" aria-label="Кабинет">
           ${item('purchases', '/account/purchases', icon.bag, 'Покупки', 0)}
-          ${item('messages', '/account/messages', icon.chat, 'Сообщения', c.messages)}
-          ${item('favorites', '/account/favorites', icon.heart, 'Избранное', 0)}
-          ${item('payments', '/account/payments', svgIcon('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/>', 18), 'Платежи', 0)}
+          ${setting('cab_buyer_messages') ? item('messages', '/account/messages', icon.chat, 'Сообщения', c.messages) : ''}
+          ${setting('cab_buyer_favorites') ? item('favorites', '/account/favorites', icon.heart, 'Избранное', 0) : ''}
+          ${!setting('cab_buyer_payments') ? '' : item('payments', '/account/payments', svgIcon('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/>', 18), 'Платежи', 0)}
           ${item('settings', '/account/settings', icon.gear, 'Настройки', 0)}
           ${user.isAdmin ? item('admin', '/admin', icon.admin, 'Админка', 0) : ''}
         </nav>

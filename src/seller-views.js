@@ -1,6 +1,7 @@
 // Экраны кабинета продавца: «Стать продавцом», дашборд (блок 4), финансы (блок 8), настройки (3.11, 7.12, 7.15), публичный магазин.
 // Товары — seller-views-products.js, заказы и чаты — seller-views-orders.js.
 import { formatted, plainText, formatHtml } from './fmt.js';
+import { setting } from './settings.js';
 import { orderNo } from './db.js';
 import { html, raw } from './html.js';
 import { layout, productCard } from './views.js';
@@ -106,9 +107,9 @@ export function dashboardPage({ user, store, d, counts, q }) {
     ['views', 'Просмотры', nfmt(d.cur.views)], ['cr', 'Конверсия', d.cur.cr === null ? '–' : `${nfmt(d.cur.cr)}%`],
   ];
   const sel = new Set(d.selected);
-  const chart = (key, title, body, foot) => html`<section class="sz-card ch-card" data-chart="${key}">
+  const chart = (key, title, body, foot) => (setting(`cab_seller_chart_${key}`) === false ? '' : html`<section class="sz-card ch-card" data-chart="${key}">
     <div class="ch-head"><b>${title}</b><button type="button" class="sz-ibtn" data-chart-expand aria-label="Развернуть">${I.expand}${I.shrink}</button></div>
-    <div class="ch-body">${body}</div>${foot ? html`<div class="ch-foot">${foot}</div>` : ''}</section>`;
+    <div class="ch-body">${body}</div>${foot ? html`<div class="ch-foot">${foot}</div>` : ''}</section>`);
   const total = (k) => d.series.reduce((s, x) => s + (x[k] || 0), 0);
   return shell({
     user, store, counts, title: 'Дашборд', active: 'dashboard',
@@ -133,9 +134,9 @@ export function dashboardPage({ user, store, d, counts, q }) {
         <a class="sz-btn sz-btn-ghost" href="/seller">Сбросить</a>
       </form>
       <div class="sz-dtop">
-  <div class="sz-kpis">${cards.map(([k, t, v]) => html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}${tip(TIPS[k])}</div><b class="sz-kpi-v" data-fit>${v}</b>${delta(d.change[k])}</div>`)}</div>
-        <section class="sz-card sz-attn2" aria-label="Требует внимания"><div class="sz-card-h">Требует внимания</div>
-          ${att.map(([href, icon, t, n]) => html`<a href="${href}" class="${n ? 'is-hot' : ''}">${icon}<span>${t}</span><b>${n}</b></a>`)}</section>
+  ${setting('cab_seller_kpis') ? html`<div class="sz-kpis">${cards.map(([k, t, v]) => html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}${tip(TIPS[k])}</div><b class="sz-kpi-v" data-fit>${v}</b>${delta(d.change[k])}</div>`)}</div>` : ''}
+        ${setting('cab_seller_attn') ? html`<section class="sz-card sz-attn2" aria-label="Требует внимания"><div class="sz-card-h">Требует внимания</div>
+          ${att.map(([href, icon, t, n]) => html`<a href="${href}" class="${n ? 'is-hot' : ''}">${icon}<span>${t}</span><b>${n}</b></a>`)}</section>` : ''}
       </div>
       <div class="ch-grid2" data-charts>
         ${chart('gmv', 'Сумма продаж', lineChart(d.series, [{ key: 'gmv', label: 'Сумма', color: 'c0', fill: true, unit: ' ₽' }], r.gran), html`Итого за период: <b>${rub(total('gmv'))}</b>`)}

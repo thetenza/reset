@@ -29,6 +29,7 @@ export function menuCounts() {
   return {
     support: supportWaiting,
     disputes: n("SELECT COUNT(*) AS n FROM order_disputes WHERE status = 'open'"),
+    load: (() => { try { return n('SELECT COUNT(*) AS n FROM load_alerts WHERE created_at > ?', Date.now() - 3_600_000); } catch { return 0; } })(),
     refunds: n('SELECT COUNT(*) AS n FROM orders WHERE refund_amount IS NOT NULL AND refund_sent_at IS NULL AND store_id IS NOT NULL'),
     moderation: n(`SELECT COUNT(*) AS n FROM store_products WHERE status IN ('active','paused') AND (mod_status = 'review' OR (mod_status IS NULL AND (mod_checked_at IS NULL OR updated_at > mod_checked_at)))`),
     finance: n("SELECT COUNT(*) AS n FROM store_payouts WHERE status = 'pending'"),

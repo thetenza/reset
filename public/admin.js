@@ -94,6 +94,18 @@
     $$('[data-topup-pick]').forEach((c) => c.classList.toggle('is-on', c.dataset.topupPick === name));
   }
   document.addEventListener('submit', (e) => { if (e.target.closest('[data-topup-prev]')) e.preventDefault(); }, true);
+  // Быстрые суммы пополнения: чипы вместо списка через запятую
+  const amtSync = (box) => { box.querySelector('input[type=hidden]').value = [...box.querySelectorAll('[data-amt]')].map((b) => b.dataset.amt).join(', '); };
+  const amtAdd = (inp) => {
+    const v = parseInt(inp.value.replace(/\D/g, ''), 10); inp.value = ''; if (!v) return;
+    const box = inp.closest('[data-amts]'); if (box.querySelector(`[data-amt="${v}"]`)) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ad-amt'; b.dataset.amt = v; b.setAttribute('aria-label', `Убрать ${v} ₽`);
+    b.append(`${v} ₽`); const i = document.createElement('i'); i.textContent = '×'; i.setAttribute('aria-hidden', 'true'); b.append(i);
+    const after = [...box.querySelectorAll('[data-amt]')].find((x) => Number(x.dataset.amt) > v); box.insertBefore(b, after || inp); amtSync(box);
+  };
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-amt]'); if (!b) return; const box = b.closest('[data-amts]'); b.remove(); amtSync(box); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-amt-add]')) { e.preventDefault(); amtAdd(e.target); } });
+  document.addEventListener('focusout', (e) => { if (e.target.matches('[data-amt-add]') && e.target.value) amtAdd(e.target); });
   document.addEventListener('input', (e) => {
     const el = e.target; if (!el.matches('[data-topup-name]')) return;
     const card = el.closest('[data-topup-card]'); const names = ($('[data-topup-prev]')?.dataset.names || '').split('|');

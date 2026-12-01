@@ -9,7 +9,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS platform_settings (key TEXT PRIMARY KEY, val
 CREATE TABLE IF NOT EXISTS settings_history (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, before TEXT, after TEXT, actor TEXT, reason TEXT, created_at INTEGER NOT NULL);`);
 
 export const AREAS = {
-  public: 'Витрина', buyer: 'Покупатель', seller: 'Продавец', finance: 'Финансы', support: 'Поддержка', moderation: 'Модерация', security: 'Безопасность', maintenance: 'Техработы',
+  public: 'Витрина', buyer: 'Покупатель', seller: 'Продавец', finance: 'Финансы', support: 'Поддержка', moderation: 'Модерация', security: 'Безопасность', maintenance: 'Техработы', cabinets: 'Кабинеты', alerts: 'Маячок',
 };
 
 // [ключ, раздел, подпись, подсказка, тип, по умолчанию, доп. {min, max, unit, options, wired}]
@@ -61,6 +61,29 @@ const LIST = [
   ['security_code_attempts', 'security', 'Попыток ввода кода входа', 'После этого вход по почте блокируется на 15 минут.', 'int', 5, { min: 3, max: 10 }],
   ['security_new_device_mail', 'security', 'Письмо о входе с нового устройства', 'Покупатель и продавец получают письмо, если в аккаунт вошли с нового устройства.', 'bool', true, {}],
   ['security_payout_new_account_hours', 'security', 'Новый счёт для вывода: задержка, ч', 'Сколько часов нельзя выводить на только что добавленный счёт (защита при взломе).', 'int', 24, { min: 0, max: 168, unit: 'ч' }],
+
+  // Кабинеты: что видят продавцы и покупатели (group — подзаголовок в админке)
+  ['cab_seller_chats', 'cabinets', 'Пункт «Чаты»', 'Переписка с покупателями. Если выключить, продавцы не увидят чаты в меню.', 'bool', true, { wired: true, group: 'Продавец: меню' }],
+  ['cab_seller_ads', 'cabinets', 'Пункт «Реклама»', 'Продвижение товаров за деньги.', 'bool', true, { wired: true, group: 'Продавец: меню' }],
+  ['cab_seller_finance', 'cabinets', 'Пункт «Финансы»', 'Баланс, удержания и выводы. Плашка баланса в меню тоже скрывается.', 'bool', true, { wired: true, group: 'Продавец: меню' }],
+  ['cab_seller_kpis', 'cabinets', 'Цифры сверху', 'Сумма продаж, заказы, средний чек и другие плитки.', 'bool', true, { wired: true, group: 'Продавец: дашборд' }],
+  ['cab_seller_attn', 'cabinets', 'Блок «Требует внимания»', 'Заказы к выдаче, непрочитанные чаты, споры.', 'bool', true, { wired: true, group: 'Продавец: дашборд' }],
+  ['cab_seller_chart_gmv', 'cabinets', 'График «Сумма продаж»', '', 'bool', true, { wired: true, group: 'Продавец: дашборд' }],
+  ['cab_seller_chart_orders', 'cabinets', 'График «Заказы»', 'Просмотры, переходы на оплату и заказы.', 'bool', true, { wired: true, group: 'Продавец: дашборд' }],
+  ['cab_seller_chart_cr', 'cabinets', 'График «Конверсия»', '', 'bool', true, { wired: true, group: 'Продавец: дашборд' }],
+  ['cab_seller_chart_pie', 'cabinets', 'Круг «Топ товаров»', '', 'bool', true, { wired: true, group: 'Продавец: дашборд' }],
+  ['cab_buyer_messages', 'cabinets', 'Пункт «Сообщения»', 'Чаты с продавцами. Чат внутри заказа остаётся.', 'bool', true, { wired: true, group: 'Покупатель: меню' }],
+  ['cab_buyer_favorites', 'cabinets', 'Пункт «Избранное»', '', 'bool', true, { wired: true, group: 'Покупатель: меню' }],
+  ['cab_buyer_payments', 'cabinets', 'Пункт «Платежи»', 'История оплат и возвратов.', 'bool', true, { wired: true, group: 'Покупатель: меню' }],
+
+  // Экстренный маячок: пороги нагрузки и уведомление в Telegram (src/admin/alerts.js)
+  ['alert_enabled', 'alerts', 'Маячок включён', 'Раз в минуту проверяет нагрузку. Если показатель выше порога, присылает сообщение в Telegram. Повтор по тому же показателю не чаще раза в час.', 'bool', true, { wired: true }],
+  ['alert_mem_pct', 'alerts', 'Память выше, %', 'Сколько оперативной памяти занято. При 100% сервер перезапускается.', 'int', 80, { min: 30, max: 100, unit: '%', wired: true }],
+  ['alert_cpu_pct', 'alerts', 'Процессор выше, %', 'Средняя загрузка за минуту.', 'int', 85, { min: 30, max: 100, unit: '%', wired: true }],
+  ['alert_ms', 'alerts', 'Ответ дольше, мс', 'Средняя скорость ответа за 5 минут. Люди замечают тормоза после 1500 мс.', 'int', 1000, { min: 100, max: 10000, unit: 'мс', wired: true }],
+  ['alert_err_hour', 'alerts', 'Ошибок сервера за час больше', 'Страница не открылась у человека. В норме 0.', 'int', 10, { min: 1, max: 1000, wired: true }],
+  ['alert_disk_pct', 'alerts', 'Диск занят больше, %', '', 'int', 85, { min: 30, max: 100, unit: '%', wired: true }],
+  ['alert_online', 'alerts', 'Людей на сайте больше', 'Сообщит о наплыве, например в день выхода GTA 6. 0 — не следить.', 'int', 0, { min: 0, max: 1000000, unit: 'чел.', wired: true }],
 ];
 
 export const REGISTRY = Object.fromEntries(LIST.map(([key, area, label, hint, type, def, x]) => [key, { key, area, label, hint, type, def, ...x }]));
