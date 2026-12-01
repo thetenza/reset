@@ -804,7 +804,7 @@
   function adRecalc() {
     const R = adRoot(); if (!R) return;
     const min = +R.dataset.min; let pay = 0; let back = 0; let n = 0; let bad = 0;
-    $$('.ad-cell', R).forEach((c) => {
+    $$('.rk-cell', R).forEach((c) => {
       const o = c.dataset.orig === '' ? 0 : +c.dataset.orig; const v = c.value.trim() === '' ? 0 : adNum(c.value);
       const wrong = Number.isNaN(v) || (v > 0 && v < min);
       c.classList.toggle('is-changed', !wrong && v !== o); c.classList.toggle('is-bad', wrong);
@@ -823,7 +823,7 @@
   }
   // «Заполнить» у строки: ставка на N дней с завтра (или шаблон)
   function adFillRow(tr, bid, days) {
-    const cells = $$('.ad-cell', tr).filter((c) => !c.disabled);
+    const cells = $$('.rk-cell', tr).filter((c) => !c.disabled);
     if (!bid) cells.forEach((c) => { c.value = ''; }); else cells.slice(0, days).forEach((c) => { c.value = bid; });
     adRecalc(); if (bid && cells.length < days) toast(`В таблице видно ${cells.length} дн. Остальные — кнопкой «Следующие 14 дней»`, true);
   }
@@ -832,7 +832,7 @@
     const show = $('[data-ad-show].is-on', R)?.dataset.adShow || '';
     let n = 0;
     $$('[data-row]', R).forEach((r) => {
-      const has = $$('.ad-cell', r).some((c) => c.value.trim()) || Boolean($('.ad-today', r));
+      const has = $$('.rk-cell', r).some((c) => c.value.trim()) || Boolean($('.rk-today', r));
       r.hidden = Boolean((q && !r.dataset.title.includes(q)) || (show === 'bid' && !has) || (show === 'nobid' && has)); if (!r.hidden) n += 1;
     });
     const none = $('[data-ad-none]', R); if (none) none.hidden = n > 0;
@@ -842,40 +842,40 @@
   document.addEventListener('input', (e) => {
     if (e.target.matches('[data-topup-amount]')) { const v = adNum(e.target.value); const tot = e.target.closest('form')?.querySelector('[data-topup-total]'); if (tot) tot.textContent = rub(Number.isNaN(v) ? 0 : v); }
     if (!adRoot()) return;
-    if (e.target.matches('.ad-cell')) adRecalc();
+    if (e.target.matches('.rk-cell')) adRecalc();
     if (e.target.matches('[data-ad-search]')) adFilter();
   });
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-ad-show]'); if (!b || !adRoot()) return; $$('[data-ad-show]', adRoot()).forEach((x) => x.classList.toggle('is-on', x === b)); adFilter(); });
   document.addEventListener('change', (e) => {
     if (!adRoot()) return;
-    if (e.target.matches('[data-rfill-tpl]')) { const o = e.target.selectedOptions[0]; const box = e.target.closest('.ad-rfill-pop')._box; if (o?.value) { $('[data-rfill-bid]', box._pop).value = o.dataset.bid; $$('input[type=radio]', box._pop).forEach((x) => { x.checked = +x.value === +o.dataset.days; }); box.dataset.days = o.dataset.days; } else delete box.dataset.days; }
-    if (e.target.matches('.ad-rfill-pop input[type=radio]')) delete e.target.closest('.ad-rfill-pop')._box.dataset.days;
+    if (e.target.matches('[data-rfill-tpl]')) { const o = e.target.selectedOptions[0]; const box = e.target.closest('.rk-rfill-pop')._box; if (o?.value) { $('[data-rfill-bid]', box._pop).value = o.dataset.bid; $$('input[type=radio]', box._pop).forEach((x) => { x.checked = +x.value === +o.dataset.days; }); box.dataset.days = o.dataset.days; } else delete box.dataset.days; }
+    if (e.target.matches('.rk-rfill-pop input[type=radio]')) delete e.target.closest('.rk-rfill-pop')._box.dataset.days;
   });
   // окно «Заполнить» — поверх таблицы (таблица прокручивается и обрезала бы его); одно открытое за раз
   document.addEventListener('toggle', (e) => {
     const d = e.target; if (!d.matches?.('[data-rfill]') || !d.open) return;
     $$('[data-rfill][open]').forEach((x) => { if (x !== d) x.open = false; });
-    const r = d.querySelector('summary').getBoundingClientRect(); const pop = d._pop || d.querySelector('.ad-rfill-pop');
+    const r = d.querySelector('summary').getBoundingClientRect(); const pop = d._pop || d.querySelector('.rk-rfill-pop');
     d._pop = pop; pop._box = d; document.body.append(pop); pop.hidden = false;
     const z = parseFloat(getComputedStyle(document.body).zoom) || 1; const h = pop.offsetHeight;
     let top = r.bottom + 6; if (top + h > innerHeight / z - 8) top = Math.max(8, r.top - h - 6);
     pop.style.left = `${r.left}px`; pop.style.top = `${top}px`; setTimeout(() => pop.querySelector('[data-rfill-bid]')?.focus(), 20);
   }, true);
   document.addEventListener('toggle', (e) => { const d = e.target; if (d.matches?.('[data-rfill]') && !d.open && d._pop) d._pop.hidden = true; }, true);
-  document.addEventListener('click', (e) => { if (!e.target.closest('[data-rfill], .ad-rfill-pop')) $$('[data-rfill][open]').forEach((x) => { x.open = false; }); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('[data-rfill], .rk-rfill-pop')) $$('[data-rfill][open]').forEach((x) => { x.open = false; }); });
   document.addEventListener('keydown', (e) => {
-    const c = e.target; if (!c.matches || !c.matches('.ad-cell')) return; const R = adRoot();
+    const c = e.target; if (!c.matches || !c.matches('.rk-cell')) return; const R = adRoot();
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault(); const step = e.shiftKey ? +R.dataset.stepBig : +R.dataset.step; const v = adNum(c.value || 0) || 0;
       let nv = Math.max(0, v + (e.key === 'ArrowUp' ? step : -step)); if (nv && nv < +R.dataset.min) nv = e.key === 'ArrowUp' ? +R.dataset.min : 0;
       c.value = nv || ''; adRecalc();
     } else if (e.key === 'Enter') {
-      e.preventDefault(); const cells = $$('.ad-cell', c.closest('tr')); const nx = cells[cells.indexOf(c) + 1]; if (nx) nx.focus();
+      e.preventDefault(); const cells = $$('.rk-cell', c.closest('tr')); const nx = cells[cells.indexOf(c) + 1]; if (nx) nx.focus();
     }
   });
   document.addEventListener('click', async (e) => {
-    const R = adRoot(); if (!R) return; const t = e.target.closest('button'); if (!t || !(R.contains(t) || t.closest('.ad-rfill-pop'))) return;
-    const box = t.closest('.ad-rfill-pop')?._box;
+    const R = adRoot(); if (!R) return; const t = e.target.closest('button'); if (!t || !(R.contains(t) || t.closest('.rk-rfill-pop'))) return;
+    const box = t.closest('.rk-rfill-pop')?._box;
     if (box && (t.matches('[data-rfill-go]') || t.matches('[data-rfill-clear]'))) {
       const tr = box.closest('tr'); const clear = t.matches('[data-rfill-clear]');
       const pop = box._pop; const b = clear ? 0 : adNum($('[data-rfill-bid]', pop).value);
@@ -883,10 +883,10 @@
       const days = +(box.dataset.days || $('input[type=radio]:checked', pop)?.value || 7);
       adFillRow(tr, b, days); box.open = false; return;
     }
-    if (t.matches('[data-ad-reset]')) { $$('.ad-cell', R).forEach((c) => { c.value = c.dataset.orig; }); adRecalc(); return; }
+    if (t.matches('[data-ad-reset]')) { $$('.rk-cell', R).forEach((c) => { c.value = c.dataset.orig; }); adRecalc(); return; }
     if (t.matches('[data-ad-save]')) {
       const changes = [];
-      $$('.ad-cell', R).forEach((c) => { if (c.classList.contains('is-changed')) { const tr = c.closest('tr'); changes.push({ product: tr.dataset.p, ctx: tr.dataset.ctx, day: c.dataset.day, bid: c.value.trim() === '' ? 0 : adNum(c.value) }); } });
+      $$('.rk-cell', R).forEach((c) => { if (c.classList.contains('is-changed')) { const tr = c.closest('tr'); changes.push({ product: tr.dataset.p, ctx: tr.dataset.ctx, day: c.dataset.day, bid: c.value.trim() === '' ? 0 : adNum(c.value) }); } });
       if (!changes.length) return; t.disabled = true; t.textContent = 'Сохраняем…';
       try {
         const r = await fetch('/seller/ads/plan', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ changes }) });
@@ -899,7 +899,7 @@
   });
   function adInit() {
     if (new URLSearchParams(location.search).get('open') === 'payout') { const tp = $('[data-modal-tpl="payout"]'); if (tp) openModal(tp.content.cloneNode(true)); }
-    document.querySelectorAll('body > .ad-rfill-pop').forEach((x) => x.remove()); // остались от прошлой страницы
+    document.querySelectorAll('body > .rk-rfill-pop').forEach((x) => x.remove()); // остались от прошлой страницы
     const R = adRoot(); if (!R) return;
     const m = location.hash.match(/^#p-(.+)$/); if (m) $$(`[data-p="${CSS.escape(decodeURIComponent(m[1]))}"]`, R).forEach((r, i) => { r.classList.add('is-sel'); if (!i) r.scrollIntoView({ block: 'center' }); });
     adRecalc();

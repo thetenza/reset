@@ -18,9 +18,9 @@ export function holdsBlock(store) {
       <div class="sz-tr sz-th"><span>Заказ</span><span class="sz-r">Вам</span><span>Состояние</span><span>На баланс</span></div>
       ${list.map((h) => html`<div class="sz-tr">
         <span data-label="Заказ"><a href="/seller/chats/${h.order_id}"><b>№ ${h.no}</b></a><small class="mn-title">${h.title}</small></span>
-        <span class="sz-r sz-sum" data-label="Вам">${rub(Math.max(0, h.amount))}<small class="sz-muted ad-block">из ${rub(h.total)}</small>${h.feePct != null ? html`<small class="sz-muted ad-block">комиссия ${h.feePct}%</small>` : ''}</span>
-        <span data-label="Состояние">${pill(M.HOLD_STATE[h.state])}${h.refund_amount != null ? html`<small class="sz-muted ad-block">Возврат ${rub(h.refund_amount)}</small>` : ''}</span>
-        <span data-label="На баланс">${h.state === 'hold' ? html`<b>через ${leftTime(h.releaseAt - t)}</b><small class="sz-muted ad-block">${fmtDT(h.releaseAt)}</small>`
+        <span class="sz-r sz-sum" data-label="Вам">${rub(Math.max(0, h.amount))}<small class="sz-muted rk-block">из ${rub(h.total)}</small>${h.feePct != null ? html`<small class="sz-muted rk-block">комиссия ${h.feePct}%</small>` : ''}</span>
+        <span data-label="Состояние">${pill(M.HOLD_STATE[h.state])}${h.refund_amount != null ? html`<small class="sz-muted rk-block">Возврат ${rub(h.refund_amount)}</small>` : ''}</span>
+        <span data-label="На баланс">${h.state === 'hold' ? html`<b>через ${leftTime(h.releaseAt - t)}</b><small class="sz-muted rk-block">${fmtDT(h.releaseAt)}</small>`
           : h.state === 'waiting' ? html`<span class="sz-muted">Через 48 ч после выдачи</span>`
           : h.state === 'frozen' ? html`<span class="sz-muted">После решения спора</span>`
           : h.state === 'released' ? html`<span class="sz-muted">Пришли ${fmtDT(h.changed_at)}</span>` : html`<span class="sz-muted">Возвращены покупателю</span>`}</span></div>`)}

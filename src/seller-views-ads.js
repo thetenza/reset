@@ -32,53 +32,53 @@ function planTab({ plan, templates, balance, nav = '' }) {
   const next = addDays(plan.start, 14) <= addDays(today, AD.daysAhead) ? addDays(plan.start, 14) : null;
   if (!rows.length) return html`${nav}${empty(I.bolt, 'Нет товаров для рекламы', plan.noCat ? 'У товаров не указана категория. Укажите её в редакторе товара.' : 'Добавьте товар, и его можно будет продвигать.', html`<a class="sz-btn sz-btn-ink" href="/seller/products/new">${I.plus} Добавить товар</a>`)}`;
   // Таблица по дням (решение Arthur 01.12, 6-й разбор): строка — товар, столбец — день, в клетку вписываешь ставку. Работает со следующих суток.
-  const fill = (r) => html`<details class="ad-rfill" data-rfill><summary class="sz-btn sz-btn-ghost ad-rfill-btn">Заполнить ${I.chevD}</summary>
-    <div class="ad-rfill-pop">
+  const fill = (r) => html`<details class="rk-rfill" data-rfill><summary class="sz-btn sz-btn-ghost rk-rfill-btn">Заполнить ${I.chevD}</summary>
+    <div class="rk-rfill-pop">
       <label class="sz-field"><span>Ставка за день</span><span class="sz-money"><input inputmode="numeric" placeholder="от ${AD.minBid}" data-rfill-bid aria-label="Ставка за день"><i>₽</i></span></label>
-      <div class="sz-field"><span>Сколько дней, с завтра</span><span class="sz-seg ad-rfill-days">${[1, 3, 7, 14].map((n, k) => html`<label><input type="radio" name="rd-${r.product}-${r.ctx}" value="${n}" ${k === 2 ? 'checked' : ''}><span>${n}</span></label>`)}</span></div>
+      <div class="sz-field"><span>Сколько дней, с завтра</span><span class="sz-seg rk-rfill-days">${[1, 3, 7, 14].map((n, k) => html`<label><input type="radio" name="rd-${r.product}-${r.ctx}" value="${n}" ${k === 2 ? 'checked' : ''}><span>${n}</span></label>`)}</span></div>
       ${templates.length ? html`<label class="sz-field"><span>Или шаблон</span><select data-rfill-tpl data-native><option value="">Без шаблона</option>${templates.map((t) => html`<option value="${t.id}" data-bid="${t.bid_l3 || t.bid_l2}" data-days="${t.days}">${t.name} · ${t.bid_l3 || t.bid_l2} ₽ × ${t.days} дн.</option>`)}</select></label>` : ''}
-      <div class="ad-rfill-acts"><button type="button" class="sz-btn sz-btn-ghost" data-rfill-clear>Очистить строку</button><button type="button" class="sz-btn sz-btn-ink" data-rfill-go>Вписать</button></div>
+      <div class="rk-rfill-acts"><button type="button" class="sz-btn sz-btn-ghost" data-rfill-clear>Очистить строку</button><button type="button" class="sz-btn sz-btn-ink" data-rfill-go>Вписать</button></div>
     </div></details>`;
-  return html`<div class="ad-plan" data-ad-plan data-min="${AD.minBid}" data-max="${AD.maxBid}" data-balance="${balance}" data-step="${AD.stepSmall}" data-step-big="${AD.stepLarge}">
-    <div class="ad-top">${nav}
-      <div class="ad-tools2">
-        <label class="sz-search ad-search">${I.search}<input type="search" placeholder="Найти товар" data-ad-search aria-label="Поиск товара"></label>
-        <span class="sz-seg ad-show" role="group" aria-label="Какие товары показать">${[['', 'Все'], ['bid', 'Со ставками'], ['nobid', 'Без ставок']].map(([k, l], i) => html`<button type="button" data-ad-show="${k}" class="${i ? '' : 'is-on'}">${l}</button>`)}</span>
+  return html`<div class="rk-plan" data-ad-plan data-min="${AD.minBid}" data-max="${AD.maxBid}" data-balance="${balance}" data-step="${AD.stepSmall}" data-step-big="${AD.stepLarge}">
+    <div class="rk-top">${nav}
+      <div class="rk-tools2">
+        <label class="sz-search rk-search">${I.search}<input type="search" placeholder="Найти товар" data-ad-search aria-label="Поиск товара"></label>
+        <span class="sz-seg rk-show" role="group" aria-label="Какие товары показать">${[['', 'Все'], ['bid', 'Со ставками'], ['nobid', 'Без ставок']].map(([k, l], i) => html`<button type="button" data-ad-show="${k}" class="${i ? '' : 'is-on'}">${l}</button>`)}</span>
       </div>
     </div>
-    <div class="ad-tools-row ad-tools3">
-      <span class="sz-muted ad-count" data-ad-count>Товаров: ${rows.length}</span>
-      <span class="ad-nav">${prev ? html`<a class="sz-btn sz-btn-ghost" href="/seller/ads?from=${prev}">${I.chevL} Раньше</a>` : ''}${next ? html`<a class="sz-btn sz-btn-ghost" href="/seller/ads?from=${next}">Следующие 14 дней ${I.chevR}</a>` : ''}</span>
+    <div class="rk-tools-row rk-tools3">
+      <span class="sz-muted rk-count" data-ad-count>Товаров: ${rows.length}</span>
+      <span class="rk-nav">${prev ? html`<a class="sz-btn sz-btn-ghost" href="/seller/ads?from=${prev}">${I.chevL} Раньше</a>` : ''}${next ? html`<a class="sz-btn sz-btn-ghost" href="/seller/ads?from=${next}">Следующие 14 дней ${I.chevR}</a>` : ''}</span>
     </div>
-    <div class="sz-card ad-grid-wrap">
-      <table class="ad-grid">
+    <div class="sz-card rk-grid-wrap">
+      <table class="rk-grid">
         <thead><tr>
-          <th class="ad-c-prod">Товар</th>
+          <th class="rk-c-prod">Товар</th>
           ${dates.map((d) => html`<th class="${d === today ? 'is-today' : ''}"><b>${d === today ? 'Сегодня' : dd(d)}</b><small>${d === today ? 'уже идёт' : wd(d)}</small></th>`)}
         </tr></thead>
         <tbody>${rows.map((r) => html`<tr data-row data-p="${r.product}" data-ctx="${r.ctx}" data-title="${r.title.toLowerCase()}" id="p-${r.product}">
-          <td class="ad-c-prod"><div class="ad-pcell"><div class="ad-prod">${thumb(r.image)}<span><b>${r.title}</b><small>${r.where}</small>${r.parent ? html`<small class="ad-casc" data-tip="Ставка в подкатегории добавляет товару вес и в категории «${r.parent}»: ${Math.round(AD.k * 100)}% от ставки">+ вес в «${r.parent}»</small>` : ''}${r.issue ? html`<small class="ad-issue">${r.issue}</small>` : ''}</span></div>${r.issue ? '' : fill(r)}</div></td>
+          <td class="rk-c-prod"><div class="rk-pcell"><div class="rk-prod">${thumb(r.image)}<span><b>${r.title}</b><small>${r.where}</small>${r.parent ? html`<small class="rk-casc" data-tip="Ставка в подкатегории добавляет товару вес и в категории «${r.parent}»: ${Math.round(AD.k * 100)}% от ставки">+ вес в «${r.parent}»</small>` : ''}${r.issue ? html`<small class="rk-issue">${r.issue}</small>` : ''}</span></div>${r.issue ? '' : fill(r)}</div></td>
           ${dates.map((d) => {
             const c = r.cells[d];
-            if (d === today) return html`<td class="is-today ${c ? `is-${c.status}` : ''}">${c ? html`<span class="ad-today" data-tip="${DAY_STATUS[c.status] || ''}">${rub(c.bid)}</span>` : html`<span class="ad-none">—</span>`}</td>`;
+            if (d === today) return html`<td class="is-today ${c ? `is-${c.status}` : ''}">${c ? html`<span class="rk-today" data-tip="${DAY_STATUS[c.status] || ''}">${rub(c.bid)}</span>` : html`<span class="rk-none">—</span>`}</td>`;
             const v = c && c.status === 'paid' ? c.bid : '';
-            return html`<td class="${v ? 'is-paid' : ''} ${c && c.status === 'refunded' ? 'is-refunded' : ''}"><input class="ad-cell" inputmode="numeric" placeholder="—" value="${v}" data-day="${d}" data-orig="${v}" aria-label="${r.title}, ${dd(d)}" ${r.issue && !v ? raw('disabled') : ''}></td>`;
+            return html`<td class="${v ? 'is-paid' : ''} ${c && c.status === 'refunded' ? 'is-refunded' : ''}"><input class="rk-cell" inputmode="numeric" placeholder="—" value="${v}" data-day="${d}" data-orig="${v}" aria-label="${r.title}, ${dd(d)}" ${r.issue && !v ? raw('disabled') : ''}></td>`;
           })}
-        </tr>`)}<tr class="ad-none-row" data-ad-none hidden><td colspan="${dates.length + 1}">Ничего не найдено. Измените поиск или фильтр.</td></tr></tbody>
+        </tr>`)}<tr class="rk-none-row" data-ad-none hidden><td colspan="${dates.length + 1}">Ничего не найдено. Измените поиск или фильтр.</td></tr></tbody>
       </table>
     </div>
-    <div class="ad-foot sz-card" data-ad-foot>
-      <div class="ad-foot-l"><span data-ad-changed>Изменений нет</span><small class="sz-muted">Ставка — за товар на сутки, от ${rub(AD.minBid)}. Чем больше ставка, тем выше товар. Чужие ставки не видны.</small><small class="ad-err" data-ad-err hidden></small></div>
-      <div class="ad-foot-r"><span class="ad-sum"><small data-ad-sumlabel>К оплате</small><b data-ad-sum>0 ₽</b></span>
+    <div class="rk-foot sz-card" data-ad-foot>
+      <div class="rk-foot-l"><span data-ad-changed>Изменений нет</span><small class="sz-muted">Ставка — за товар на сутки, от ${rub(AD.minBid)}. Чем больше ставка, тем выше товар. Чужие ставки не видны.</small><small class="rk-err" data-ad-err hidden></small></div>
+      <div class="rk-foot-r"><span class="rk-sum"><small data-ad-sumlabel>К оплате</small><b data-ad-sum>0 ₽</b></span>
         <button type="button" class="sz-btn sz-btn-ghost" data-ad-reset disabled>Сбросить</button>
         <button type="button" class="sz-btn sz-btn-ghost" data-modal-open="topup" data-ad-topup hidden>Пополнить</button>
         <button type="button" class="sz-btn sz-btn-main" data-ad-save disabled>Сохранить и оплатить</button></div>
     </div>
-    <div class="ad-how">
+    <div class="rk-how">
       <span><i>1</i>Найдите товар</span><span><i>2</i>Впишите ставку в клетку нужного дня</span><span><i>3</i>Нажмите «Сохранить и оплатить»</span>
       <small class="sz-muted">Реклама начнётся со следующих суток, в 00:00 МСК.</small>
     </div>
-    <p class="sz-muted ad-help">Если товар закончится к 00:00, день не начнётся и деньги вернутся. Если закончится днём, вернём за часы без показа. Снизить или убрать ставку можно до начала дня, разница вернётся на баланс.</p>
+    <p class="sz-muted rk-help">Если товар закончится к 00:00, день не начнётся и деньги вернутся. Если закончится днём, вернём за часы без показа. Снизить или убрать ставку можно до начала дня, разница вернётся на баланс.</p>
   </div>`;
 }
 
@@ -88,9 +88,9 @@ function listTab({ list }) {
   return html`<div class="sz-card sz-table sz-t-ads2">
     <div class="sz-tr sz-th"><span>Товар</span><span>Где</span><span>Место сегодня ${tip('Ваше место среди рекламы в этой категории сегодня. Определяется в 00:00 МСК по ставкам.')}</span><span class="sz-num">Сегодня</span><span class="sz-num">Завтра</span><span class="sz-num">Послезавтра</span><span class="sz-num">Потрачено</span><span>Статус</span><span></span></div>
     ${list.map((c) => html`<div class="sz-tr">
-      <span class="sz-prod">${thumb(c.image)}<span><b>${c.title || 'Товар удалён'}</b><small>${dd(c.first)}–${dd(c.last)}${c.futureDays ? ` · оплачено вперёд ${c.futureDays} дн.` : ''}</small>${c.issue ? html`<small class="ad-issue">${c.issue}</small>` : ''}</span></span>
-      <span data-label="Где"><i class="ad-ctx ad-ctx-${c.ctx}">${CTX[c.ctx]}</i><small>${c.where}</small></span>
-      <span data-label="Место сегодня">${c.running ? (c.place ? html`<b class="ad-place">${c.place} место</b>` : html`<span class="sz-muted">не показывается</span>`) : html`<span class="sz-muted">—</span>`}</span>
+      <span class="sz-prod">${thumb(c.image)}<span><b>${c.title || 'Товар удалён'}</b><small>${dd(c.first)}–${dd(c.last)}${c.futureDays ? ` · оплачено вперёд ${c.futureDays} дн.` : ''}</small>${c.issue ? html`<small class="rk-issue">${c.issue}</small>` : ''}</span></span>
+      <span data-label="Где"><i class="rk-ctx rk-ctx-${c.ctx}">${CTX[c.ctx]}</i><small>${c.where}</small></span>
+      <span data-label="Место сегодня">${c.running ? (c.place ? html`<b class="rk-place">${c.place} место</b>` : html`<span class="sz-muted">не показывается</span>`) : html`<span class="sz-muted">—</span>`}</span>
       <span class="sz-num" data-label="Сегодня">${day(c.today)}</span>
       <span class="sz-num" data-label="Завтра">${day(c.t1)}</span>
       <span class="sz-num" data-label="Послезавтра">${day(c.t2)}</span>
@@ -104,7 +104,7 @@ function listTab({ list }) {
 function marketTab({ tree, mcat, market }) {
   return html`<form class="sz-filters" method="get" action="/seller/ads"><input type="hidden" name="tab" value="market">
       <select name="cat" data-autosubmit aria-label="Категория">${tree.map((c) => html`<option value="${c.id}" ${mcat?.id === c.id ? 'selected' : ''}>${c.depth ? '— ' : ''}${c.label}</option>`)}</select>
-      <span class="sz-muted ad-mk-note">Ставки за сегодня — места уже определены в 00:00. Ставки на завтра закрыты до начала дня.</span></form>
+      <span class="sz-muted rk-mk-note">Ставки за сегодня — места уже определены в 00:00. Ставки на завтра закрыты до начала дня.</span></form>
     ${market.length ? html`<div class="sz-card sz-table sz-t-mk">
       <div class="sz-tr sz-th"><span>Место</span><span>Продавец</span><span class="sz-num">Сумма в день ${tip('Ставка в этой категории плюс каскад из подкатегорий')}</span><span class="sz-num">Из них каскад</span></div>
       ${market.map((m) => html`<div class="sz-tr ${m.mine ? 'is-mine' : ''}"><span><b>${m.place}</b></span><span>${m.mine ? html`<b>Ваш товар</b>` : 'Продавец'}</span><span class="sz-num"><b>${rub(m.weight)}</b></span><span class="sz-num">${m.cascade ? rub(m.cascade) : '—'}</span></div>`)}
@@ -122,7 +122,7 @@ function templatesTab({ templates }) {
     <p class="sz-muted">Шаблон ничего не списывает. Во вкладке «Ставки» нажмите «Заполнить» у товара и выберите шаблон: ставки впишутся в таблицу с завтрашнего дня.</p>
     <div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button class="sz-btn sz-btn-main" type="submit">Сохранить</button></div>
   </form>`;
-  return html`${templates.length ? html`<div class="ad-tpl-top"><span class="sz-muted">Шаблон по желанию: ставка и число дней, чтобы не вписывать их каждый раз.</span><button type="button" class="sz-btn sz-btn-ink" data-modal-open="tpl-new">${I.plus} Новый шаблон</button></div><div class="sz-card sz-table sz-t-tpl">
+  return html`${templates.length ? html`<div class="rk-tpl-top"><span class="sz-muted">Шаблон по желанию: ставка и число дней, чтобы не вписывать их каждый раз.</span><button type="button" class="sz-btn sz-btn-ink" data-modal-open="tpl-new">${I.plus} Новый шаблон</button></div><div class="sz-card sz-table sz-t-tpl">
       <div class="sz-tr sz-th"><span>Шаблон</span><span class="sz-num">Ставка за день</span><span class="sz-num">Дней</span><span></span></div>
       ${templates.map((t) => html`<div class="sz-tr"><span><b>${t.name}</b></span><span class="sz-num" data-label="Ставка за день">${rub(t.bid_l3 || t.bid_l2)}</span><span class="sz-num" data-label="Дней">${t.days}</span>
         <span class="sz-acts"><button type="button" class="sz-btn sz-btn-ghost" data-modal-open="tpl-${t.id}">Редактировать</button>
@@ -140,16 +140,16 @@ export function adsPage({ user, store, counts, tab, plan, list, summary, daily, 
   const card = (h, v, sub, extra = '', cls = '') => html`<div class="sz-card sz-kpi ${cls}"><div class="sz-kpi-h">${h}</div><b class="sz-kpi-v">${v}</b><span class="sz-delta">${sub}</span>${extra}</div>`;
   const spent14 = daily.reduce((n, x) => n + x.spent, 0); const views14 = daily.reduce((n, x) => n + x.views, 0);
   const chart = (title, body, foot) => html`<section class="sz-card ch-card"><div class="ch-head"><b>${title}</b></div><div class="ch-body">${body}</div><div class="ch-foot">${foot}</div></section>`;
-  const adNav = html`<nav class="sz-seg ad-tabs" aria-label="Разделы рекламы">${tabs.map(([k, t]) => html`<a href="/seller/ads${k === 'plan' ? '' : `?tab=${k}`}" class="${tab === k ? 'is-on' : ''}">${t}</a>`)}</nav>`;
+  const adNav = html`<nav class="sz-seg rk-tabs" aria-label="Разделы рекламы">${tabs.map(([k, t]) => html`<a href="/seller/ads${k === 'plan' ? '' : `?tab=${k}`}" class="${tab === k ? 'is-on' : ''}">${t}</a>`)}</nav>`;
   return shell({
     user, store, counts, title: 'Реклама', active: 'ads', wide: true,
     body: html`
-      ${pageHead('Реклама', html`<span class="ad-timer" data-tip="Новые ставки работают со следующих рекламных суток">${I.clock || ''} До новых суток: <b>${hm(summary.msLeft)}</b></span>`)}
+      ${pageHead('Реклама', html`<span class="rk-timer" data-tip="Новые ставки работают со следующих рекламных суток">${I.clock || ''} До новых суток: <b>${hm(summary.msLeft)}</b></span>`)}
       ${flash(f)}
-      <div class="sz-kpis ad-kpis">
+      <div class="sz-kpis rk-kpis">
         ${card('Баланс', rub(balance), 'Реклама оплачивается с баланса', html`<button type="button" class="sz-btn sz-btn-main sz-kpi-btn" data-modal-open="topup">Пополнить</button>`)}
         ${card(html`Запланировано на завтра${tip('Сумма ставок на рекламные дни, которые начнутся в 00:00 МСК')}`, rub(summary.tomorrow), summary.active ? `Сегодня в рекламе: ${summary.active} тов.` : 'Сегодня рекламы нет')}
-        ${card(html`Статус запуска на завтра${tip('Сможет ли реклама на завтра запуститься без ваших действий')}`, status.t, status.s, '', `ad-st-${status.tone}`)}
+        ${card(html`Статус запуска на завтра${tip('Сможет ли реклама на завтра запуститься без ваших действий')}`, status.t, status.s, '', `rk-st-${status.tone}`)}
       </div>
       ${tab === 'plan' ? '' : adNav}
       ${tab === 'plan' ? planTab({ plan, templates, balance, nav: adNav }) : tab === 'list' ? html`${listTab({ list })}
