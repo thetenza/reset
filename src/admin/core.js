@@ -217,3 +217,20 @@ export function loadHours(fromMs) {
   if (hourAcc) flushHour(-1);
   return db.prepare('SELECT * FROM load_hours WHERE hour >= ? ORDER BY hour').all(fromMs);
 }
+
+// ---------- Спор: отдельные каналы поддержки с покупателем и с продавцом (ТЗ 11.8.5) ----------
+// Покупатель не видит переписку поддержки с продавцом и наоборот. Общий чат заказа остаётся как был.
+db.exec(`CREATE TABLE IF NOT EXISTS case_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT NOT NULL, side TEXT NOT NULL, sender TEXT NOT NULL, actor TEXT, body TEXT NOT NULL,
+  created_at INTEGER NOT NULL, read_at INTEGER);
+CREATE INDEX IF NOT EXISTS case_msgs_o ON case_msgs(order_id, side, id);`);
+export const SIDES = { buyer: 'Покупатель', seller: 'Продавец' };
+export const sideMsgs = (orderId, side) => db.prepare('SELECT * FROM case_msgs WHERE order_id = ? AND side = ? ORDER BY id').all(orderId, side);
+// sender: support | buyer | seller. Возвращает id сообщения или null
+export function sideSay(orderId, side, sender, body, actor = null, at = now()) {
+  const t = String(body || '').trim().slice(0, 2000);
+  if (!t || !SIDES[side] || !['support', side].includes(sender)) return null;
+  return Number(db.prepare('INSERT INTO case_msgs (order_id, side, sender, actor, body, created_at) VALUES (?,?,?,?,?,?)').run(orderId, side, sender, actor, t, at).lastInsertRowid);
+}
+// Непрочитанные ответы поддержки для покупателя или продавца по заказу
+export const sideUnread = (orderId, side) => db.prepare("SELECT COUNT(*) AS n FROM case_msgs WHERE order_id = ? AND side = ? AND sender = 'support' AND read_at IS NULL").get(orderId, side).n;
+export const sideRead = (orderId, side) => db.prepare("UPDATE case_msgs SET read_at = ? WHERE order_id = ? AND side = ? AND sender = 'support' AND read_at IS NULL").run(now(), orderId, side);

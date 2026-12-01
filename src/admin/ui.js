@@ -58,6 +58,7 @@ export function shell(req, { title, active, body, counts = {}, bare = false, wid
 <link rel="stylesheet" href="/static/styles.css">
 <link rel="stylesheet" href="/static/seller.css">
 <link rel="stylesheet" href="/static/admin.css">
+<link rel="stylesheet" href="/static/money.css">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 </head>
 <body class="sz-body ad-body">

@@ -7,7 +7,7 @@ import { categoryTree, listProductRows } from '../catalog.js';
 import * as AC from './core.js';
 import { FEES, setting } from '../settings.js';
 import { adminV2, form, json, send, back, str, paginate, params, dateRange, dateInputs, resetLink, prodRow, prodState, PST, device, auditList } from './index.js';
-import { pageHead, A, I, rub, fmtDT, pill, copyId, empty, pager, qs, sortTh, tabs, kv, modalTpl, reasonField, staffChip, tip, thumb, toggle } from './ui.js';
+import { pageHead, A, I, rub, fmtDT, timeShort, pill, copyId, empty, pager, qs, sortTh, tabs, kv, modalTpl, reasonField, staffChip, tip, thumb, toggle } from './ui.js';
 
 const cats = () => db.prepare('SELECT * FROM categories ORDER BY sort, name').all();
 const catName = (all, id) => { const c = all.find((x) => x.id === id); if (!c) return 'без категории'; const p = all.find((x) => x.id === c.parent_id); return p ? `${p.name} / ${c.name}` : c.name; };
@@ -293,11 +293,13 @@ adminV2.get('/orders', (req, res) => {
 });
 
 export const msgWho = { buyer: 'Покупатель', seller: 'Продавец', system: 'Система', support: 'Поддержка' };
-export const chatHtml = (msgs) => html`<div class="ad-chat" data-ad-scroll><div class="ad-legend"><i class="c-blue">Слева покупатель</i><span><i class="c-orange">Справа продавец</i> · <i class="c-violet">поддержка</i></span></div>${msgs.length ? msgs.map((m) => {
+// Чат: в общем чате покупатель слева, продавец и поддержка справа. В личной колонке спора (side) клиент слева, поддержка справа
+export const chatHtml = (msgs, { side = null, legend = true, empty = 'Сообщений нет.' } = {}) => html`<div class="ad-chat ${side ? 'is-side' : ''}" data-ad-scroll>${legend ? html`<div class="ad-legend"><i class="c-blue">Слева покупатель</i><span><i class="c-orange">Справа продавец</i> · <i class="c-violet">поддержка</i></span></div>` : ''}${msgs.length ? msgs.map((m) => {
   const who = m.kind === 'support' ? 'support' : m.sender;
-  return html`<div class="ad-msg is-${who}"><div class="ad-msg-h"><b>${msgWho[who] || who}</b><time>${fmtDT(m.created_at)}</time></div>${m.body ? html`<p>${who === 'support' ? String(m.body).replace(/^Поддержка:\s*/, '') : m.body}</p>` : ''}${m.deleted_body ? html`<p class="ad-msg-del" data-tip="Удалено автором, видно только поддержке">${m.deleted_body}</p>` : ''}
+  const name = who === 'support' && m.actor ? `Поддержка · ${AC.staffOf(m.actor).nick}` : msgWho[who] || who;
+  return html`<div class="ad-msg is-${who}"><div class="ad-msg-h"><b>${name}</b><time>${side ? timeShort(m.created_at) : fmtDT(m.created_at)}</time></div>${m.body ? html`<p>${who === 'support' ? String(m.body).replace(/^Поддержка:\s*/, '') : m.body}</p>` : ''}${m.deleted_body ? html`<p class="ad-msg-del" data-tip="Удалено автором, видно только поддержке">${m.deleted_body}</p>` : ''}
     ${m.images ? JSON.parse(m.images || '[]').map((src) => html`<a href="${src}" target="_blank" rel="noopener" data-no-spa><img class="ad-msg-img" src="${src}" alt="Фото"></a>`) : ''}</div>`;
-}) : html`<p class="sz-muted ad-chat-empty">Сообщений нет.</p>`}</div>`;
+}) : html`<p class="sz-muted ad-chat-empty">${empty}</p>`}</div>`;
 export function orderMoney(o) {
   const v = S.orderView(o);
   return kv([['Оплачено покупателем', html`<b>${rub(o.amount)}</b>`], ['Комиссия площадки', rub(v.fee)], ['Продавцу', rub(v.net)], o.refund_amount ? ['Возвращено покупателю', html`<b class="ad-neg">${rub(o.refund_amount)}</b>${o.refund_sent_at ? ' · отправлено' : ' · нужно отправить'}`] : null]);

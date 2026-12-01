@@ -15,6 +15,7 @@ import './admin/ops.js';
 import './admin/support.js';
 import './admin/platform.js';
 import './admin/load.js';
+import { caseChat } from './case-chat.js';
 import * as AC from './admin/core.js';
 import { setting } from './settings.js';
 import * as buyer from './buyer.js';
@@ -445,6 +446,7 @@ app.post('/api/messages/:id', limit('msg', 60_000, 30, 'user'), express.json({ l
 });
 
 // «Стать продавцом», кабинет продавца, страница магазина, раздел «Продавцы» в админке
+app.use(caseChat);
 app.use(sellerRoutes);
 
 // Избранное (2.12): без перезагрузки страницы
