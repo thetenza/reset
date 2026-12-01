@@ -1941,3 +1941,4 @@ details.sc-dispute > small { display: block; margin: 6px 0 0 24px; }
 .sz-wd-sum i { position: static !important; transform: none !important; }
 .sc-instr-echo { margin-top: 24px !important; }
 .sz-body .case-form textarea { field-sizing: fixed !important; }
+.ad-rfill-pop .sz-money input, .ad-rfill-pop .sz-money input:focus, .ad-rfill-pop .sz-money input:focus-visible { outline: none !important; box-shadow: none !important; border: 0 !important; }
