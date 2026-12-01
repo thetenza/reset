@@ -2654,3 +2654,12 @@ body:has(.sup-fab) .footer-chat { display: none; }
 .goods-link:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
 .goods-link span { display: grid; min-width: 0; }
 .goods-link small { color: var(--muted); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Пополнение: блок во всю высоту ряда, кнопка «Купить» внизу вровень с карточками слева (решение Arthur 01.12) */
+.topup2 { align-self: stretch; }
+.tp2-head { font-size: 1.2rem; gap: 10px; }
+.tp2-head svg { width: 24px; height: 24px; }
+.topup2 .tp2-body { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+.topup2 .tp2-btn { margin-top: 0; }
+.topup2 .tp-note:empty { display: none; }
+.topup2 { padding-bottom: 11px; }

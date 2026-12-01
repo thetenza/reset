@@ -273,7 +273,7 @@ adminV2.get('/users/:id', (req, res) => {
     ${kv([['Ник', u.nickname], ['Имя', u.name], ['Покупок', c.orders.filter((o) => o.paid_at).length], ['Потратил', rub(c.orders.filter((o) => o.paid_at).reduce((a, o) => a + (o.amount || 0) - (o.refund_amount || 0), 0))], ['Последний IP', c.logins[0]?.ip]])}
     ${tabs(base, [['orders', 'Покупки', c.orders.length], ['devices', 'Входы и устройства'], ['linked', 'Связанные аккаунты', c.linked.length], ['log', 'Журнал']], tab)}
     ${body}
-    ${modalTpl('uact', 'Что сделать с аккаунтом', html`${ownsStore(u) ? html`<p class="ad-act-note">${I.store}<span>У него есть магазин. Магазин живёт по своим правилам, эти действия его не блокируют. Управлять магазином: <a href="/admin/sellers/${db.prepare('SELECT id FROM stores WHERE owner_user_id = ?').get(u.id)?.id}">Продавцы</a>.</span></p>` : ''}
+    ${modalTpl('uact', 'Что сделать с аккаунтом', html`${ownsStore(u) ? html`<p class="ad-act-note">${I.store}<span>Магазин этими действиями не блокируется.</span><a href="/admin/sellers/${db.prepare('SELECT id FROM stores WHERE owner_user_id = ?').get(u.id)?.id}">Магазин →</a></p>` : ''}
       <div class="ad-acts-list ad-acts-2">${USER_ACTS.filter((x) => x.show(u)).map((x, i) => html`<label class="ad-act ${x.danger ? 'is-danger' : ''}"><input type="radio" name="act" value="${x.k}" ${i === 0 ? 'checked' : ''} required><span><b>${x.t}</b><small>${typeof x.d === 'function' ? x.d(u) : x.d}</small></span></label>`)}</div>${reasonField()}`, `${base}/do`, 'Применить')}` });
 });
 adminV2.get('/ips', (req, res) => {
@@ -442,7 +442,7 @@ adminV2.get('/sellers/:id', (req, res) => {
     <div class="ad-stats ad-stats-5">${[['Товаров в продаже', s.products_n], ['Заказов', s.orders_n], ['Оборот', rub(s.turnover)], ['Баланс', rub(bal.available)], ['Открытых споров', s.disputes_n]].map(([t, v]) => html`<div class="sz-card ad-kpi"><small>${t}</small><b>${v}</b></div>`)}</div>
     ${tabs(base, [['store', 'Магазин'], ['owner', 'Продавец'], ['products', 'Товары', s.products_n], ['orders', 'Заказы', s.orders_n], ['money', 'Деньги'], ['log', 'Журнал']], tab)}
     ${body}
-    ${modalTpl('sact', 'Что сделать с магазином', html`<p class="ad-act-note">${I.user}<span>Это только магазин. Аккаунт владельца как покупателя не меняется, он живёт по своим правилам в разделе «Пользователи».</span></p><div class="ad-acts-list ad-acts-2">${STORE_ACTS.filter((x) => x.show(s)).map((x, i) => html`<label class="ad-act ${x.danger ? 'is-danger' : ''}"><input type="radio" name="act" value="${x.k}" ${i === 0 ? 'checked' : ''} required><span><b>${x.t}</b><small>${x.d}</small></span></label>`)}</div>
+    ${modalTpl('sact', 'Что сделать с магазином', html`<p class="ad-act-note">${I.user}<span>Аккаунт владельца как покупателя не меняется.</span><a href="/admin/users/${s.owner_user_id}">Владелец →</a></p><div class="ad-acts-list ad-acts-2">${STORE_ACTS.filter((x) => x.show(s)).map((x, i) => html`<label class="ad-act ${x.danger ? 'is-danger' : ''}"><input type="radio" name="act" value="${x.k}" ${i === 0 ? 'checked' : ''} required><span><b>${x.t}</b><small>${x.d}</small></span></label>`)}</div>
       <p class="sz-muted ad-small">Заблокировать сам аккаунт владельца, его IP или удалить аккаунт — в <a href="/admin/users/${s.user_id}">карточке пользователя</a>.</p>${reasonField()}`, `${base}/do`, 'Применить')}` });
 });
 adminV2.post('/sellers/:id/:act', form, (req, res, next) => {

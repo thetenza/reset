@@ -541,3 +541,50 @@ a.ad-kpi:hover { border-color: var(--ad-line2); }
 .ad-pchk i { font-style: normal; font-size: .72rem; padding: 2px 8px; border-radius: 999px; background: var(--sz-soft); }
 .ad-pchk i.is-ok { color: #1d8a4b; } .ad-pchk i.is-warn { color: #c56a00; background: color-mix(in srgb, #ff8a00 12%, transparent); } .ad-pchk i.is-bad { color: #d1373c; background: color-mix(in srgb, #e5484d 12%, transparent); }
 @media (max-width: 860px) { .ad-flow > i { display: none; } }
+
+/* ---- Нагрузка: крупные заголовки карточек, история, «что хранится» ---- */
+.ad-load-k { display: grid; gap: 6px; align-content: start; }
+.ad-load-t { display: flex; align-items: center; gap: 6px; font-size: .98rem; font-weight: 700; color: var(--text); }
+.ad-load-t .ad-zone { position: static; margin-left: auto; }
+.ad-load-k > b { font-size: 1.7rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.ad-load-k > span { color: var(--muted); font-size: .84rem; }
+.ad-load-live { margin-bottom: 8px; }
+.ad-h2-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 22px 0 12px; }
+.ad-h2-row .ad-h2 { margin: 0; } .ad-h2-row .sz-filters { margin: 0; }
+.ad-chart-7 { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+.ad-chart-7 .ad-chart-c i { max-width: 44px; }
+.ad-inv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.ad-inv-h { margin: 0 0 6px; font-size: 1rem; }
+@media (max-width: 1100px) { .ad-inv { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 640px) { .ad-inv { grid-template-columns: 1fr; } }
+
+/* ---- Спор v2: спокойная палитра, широкий вид без очереди ---- */
+.ad-ws.is-dispute { grid-template-columns: minmax(0, 1fr) 320px; }
+.ad-ws.is-dispute .ad-ws-q { display: none; }
+.ad-ws.is-dispute .ad-ws-back { display: inline-grid; }
+.ad-msg.is-seller, .ad-msg.is-buyer { background: var(--sz-panel); }
+.ad-msg.is-seller { background: color-mix(in srgb, var(--text) 5%, var(--sz-panel)); }
+.ad-msg.is-buyer .ad-msg-h b, .ad-msg.is-seller .ad-msg-h b { color: var(--text); }
+:root[data-theme="dark"] .ad-msg.is-seller { background: #2a2b31; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ad-msg.is-seller { background: #2a2b31; } }
+.ad-legend .c-blue { --c: var(--sz-panel) !important; } .ad-legend .c-blue::before { box-shadow: 0 0 0 1px var(--ad-line2); }
+.ad-legend .c-orange { --c: color-mix(in srgb, var(--text) 25%, transparent) !important; }
+.ad-side-col.t-buyer .ad-side-h, .ad-side-col.t-seller .ad-side-h { box-shadow: none; }
+.ad-side-h .ad-q-ava.t-buyer, .ad-side-h .ad-q-ava.t-seller { color: var(--text); background: var(--sz-soft); }
+.ad-side-wait { color: var(--text); background: var(--sz-soft); box-shadow: inset 0 0 0 1px var(--ad-line2); }
+.ad-claim { background: var(--sz-panel); gap: 8px; padding: 12px 20px; }
+.ad-claim-r { display: grid; grid-template-columns: 150px minmax(0, 1fr); column-gap: 12px; align-items: baseline; }
+.ad-claim-r small { grid-column: 2; }
+.ad-claim-l { font-size: .78rem; color: var(--muted); font-weight: 600; }
+.ad-claim q { font-size: .92rem; } .ad-claim b { font-size: .95rem; }
+.ad-side-col .ad-chat { padding: 14px 18px; }
+.ad-sides2 { display: grid; gap: 8px; }
+.ad-sides2 a { display: grid; gap: 1px; padding: 9px 12px; border-radius: 12px; background: var(--sz-soft); text-decoration: none; color: var(--text); }
+.ad-sides2 a:hover { background: var(--sz-hover); }
+.ad-sides2 small { font-size: .74rem; color: var(--muted); } .ad-sides2 span { font-size: .8rem; color: var(--muted); }
+.ad-feed-s li { font-size: .8rem; }
+.ad-act-note span { flex: 1; } .ad-act-note a { white-space: nowrap; font-weight: 600; }
+
+.ad-ws-comp.has-quick { flex-wrap: wrap; }
+.ad-quick { flex: 0 0 100%; display: flex; gap: 6px; flex-wrap: wrap; }
+.ad-quick .ad-fill { font-size: .76rem; padding: 4px 10px; }
