@@ -151,6 +151,7 @@ adminV2.get('/categories', (req, res) => {
       <label class="sz-field"><span>Другие названия для поиска ${tip('Через запятую: гта, gta5, гта 6. Покупатель найдёт категорию по любому из них.')}</span><input name="aliases" value="${c.aliases || ''}" maxlength="400" placeholder="гта, gta 6, вайс сити"></label>
       <div class="sz-row2"><label class="sz-field"><span>Кнопки-фильтры над товарами ${tip('Над списком товаров появятся кнопки для быстрого выбора. Напишите название характеристики товара, например «Платформа» — будут кнопки PS5, Xbox, PC. Пусто — без кнопок.')}</span><input name="chip_attr" value="${c.chip_attr || ''}" maxlength="40" placeholder="Например: Платформа"></label>
         <div class="sz-field"><span>Фон страницы ${tip('«GTA (закат)» — особый тёмно-оранжевый фон, только для раздела GTA. Остальным — обычный.')}</span><div class="sz-seg">${[['default', 'Обычное'], ['vice', 'GTA (закат)']].map(([k, t]) => html`<label class="ad-seg-i"><input type="radio" name="theme" value="${k}" ${c.theme === k ? 'checked' : ''}><span>${t}</span></label>`)}</div></div></div>
+      <label class="sz-field"><span>Быстрые подборки (чипы) ${tip('Кнопки над товарами раздела. По одной в строке. «Название» ищет это слово, «Название = запрос» ищет запрос. Например: «Дешёвые ключи = ключ до 1000».')}</span><textarea name="chips" rows="3" maxlength="1500" placeholder="${'Standard\nDeluxe\nPS5 = playstation 5'}">${c.chips || ''}</textarea></label>
       <details class="cp-help ad-seo"><summary>SEO: заголовок и описание для поиска</summary>
         <label class="sz-field"><span>Заголовок страницы</span><input name="seo_title" value="${c.seo_title || ''}" maxlength="90"></label>
         <label class="sz-field"><span>Описание</span><textarea name="seo_desc" rows="2" maxlength="300">${c.seo_desc || ''}</textarea></label></details>
@@ -175,7 +176,7 @@ adminV2.get('/categories', (req, res) => {
 function readCat(b) {
   const fee = b.fee === '' || b.fee == null ? null : Number(b.fee);
   return { name: str(b.name, 60), slug: str(b.slug, 61).toLowerCase(), short: str(b.short, 140) || null, fee_pct: FEES.includes(fee) ? fee : null, aliases: str(b.aliases, 400) || null,
-    chip_attr: str(b.chip_attr, 40) || null, theme: b.theme === 'vice' ? 'vice' : 'default', seo_title: str(b.seo_title, 90) || null, seo_desc: str(b.seo_desc, 300) || null, visibility: b.visible ? 'visible' : 'hidden' };
+    chip_attr: str(b.chip_attr, 40) || null, chips: String(b.chips ?? '').split('\n').map((l) => l.trim().slice(0, 80)).filter(Boolean).slice(0, 30).join('\n') || null, theme: b.theme === 'vice' ? 'vice' : 'default', seo_title: str(b.seo_title, 90) || null, seo_desc: str(b.seo_desc, 300) || null, visibility: b.visible ? 'visible' : 'hidden' };
 }
 const catErr = (v, id) => (!v.name ? 'Укажите название.' : !/^[a-z0-9][a-z0-9-]{1,60}$/.test(v.slug) ? 'Адрес — латиница, цифры и дефис, от 2 символов.'
   : db.prepare('SELECT 1 FROM categories WHERE slug = ? AND id != ?').get(v.slug, id || '') ? 'Такой адрес уже занят.' : null);
@@ -183,8 +184,8 @@ adminV2.post('/categories/new', form, (req, res) => {
   const v = readCat(req.body); const parent = req.body.parent ? db.prepare('SELECT * FROM categories WHERE id = ?').get(req.body.parent) : null;
   const e = catErr(v); if (e) return back(res, `/admin/categories?new=${parent?.id || ''}`, null, e);
   const id = newId('cat'); const sort = (db.prepare('SELECT MAX(sort) AS m FROM categories WHERE parent_id IS ?').get(parent?.id || null).m || 0) + 1;
-  db.prepare('INSERT INTO categories (id, slug, name, short, theme, chip_attr, sort, visibility, parent_id, fee_pct, aliases, seo_title, seo_desc, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .run(id, v.slug, v.name, v.short, v.theme, v.chip_attr, sort, v.visibility, parent?.id || null, v.fee_pct, v.aliases, v.seo_title, v.seo_desc, now());
+  db.prepare('INSERT INTO categories (id, slug, name, short, theme, chip_attr, chips, sort, visibility, parent_id, fee_pct, aliases, seo_title, seo_desc, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(id, v.slug, v.name, v.short, v.theme, v.chip_attr, v.chips, sort, v.visibility, parent?.id || null, v.fee_pct, v.aliases, v.seo_title, v.seo_desc, now());
   AC.audit(req, 'Создал категорию', { area: 'categories', type: 'category', id, label: v.name, after: v });
   back(res, `/admin/categories?c=${id}`, 'added');
 });
@@ -192,8 +193,8 @@ adminV2.post('/categories/:id', form, (req, res, next) => {
   if (req.params.id === 'import') return next();
   const c = db.prepare('SELECT * FROM categories WHERE id = ?').get(req.params.id); if (!c) return res.redirect('/admin/categories');
   const v = readCat(req.body); const e = catErr(v, c.id); if (e) return back(res, `/admin/categories?c=${c.id}`, null, e);
-  db.prepare('UPDATE categories SET name = ?, slug = ?, short = ?, theme = ?, chip_attr = ?, visibility = ?, fee_pct = ?, aliases = ?, seo_title = ?, seo_desc = ? WHERE id = ?')
-    .run(v.name, v.slug, v.short, v.theme, v.chip_attr, v.visibility, v.fee_pct, v.aliases, v.seo_title, v.seo_desc, c.id);
+  db.prepare('UPDATE categories SET name = ?, slug = ?, short = ?, theme = ?, chip_attr = ?, chips = ?, visibility = ?, fee_pct = ?, aliases = ?, seo_title = ?, seo_desc = ? WHERE id = ?')
+    .run(v.name, v.slug, v.short, v.theme, v.chip_attr, v.chips, v.visibility, v.fee_pct, v.aliases, v.seo_title, v.seo_desc, c.id);
   const changed = Object.fromEntries(Object.keys(v).filter((k) => String(v[k] ?? '') !== String(c[k] ?? '')).map((k) => [k, v[k]]));
   if (Object.keys(changed).length) AC.audit(req, 'Изменил категорию', { area: 'categories', type: 'category', id: c.id, label: v.name, before: Object.fromEntries(Object.keys(changed).map((k) => [k, c[k]])), after: changed });
   back(res, `/admin/categories?c=${c.id}`, 'saved');
@@ -221,7 +222,7 @@ adminV2.post('/categories/:id/delete', form, (req, res) => {
   back(res, `/admin/categories${c.parent_id ? `?c=${c.parent_id}` : ''}`, 'deleted');
 });
 // Импорт и экспорт категорий (12.11): JSON, сначала предпросмотр, потом применить. Ничего не удаляет.
-const CAT_FIELDS = ['slug', 'name', 'short', 'theme', 'chip_attr', 'sort', 'visibility', 'fee_pct', 'aliases', 'seo_title', 'seo_desc'];
+const CAT_FIELDS = ['slug', 'name', 'short', 'theme', 'chip_attr', 'chips', 'sort', 'visibility', 'fee_pct', 'aliases', 'seo_title', 'seo_desc'];
 adminV2.get('/categories/export', (req, res) => {
   const all = cats();
   const items = all.map((c) => ({ ...Object.fromEntries(CAT_FIELDS.map((k) => [k, c[k] ?? null])), parent: all.find((p) => p.id === c.parent_id)?.slug || null }));
@@ -246,10 +247,10 @@ adminV2.post('/categories/import', json, (req, res) => {
   const sum = { new: plan.filter((p) => p.kind === 'new').length, change: plan.filter((p) => p.kind === 'change').length, same: plan.filter((p) => p.kind === 'same').length };
   if (req.query.apply !== '1' || errors.length) return res.json({ ok: !errors.length, preview: true, sum, errors: errors.slice(0, 20), items: plan.filter((p) => p.kind !== 'same').slice(0, 50).map((p) => ({ kind: p.kind, name: p.v.name, slug: p.v.slug, diff: p.diff })) });
   tx(() => {
-    for (const p of plan.filter((x) => x.kind === 'new')) db.prepare('INSERT INTO categories (id, slug, name, short, theme, chip_attr, sort, visibility, fee_pct, aliases, seo_title, seo_desc, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .run(newId('cat'), p.v.slug, p.v.name, p.v.short, p.v.theme, p.v.chip_attr, p.v.sort, p.v.visibility, p.v.fee_pct, p.v.aliases, p.v.seo_title, p.v.seo_desc, now());
-    for (const p of plan.filter((x) => x.kind === 'change')) db.prepare('UPDATE categories SET name = ?, short = ?, theme = ?, chip_attr = ?, sort = ?, visibility = ?, fee_pct = ?, aliases = ?, seo_title = ?, seo_desc = ? WHERE slug = ?')
-      .run(p.v.name, p.v.short, p.v.theme, p.v.chip_attr, p.v.sort, p.v.visibility, p.v.fee_pct, p.v.aliases, p.v.seo_title, p.v.seo_desc, p.v.slug);
+    for (const p of plan.filter((x) => x.kind === 'new')) db.prepare('INSERT INTO categories (id, slug, name, short, theme, chip_attr, chips, sort, visibility, fee_pct, aliases, seo_title, seo_desc, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(newId('cat'), p.v.slug, p.v.name, p.v.short, p.v.theme, p.v.chip_attr, p.v.chips, p.v.sort, p.v.visibility, p.v.fee_pct, p.v.aliases, p.v.seo_title, p.v.seo_desc, now());
+    for (const p of plan.filter((x) => x.kind === 'change')) db.prepare('UPDATE categories SET name = ?, short = ?, theme = ?, chip_attr = ?, chips = ?, sort = ?, visibility = ?, fee_pct = ?, aliases = ?, seo_title = ?, seo_desc = ? WHERE slug = ?')
+      .run(p.v.name, p.v.short, p.v.theme, p.v.chip_attr, p.v.chips, p.v.sort, p.v.visibility, p.v.fee_pct, p.v.aliases, p.v.seo_title, p.v.seo_desc, p.v.slug);
     for (const p of plan) { const par = p.parent ? db.prepare('SELECT id FROM categories WHERE slug = ?').get(p.parent) : null; db.prepare('UPDATE categories SET parent_id = ? WHERE slug = ?').run(par?.id || null, p.v.slug); }
   });
   AC.audit(req, `Загрузил категории из файла: новых ${sum.new}, изменено ${sum.change}`, { area: 'categories', type: 'import' });
@@ -374,20 +375,28 @@ adminV2.post('/orders/:id/note', form, (req, res) => { if (str(req.body.body)) A
 // ---------- Финансы (12.13) ----------
 const FIN_P = ['tab', 'q', 'type', 'store', 'from', 'to', 'amin', 'amax', 'page', 'size'];
 const FTYPE = { sale: 'Продажа (продавцу)', payout: 'Вывод продавцу', payout_return: 'Вывод отклонён', refund: 'Возврат покупателю', ad: 'Оплата рекламы', ad_refund: 'Возврат за рекламу', topup: 'Пополнение баланса' };
+// Подсказки перед выплатой: открытые споры, новые реквизиты, свежий магазин
+function payChecks(p) {
+  const disputes = db.prepare("SELECT COUNT(*) AS n FROM orders WHERE store_id = ? AND status = 'dispute'").get(p.store_id).n;
+  const usedBefore = db.prepare("SELECT 1 FROM store_payouts WHERE store_id = ? AND details = ? AND status = 'paid' AND id <> ?").get(p.store_id, p.details, p.id);
+  const st = db.prepare('SELECT created_at FROM stores WHERE id = ?').get(p.store_id);
+  const young = st && Date.now() - st.created_at < 7 * 86_400_000;
+  const chips = [disputes ? ['bad', `Открытых споров: ${disputes}`] : ['ok', 'Споров нет'], usedBefore ? ['ok', 'Счёт уже получал выплаты'] : ['warn', 'Новый счёт, проверьте'], young ? ['warn', 'Магазину меньше недели'] : null].filter(Boolean);
+  return html`<span class="ad-pchk">${chips.map(([k, t]) => html`<i class="is-${k}">${t}</i>`)}</span>`;
+}
 adminV2.get('/finance', (req, res) => {
   const P = params(req.query, FIN_P); const base = '/admin/finance';
   if (P.tab === 'payouts') {
     const pays = S.allPayouts();
     return send(req, res, { title: 'Финансы', active: 'finance', body: html`${pageHead('Финансы')}
       ${tabs(base, [['', 'Операции'], ['payouts', 'Заявки на вывод', pays.filter((p) => p.status === 'pending').length]], 'payouts')}
-      <section class="sz-card ad-howto"><h2 class="sz-h2">Как выплатить вручную</h2><ol>
-        <li><b>Продавец создаёт заявку</b> в своём кабинете: сумма от 1 000 до 100 000 ₽ и счёт (карта или кошелёк). Деньги сразу списываются с его баланса и ждут здесь.</li>
-        <li><b>Вы проверяете</b>: нет ли открытых споров у магазина и не взломан ли аккаунт (новый счёт, вход с нового IP — смотрите карточку продавца).</li>
-        <li><b>Переводите деньги</b> со своей карты или через платёжку на реквизиты из заявки. Комиссию перевода площадка берёт на себя.</li>
-        <li><b>Нажимаете «Выплачено»</b> — продавец увидит, что деньги отправлены. Если что-то не так — «Отклонить» с причиной: сумма вернётся на баланс продавца.</li>
-      </ol><p class="sz-muted ad-small">Позже выплаты можно будет делать автоматически через платёжный сервис — тогда шаг 3 исчезнет.</p></section>
+      <section class="sz-card ad-howto"><h2 class="sz-h2">Что значит «выплата вручную»</h2>
+        <p class="ad-p">Сайт сам деньги не переводит. Он только копит заявки продавцов и списывает сумму с их баланса. Перевод делаете вы: со своей карты или из кабинета платёжки, по реквизитам из заявки. Потом отмечаете здесь, что перевели.</p>
+        <div class="ad-flow"><span><b>1</b>Продавец просит вывод<small>сумма уже снята с его баланса</small></span><i>${I.chevR}</i><span><b>2</b>Вы проверяете заявку<small>подсказки в строке: споры, новый счёт</small></span><i>${I.chevR}</i>
+          <span><b>3</b>Переводите деньги сами<small>карта, СБП или платёжка</small></span><i>${I.chevR}</i><span><b>4</b>Жмёте «Выплачено»<small>продавец видит, что деньги ушли</small></span></div>
+        <p class="sz-muted ad-small">Если что-то подозрительно, нажмите «Отклонить» и напишите причину. Сумма вернётся на баланс продавца. Позже выплаты можно подключить через платёжку, и шаг 3 будет делаться сам.</p></section>
       ${pays.length ? html`<div class="sz-card sz-table ad-t-pay">${pays.map((p) => html`<div class="sz-tr"><span>${fmtDT(p.created_at)}</span><a href="/admin/sellers/${p.store_id}">${p.store_name}</a><b class="sz-num">${rub(p.amount)}</b>
-        <span>${S.PAYOUT_METHODS[p.method]}<br><span class="sz-mono">${p.details}</span></span><span>${pill(S.PAYOUT_STATUS[p.status])}${p.admin_note ? html`<small class="sz-muted"> ${p.admin_note}</small>` : ''}</span>
+        <span>${S.PAYOUT_METHODS[p.method]}<br><span class="sz-mono">${p.details}</span>${p.status === 'pending' ? payChecks(p) : ''}</span><span>${pill(S.PAYOUT_STATUS[p.status])}${p.admin_note ? html`<small class="sz-muted"> ${p.admin_note}</small>` : ''}</span>
         <span class="sz-acts">${p.status === 'pending' ? html`<button type="button" class="sz-btn sz-btn-ink" data-modal-open="paid-${p.id}">Выплачено</button><button type="button" class="sz-btn sz-btn-ghost" data-modal-open="rej-${p.id}">Отклонить</button>
           ${modalTpl(`paid-${p.id}`, `Выплачено ${rub(p.amount)}?`, html`<p class="sz-muted">${p.store_name} · ${S.PAYOUT_METHODS[p.method]} ${p.details}</p><label class="sz-field"><span>Комментарий</span><input name="note" maxlength="200"></label><input type="hidden" name="action" value="paid">`, `/admin/finance/payouts/${p.id}`, 'Да, выплачено')}
           ${modalTpl(`rej-${p.id}`, 'Отклонить заявку', html`<label class="sz-field"><span>Причина для продавца</span><input name="note" maxlength="200" required></label><input type="hidden" name="action" value="reject">`, `/admin/finance/payouts/${p.id}`, 'Отклонить')}` : ''}</span></div>`)}</div>`

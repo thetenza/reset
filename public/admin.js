@@ -35,6 +35,8 @@
   // ---- Поле ввода растёт по тексту, чат прокручен вниз ----
   function grow(ta) { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight + 2, 220)}px`; }
   function settle() {
+    const tp = $('[data-topup-prev] [data-topup]');
+    if (tp && !tp.dataset.init) { tp.dataset.init = '1'; const sc = document.createElement('script'); sc.src = `/static/topup.js?t=${Date.now()}`; document.body.append(sc); }
     $$('[data-ad-scroll]').forEach((c) => { if (!c.dataset.done) { c.dataset.done = '1'; c.scrollTop = c.scrollHeight; } });
     $$('[data-grow]').forEach((t) => { if (t.value) grow(t); });
   }
@@ -65,6 +67,8 @@
     if (tb) { const f = tb.closest('form'); const p = pop(f); if (p.hidden) showTpl(f); else hideTpl(f); return; }
     const tp = t.closest('[data-tpl]'); if (tp) { useTpl(tp); return; }
     if (!t.closest('[data-tpl-pop]')) $$('[data-tpl-pop]').forEach((p) => { p.hidden = true; });
+    const tt = t.closest('[data-topup-prev] .ttab, [data-topup-pick]');
+    if (tt) { const names = ($('[data-topup-prev]')?.dataset.names || '').split('|'); pickTopup(tt.dataset.topupPick || names[Number(tt.dataset.tab)]); }
     const fl = t.closest('[data-fill]'); if (fl) { const ta = fl.closest('form')?.querySelector('[data-fill-to]'); if (ta) { ta.value = ta.value ? `${ta.value.trimEnd()}\n${fl.dataset.fill}` : fl.dataset.fill; ta.focus(); } return; }
     const imp = t.closest('[data-import]'); if (imp) { importFile(imp.dataset.import); return; }
     const ba = t.closest('[data-ban-add]'); if (ba) { banAdd(ba); return; }
@@ -82,6 +86,18 @@
       if (e.key === 'Escape') { e.preventDefault(); hideTpl(form); return; }
     }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && form) { e.preventDefault(); if (ta.value.trim()) form.requestSubmit(); }
+  });
+
+  // ---- Пополнение на главной: вкладка в предпросмотре открывает её настройки ----
+  function pickTopup(name) {
+    $$('[data-topup-card]').forEach((c) => c.classList.toggle('is-on', c.dataset.topupCard === name));
+    $$('[data-topup-pick]').forEach((c) => c.classList.toggle('is-on', c.dataset.topupPick === name));
+  }
+  document.addEventListener('submit', (e) => { if (e.target.closest('[data-topup-prev]')) e.preventDefault(); }, true);
+  document.addEventListener('input', (e) => {
+    const el = e.target; if (!el.matches('[data-topup-name]')) return;
+    const card = el.closest('[data-topup-card]'); const names = ($('[data-topup-prev]')?.dataset.names || '').split('|');
+    const i = names.indexOf(card.dataset.topupCard); const b = $$('[data-topup-prev] .ttab-txt b')[i]; if (b) b.textContent = el.value;
   });
 
   // ---- Загрузка из файла (категории, настройки): сначала показываем, что изменится ----

@@ -34,6 +34,7 @@ addCol('store_products', 'mod_checked_at', 'INTEGER');
 addCol('store_products', 'mod_auto_at', 'INTEGER');
 addCol('stores', 'limit_reason', 'TEXT');
 addCol('users', 'deleted_by_admin_at', 'INTEGER');
+addCol('users', 'buyer_blocked_at', 'INTEGER');
 db.exec(`CREATE TABLE IF NOT EXISTS mod_history (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id TEXT NOT NULL, store_id TEXT, action TEXT NOT NULL, reason TEXT, note TEXT, actor TEXT, created_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS mod_history_p ON mod_history(product_id, id);
 CREATE INDEX IF NOT EXISTS mod_history_s ON mod_history(store_id, id);

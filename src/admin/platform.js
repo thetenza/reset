@@ -9,6 +9,7 @@ import * as S from '../seller.js';
 import { saveChatImage } from '../buyer.js';
 import { REGISTRY, AREAS, FEES, setting, saveSetting, isChanged, tzFlags, tzFlag, settingsHistory, check } from '../settings.js';
 import * as AC from './core.js';
+import { topupBlock } from '../views.js';
 import { adminV2, form, json, send, back, str, params, paginate, dateRange, dateInputs, resetLink, auditList, prodState } from './index.js';
 import { pageHead, A, I, rub, fmtDT, pill, empty, pager, qs, tabs, modalTpl, reasonField, staffChip, tip, thumb, toggle } from './ui.js';
 
@@ -65,7 +66,7 @@ adminV2.get('/moderation', (req, res) => {
         <div class="ad-why"><b>Почему на ручной проверке</b><ul>${p.reasons.map((r) => html`<li>${r}</li>`)}</ul></div>
         ${hist.length ? html`<div class="ad-why is-past"><b>Прошлые снятия</b><ul>${hist.slice(0, 3).map((h) => html`<li>${fmtDT(h.created_at)} · ${S.MOD_REASONS[h.reason] || h.reason || ''}${h.note ? html`: <i>${h.note}</i>` : ''}</li>`)}</ul></div>` : ''}
         <p class="ad-mod-d">${mark((p.description || '').slice(0, 400), hits)}</p></div>
-      <div class="ad-mod-a"><form method="post" action="/admin/products/s/${p.id}/approve"><input type="hidden" name="ret" value="${base}"><button class="sz-btn sz-btn-line">${I.check} Всё в порядке</button></form>
+      <div class="ad-mod-a"><form method="post" action="/admin/products/s/${p.id}/approve" data-confirm="Одобрить «${p.title}»? Товар останется в продаже."><input type="hidden" name="ret" value="${base}"><button class="sz-btn sz-btn-line">${I.check} Всё в порядке</button></form>
         <button type="button" class="sz-btn sz-btn-line ad-danger" data-modal-open="rj-${p.id}">Снять с продажи</button><a class="sz-btn sz-btn-ghost" href="/p/${p.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext} Открыть на сайте</a></div>
       ${modalTpl(`rj-${p.id}`, 'Снять товар с продажи', html`<input type="hidden" name="ret" value="${base}"><p class="sz-muted">Товар пропадёт с сайта. Продавец увидит причину и что исправить; после исправления товар вернётся сюда.</p>
         <label class="sz-field"><span>Причина</span><select name="why">${Object.entries(S.MOD_REASONS).map(([k, t]) => html`<option value="${k}" ${(hits.some((h) => h.contact) ? k === 'contacts' : hits.length && k === 'forbidden') ? 'selected' : ''}>${t}</option>`)}</select></label>
@@ -147,7 +148,7 @@ adminV2.get('/content', (req, res) => {
     <nav class="ad-anchors"><a href="#ban">Баннеры ${banners.length}</a><a href="#tiles">Плитки ${tiles.length}</a><a href="#topup">Пополнение ${topup.length}</a></nav>
     <div class="ad-home-map"><span class="is-ban">1. Баннеры — меняете здесь</span><span class="is-tiles">${tiles.map((t) => html`<i>${t.name}</i>`)}</span>
       <span class="is-row"><span class="is-seller">Главные товары — места продавцов, кто больше заплатил за рекламу</span><span class="is-ban">3. Пополнение сервисов — меняете здесь</span></span>
-      <span class="is-auto">Чаще покупают — собирается само по продажам</span><span class="is-auto">Отзывы — последние отзывы покупателей</span><span class="is-auto">Вопросы и ответы</span></div>
+      <span class="is-auto">Чаще покупают — бесконечная лента товаров, собирается сама по продажам</span><span class="is-auto">Подвал: правила, оферта, контакты</span></div>
     <p class="sz-muted ad-p">Ваша зона — баннеры, плитки и пополнение: названия, картинки, ссылки. Главные товары и «Чаще покупают» заполняют продавцы: место в «Главных товарах» достаётся тому, кто больше заплатил на аукционе рекламы (раздел <a href="/admin/ads">Реклама</a>).</p>
     <form id="ban" method="post" action="/admin/content/banners" class="ad-sec" data-ban-form>
       <div class="ad-sec-h"><h2 class="sz-h2">Баннеры сверху ${tip('Лента на главной, листается сама. Размер картинки 1710 × 360. До 6 баннеров.')}</h2>${changed('banners') ? html`<button class="sz-btn sz-btn-ghost" formaction="/admin/content/banners/reset" data-confirm="Вернуть баннеры как были изначально?">Вернуть исходные</button>` : ''}</div>
@@ -162,14 +163,14 @@ adminV2.get('/content', (req, res) => {
         <input type="hidden" name="t_style" value="${t.style || ''}"><input type="hidden" name="t_glyph" value="${t.glyph || ''}"></div>`)}</div>
       <div class="sz-form-foot"><button class="sz-btn sz-btn-main">Сохранить плитки</button></div>
     </form>
-    <form id="topup" method="post" action="/admin/content/topup" class="ad-sec">
-      <div class="ad-sec-h"><h2 class="sz-h2">Пополнение сервисов ${tip('Блок справа от главных товаров: вкладки сервисов, сумма, быстрые суммы и подсказка про логин.')}</h2>${changed('topup') ? html`<button class="sz-btn sz-btn-ghost" formaction="/admin/content/topup/reset" data-confirm="Вернуть пополнение как было?">Вернуть исходные</button>` : ''}</div>
-      <div class="ad-bans">${topup.map((t, i) => html`<div class="sz-card ad-ban"><div class="ad-ban-n"><b>${i + 1}. ${t.name}</b><label class="ad-inline-tgl">${toggle('u_on_' + i, t.hidden !== true)} Показывать</label></div>
-        <div class="sz-row2"><label class="sz-field"><span>Название вкладки</span><input name="u_name" value="${t.name || ''}" maxlength="30" required></label><label class="sz-field"><span>Подпись</span><input name="u_sub" value="${t.sub || ''}" maxlength="30" placeholder="Баланс"></label></div>
+    <section id="topup" class="ad-sec">
+      <div class="ad-sec-h"><h2 class="sz-h2">Пополнение сервисов ${tip('Блок справа от главных товаров. Слева — как на сайте, справа — настройки выбранной вкладки.')}</h2>${changed('topup') ? html`<button class="sz-btn sz-btn-ghost" form="topup-form" formaction="/admin/content/topup/reset" data-confirm="Вернуть пополнение как было?">Вернуть исходные</button>` : ''}</div>
+      <div class="ad-topup"><div class="ad-topup-prev" data-topup-prev data-names="${topup.filter((t) => !t.hidden).map((t) => t.name).join('|')}"><small class="sz-muted">Так блок выглядит на сайте. Нажмите на вкладку, чтобы изменить её.</small>${topupBlock(topup.filter((t) => !t.hidden))}</div><form id="topup-form" method="post" action="/admin/content/topup" class="ad-topup-ed"><nav class="ad-chips">${topup.map((t, i) => html`<button type="button" class="ad-chip-f ${i === 0 ? 'is-on' : ''}" data-topup-pick="${t.name}">${t.name}${t.hidden ? html` <i>скрыт</i>` : ''}</button>`)}</nav>${topup.map((t, i) => html`<div class="sz-card ad-ban ad-topup-card ${i === 0 ? 'is-on' : ''}" data-topup-card="${t.name}"><div class="ad-ban-n"><b>${i + 1}. ${t.name}</b><label class="ad-inline-tgl">${toggle('u_on_' + i, t.hidden !== true)} Показывать</label></div>
+        <div class="sz-row2"><label class="sz-field"><span>Название вкладки</span><input name="u_name" value="${t.name || ''}" maxlength="30" required data-topup-name></label><label class="sz-field"><span>Подпись</span><input name="u_sub" value="${t.sub || ''}" maxlength="30" placeholder="Баланс"></label></div>
         <div class="sz-row3"><label class="sz-field"><span>Минимум, ₽</span><input name="u_min" value="${t.min ?? ''}" inputmode="numeric"></label><label class="sz-field"><span>Максимум, ₽</span><input name="u_max" value="${t.max ?? ''}" inputmode="numeric"></label><label class="sz-field"><span>Быстрые суммы</span><input name="u_chips" value="${(t.chips || []).join(', ')}" placeholder="500, 1000, 2000"></label></div>
-        <div class="sz-row2"><label class="sz-field"><span>Поле логина</span><input name="u_login" value="${t.loginLabel || ''}" maxlength="40" placeholder="Логин Steam"></label><label class="sz-field"><span>Подсказка про логин</span><input name="u_help" value="${t.loginHelp || ''}" maxlength="200"></label></div></div>`)}</div>
-      <div class="sz-form-foot"><button class="sz-btn sz-btn-main">Сохранить пополнение</button></div>
-    </form>` });
+        <div class="sz-row2"><label class="sz-field"><span>Поле логина</span><input name="u_login" value="${t.loginLabel || ''}" maxlength="40" placeholder="Логин Steam"></label><label class="sz-field"><span>Подсказка про логин</span><input name="u_help" value="${t.loginHelp || ''}" maxlength="200"></label></div></div>`)}
+      <div class="sz-form-foot"><button class="sz-btn sz-btn-main">Сохранить пополнение</button></div></form></div>
+    </section>` });
 });
 const arr = (v) => [].concat(v ?? []).map((x) => String(x));
 const imgVal = (v) => { const s = String(v || ''); if (s.startsWith('data:image/')) return saveChatImage(s, 5_000_000); return /^(\/|https:\/\/)[^\s"'<>]{1,400}$/.test(s) ? s : null; };

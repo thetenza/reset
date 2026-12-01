@@ -9,6 +9,10 @@ const DAY = 86_400_000;
 export const SESSION_COOKIE = 'reset_sid';
 
 export const normalizeEmail = (e) => String(e || '').trim().toLowerCase();
+// Почты удалённых админом аккаунтов: храним только отпечаток, чтобы с них нельзя было зарегистрироваться снова
+db.exec('CREATE TABLE IF NOT EXISTS banned_emails (hash TEXT PRIMARY KEY, reason TEXT, created_at INTEGER NOT NULL)');
+export const emailBanned = (email) => Boolean(db.prepare('SELECT 1 FROM banned_emails WHERE hash = ?').get(sha256(`ban:${normalizeEmail(email)}`)));
+export const banEmail = (email, reason = null) => db.prepare('INSERT OR IGNORE INTO banned_emails (hash, reason, created_at) VALUES (?,?,?)').run(sha256(`ban:${normalizeEmail(email)}`), reason, now());
 export const isEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 254;
 
 // 2.18.1: после 3 кодов, исчерпанных неверными попытками за 15 минут, вход по этому email блокируется на 15 минут
@@ -68,7 +72,7 @@ export function verifyCode(rawEmail, rawCode) {
   return tx(() => {
     db.prepare('UPDATE auth_codes SET consumed_at = ? WHERE id = ?').run(now(), row.id);
     let user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
-    if (user?.blocked_at) return { ok: false, error: 'blocked' };
+    if (user?.blocked_at || (!user && emailBanned(email))) return { ok: false, error: 'blocked' };
     if (!user) { // первый вход — создаём запись
       const id = newId('usr');
       db.prepare('INSERT INTO users (id, email, email_verified_at, created_at) VALUES (?,?,?,?)').run(id, email, now(), now());
@@ -143,7 +147,7 @@ export function userFromRemember(token) {
   const [email, exp] = Buffer.from(data, 'base64url').toString().split('|');
   if (!isEmail(email) || !(Number(exp) > now())) return null;
   let user = db.prepare('SELECT id, deleted_at, blocked_at FROM users WHERE email = ?').get(email);
-  if (user?.deleted_at || user?.blocked_at) return null;
+  if (user?.deleted_at || user?.blocked_at || (!user && emailBanned(email))) return null;
   if (!user) {
     const id = newId('usr');
     db.prepare('INSERT INTO users (id, email, email_verified_at, created_at) VALUES (?,?,?,?)').run(id, email, now(), now());

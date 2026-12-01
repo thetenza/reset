@@ -5,6 +5,7 @@ import { html } from '../html.js';
 import * as S from '../seller.js';
 import { lineChart as S_line, pieChart as S_pie } from '../seller-views.js';
 import { messagePage } from '../views.js';
+import { banEmail } from '../auth.js';
 import * as AC from './core.js';
 import { shell, pageHead, A, I, rub, fmtDT, fmtD, pill, copyId, empty, qs, pager, sortTh, tabs, kv, modalTpl, reasonField, staffChip, flash, tip, thumb } from './ui.js';
 
@@ -219,7 +220,7 @@ adminV2.get('/users', (req, res) => {
         <span class="sz-num" data-label="Покупок">${u.orders_n}</span>
         <span data-label="Магазин">${u.store_id ? html`<a href="/admin/sellers/${u.store_id}">${u.store_name}</a>` : html`<span class="sz-muted">—</span>`}</span>
         <span data-label="Был на сайте">${u.seen ? fmtDT(u.seen) : '—'}</span>
-        <span data-label="Статус">${pill(u.deleted_by_admin_at ? { label: 'Удалён', tone: 'gray' } : u.blocked_at ? { label: 'Заблокирован', tone: 'red' } : u.limited_at ? { label: 'Ограничен', tone: 'orange' } : { label: 'Активен', tone: 'green' })}</span>
+        <span data-label="Статус">${pill(userSt(u))}</span>
       </div>`)}</div>${pager(base, Q, d, [20, 50, 100])}`
     : empty(A.users, filtered ? 'Никого не нашли' : 'Пользователей пока нет', filtered ? 'Измените поиск или даты.' : '')}` });
 });
@@ -261,10 +262,10 @@ adminV2.get('/users/:id', (req, res) => {
     <a class="ad-back" href="/admin/users">${I.back} Пользователи</a>
     <div class="ad-hero sz-card">
       <span class="sz-ava ad-ava-lg">${(u.nickname || u.email).slice(0, 1).toUpperCase()}</span>
-      <div class="ad-hero-t"><h1 class="sz-h1">${u.email}</h1><div class="ad-hero-m">${pill(u.deleted_by_admin_at ? { label: 'Удалён', tone: 'gray' } : u.blocked_at ? { label: 'Заблокирован', tone: 'red' } : u.limited_at ? { label: 'Ограничен', tone: 'orange' } : { label: 'Активен', tone: 'green' })}${copyId(u.id)}<span class="sz-muted">с ${fmtD(u.created_at)}</span>
+      <div class="ad-hero-t"><h1 class="sz-h1">${u.email}</h1><div class="ad-hero-m">${pill(userSt(u))}${copyId(u.id)}<span class="sz-muted">с ${fmtD(u.created_at)}</span>
         ${c.store ? html`<a href="/admin/sellers/${c.store.id}">${I.store} ${c.store.name}</a>` : ''}</div>
         ${u.blocked_at ? html`<p class="ad-warn">Заблокирован ${fmtDT(u.blocked_at)}${u.blocked_reason ? `: ${u.blocked_reason}` : ''}</p>` : ''}
-        ${u.limited_at && !u.blocked_at ? html`<p class="ad-warn">Ограничен ${fmtDT(u.limited_at)}: не может покупать и писать${u.limit_reason ? `. ${u.limit_reason}` : ''}</p>` : ''}</div>
+        ${u.limited_at && !u.blocked_at ? html`<p class="ad-warn">${u.buyer_blocked_at ? 'Заблокирован как покупатель' : 'Покупки и чаты запрещены'} с ${fmtDT(u.limited_at)}${u.limit_reason ? `. ${u.limit_reason}` : ''}</p>` : ''}</div>
       <div class="ad-hero-acts">
         <button type="button" class="sz-btn ${u.blocked_at || u.limited_at ? 'sz-btn-ink' : 'sz-btn-line'}" data-modal-open="uact">${A.shield} Ограничения и блокировка</button>
       </div>
@@ -272,7 +273,8 @@ adminV2.get('/users/:id', (req, res) => {
     ${kv([['Ник', u.nickname], ['Имя', u.name], ['Покупок', c.orders.filter((o) => o.paid_at).length], ['Потратил', rub(c.orders.filter((o) => o.paid_at).reduce((a, o) => a + (o.amount || 0) - (o.refund_amount || 0), 0))], ['Последний IP', c.logins[0]?.ip]])}
     ${tabs(base, [['orders', 'Покупки', c.orders.length], ['devices', 'Входы и устройства'], ['linked', 'Связанные аккаунты', c.linked.length], ['log', 'Журнал']], tab)}
     ${body}
-    ${modalTpl('uact', 'Что сделать с аккаунтом', html`<div class="ad-acts-list">${USER_ACTS.filter((x) => x.show(u)).map((x, i) => html`<label class="ad-act ${x.danger ? 'is-danger' : ''}"><input type="radio" name="act" value="${x.k}" ${i === 0 ? 'checked' : ''} required><span><b>${x.t}</b><small>${x.d}</small></span></label>`)}</div>${reasonField()}`, `${base}/do`, 'Применить')}` });
+    ${modalTpl('uact', 'Что сделать с аккаунтом', html`${ownsStore(u) ? html`<p class="ad-act-note">${I.store}<span>У него есть магазин. Магазин живёт по своим правилам, эти действия его не блокируют. Управлять магазином: <a href="/admin/sellers/${db.prepare('SELECT id FROM stores WHERE owner_user_id = ?').get(u.id)?.id}">Продавцы</a>.</span></p>` : ''}
+      <div class="ad-acts-list ad-acts-2">${USER_ACTS.filter((x) => x.show(u)).map((x, i) => html`<label class="ad-act ${x.danger ? 'is-danger' : ''}"><input type="radio" name="act" value="${x.k}" ${i === 0 ? 'checked' : ''} required><span><b>${x.t}</b><small>${typeof x.d === 'function' ? x.d(u) : x.d}</small></span></label>`)}</div>${reasonField()}`, `${base}/do`, 'Применить')}` });
 });
 adminV2.get('/ips', (req, res) => {
   const list = AC.blockedIps();
@@ -297,14 +299,19 @@ adminV2.post('/ips/:act', form, (req, res, next) => {
   back(res, '/admin/ips', 'deleted');
 });
 // Что можно сделать с аккаунтом: от мягкого к жёсткому. show — когда пункт имеет смысл
+export const userSt = (u) => (u.deleted_by_admin_at ? { label: 'Удалён', tone: 'gray' } : u.blocked_at ? { label: 'Заблокирован', tone: 'red' } : u.buyer_blocked_at ? { label: 'Заблокирован как покупатель', tone: 'red' }
+  : u.limited_at ? { label: 'Покупки и чаты запрещены', tone: 'orange' } : { label: 'Активен', tone: 'green' });
+const ownsStore = (u) => Boolean(db.prepare('SELECT 1 FROM stores WHERE owner_user_id = ? AND closed_at IS NULL').get(u.id));
+// Аккаунт покупателя и магазин живут по разным правилам: блокировка покупателя магазин не трогает (решение Arthur 01.12)
 const USER_ACTS = [
-  { k: 'limit', t: 'Ограничить', d: 'Входить может, но не может покупать и писать в чаты. Магазин продолжает работать.', show: (u) => !u.limited_at && !u.blocked_at },
-  { k: 'unlimit', t: 'Снять ограничение', d: 'Снова может покупать и писать.', show: (u) => u.limited_at && !u.blocked_at },
-  { k: 'sessions', t: 'Завершить все входы', d: 'Выйдет на всех устройствах, войдёт заново по коду. Например, при подозрении на взлом.', show: (u) => !u.blocked_at },
-  { k: 'block', t: 'Заблокировать', d: 'Входы завершатся, войти нельзя. Магазин тоже заблокируется. Можно вернуть.', danger: true, show: (u) => !u.blocked_at },
-  { k: 'block_ip', t: 'Заблокировать вместе с IP', d: 'Как блокировка, плюс все IP, с которых он входил, не смогут открыть сайт. Для мошенников и ботов.', danger: true, show: (u) => !u.deleted_by_admin_at },
-  { k: 'unblock', t: 'Разблокировать', d: 'Снова может входить. IP тоже разблокируются.', show: (u) => u.blocked_at && !u.deleted_by_admin_at },
-  { k: 'delete', t: 'Удалить аккаунт', d: 'Почта и личные данные стираются, вход закрыт навсегда. Заказы остаются для учёта. Вернуть нельзя.', danger: true, show: (u) => !u.deleted_by_admin_at },
+  { k: 'limit', t: 'Запретить покупки и чаты', d: 'Входит и смотрит, но не покупает и не пишет.', show: (u) => !u.limited_at && !u.blocked_at },
+  { k: 'unlimit', t: 'Снять запрет', d: 'Снова может покупать и писать.', show: (u) => u.limited_at && !u.blocked_at && !u.buyer_blocked_at },
+  { k: 'sessions', t: 'Выйти на всех устройствах', d: 'Войдёт заново по коду. При подозрении на взлом.', show: (u) => !u.blocked_at },
+  { k: 'block', t: 'Заблокировать покупателя', d: (u) => (ownsStore(u) ? 'Покупки и чаты закрыты. Кабинет продавца работает.' : 'Вход закрыт. Можно вернуть.'), danger: true, show: (u) => !u.blocked_at && !u.buyer_blocked_at },
+  { k: 'unblock', t: 'Разблокировать', d: 'Снова входит и покупает. Его IP тоже откроются.', show: (u) => (u.blocked_at || u.buyer_blocked_at) && !u.deleted_by_admin_at },
+  { k: 'ip_only', t: 'Заблокировать его IP', d: 'Сайт не откроется с адресов, откуда он входил. Аккаунт не трогаем.', danger: true, show: (u) => !u.deleted_by_admin_at },
+  { k: 'block_ip', t: 'Блокировка + IP', d: 'Для мошенников: блокировка и все его IP.', danger: true, show: (u) => !u.deleted_by_admin_at && !u.blocked_at },
+  { k: 'delete', t: 'Удалить аккаунт', d: 'Данные стираются, почта навсегда в чёрном списке. Заказы остаются для учёта.', danger: true, show: (u) => !u.deleted_by_admin_at },
 ];
 adminV2.post('/users/:id/do', form, (req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
@@ -314,26 +321,33 @@ adminV2.post('/users/:id/do', form, (req, res) => {
   if (!act) return back(res, base, null, 'Выберите действие.');
   if (!reason) return back(res, base, null, 'Укажите причину.');
   if (u.id === req.user.id && act.k !== 'sessions') return back(res, base, null, 'Со своим аккаунтом так нельзя.');
-  if (AC.isAdminEmail(u.email) && ['block', 'block_ip', 'delete', 'limit'].includes(act.k)) return back(res, base, null, 'Это сотрудник. Сначала уберите его из «Команды».');
+  if (AC.isAdminEmail(u.email) && ['block', 'block_ip', 'ip_only', 'delete', 'limit'].includes(act.k)) return back(res, base, null, 'Это сотрудник. Сначала уберите его из «Команды».');
   const t = now(); const endSessions = () => db.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(t, u.id);
   const ips = () => db.prepare("SELECT DISTINCT ip FROM user_logins WHERE user_id = ? AND ip IS NOT NULL AND ip <> '' AND ip <> 'unknown'").all(u.id).map((r) => r.ip);
+  const owner = ownsStore(u);
   tx(() => {
+    const blockAcc = () => {
+      if (owner) db.prepare('UPDATE users SET buyer_blocked_at = ?, limited_at = COALESCE(limited_at, ?), limit_reason = ? WHERE id = ?').run(t, t, reason, u.id);
+      else { db.prepare('UPDATE users SET blocked_at = COALESCE(blocked_at, ?), blocked_reason = ? WHERE id = ?').run(t, reason, u.id); endSessions(); }
+    };
     if (act.k === 'limit') db.prepare('UPDATE users SET limited_at = ?, limit_reason = ? WHERE id = ?').run(t, reason, u.id);
     if (act.k === 'unlimit') db.prepare('UPDATE users SET limited_at = NULL, limit_reason = NULL WHERE id = ?').run(u.id);
     if (act.k === 'sessions') endSessions();
-    if (['block', 'block_ip', 'delete'].includes(act.k)) {
-      db.prepare('UPDATE users SET blocked_at = COALESCE(blocked_at, ?), blocked_reason = ? WHERE id = ?').run(t, reason, u.id); endSessions();
-      db.prepare("UPDATE stores SET status = 'blocked', block_reason = ? WHERE owner_user_id = ? AND status <> 'closed'").run(`Аккаунт владельца заблокирован: ${reason}`, u.id);
-    }
-    if (act.k === 'block_ip') for (const ip of ips()) db.prepare('INSERT OR IGNORE INTO blocked_ips (ip, reason, actor, user_id, created_at) VALUES (?,?,?,?,?)').run(ip, reason, req.user.email, u.id, t);
+    if (['block', 'block_ip'].includes(act.k)) blockAcc();
+    if (['ip_only', 'block_ip'].includes(act.k)) for (const ip of ips()) db.prepare('INSERT OR IGNORE INTO blocked_ips (ip, reason, actor, user_id, created_at) VALUES (?,?,?,?,?)').run(ip, reason, req.user.email, u.id, t);
     if (act.k === 'unblock') {
-      db.prepare('UPDATE users SET blocked_at = NULL, blocked_reason = NULL WHERE id = ?').run(u.id);
+      db.prepare('UPDATE users SET blocked_at = NULL, blocked_reason = NULL, buyer_blocked_at = NULL, limited_at = NULL, limit_reason = NULL WHERE id = ?').run(u.id);
       db.prepare('DELETE FROM blocked_ips WHERE user_id = ?').run(u.id);
     }
-    if (act.k === 'delete') db.prepare('UPDATE users SET email = ?, nickname = NULL, name = NULL, avatar = NULL, deleted_by_admin_at = ? WHERE id = ?').run(`deleted-${u.id}@deleted.reset`, t, u.id);
+    if (act.k === 'delete') {
+      banEmail(u.email, reason);
+      db.prepare('UPDATE users SET blocked_at = COALESCE(blocked_at, ?), blocked_reason = ?, email = ?, nickname = NULL, name = NULL, avatar = NULL, deleted_by_admin_at = ? WHERE id = ?').run(t, reason, `deleted-${u.id}@deleted.reset`, t, u.id);
+      endSessions();
+      db.prepare('UPDATE stores SET closed_at = COALESCE(closed_at, ?), block_reason = ? WHERE owner_user_id = ?').run(t, `Аккаунт владельца удалён: ${reason}`, u.id);
+    }
   });
-  AC.audit(req, { limit: 'Ограничил пользователя', unlimit: 'Снял ограничение', sessions: 'Завершил все входы пользователя', block: 'Заблокировал пользователя', block_ip: 'Заблокировал пользователя и его IP', unblock: 'Разблокировал пользователя', delete: 'Удалил аккаунт' }[act.k],
-    { area: 'users', type: 'user', id: u.id, label: u.email, reason, after: act.k === 'block_ip' ? { ips: ips() } : null });
+  AC.audit(req, { limit: 'Ограничил пользователя', unlimit: 'Снял ограничение', sessions: 'Завершил все входы пользователя', block: owner ? 'Заблокировал покупателя (магазин работает)' : 'Заблокировал пользователя', block_ip: 'Заблокировал пользователя и его IP', ip_only: 'Заблокировал IP пользователя', unblock: 'Разблокировал пользователя', delete: 'Удалил аккаунт' }[act.k],
+    { area: 'users', type: 'user', id: u.id, label: u.email, reason, after: ['block_ip', 'ip_only'].includes(act.k) ? { ips: ips() } : null });
   back(res, base, 'saved');
 });
 
@@ -428,7 +442,7 @@ adminV2.get('/sellers/:id', (req, res) => {
     <div class="ad-stats ad-stats-5">${[['Товаров в продаже', s.products_n], ['Заказов', s.orders_n], ['Оборот', rub(s.turnover)], ['Баланс', rub(bal.available)], ['Открытых споров', s.disputes_n]].map(([t, v]) => html`<div class="sz-card ad-kpi"><small>${t}</small><b>${v}</b></div>`)}</div>
     ${tabs(base, [['store', 'Магазин'], ['owner', 'Продавец'], ['products', 'Товары', s.products_n], ['orders', 'Заказы', s.orders_n], ['money', 'Деньги'], ['log', 'Журнал']], tab)}
     ${body}
-    ${modalTpl('sact', 'Что сделать с магазином', html`<div class="ad-acts-list">${STORE_ACTS.filter((x) => x.show(s)).map((x, i) => html`<label class="ad-act ${x.danger ? 'is-danger' : ''}"><input type="radio" name="act" value="${x.k}" ${i === 0 ? 'checked' : ''} required><span><b>${x.t}</b><small>${x.d}</small></span></label>`)}</div>
+    ${modalTpl('sact', 'Что сделать с магазином', html`<p class="ad-act-note">${I.user}<span>Это только магазин. Аккаунт владельца как покупателя не меняется, он живёт по своим правилам в разделе «Пользователи».</span></p><div class="ad-acts-list ad-acts-2">${STORE_ACTS.filter((x) => x.show(s)).map((x, i) => html`<label class="ad-act ${x.danger ? 'is-danger' : ''}"><input type="radio" name="act" value="${x.k}" ${i === 0 ? 'checked' : ''} required><span><b>${x.t}</b><small>${x.d}</small></span></label>`)}</div>
       <p class="sz-muted ad-small">Заблокировать сам аккаунт владельца, его IP или удалить аккаунт — в <a href="/admin/users/${s.user_id}">карточке пользователя</a>.</p>${reasonField()}`, `${base}/do`, 'Применить')}` });
 });
 adminV2.post('/sellers/:id/:act', form, (req, res, next) => {
@@ -447,9 +461,9 @@ adminV2.post('/sellers/:id/:act', form, (req, res, next) => {
   }
 });
 const STORE_ACTS = [
-  { k: 'limit', t: 'Ограничить продажи', d: 'Товары видны, но купить нельзя. Кабинет открыт: продавец доделывает заказы и отвечает в чатах.', show: (s) => storeState(s) === 'active' },
-  { k: 'block', t: 'Заблокировать магазин', d: 'Товары пропадают с сайта, кабинет продавца закрыт. Деньги на балансе остаются. Можно вернуть.', danger: true, show: (s) => ['active', 'limited'].includes(storeState(s)) },
-  { k: 'close', t: 'Закрыть магазин навсегда', d: 'Для мошенников и закрытия по просьбе продавца. Товары скрыты, кабинет закрыт. Вернуть можно только вручную.', danger: true, show: (s) => storeState(s) !== 'closed' },
+  { k: 'limit', t: 'Ограничить продажи', d: 'Товары видны, купить нельзя. Кабинет открыт, заказы доделывает.', show: (s) => storeState(s) === 'active' },
+  { k: 'block', t: 'Заблокировать магазин', d: 'Товары скрыты, кабинет закрыт. Баланс сохраняется. Можно вернуть.', danger: true, show: (s) => ['active', 'limited'].includes(storeState(s)) },
+  { k: 'close', t: 'Закрыть магазин навсегда', d: 'Для мошенников или по просьбе продавца. Вернуть только вручную.', danger: true, show: (s) => storeState(s) !== 'closed' },
   { k: 'active', t: 'Вернуть в работу', d: 'Снять все ограничения: товары снова продаются.', show: (s) => storeState(s) !== 'active' },
 ];
 adminV2.post('/sellers/:id/do', form, (req, res) => {
