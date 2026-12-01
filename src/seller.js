@@ -182,6 +182,8 @@ addCol('stores', 'limited_at', 'INTEGER'); // админка: продажи о�
 addCol('stores', 'closed_at', 'INTEGER');  // админка: магазин закрыт навсегда (status = blocked)
 addCol('stores', 'logo', 'TEXT');           // логотип магазина (3.15): путь /uploads/…
 addCol('store_products', 'link_url', 'TEXT'); // тип выдачи LINK (5.14): ссылка, которую покупатель получает после оплаты
+addCol('store_products', 'hint_title', 'TEXT'); // подсказка-окно на странице товара («Как оформить…»)
+addCol('store_products', 'hint_text', 'TEXT');
 addCol('order_messages', 'kind', 'TEXT');           // 'auto' — автосообщение продавца
 addCol('order_messages', 'images', 'TEXT');         // фото покупателя (кабинет покупателя)
 addCol('order_messages', 'reply_to', 'INTEGER');
@@ -524,7 +526,8 @@ function readForm(body) {
   return {
     title: clean(body.title, 100),
     category_id: clean(body.category_id, 40) || null,
-    description: clean(body.description, 5000),
+    description: clean(body.description, 10000),
+    hint_title: clean(body.hint_title, 60), hint_text: clean(body.hint_text, 5000), // подсказка-окно на странице товара
     delivery_type: ['manual', 'link'].includes(body.delivery_type) ? body.delivery_type : 'auto',
     link_url: /^https:\/\/[^\s"'<>]{4,500}$/i.test(clean(body.link_url, 500)) ? clean(body.link_url, 500) : '', // 5.14 LINK: только https
     manual_mode: body.manual_mode === 'full_manual' ? 'full_manual' : 'automatic_manual',
@@ -583,7 +586,7 @@ export function saveProduct(store, id, body, actor) {
     priceHistory(pid, existing, f, actor);
     if (fixed) db.prepare("UPDATE store_products SET mod_status = 'review', mod_at = ? WHERE id = ?").run(now(), pid);
   });
-  db.prepare('UPDATE store_products SET link_url = ? WHERE id = ?').run(f.delivery_type === 'link' ? f.link_url || null : null, pid);
+  db.prepare('UPDATE store_products SET link_url = ?, hint_title = ?, hint_text = ? WHERE id = ?').run(f.delivery_type === 'link' ? f.link_url || null : null, f.hint_title && f.hint_text ? f.hint_title : null, f.hint_title && f.hint_text ? f.hint_text : null, pid);
   if (body.keys && f.delivery_type === 'auto') addStock(store, pid, body.keys, body.keys_variant);
   return { ok: true, id: pid, status, published: action === 'publish' && !m.length && status === 'active', review: fixed || existing?.mod_status === 'review', missing: action === 'publish' ? m : [], imageError, savedAt: now() };
 }
@@ -709,7 +712,7 @@ export function asResolved(p) {
   return {
     row: { id: p.id, slug: p.slug, title: p.title, short: null, description: p.description, limitations: null,
       delivery: p.delivery_type === 'auto' ? 'Автоматическая выдача: товар придёт сразу после оплаты.' : p.delivery_type === 'link' ? 'Сразу после оплаты на странице заказа появится ссылка на товар.' : 'Продавец выполнит заказ вручную, обычно в течение 24 часов.',
-      instruction: null, images: p.image ? [p.image] : [], attrs: { Продавец: p.store?.name || '' }, kind: p.delivery_type === 'auto' ? 'Автовыдача' : 'Выдача продавцом',
+      instruction: null, hint_title: p.hint_title || null, hint_text: p.hint_text || null, images: p.image ? [p.image] : [], attrs: { Продавец: p.store?.name || '' }, kind: p.delivery_type === 'auto' ? 'Автовыдача' : 'Выдача продавцом',
       badge: null, category_id: p.category_id, visibility: p.status === 'active' ? 'visible' : 'hidden', created_at: p.created_at },
     live: { price: p.price, currency: 'RUB', available: isAvailable(p), options, addInfo: '', images: [], stats: { sales: p.sales } },
     state: p.status !== 'active' ? 'hidden' : isAvailable(p) ? 'available' : 'unavailable',

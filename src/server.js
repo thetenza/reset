@@ -163,6 +163,17 @@ app.get('/favorites', async (req, res) => {
 const notFound = (req, res, title = 'Страница не найдена', text = 'Такой страницы нет. Посмотрите товары на главной.') =>
   res.status(404).send(String(views.messagePage({ user: req.user, categories: req.cats, title, text })));
 
+// Каталог: все разделы плитками и все товары
+app.get('/catalog', async (req, res) => {
+  const sort = catalog.SORTS[req.query.sort] ? req.query.sort : 'popular';
+  const { list } = await catalog.categoryProducts(null, { sort });
+  res.send(String(views.catalogPage({ user: req.user, categories: req.cats, list, sort })));
+});
+// Лидер-блок (до 3 товаров по адресам) и подписи для строк «Все предложения»
+const pickLeaders = (cat, all) => String(cat?.leaders || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 3)
+  .map((slug) => all.find((p) => p.row.slug === slug)).filter(Boolean);
+const statCache = () => { const m = new Map(); return (p) => (p.store?.id ? (m.has(p.store.id) ? m.get(p.store.id) : (m.set(p.store.id, seller.storeStats(p.store.id)), m.get(p.store.id))) : null); };
+
 app.get('/c/:slug', async (req, res) => {
   const cat = catalog.getCategoryBySlug(req.params.slug);
   if (!cat || cat.visibility !== 'visible') return notFound(req, res, 'Раздел не найден');
@@ -170,6 +181,18 @@ app.get('/c/:slug', async (req, res) => {
   for (const [k, v] of Object.entries(req.query)) if (k.startsWith('f_') && typeof v === 'string' && v.length < 100) filters[k.slice(2)] = v;
   const sort = catalog.SORTS[req.query.sort] ? req.query.sort : 'popular';
   const pick = typeof req.query.pick === 'string' ? req.query.pick.slice(0, 60) : '';
+  // Страница игры: сама игра или её тип товара (подкатегория)
+  const parentCat = cat.parent_id ? catalog.getCategoryById(cat.parent_id) : null;
+  const game = cat.layout === 'game' ? cat : parentCat?.layout === 'game' ? parentCat : null;
+  if (game) {
+    const { list } = await catalog.categoryProducts(cat, { sort });
+    const gsubs = catalog.subcategories(game.id);
+    const names = new Map(gsubs.map((c) => [c.id, c.name]));
+    const kindOf = (p) => names.get(p.row.category_id) || p.row.kind || '';
+    const statOf = statCache();
+    const best = (await catalog.categoryProducts(cat, { sort: 'popular' })).list.find((p) => p.state === 'available') || null;
+    return res.send(String(views.gamePage({ user: req.user, categories: req.cats, game, cat, subs: gsubs, list, leaders: pickLeaders(game.id === cat.id ? game : cat, list), best, sort, statOf, kindOf })));
+  }
   const { list, facets } = await catalog.categoryProducts(cat, { attrs: filters, sort, q: pick });
   // Продвижение: оплаченные товары продавцов — первыми, без метки (ТЗ 9.5.7, решение Arthur 30.11)
   if (!Object.keys(filters).length && !pick) {
@@ -190,7 +213,10 @@ app.get('/c/:slug', async (req, res) => {
   } : null;
   const parent = cat.parent_id ? catalog.getCategoryById(cat.parent_id) : null;
   const subs = catalog.subcategories(parent ? parent.id : cat.id);
-  res.send(String(views.categoryPage({ user: req.user, categories: req.cats, cat, list, facets, filters, sort, quick, subs, parent, pick, all: pickAll, demo: catalog.isDemoStorefront() })));
+  // Плитки раздела: свои подкатегории и категории, которые показаны «ещё и здесь» (одна игра — в нескольких разделах)
+  const tiles = parent ? [] : [...subs, ...db.prepare("SELECT * FROM categories WHERE visibility = 'visible' AND also_in IS NOT NULL").all().filter((c) => c.id !== cat.id && c.also_in.split('\n').includes(cat.slug))];
+  const leaders = pickLeaders(cat, all);
+  res.send(String(views.categoryPage({ user: req.user, categories: req.cats, cat, list, facets, filters, sort, quick, subs, parent, pick, all: pickAll, tiles, leaders, demo: catalog.isDemoStorefront() })));
 });
 
 app.get('/search', async (req, res) => {
@@ -227,7 +253,7 @@ app.get('/p/:slug', async (req, res) => {
     p.storeStats = seller.storeStats(sp.store_id);
     const cat = sp.category_id ? catalog.getCategoryById(sp.category_id) : null;
     if (cat?.parent_id) cat.parent = catalog.getCategoryById(cat.parent_id);
-    return res.send(String(views.productPage({ p, cat, categories: req.cats, reviews: seller.productReviews(sp.id), user: req.user, preview: req.query.preview === '1' && sp.store.owner_user_id === req.user?.id ? sp.id : null })));
+    return res.send(String(views.productPage({ p, cat, categories: req.cats, reviews: seller.productReviews(sp.id, 300), user: req.user, preview: req.query.preview === '1' && sp.store.owner_user_id === req.user?.id ? sp.id : null })));
   }
   const p = await catalog.resolveProduct(found.row);
   if (p.state === 'hidden') return notFound(req, res, 'Товар недоступен', 'Этот товар сейчас скрыт владельцем магазина.');

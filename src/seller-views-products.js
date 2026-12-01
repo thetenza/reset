@@ -130,9 +130,13 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
               <label class="sz-field"><span>Название${l === 'ru' ? '' : html` <em>${l.toUpperCase()}, по желанию</em>`}</span>
                 <input name="${l === 'ru' ? 'title' : `title_${l}`}" value="${l === 'ru' ? (isNew ? '' : p.title) : loc(l, 'title')}" maxlength="100" placeholder="GTA VI ключ PlayStation 5, Турция" ${l === 'ru' ? raw('data-watch="title" data-title') : ''} data-count="55" data-soft></label>
               <label class="sz-field"><span>Описание${l === 'ru' ? '' : html` <em>${l.toUpperCase()}, по желанию</em>`}</span>
-                <textarea name="${l === 'ru' ? 'description' : `description_${l}`}" rows="7" maxlength="5000" placeholder="Что получает покупатель, для какой платформы и региона, как быстро" ${l === 'ru' ? raw('data-watch="description"') : ''} data-contacts data-count="5000">${l === 'ru' ? p.description || '' : loc(l, 'description')}</textarea></label>
+                <textarea name="${l === 'ru' ? 'description' : `description_${l}`}" rows="9" maxlength="10000" placeholder="Что получает покупатель, для какой платформы и региона, как быстро" ${l === 'ru' ? raw('data-watch="description"') : ''} data-contacts data-count="10000">${l === 'ru' ? p.description || '' : loc(l, 'description')}</textarea></label>
               <div class="sz-warn" data-contacts-warn hidden>${I.info}<span>Похоже, в описании есть контакты (телефон, почта или Telegram). Их нельзя публиковать: общение — только в чате заказа.</span></div>
             </div>`)}
+            <div class="sz-field"><span>Подсказка покупателю <em>по желанию</em></span>
+              <small class="sz-muted">Кнопка под параметрами товара, по нажатию открывается окно. Например: «Как оформить подписку PS Plus?» и шаги. Разметка как в автосообщениях: **жирный**, списки «- », ссылки.</small>
+              <input name="hint_title" value="${p.hint_title || ''}" maxlength="60" placeholder="Как оформить подписку PS Plus?">
+              <textarea name="hint_text" rows="5" maxlength="5000" data-count="5000" placeholder="1. Включите двухфакторную защиту&#10;2. Сохраните резервные коды&#10;3. Пришлите их в чат заказа">${p.hint_text || ''}</textarea></div>
             <div class="sz-field"><span>Обложка <em>рекомендуем 720×720, JPG или WebP</em></span>
               <label class="sz-img" data-img>${p.image ? html`<img src="${p.image}" alt="">` : html`${I.img}<small>Загрузить</small>`}
                 <input type="file" accept="image/png,image/jpeg,image/webp" data-img-input aria-label="Загрузить обложку"></label>

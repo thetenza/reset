@@ -268,6 +268,68 @@ export function ensureDemoMarket() {
         description: 'Оплатим подписку Plus на ваш аккаунт OpenAI. Нужен доступ к аккаунту на 10 минут.', params_json: JSON.stringify([{ type: 'input', name: 'Почта аккаунта', required: true }]) }, '/static/img/tiles/gpt.webp');
       const g5 = product(gh, { title: 'Telegram Premium на 3 месяца — подарочная ссылка', category_id: cat('subscriptions'), price: '1390', delivery_type: 'link', link_url: 'https://t.me/giftcode/DEMO-RESET-3M',
         description: 'После оплаты на странице заказа появится подарочная ссылка. Откройте её в Telegram — Premium подключится на ваш аккаунт.' }, '/demo/tile/telegram.svg');
+      // Тестовый товар со ВСЕМИ видами параметров, длинным описанием, подсказкой-окном и 24 отзывами — для проверки страницы товара
+      const DESC = [
+        '**PS Plus на ваш аккаунт PSN (Турция или Украина) — Основная, Экстра, Люкс и EA Play**',
+        'Подписку оформляем на ваш собственный аккаунт. Покупки, трофеи и сохранения остаются у вас. Работаем каждый день с 9 до 23 по Москве.',
+        '',
+        '**Как быстро**',
+        'Обычно 10–30 минут после того, как вы пришлёте данные в чат заказа. Ночью заказы ждут до 9 утра.',
+        '',
+        '**Что входит**',
+        '- Тариф и срок — те, что вы выбрали выше',
+        '- Регион аккаунта: Турция или Украина (другой регион не подойдёт)',
+        '- Каталог игр — в тарифах Экстра и Люкс',
+        '- EA Play — по желанию, отдельной галочкой',
+        '',
+        '**Как получить подписку**',
+        '1. Выберите тариф и регион, укажите почту аккаунта и оплатите заказ',
+        '2. Включите двухфакторную защиту и сохраните резервные коды (как это сделать — в кнопке «Как оформить подписку PS Plus?» выше)',
+        '3. Пришлите в чат заказа пароль и два неиспользованных резервных кода',
+        '4. Дождитесь сообщения «Готово» — подписка появится в профиле',
+        '5. Смените пароль после выполнения заказа',
+        '',
+        '**Где взять резервные коды**',
+        'Настройки → Пользователи и учётные записи → Безопасность → Двухэтапная аутентификация → Резервные коды. Коды одноразовые: присылайте только неиспользованные.',
+        '',
+        '**Продление**',
+        'Новый срок добавляется к текущему, если тариф тот же. При смене тарифа (например, с Основной на Экстра) остаток пересчитает Sony.',
+        '',
+        '**Условия и гарантия**',
+        '- Гарантия на весь оплаченный срок подписки',
+        '- Аккаунты других регионов не подходят — проверьте регион до покупки',
+        '- Если неверно указали почту или коды, напишите в чат: поправим без доплаты',
+        '- Вопросы до покупки — в чат магазина, отвечаем в течение 15 минут',
+        '',
+        'Промокод на следующий заказ: {{PSPLUS5}} — скидка 5%. ||Секрет: по выходным отвечаем быстрее||',
+      ].join('\n');
+      const gT = product(gh, { title: 'ТЕСТ: все виды параметров — PS Plus на ваш аккаунт (Турция, Украина)', category_id: cat('subscriptions'), price: '990', delivery_type: 'manual', manual_mode: 'full_manual',
+        description: DESC,
+        hint_title: 'Как оформить подписку PS Plus?',
+        hint_text: 'Подписку оформляет продавец: он входит в ваш аккаунт после того, как вы пришлёте данные.\n\n**До оплаты** включите двухфакторную защиту и сохраните резервные коды.\n\n**Продавцу понадобятся:**\n- почта аккаунта (логин)\n- пароль\n- два неиспользованных резервных кода\n\n**Как включить двухфакторную защиту на PS5**\n1. Настройки → Пользователи и учётные записи → Безопасность\n2. Двухэтапная аутентификация → Приложение-аутентификатор\n3. Отсканируйте QR-код в приложении и введите код из него\n4. Сохраните резервные коды — их показывают один раз\n\nПосле выполнения заказа пароль можно сменить.',
+        params_json: JSON.stringify([
+          { type: 'radio', name: 'Тариф и срок', required: true, variants: [
+            { id: 'e1', name: 'Основная, 1 месяц', default: true, value: 0 }, { id: 'e3', name: 'Основная, 3 месяца', value: 900 }, { id: 'e12', name: 'Основная, 12 месяцев', value: 2900 },
+            { id: 'x1', name: 'Экстра, 1 месяц', value: 450 }, { id: 'x3', name: 'Экстра, 3 месяца', value: 1600 }, { id: 'x12', name: 'Экстра, 12 месяцев', value: 4900 },
+            { id: 'l1', name: 'Люкс, 1 месяц', value: 700 }, { id: 'l12', name: 'Люкс, 12 месяцев', value: 5900 }] },
+          { type: 'select', name: 'Регион аккаунта', required: true, variants: [{ id: 'tr', name: 'Турция', default: true, value: 0 }, { id: 'ua', name: 'Украина', value: 5, mode: 'pct' }] },
+          { type: 'checkbox', name: 'Дополнительно', required: false, variants: [{ id: 'ea1', name: 'EA Play, 1 месяц', value: 350 }, { id: 'ea12', name: 'EA Play, 12 месяцев', value: 1900 }, { id: 'acc', name: 'Новый аккаунт PSN с почтой', value: 250 }] },
+          { type: 'input', name: 'Почта аккаунта PSN', required: true, placeholder: 'name@example.com' },
+          { type: 'textarea', name: 'Комментарий продавцу', required: false, placeholder: 'Например: удобное время для активации' },
+          { type: 'checkbox', name: 'Условия покупки', required: true, variants: [{ id: 'ok', name: 'Я прочитал описание и проверил регион аккаунта', value: 0 }] },
+        ]) }, '/static/img/tiles/ps.webp');
+      if (gT) {
+        const who = [B.kir, B.nas, B.den, B.mar, B.ols, B.vic];
+        const txt = ['Всё оформили за 15 минут, подписка на месте', 'Быстро и вежливо', 'Продлил Экстра на год, всё ок', '', 'Подсказали, где взять резервные коды', 'Третий раз беру, стабильно',
+          'Долго ждал ночью, но утром сделали', 'Люкс на месяц, работает', '', 'Нормально', 'Отличный магазин', 'Сделали даже раньше, чем обещали'];
+        for (let i = 0; i < 24; i++) {
+          const b = who[i % who.length];
+          const defs = Object.fromEntries(gT.params.filter((x) => x.type === 'radio' || x.type === 'select').map((x) => [x.id, (x.variants.find((v) => v.default) || x.variants[0]).id]));
+          const o = buy(b, gT.slug, { ...defs, [pid(gT, 'Условия покупки')]: [gT.params.find((x) => x.name === 'Условия покупки').variants[0].id], [pid(gT, 'Почта аккаунта PSN')]: `${b.nickname || 'user'}@example.com` });
+          backdate(o, ago(30 + i * 37)); deliver(gh.store, o);
+          review(gh.store, b, o, i === 6 ? 3 : i % 5 === 3 ? 4 : 5, txt[i % txt.length], i === 6 ? 'Простите за ожидание: ночью заказы ждут до 9 утра, это написано в описании.' : null, ago(29 + i * 37));
+        }
+      }
       if (g5) { const o = buy(B.den, g5.slug, {}); backdate(o, ago(40)); review(gh.store, B.den, o, 5, 'Ссылка пришла сразу, всё активировалось', null, ago(39)); }
       if (g1) { const o = buy(B.ols, g1.slug, { [pid(g1, 'Сумма пополнения')]: '1000', [pid(g1, 'Логин Steam')]: 'olesya_k' }); backdate(o, ago(5 * 24)); deliver(gh.store, o); review(gh.store, B.ols, o, 5, 'Пришло за 3 минуты', null, ago(5 * 24 - 1)); }
       if (g2) { for (const [b, h] of [[B.kir, 300], [B.den, 90], [B.vic, 20]]) { const o = buy(b, g2.slug, {}); backdate(o, ago(h)); review(gh.store, b, o, 5, h === 90 ? 'Код рабочий, спасибо' : '', null, ago(h - 1)); } }
@@ -281,6 +343,9 @@ export function ensureDemoMarket() {
       }
       if (g4) { const o = buy(B.mar, g4.slug, { [pid(g4, 'Почта аккаунта')]: 'marat@example.com' }); backdate(o, ago(18 * 24)); deliver(gh.store, o); review(gh.store, B.mar, o, 5, 'Всё быстро', null, ago(18 * 24 - 1)); }
     }
+    // Лидер-блок: 2 товара в GTA (решение Arthur 01.12 — заметнее остальных)
+    const lead = db.prepare("SELECT p.slug FROM store_products p JOIN categories c ON c.id = p.category_id WHERE p.status = 'active' AND (c.slug = 'gta' OR c.parent_id = 'cat_gta') ORDER BY p.created_at LIMIT 2").all().map((r) => r.slug);
+    if (lead.length) db.prepare("UPDATE categories SET leaders = ? WHERE slug = 'gta' AND leaders IS NULL").run(lead.join('\n'));
     S.autoComplete();
     runArchive().catch(() => {});
     // «Заказ завершён» — через 48 ч после доставки, а не в момент запуска сервера

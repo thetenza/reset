@@ -118,14 +118,38 @@ document.addEventListener('click', (e) => {
   const money = (n, cur) => { try { return new Intl.NumberFormat('ru-RU', { style: 'currency', currency: cur || 'RUB', maximumFractionDigits: 0 }).format(n); } catch { return `${n} ₽`; } };
   const show = (on) => { box.hidden = !on; input.setAttribute('aria-expanded', String(on)); input.form.classList.toggle('has-sugg', on); };
   let timer = 0; let seq = 0;
+  // История поиска на этом устройстве: что искали и как часто; выше — частые и недавние
+  const HK = 'reset:search';
+  const hist = () => { try { return JSON.parse(localStorage.getItem(HK) || '[]'); } catch { return []; } };
+  const saveHist = (list) => { try { localStorage.setItem(HK, JSON.stringify(list.slice(0, 30))); } catch {} };
+  const remember = (q) => {
+    q = String(q || '').trim().slice(0, 60); if (q.length < 2) return;
+    const list = hist(); const i = list.findIndex((x) => x.q.toLowerCase() === q.toLowerCase());
+    const item = i >= 0 ? list.splice(i, 1)[0] : { q, n: 0 }; item.n += 1; item.t = Date.now(); item.q = q;
+    list.unshift(item); saveHist(list);
+  };
+  const score = (x) => x.n * 3 + 10 / (1 + (Date.now() - x.t) / 86_400_000);
+  const ranked = (prefix = '') => hist().filter((x) => !prefix || x.q.toLowerCase().includes(prefix.toLowerCase())).sort((a, b) => score(b) - score(a)).slice(0, prefix ? 3 : 5);
+  const H_ICO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  const histRow = (x) => `<div class="sugg-hrow"><a class="sugg-row" href="/search?q=${encodeURIComponent(x.q)}" data-hq="${esc(x.q)}"><span class="sugg-img sugg-ico">${H_ICO}</span><span>${esc(x.q)}</span></a><button type="button" class="sugg-del" data-hdel="${esc(x.q)}" aria-label="Убрать из истории">×</button></div>`;
+  const histBox = box.querySelector('[data-sugg-history]');
+  const drawHist = () => { if (!histBox) return; const r = ranked(); histBox.innerHTML = r.length ? `<div class="sugg-h">Вы искали</div>${r.map(histRow).join('')}` : ''; };
+  input.form.addEventListener('submit', () => remember(input.value));
+  box.addEventListener('click', (e) => {
+    const del = e.target.closest('[data-hdel]');
+    if (del) { e.preventDefault(); saveHist(hist().filter((x) => x.q !== del.dataset.hdel)); drawHist(); render(); input.focus(); return; }
+    const a = e.target.closest('a'); if (!a) return;
+    remember(a.dataset.hq || (input.value.trim().length >= 2 ? input.value : a.querySelector('span:not(.sugg-img):not(.cat-ico)')?.textContent));
+  });
   const render = async () => {
     const q = input.value.trim();
-    if (q.length < 2) { popular.hidden = false; live.hidden = true; return; }
+    if (q.length < 2) { drawHist(); popular.hidden = false; live.hidden = true; return; }
     const my = ++seq;
     try {
       const j = await (await fetch(`/api/suggest?q=${encodeURIComponent(q)}`)).json();
       if (my !== seq) return;
       const rows = [
+        ...ranked(q).map(histRow),
         ...j.categories.map((c) => `<a class="sugg-row" href="/c/${esc(c.slug)}"><span class="cat-ico cat-ico-${esc(c.theme)}">${esc(c.name.slice(0, 1))}</span><span>${esc(c.name)}</span><small>Раздел</small></a>`),
         ...j.products.map((p) => `<a class="sugg-row" href="/p/${esc(p.slug)}"><span class="sugg-img">${p.image ? `<img src="${esc(p.image)}" alt="">` : ''}</span><span>${esc(p.title)}</span>${p.price != null ? `<small>${money(p.price, p.currency)}</small>` : ''}</a>`),
       ];

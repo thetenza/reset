@@ -202,7 +202,14 @@ addColumn('products', 'badge', 'TEXT');                // короткая пл�
 addColumn('products', 'attrs', "TEXT NOT NULL DEFAULT '{}'"); // {"Платформа":"PlayStation","Регион":"Турция"}
 addColumn('products', 'featured', 'INTEGER NOT NULL DEFAULT 0'); // показывать на главной
 addColumn('categories', 'parent_id', 'TEXT');           // подкатегория (L3) → категория (L2); пусто — верхний уровень
-addColumn('categories', 'chips', 'TEXT');               // 1.7.2.1: чипы-подборки, по строке: «Название» или «Название = запрос»
+addColumn('categories', 'chips', 'TEXT');
+// Вид страницы категории (решение Arthur 01.12, по образцу GGSEL): 'game' — страница игры с типами товара и «Все предложения», иначе — раздел с плитками
+addColumn('categories', 'layout', 'TEXT');
+addColumn('categories', 'cover', 'TEXT');                // картинка раздела/игры (плитка в разделе, обложка на странице игры)
+addColumn('categories', 'about', 'TEXT');                // описание игры, свёрнуто под «Подробнее»
+addColumn('categories', 'cross_sell', 'TEXT');           // подсказка-кросс-продажа: «Текст | /ссылка | Кнопка»
+addColumn('categories', 'leaders', 'TEXT');              // лидер-блок: адреса товаров (до 3), по строке
+addColumn('categories', 'also_in', 'TEXT');              // где ещё показывать категорию: адреса других разделов (жанры, платформы), по строке               // 1.7.2.1: чипы-подборки, по строке: «Название» или «Название = запрос»
 
 // Первичное наполнение категорий и товаров из config/*.json (только если таблицы пусты).
 export function seedProducts() {
@@ -225,6 +232,20 @@ export function seedProducts() {
     const set = db.prepare("UPDATE categories SET chips = ? WHERE slug = ? AND (chips IS NULL OR chips = '')");
     set.run('ChatGPT\nClaude\nSpotify\nGame Pass = Game Pass\nНа ваш аккаунт = на ваш аккаунт\n1 месяц\n3 месяца', 'subscriptions');
     set.run('PS5\nXbox\nPC\nТурция\nАргентина\nDeluxe = Deluxe', 'gta-keys');
+    // Страница игры GTA (как у GGSEL) и плитки разделов; GTA и Пополнение PSN показываются ещё и в «Играх»
+    const view = db.prepare('UPDATE categories SET layout = COALESCE(layout, ?), cover = COALESCE(cover, ?), about = COALESCE(about, ?), cross_sell = COALESCE(cross_sell, ?), also_in = COALESCE(also_in, ?) WHERE slug = ?');
+    view.run('game', '/static/img/tiles/gta.webp', 'Grand Theft Auto VI возвращает серию в Вайс-Сити. Здесь всё для игры в одном месте: ключи для PlayStation, Xbox и PC, деньги для GTA Online и прокачка аккаунта. Выберите тип товара — ниже появятся все предложения продавцов, от самых популярных.', null, 'games', 'gta');
+    view.run(null, '/static/img/tiles/gta.webp', null, 'Хотите сразу прокачанный аккаунт? | /c/gta-boost | Смотреть', null, 'gta-keys');
+    view.run(null, '/static/img/tiles/gta.webp', null, 'Без игры деньги не зачислить | /c/gta-keys | Купить ключ', null, 'gta-money');
+    view.run(null, '/static/img/tiles/gta.webp', null, null, null, 'gta-boost');
+    view.run(null, '/static/img/tiles/steam.webp', null, null, null, 'games-steam');
+    view.run(null, '/static/img/tiles/ps.webp', null, null, null, 'games-ps');
+    view.run(null, '/static/img/tiles/steam.webp', null, null, null, 'topup-steam');
+    view.run(null, '/static/img/tiles/ps.webp', null, null, 'games', 'topup-psn');
+    view.run(null, '/static/img/tiles/gta.webp', null, null, null, 'gta');
+    view.run(null, '/static/img/tiles/xbox.webp', null, null, null, 'games');
+    view.run(null, '/static/img/tiles/steam.webp', null, null, null, 'topup');
+    view.run(null, '/static/img/tiles/gpt.webp', null, null, null, 'subscriptions');
   }
   if (db.prepare('SELECT COUNT(*) AS n FROM products').get().n > 0) return;
   const list = readCfg('products.json');

@@ -100,13 +100,31 @@
       if (e.target.closest('[data-calc-swap]')) calc.classList.toggle('is-swapped');
     });
   }
-  form.addEventListener('input', () => { confirmedPrice = null; show(''); update(); });
+  form.addEventListener('input', (e) => {
+    const f = e.target.closest('.field'); if (f?.classList.contains('is-invalid')) { f.classList.remove('is-invalid'); const er = f.querySelector('[data-error-for]'); if (er) er.hidden = true; }
+    confirmedPrice = null; show(''); update();
+  });
   update();
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (btn.disabled) return;
     form.querySelectorAll('[data-error-for]').forEach((el) => { el.hidden = true; });
+    // Обязательные поля: подсвечиваем и ставим курсор в первое незаполненное
+    const empty = [...form.querySelectorAll('.field')].filter((f) => {
+      const els = [...f.querySelectorAll('[data-opt]')];
+      if (!els.length || !(f.dataset.required === '1' || els.some((el) => el.required))) return false;
+      return !els.some((el) => (el.type === 'radio' || el.type === 'checkbox' ? el.checked : el.value.trim() !== ''));
+    });
+    empty.forEach((f) => {
+      f.classList.add('is-invalid');
+      const er = f.querySelector('[data-error-for]'); if (er) { er.textContent = f.querySelector('input[type=checkbox]') ? 'Отметьте, чтобы продолжить' : f.dataset.required === '1' ? 'Выберите вариант' : 'Заполните поле'; er.hidden = false; }
+    });
+    if (empty.length) {
+      const first = empty[0].querySelector('input:not([type=hidden]), select');
+      empty[0].scrollIntoView({ block: 'center', behavior: 'smooth' }); first?.focus({ preventScroll: true });
+      show('Заполните обязательные поля.', 'notice-warn'); return;
+    }
     const options = read();
     const shownPrice = confirmedPrice ?? price();
     const sig = JSON.stringify([options, shownPrice]);
@@ -129,7 +147,7 @@
       } else if (j.status === 'invalid') {
         for (const [id, text] of Object.entries(j.errors)) {
           const el = form.querySelector(`[data-error-for="${CSS.escape(id)}"]`);
-          if (el) { el.textContent = text; el.hidden = false; }
+          if (el) { el.textContent = text; el.hidden = false; el.closest('.field')?.classList.add('is-invalid'); }
         }
         show('Заполните обязательные параметры.', 'notice-warn');
         update();
@@ -145,3 +163,41 @@
     btn.disabled = false;
   });
 })();
+
+// Описание: длинное — свёрнуто, «Читать полностью»; подсказка продавца в окне; отзывы по 15
+(() => {
+  const about = document.querySelector('[data-about]');
+  const body = about?.querySelector('[data-about-body]');
+  const more = about?.querySelector('[data-about-more]');
+  if (body && more && body.scrollHeight > 640) {
+    about.classList.add('is-clamped'); more.hidden = false;
+    more.addEventListener('click', () => {
+      const open = about.classList.toggle('is-open');
+      more.firstElementChild.textContent = open ? 'Свернуть' : 'Читать полностью';
+      if (!open) about.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
+  }
+  const dlg = document.querySelector('[data-hint]');
+  if (dlg) {
+    document.querySelector('[data-hint-open]')?.addEventListener('click', () => dlg.showModal());
+    dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-hint-close]')) dlg.close(); });
+  }
+  const list = document.querySelector('[data-reviews]');
+  const btn = document.querySelector('[data-reviews-more]');
+  if (list && btn) btn.addEventListener('click', () => {
+    const hidden = [...list.querySelectorAll(':scope > li[hidden]')];
+    hidden.slice(0, Number(list.dataset.page) || 15).forEach((li) => { li.hidden = false; });
+    if (hidden.length <= (Number(list.dataset.page) || 15)) btn.remove();
+  });
+  // скрытый текст и «копировать» в описании
+  document.addEventListener('click', (e) => {
+    const sp = e.target.closest('.pp-about .fm-spoiler, .pp-hint-dlg .fm-spoiler'); if (sp) sp.classList.toggle('is-open');
+    const cp = e.target.closest('.pp-about .fm-copy, .pp-hint-dlg .fm-copy'); if (cp) navigator.clipboard?.writeText(cp.dataset.copy).then(() => { cp.classList.add('is-done'); setTimeout(() => cp.classList.remove('is-done'), 1200); });
+  });
+})();
+
+// Страница игры: описание под обложкой раскрывается по «Подробнее»
+document.querySelector('[data-gp-more]')?.addEventListener('click', (e) => {
+  const box = e.currentTarget.closest('[data-gp-about]'); const open = box.classList.toggle('is-open');
+  e.currentTarget.firstChild.textContent = open ? 'Свернуть ' : 'Подробнее ';
+});

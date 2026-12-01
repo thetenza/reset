@@ -152,6 +152,14 @@ adminV2.get('/categories', (req, res) => {
       <div class="sz-row2"><label class="sz-field"><span>Кнопки-фильтры над товарами ${tip('Над списком товаров появятся кнопки для быстрого выбора. Напишите название характеристики товара, например «Платформа» — будут кнопки PS5, Xbox, PC. Пусто — без кнопок.')}</span><input name="chip_attr" value="${c.chip_attr || ''}" maxlength="40" placeholder="Например: Платформа"></label>
         <div class="sz-field"><span>Фон страницы ${tip('«GTA (закат)» — особый тёмно-оранжевый фон, только для раздела GTA. Остальным — обычный.')}</span><div class="sz-seg">${[['default', 'Обычное'], ['vice', 'GTA (закат)']].map(([k, t]) => html`<label class="ad-seg-i"><input type="radio" name="theme" value="${k}" ${c.theme === k ? 'checked' : ''}><span>${t}</span></label>`)}</div></div></div>
       <label class="sz-field"><span>Быстрые подборки (чипы) ${tip('Кнопки над товарами раздела. По одной в строке. «Название» ищет это слово, «Название = запрос» ищет запрос. Например: «Дешёвые ключи = ключ до 1000».')}</span><textarea name="chips" rows="3" maxlength="1500" placeholder="${'Standard\nDeluxe\nPS5 = playstation 5'}">${c.chips || ''}</textarea></label>
+      <details class="cp-help ad-seo" ${c.layout || c.cover || c.about || c.cross_sell || c.leaders || c.also_in ? 'open' : ''}><summary>Вид страницы: игра или раздел, обложка, лидеры</summary>
+        <div class="sz-field"><span>Вид ${tip('«Страница игры» — как у GGSEL: обложка, описание, типы товара кнопками и список «Все предложения». Подкатегории такой категории — это типы товара (Ключи, Деньги, Прокачка). «Раздел» — плитки подкатегорий и сетка товаров.')}</span><div class="sz-seg">${[['', 'Раздел'], ['game', 'Страница игры']].map(([k, t]) => html`<label class="ad-seg-i"><input type="radio" name="layout" value="${k}" ${(c.layout || '') === k ? 'checked' : ''}><span>${t}</span></label>`)}</div></div>
+        <label class="sz-field"><span>Обложка ${tip('Адрес картинки: плитка в разделе и обложка на странице игры. Например /static/img/tiles/gta.webp')}</span><input name="cover" value="${c.cover || ''}" maxlength="300" placeholder="/static/img/tiles/gta.webp"></label>
+        <label class="sz-field"><span>Описание игры ${tip('Показывается под обложкой, свёрнуто до двух строк с «Подробнее».')}</span><textarea name="about" rows="3" maxlength="3000">${c.about || ''}</textarea></label>
+        <label class="sz-field"><span>Подсказка «что ещё нужно» ${tip('Одна строка: «Текст | ссылка | Кнопка». Например: «Без аккаунта не поиграть | /c/gta-accounts | Купить».')}</span><input name="cross_sell" value="${c.cross_sell || ''}" maxlength="200" placeholder="Без ключа не поиграть | /c/gta-keys | Купить"></label>
+        <label class="sz-field"><span>Лидеры (до 3 товаров) ${tip('Адреса товаров по строке (то, что после /p/). Они показываются крупно над списком.')}</span><textarea name="leaders" rows="2" maxlength="400">${c.leaders || ''}</textarea></label>
+        <label class="sz-field"><span>Показывать ещё в разделах ${tip('Адреса других разделов по строке: жанры, платформы. Категория появится там плиткой, но адрес и хлебные крошки останутся свои.')}</span><textarea name="also_in" rows="2" maxlength="400" placeholder="${'fighting\nplaystation'}">${c.also_in || ''}</textarea></label>
+      </details>
       <details class="cp-help ad-seo"><summary>SEO: заголовок и описание для поиска</summary>
         <label class="sz-field"><span>Заголовок страницы</span><input name="seo_title" value="${c.seo_title || ''}" maxlength="90"></label>
         <label class="sz-field"><span>Описание</span><textarea name="seo_desc" rows="2" maxlength="300">${c.seo_desc || ''}</textarea></label></details>
@@ -173,6 +181,13 @@ adminV2.get('/categories', (req, res) => {
       <div class="ad-cat-side">${editor}</div>
     </div>` });
 });
+// Вид страницы категории: игра/раздел, обложка, описание, кросс-продажа, лидеры, где ещё показывать
+function catView(id, b) {
+  const lines = (x, n) => String(x ?? '').split('\n').map((l) => l.trim().slice(0, 80)).filter((l) => /^[a-z0-9-]{2,80}$/.test(l)).slice(0, n).join('\n') || null;
+  const cover = str(b.cover, 300); const okCover = /^(\/[\w./-]+|https:\/\/[^\s"'<>]+)$/.test(cover) ? cover : null;
+  db.prepare('UPDATE categories SET layout = ?, cover = ?, about = ?, cross_sell = ?, leaders = ?, also_in = ? WHERE id = ?')
+    .run(b.layout === 'game' ? 'game' : null, okCover, str(b.about, 3000) || null, str(b.cross_sell, 200) || null, lines(b.leaders, 3), lines(b.also_in, 10), id);
+}
 function readCat(b) {
   const fee = b.fee === '' || b.fee == null ? null : Number(b.fee);
   return { name: str(b.name, 60), slug: str(b.slug, 61).toLowerCase(), short: str(b.short, 140) || null, fee_pct: FEES.includes(fee) ? fee : null, aliases: str(b.aliases, 400) || null,
@@ -186,6 +201,7 @@ adminV2.post('/categories/new', form, (req, res) => {
   const id = newId('cat'); const sort = (db.prepare('SELECT MAX(sort) AS m FROM categories WHERE parent_id IS ?').get(parent?.id || null).m || 0) + 1;
   db.prepare('INSERT INTO categories (id, slug, name, short, theme, chip_attr, chips, sort, visibility, parent_id, fee_pct, aliases, seo_title, seo_desc, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     .run(id, v.slug, v.name, v.short, v.theme, v.chip_attr, v.chips, sort, v.visibility, parent?.id || null, v.fee_pct, v.aliases, v.seo_title, v.seo_desc, now());
+  catView(id, req.body);
   AC.audit(req, 'Создал категорию', { area: 'categories', type: 'category', id, label: v.name, after: v });
   back(res, `/admin/categories?c=${id}`, 'added');
 });
@@ -195,6 +211,7 @@ adminV2.post('/categories/:id', form, (req, res, next) => {
   const v = readCat(req.body); const e = catErr(v, c.id); if (e) return back(res, `/admin/categories?c=${c.id}`, null, e);
   db.prepare('UPDATE categories SET name = ?, slug = ?, short = ?, theme = ?, chip_attr = ?, chips = ?, visibility = ?, fee_pct = ?, aliases = ?, seo_title = ?, seo_desc = ? WHERE id = ?')
     .run(v.name, v.slug, v.short, v.theme, v.chip_attr, v.chips, v.visibility, v.fee_pct, v.aliases, v.seo_title, v.seo_desc, c.id);
+  catView(c.id, req.body);
   const changed = Object.fromEntries(Object.keys(v).filter((k) => String(v[k] ?? '') !== String(c[k] ?? '')).map((k) => [k, v[k]]));
   if (Object.keys(changed).length) AC.audit(req, 'Изменил категорию', { area: 'categories', type: 'category', id: c.id, label: v.name, before: Object.fromEntries(Object.keys(changed).map((k) => [k, c[k]])), after: changed });
   back(res, `/admin/categories?c=${c.id}`, 'saved');
