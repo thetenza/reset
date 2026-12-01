@@ -11,7 +11,7 @@ import { setting } from './settings.js';
 import { clientIp } from './ratelimit.js';
 import { moneySum as adMoney, moneyRows as adRows } from './seller-ads.js';
 
-export const FEE_PCT = Number(process.env.SELLER_FEE_PCT ?? 3); // комиссия площадки, %
+export const FEE_PCT = Number(process.env.SELLER_FEE_PCT ?? 3);  // комиссия по умолчанию, % (товары 3%, услуги 10% — у категории)
 export const HOLD_MS = 48 * 3_600_000;                             // удержание после доставки
 export const SLA_MS = 24 * 3_600_000;                              // срок ручной выдачи
 export const PAYOUT_MIN = 1000;
@@ -974,6 +974,7 @@ setInterval(() => { try { autoComplete(); } catch {} }, 15_000).unref();
 
 const buyerName = (u, id) => u?.nickname || u?.name || `ID ${String(id || '').slice(4, 12)}`;
 const maskEmail = (e) => { const [a, d] = String(e || '').split('@'); return d ? `${a.slice(0, 1)}***@${d}` : ''; };
+export const caseRead = (orderId, side) => { try { db.prepare("UPDATE case_msgs SET read_at = ? WHERE order_id = ? AND side = ? AND sender = 'support' AND read_at IS NULL").run(now(), orderId, side); } catch {} };
 export function orderView(o) {
   const raw = parse(o.raw, {}) || {};
   const u = db.prepare('SELECT email, nickname, name FROM users WHERE id = ?').get(o.user_id);
@@ -987,6 +988,7 @@ export function orderView(o) {
     statusInfo: OSTATUS[o.status] || { label: o.status, tone: 'gray' }, paidAt: o.paid_at, deliveredAt: o.delivered_at, completedAt: o.completed_at,
     isNew: !o.seller_opened_at, buyerId: o.user_id, buyer: buyerName(u, o.user_id), buyerEmail: maskEmail(u?.email), productId: o.store_product_id, refundAmount: o.refund_amount ?? null,
     dispute: db.prepare('SELECT kind, reason, text, created_at FROM order_disputes WHERE order_id = ?').get(o.id) || null,
+    caseMsgs: (() => { try { return db.prepare("SELECT sender, body, created_at FROM case_msgs WHERE order_id = ? AND side = 'seller' ORDER BY id").all(o.id); } catch { return []; } })(), // спор: переписка с поддержкой, покупатель не видит
     deliveryType: snap.delivery_type || 'auto', manualMode: snap.manual_mode || null, created: o.created_at,
     slaDue: o.paid_at ? Date.parse(o.paid_at) + SLA_MS : null, releaseAt: deliveredT ? deliveredT + HOLD_MS : null,
     review: rv || null, instruction: raw.instruction || snap.instruction || null,
@@ -1155,7 +1157,7 @@ export function toggleTag(store, buyerId, tagId) {
 // ---------- Чаты (блок 7) ----------
 export function dialogs(store, q = {}) {
   const rows = db.prepare('SELECT * FROM orders WHERE store_id = ? ORDER BY created_at DESC LIMIT 500').all(store.id).map(orderView);
-  const last = db.prepare('SELECT sender, body, created_at, kind FROM order_messages WHERE order_id = ? ORDER BY id DESC LIMIT 1');
+  const last = db.prepare("SELECT sender, body, created_at, kind FROM order_messages WHERE order_id = ? ORDER BY sender = 'system', id DESC LIMIT 1");
   const unread = db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender = 'buyer' AND read_at IS NULL");
   const tagMap = {};
   db.prepare('SELECT bt.buyer_id, t.* FROM store_buyer_tags bt JOIN store_tags t ON t.id = bt.tag_id WHERE bt.store_id = ?').all(store.id).forEach((t) => { (tagMap[t.buyer_id] ||= []).push(t); });

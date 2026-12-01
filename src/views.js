@@ -1,3 +1,4 @@
+import { formatted, plainText } from './fmt.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { html, raw, paragraphs, formatPrice, formatDate } from './html.js';
@@ -827,11 +828,11 @@ function reviewModal() {
 }
 
 // Общий каркас кабинета: слева меню, справа содержимое
-function accountShell({ user, categories, title, active, body, scripts = [], support = true, rail = false }) {
+function accountShell({ user, categories, title, active, body, scripts = [], support = true, rail = false, styles }) {
   const c = user.counts || {};
   const item = (key, href, ico, label, n) => html`<a href="${href}" title="${label}" class="acc-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''}>${ico}<span>${label}</span>${n ? html`<span class="acc-n">${n}</span>` : ''}</a>`;
   return layout({
-    title, user, categories, noindex: true, scripts, quicknav: false, support,
+    title, user, categories, noindex: true, scripts, quicknav: false, support, ...(styles ? { styles } : {}),
     body: html`<div class="wrap acc ${rail ? 'acc-rail' : ''} ${active === 'messages' ? 'acc-msgs' : ''}">
       <div class="acc-glow" aria-hidden="true"></div>
       <aside class="acc-side glass">
@@ -840,6 +841,7 @@ function accountShell({ user, categories, title, active, body, scripts = [], sup
           ${item('purchases', '/account/purchases', icon.bag, 'Покупки', 0)}
           ${item('messages', '/account/messages', icon.chat, 'Сообщения', c.messages)}
           ${item('favorites', '/account/favorites', icon.heart, 'Избранное', 0)}
+          ${item('payments', '/account/payments', svgIcon('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/>', 18), 'Платежи', 0)}
           ${item('settings', '/account/settings', icon.gear, 'Настройки', 0)}
           ${user.isAdmin ? item('admin', '/admin', icon.admin, 'Админка', 0) : ''}
         </nav>
@@ -1026,6 +1028,15 @@ function dealBlock(o) {
 
 // Содержимое заказа. Главное — «Ваш товар» и инструкция (слева, крупно); справа — оценка, сделка, помощь.
 // Используется и на странице заказа, и в «Сообщениях» под перепиской (решение Arthur 30.11).
+// Спор: личная переписка стороны с поддержкой (решение Arthur 01.12) — у покупателя и у продавца одинаковый блок
+export function caseBox(action, msgs, me, note) {
+  return html`<section class="case-box" data-case>
+    <div class="case-h"><b>Поддержка по спору</b><small>${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 13)} ${note}</small></div>
+    <div class="case-list" data-case-list>${msgs.length ? [...msgs].reverse().map((m) => html`<div class="case-m ${m.sender === me ? 'is-me' : ''}">${m.sender === me ? '' : html`<i>Поддержка RESET</i>`}${m.body}<time>${timeShort(m.created_at)}</time></div>`)
+      : html`<p class="case-empty">Поддержка напишет сюда, если понадобятся подробности. Можете сами объяснить, что случилось.</p>`}</div>
+    <form class="case-form" method="post" action="${action}" data-case-form><textarea name="body" rows="1" maxlength="2000" required placeholder="Написать поддержке" aria-label="Сообщение поддержке"></textarea><button type="submit" class="case-send" aria-label="Отправить">${svgIcon('<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>', 16)}</button></form>
+  </section>`;
+}
 function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true } = {}) {
   const d = help.dispute;
   return html`<div class="od">
@@ -1039,6 +1050,7 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
       <div class="od-side">
         ${canRate(o) ? html`<section class="cp-sec od-rate">${rateBox(o, back)}</section>` : ''}
         ${dealBlock(o)}
+        ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит') : ''}
         <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
         ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat" href="/account/messages/${o.id}">${icon.chat} Чат с продавцом</a>` : ''}
         ${repeat && o.slug && o.status === 'completed' ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost" href="/account/orders/${o.id}/repeat">Купить снова</a>` : ''}
@@ -1163,6 +1175,12 @@ export function repeatPage({ user, categories, r }) {
 }
 
 // 2.12: Избранное (товары). Купить — прямо с карточки. Вкладку «Магазины» пока не показываем (решение Arthur 29.11).
+// Платежи и возвраты покупателя (журнал операций, src/money-views.js)
+export function accountPaymentsPage({ user, categories, body }) {
+  return accountShell({ user, categories, title: 'Платежи', active: 'payments', styles: ['/static/money.css'],
+    body: html`<h1 class="acc-h1">Платежи и возвраты</h1>${body}` });
+}
+
 export function accountFavoritesPage({ user, categories, list }) {
   return accountShell({
     user, categories, title: 'Избранное', active: 'favorites',
@@ -1267,7 +1285,7 @@ const ticks = (m, readUpTo) => (m.sender !== 'buyer' ? '' : html`<span class="ti
 // Пузырь: цитата (клик — к исходному сообщению), фото, текст; в первом сообщении продавца — «Показать инструкцию» (2.11.8)
 const bubble = (m, readUpTo, opt = {}) => (m.sender === 'system'
   ? html`<div class="msg-sys" data-mid="${m.id}">${m.body}</div>`
-  : html`<div class="msg ${m.sender === 'buyer' ? 'msg-me' : 'msg-them'}" data-mid="${m.id}"><div class="msg-b">${m.reply_to ? html`<button type="button" class="msg-q" data-goto="${m.reply_to}">${m.quote || 'Сообщение'}</button>` : ''}${m.images?.length ? html`<span class="msg-imgs n${Math.min(m.images.length, 4)}">${m.images.map((u) => html`<a href="${u}" target="_blank" rel="noopener" data-img-open><img src="${u}" alt="Фото" loading="lazy"></a>`)}</span>` : ''}${m.body ? html`<span class="msg-text">${m.body}</span>` : ''}<span class="msg-t">${timeShort(m.created_at)}${ticks(m, readUpTo)}</span></div>${opt.instr ? html`<button type="button" class="msg-instr" data-show-instr>${icon.key} Показать инструкцию</button>` : ''}</div>`);
+  : html`<div class="msg ${m.sender === 'buyer' ? 'msg-me' : 'msg-them'}" data-mid="${m.id}"><div class="msg-b">${m.reply_to ? html`<button type="button" class="msg-q" data-goto="${m.reply_to}">${m.quote || 'Сообщение'}</button>` : ''}${m.images?.length ? html`<span class="msg-imgs n${Math.min(m.images.length, 4)}">${m.images.map((u) => html`<a href="${u}" target="_blank" rel="noopener" data-img-open><img src="${u}" alt="Фото" loading="lazy"></a>`)}</span>` : ''}${m.body ? html`<span class="msg-text">${m.kind === 'auto' ? formatted(m.body) : m.body}</span>` : ''}<span class="msg-t">${timeShort(m.created_at)}${ticks(m, readUpTo)}</span></div>${opt.instr ? html`<button type="button" class="msg-instr" data-show-instr>${icon.key} Показать инструкцию</button>` : ''}</div>`);
 
 export function messagesPage({ user, categories, dialogs = [], active, orderMode = false, notice = '', reviewed = false }) {
   const o = active?.order;
@@ -1279,7 +1297,7 @@ export function messagesPage({ user, categories, dialogs = [], active, orderMode
         ${thumb(d, 'dlg-img')}
         <span class="dlg-main"><span class="dlg-top"><b>${d.store}</b><time>${timeShort(d.last?.created_at)}</time></span>
           <span class="dlg-title">${d.title}</span>
-          <span class="dlg-last">${d.last ? html`${d.last.sender === 'buyer' ? 'Вы: ' : ''}${d.last.body}` : 'Нет сообщений — напишите продавцу'}</span></span>
+          <span class="dlg-last">${d.last ? html`${d.last.sender === 'buyer' ? 'Вы: ' : ''}${d.last.kind === 'auto' ? plainText(d.last.body) : d.last.body}` : 'Нет сообщений — напишите продавцу'}</span></span>
         ${d.unread ? html`<span class="acct-badge">${d.unread}</span>` : ''}
       </a>`) : html`<p class="muted small dlg-none">Здесь появятся переписки с продавцами по вашим заказам.</p>`}</div>
   </aside>`;

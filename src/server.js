@@ -16,6 +16,9 @@ import './admin/support.js';
 import './admin/platform.js';
 import './admin/load.js';
 import { caseChat } from './case-chat.js';
+import './admin/ledger.js';
+import * as money from './money.js';
+import { buyerPayments } from './money-views.js';
 import * as AC from './admin/core.js';
 import { setting } from './settings.js';
 import * as buyer from './buyer.js';
@@ -28,8 +31,10 @@ import { formatPrice } from './html.js';
 import { limit, clientIp } from './ratelimit.js';
 
 seedProducts();
+money.initFees(); // товары 3%, услуги 10% — до демо-магазинов
 catalog.setExtraProducts(seller.allPublicResolved);
 ensureDemoMarket(); // DEMO: магазины, товары, отзывы и переписка на предпросмотре // товары продавцов — в каталоге, поиске и подкатегориях
+try { money.sync(); } catch (e) { console.error('[money]', e.message); }
 
 const app = express();
 app.disable('x-powered-by');
@@ -342,6 +347,7 @@ app.get('/account/orders/:id', buyerOnly, (req, res) => {
   const notice = req.query.dispute === 'dispute' ? 'Спор открыт. Поддержка ответит на почту, деньги заморожены до решения.'
     : req.query.dispute === 'refund' ? 'Запрос на возврат отправлен. Поддержка ответит на почту.' : '';
   res.send(String(views.orderPage({ user: req.user, categories: req.cats, o: r.order, reviewed: req.query.reviewed === '1', help: buyer.helpActions(r.order), notice })));
+  seller.caseRead(r.order.id, 'buyer');
 });
 
 // 2.10.4: Повторить покупку
@@ -377,6 +383,7 @@ app.post('/account/orders/:id/review', buyerOnly, express.urlencoded({ extended:
   res.redirect(r.ok ? `${back}${back.includes('?') ? '&' : '?'}reviewed=1` : back);
 });
 
+app.get('/account/payments', buyerOnly, (req, res) => res.send(String(views.accountPaymentsPage({ user: req.user, categories: req.cats, body: buyerPayments(req.user) }))));
 app.get('/account/favorites', buyerOnly, async (req, res) => {
   const slugs = req.user.favs;
   const all = slugs.length ? (await catalog.categoryProducts(null)).list : [];
@@ -439,6 +446,7 @@ app.get('/account/messages/:id', buyerOnly, (req, res) => {
   if (t.error === 403) return res.status(403).send(String(views.messagePage({ user: req.user, categories: req.cats, title: 'Нет доступа', text: 'Этот заказ оформлен с другого аккаунта.' })));
   req.user.counts = buyer.counts(req.user.id); // прочитанные уже не считаются
   t.help = buyer.helpActions(t.order);
+  if (t.help.dispute) seller.caseRead(t.order.id, 'buyer');
   res.send(String(views.messagesPage({ user: req.user, categories: req.cats, dialogs: buyer.dialogs(req.user.id), active: t })));
 });
 app.get('/api/messages/:id', (req, res) => {

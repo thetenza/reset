@@ -129,6 +129,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
 <script src="/static/seller-head.js"></script>
 <link rel="stylesheet" href="/static/styles.css">
 <link rel="stylesheet" href="/static/seller.css">
+<link rel="stylesheet" href="/static/money.css">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 </head>
 <body class="sz-body">

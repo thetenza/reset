@@ -1,4 +1,5 @@
 // Маршруты кабинета продавца, публичной страницы магазина и раздела «Продавцы» в админке.
+import { formatHtml } from './fmt.js';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -191,6 +192,7 @@ seller.get('/chats/:id', (req, res) => {
   if (t.error === 404) return notFound(req, res, 'Такого чата нет.');
   if (t.error === 403) return forbidden(req, res, 'Этот заказ из другого магазина.');
   S.markOrdersSeen(req.store, req.params.id);
+  S.caseRead(req.params.id, 'seller');
   const b = chatBase(req);
   const f = flashOf(req);
   send(res, V.chatsPage({ ...b, active: t, buyerTags: S.buyerTagIds(req.store, t.order.buyerId), history: S.buyerOrders(req.store, t.order.buyerId, 6), flash: f }));
@@ -220,6 +222,7 @@ seller.get('/api/messages/:id', (req, res) => {
   res.json({ ok: true, html: String(html`${V.bubbles(t.messages, t.readUpTo, prevDay)}`), last: t.messages.at(-1)?.id || 0, readUpTo: t.readUpTo, unread: S.unreadTotal(req.store) });
 });
 seller.post('/api/messages/:id/edit', express.json({ limit: '16kb' }), (req, res) => res.json(S.editMessage(req.store, req.params.id, req.body?.mid, req.body?.body)));
+seller.post('/api/fmt-preview', express.json({ limit: '16kb' }), (req, res) => res.json({ html: formatHtml(String(req.body?.text || '').slice(0, 3000)) })); // 7.12.9: предпросмотр автосообщения
 seller.post('/api/messages/:id/delete', express.json({ limit: '2kb' }), (req, res) => res.json(S.deleteMessage(req.store, req.params.id, req.body?.mid)));
 seller.post('/api/messages/:id', limit('smsg', 60_000, 40, 'user'), express.json({ limit: '8mb' }), (req, res) => {
   const r = S.reply(req.store, req.params.id, req.body?.body, req.body?.images, { replyTo: req.body?.replyTo, quote: req.body?.quote });

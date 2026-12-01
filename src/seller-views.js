@@ -1,11 +1,13 @@
 // Экраны кабинета продавца: «Стать продавцом», дашборд (блок 4), финансы (блок 8), настройки (3.11, 7.12, 7.15), публичный магазин.
 // Товары — seller-views-products.js, заказы и чаты — seller-views-orders.js.
+import { formatted, plainText, formatHtml } from './fmt.js';
 import { orderNo } from './db.js';
 import { html, raw } from './html.js';
 import { layout, productCard } from './views.js';
 import { config } from './config.js';
 import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_MAX, maskDetails, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, WEEKDAYS, NOTIFY, NOTIFY_FMT, DPERIODS, asResolved } from './seller.js';
 import { topupModal } from './seller-views-ads.js';
+import { holdsBlock } from './money-views.js';
 import { I, rub, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 export * from './seller-views-products.js';
@@ -154,7 +156,7 @@ const FTIPS = {
   withdrawn: 'Сумма выполненных выплат за всё время.',
 };
 export function financePage({ user, store, b, ledger, payouts, accounts = [], canTopup, counts, flash: f, params }) {
-  const mode = params.mode === 'payouts' ? 'payouts' : 'ops';
+  const mode = ['payouts', 'holds'].includes(params.mode) ? params.mode : 'ops';
   const now = Date.now();
   const card = (k, t, v, sub, action = '') => html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}${tip(FTIPS[k])}</div><b class="sz-kpi-v" data-fit>${rub(v)}</b><span class="sz-delta">${sub}</span>${action}</div>`;
   const can = b.available >= PAYOUT_MIN && !b.inPayout;
@@ -171,15 +173,15 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
         ${card('withdrawn', 'Выведено', b.withdrawn, 'За всё время')}
       </div>
       <form class="sz-filters" method="get" action="/seller/finance">
-        <div class="sz-seg">${[['ops', 'Операции'], ['payouts', 'Выводы']].map(([k, t]) => html`<a href="${qs('/seller/finance', { period: params.period }, { mode: k })}" class="${mode === k ? 'is-on' : ''}">${t}</a>`)}</div>
+        <div class="sz-seg">${[['ops', 'Операции'], ['holds', 'Холды'], ['payouts', 'Выводы']].map(([k, t]) => html`<a href="${qs('/seller/finance', { period: params.period }, { mode: k })}" class="${mode === k ? 'is-on' : ''}">${t}</a>`)}</div>
         <input type="hidden" name="mode" value="${mode}">
-        ${periodSelect(params)}
+        ${mode === 'holds' ? '' : periodSelect(params)}
         ${mode === 'ops' ? html`<select name="type" data-autosubmit aria-label="Тип операции"><option value="">Все операции</option>${Object.entries(LEDGER_KIND).map(([k, t]) => html`<option value="${k}" ${params.type === k ? 'selected' : ''}>${t}</option>`)}</select>`
-          : html`<select name="pstatus" data-autosubmit aria-label="Статус"><option value="">Все статусы</option>${Object.entries(PAYOUT_STATUS).map(([k, s]) => html`<option value="${k}" ${params.pstatus === k ? 'selected' : ''}>${s.label}</option>`)}</select>`}
+          : mode === 'holds' ? '' : html`<select name="pstatus" data-autosubmit aria-label="Статус"><option value="">Все статусы</option>${Object.entries(PAYOUT_STATUS).map(([k, s]) => html`<option value="${k}" ${params.pstatus === k ? 'selected' : ''}>${s.label}</option>`)}</select>`}
         ${params.period || params.type || params.pstatus ? html`<a class="sz-btn sz-btn-ghost" href="/seller/finance?mode=${mode}">Сбросить</a>` : ''}
         ${mode === 'ops' && ledger.length ? html`<a class="sz-btn sz-btn-ghost sz-csv" href="${qs('/seller/finance/export.csv', { period: params.period, type: params.type })}" download data-no-spa>${I.download || ''}Скачать CSV</a>` : ''}
       </form>
-      ${mode === 'ops' ? (ledger.length ? html`<div class="sz-card sz-table sz-t-fin">
+      ${mode === 'holds' ? holdsBlock(store) : mode === 'ops' ? (ledger.length ? html`<div class="sz-card sz-table sz-t-fin">
           <div class="sz-tr sz-th"><span>Дата</span><span>Операция</span><span>Заказ</span><span class="sz-r">Сумма</span></div>
           ${ledger.map((e) => html`<div class="sz-tr">
             <span data-label="Дата">${fmtDT(e.created_at)}</span>
@@ -230,6 +232,10 @@ const whenText = (m) => {
 // ---------- Настройки (3.11): Кабинет · Магазин · Автосообщения · Скрипты ----------
 const DELAY_LABEL = { now: 'Сразу', sec: 'сек', min: 'мин', hour: 'ч' };
 const PLACEHOLDERS = [['{buyer_nick}', 'имя покупателя'], ['{order_id}', 'номер заказа'], ['{product_title}', 'название товара'], ['{store_name}', 'ваш магазин']];
+// 7.12.9: кнопки форматирования автосообщения (разметка — в src/fmt.js)
+const FMT_TOOLS = [['b', 'Ж', 'Жирный: **текст**'], ['i', 'К', 'Курсив: *текст*'], ['u', 'Ч', 'Подчёркнутый: __текст__'], ['s', 'З', 'Зачёркнутый: ~~текст~~'],
+  ['mono', '</>', 'Моноширинный: `текст`'], ['copy', '⧉', 'Копируемый фрагмент: {{ключ}} — покупатель копирует одним нажатием'], ['spoiler', '▒', 'Скрытый текст: ||пароль|| — виден после нажатия'],
+  ['link', '🔗', 'Ссылка: выделите текст и нажмите'], ['ul', '•', 'Список'], ['ol', '1.', 'Нумерованный список']];
 export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scripts, productList, edit, sessions = [], sid = '', notify = {} }) {
   const tabs = [['cabinet', 'Кабинет'], ['store', 'Магазин'], ['automsgs', 'Автосообщения'], ['scripts', 'Скрипты']];
   const t = tabs.some(([k]) => k === tab) ? tab : 'cabinet';
@@ -294,7 +300,7 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
         <div class="am-list-h"><div><b>Ваши автосообщения</b><small class="sz-muted">Уходят в чат заказа от вашего имени, покупатель видит метку «Автосообщение»</small></div>
           <a class="sz-btn sz-btn-main" href="/seller/settings?tab=automsgs">${I.plus} Новое автосообщение</a></div>
         ${automsgs.length ? html`<div class="sz-list">${automsgs.map((m) => html`<div class="sz-li ${m.enabled ? '' : 'is-off'} ${edit?.id === m.id ? 'is-cur' : ''}">
-            <a class="sz-grow am-li-main" href="/seller/settings?tab=automsgs&edit=${m.id}"><b>${m.name}</b><small>${whenText(m)} · ${m.products ? `товаров: ${m.products.length}` : 'все товары'}</small><p class="sz-clip">${m.body}</p></a>
+            <a class="sz-grow am-li-main" href="/seller/settings?tab=automsgs&edit=${m.id}"><b>${m.name}</b><small>${whenText(m)} · ${m.products ? `товаров: ${m.products.length}` : 'все товары'}</small><p class="sz-clip">${plainText(m.body)}</p></a>
             <div class="sz-li-acts">
               <form method="post" action="/seller/settings/automsgs/${m.id}/toggle"><button class="sz-switch ${m.enabled ? 'is-on' : ''}" type="submit" role="switch" aria-checked="${m.enabled ? 'true' : 'false'}" aria-label="${m.enabled ? 'Выключить автосообщение' : 'Включить автосообщение'}" data-tip="${m.enabled ? 'Включено — нажмите, чтобы выключить' : 'Выключено — нажмите, чтобы включить'}"><i></i></button></form>
               <a class="sz-ibtn" href="/seller/settings?tab=automsgs&edit=${m.id}" aria-label="Изменить" data-tip="Изменить">${I.gear}</a>
@@ -314,7 +320,9 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
             <small class="sz-muted">Время московское. Можно через полночь, например 22:00 — 06:00. Пример: «Только когда я не работаю» + текст «Заказ увидим утром, с 10:00».</small></div>`)}
         ${step(4, 'Для каких товаров', html`<div class="sz-seg am-scope"><label><input type="radio" name="scope" value="all" ${a.products ? '' : 'checked'}><span>Все товары</span></label><label><input type="radio" name="scope" value="some" ${a.products ? 'checked' : ''}><span>Выбранные</span></label></div>
           <div class="sz-chk-list am-prods">${productList.map((p) => html`<label class="sz-chk ${p.status === 'draft' ? 'is-draft' : ''}"><input type="checkbox" name="products" value="${p.id}" ${a.products?.includes(p.id) ? 'checked' : ''} data-am-prod><span>${p.title}</span>${p.status === 'draft' ? html`<i class="sz-draft-tag">Черновик</i>` : p.status === 'paused' ? html`<i class="sz-draft-tag">Приостановлен</i>` : ''}</label>`)}</div>`)}
-        ${step(5, 'Текст', html`<textarea name="body" rows="5" maxlength="3000" required data-count="3000" aria-label="Текст">${a.body || ''}</textarea>
+        ${step(5, 'Текст', html`<div class="am-fmt" role="toolbar" aria-label="Форматирование">${FMT_TOOLS.map(([k, label, tip]) => html`<button type="button" class="am-fmt-b am-fmt-${k}" data-fmt="${k}" data-tip="${tip}" aria-label="${tip}">${label}</button>`)}</div>
+          <textarea name="body" rows="6" maxlength="3000" required data-count="3000" aria-label="Текст" data-fmt-area>${a.body || ''}</textarea>
+          <div class="am-preview"><span class="am-preview-h">Так увидит покупатель</span><div class="msg msg-them"><div class="msg-b"><span class="sc-auto-tag">Автосообщение</span><span data-fmt-preview>${formatted(a.body || '')}</span></div></div></div>
           <small class="sz-muted">Подстановки: ${PLACEHOLDERS.map(([k, l]) => html`<button type="button" class="sz-chip" data-insert="${k}" title="${l}">${k}</button> `)}</small>`)}
         <label class="sz-chk" data-tip="Выключенное автосообщение сохранится, но отправляться не будет"><input type="checkbox" name="enabled" value="1" ${a.enabled ? 'checked' : ''}><span>Включено</span></label>
         <div class="sz-form-foot">${edit ? html`<a class="sz-btn sz-btn-ghost" href="/seller/settings?tab=automsgs">Закрыть</a>` : ''}<button class="sz-btn sz-btn-main" type="submit">${edit ? 'Сохранить' : 'Создать'}</button></div>

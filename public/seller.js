@@ -63,6 +63,23 @@
       closeModal();
     });
   });
+  // 7.12.9: разметка автосообщения — обернуть выделение; списки — по строкам; предпросмотр с сервера
+  const FMT_WRAP = { b: ['**', '**'], i: ['*', '*'], u: ['__', '__'], s: ['~~', '~~'], mono: ['`', '`'], copy: ['{{', '}}'], spoiler: ['||', '||'] };
+  function applyFmt(ta, kind) {
+    const a = ta.selectionStart, b = ta.selectionEnd, v = ta.value, sel = v.slice(a, b);
+    let rep, from, to;
+    if (FMT_WRAP[kind]) { const [l, r] = FMT_WRAP[kind]; const txt = sel || 'текст'; rep = l + txt + r; from = a + l.length; to = from + txt.length; }
+    else if (kind === 'link') { const txt = sel || 'текст ссылки'; rep = `[${txt}](https://)`; from = a + txt.length + 3; to = from + 8; }
+    else { const lines = (sel || 'пункт').split('\n'); rep = lines.map((l, i) => (kind === 'ol' ? `${i + 1}. ` : '- ') + l.replace(/^\s*([-•]|\d+[.)])\s+/, '')).join('\n'); if (a > 0 && v[a - 1] !== '\n') rep = `\n${rep}`; from = a; to = a + rep.length; }
+    ta.setRangeText(rep, a, b, 'end'); ta.focus(); ta.setSelectionRange(from, to);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  let fmtT = 0;
+  function fmtPreview(ta) {
+    clearTimeout(fmtT);
+    fmtT = setTimeout(async () => { const out = ta.closest('form')?.querySelector('[data-fmt-preview]'); if (!out) return; const r = await api('/seller/api/fmt-preview', { text: ta.value }).catch(() => null); if (r) out.innerHTML = `<span class="fm">${r.html}</span>`; }, 250);
+  }
+  document.addEventListener('input', (e) => { if (e.target.matches?.('[data-fmt-area]')) fmtPreview(e.target); });
   async function api(url, body, method = 'POST') {
     const r = await fetch(url, { method, headers: { Accept: 'application/json', ...(body && !(body instanceof URLSearchParams) ? { 'Content-Type': 'application/json' } : {}) }, body: body ? (body instanceof URLSearchParams ? body : JSON.stringify(body)) : undefined, credentials: 'same-origin' });
     return r.json();
@@ -149,6 +166,8 @@
     if (ts) { const v = ts.dataset.themeSet; if (v === 'system') { delete root.dataset.theme; try { localStorage.removeItem('reset:theme'); } catch {} } else { root.dataset.theme = v; store.set('reset:theme', v); } syncSegs(); return; }
     const ss = t.closest('[data-side-set]');
     if (ss) { if (ss.dataset.sideSet === 'mini') root.dataset.side = 'mini'; else delete root.dataset.side; store.set('reset:side', ss.dataset.sideSet); syncSegs(); return; }
+    const spl = t.closest('.fm-spoiler'); // 7.12.9.8: скрытый текст открывается нажатием
+    if (spl) { spl.classList.toggle('is-open'); return; }
     const cp = t.closest('[data-copy]');
     if (cp) { e.preventDefault(); navigator.clipboard?.writeText(cp.dataset.copy).then(() => toast('Скопировано', true, 1400), () => toast('Не удалось скопировать', false)); return; }
     const mo = t.closest('[data-modal-open]');
@@ -159,6 +178,8 @@
     if (tg) { const r = await api(tg.dataset.api).catch(() => null); if (r?.ok) { tg.classList.toggle('is-on', r.on); tg.setAttribute('aria-pressed', String(r.on)); } return; }
     const ap = t.closest('[data-api]');
     if (ap) { if (ap.dataset.confirm && !(await confirmBox(ap.dataset.confirm))) return; const r = await api(ap.dataset.api).catch(() => null); if (r?.ok) load(location.href, { push: false }); else toast('Не получилось', false); return; }
+    const fb = t.closest('[data-fmt]'); // 7.12.9: форматирование выделенного текста автосообщения
+    if (fb) { const ta = fb.closest('form')?.querySelector('[data-fmt-area]'); if (ta) { applyFmt(ta, fb.dataset.fmt); fmtPreview(ta); } return; }
     const ins = t.closest('[data-insert]');
     if (ins) { const ta = ins.closest('form')?.querySelector('textarea'); if (ta) insertAt(ta, ins.dataset.insert); return; }
     const row = t.closest('.sz-click[data-href]');
@@ -275,7 +296,15 @@
   function editorBeforeSubmit(form, data) { if (ed) { data.set('params_json', JSON.stringify(ed.params)); ed.dirty = false; } }
   function initEditor() {
     const form = $('[data-editor]'); if (!form) { ed = null; return; }
-    const fee = Number(form.dataset.fee) || 0;
+    let fee = Number(form.dataset.fee) || 0;
+    // Комиссия зависит от категории (3% товары, 10% услуги — настраивается в админке)
+    const catSel = form.elements.category_id;
+    catSel?.addEventListener('change', () => {
+      const f = catSel.selectedOptions[0]?.dataset.fee; if (f === undefined) return;
+      fee = Number(f); form.dataset.fee = f;
+      $$('[data-fee-pct]', form).forEach((x) => { x.textContent = f; });
+      form.dispatchEvent(new Event('input', { bubbles: true }));
+    });
     const hidden = $('[data-params-json]', form);
     ed = { form, params: JSON.parse(hidden.value || '[]'), dirty: false, status: form.dataset.status };
     const val = (n) => form.elements[n]?.value ?? '';
@@ -737,3 +766,22 @@
   init();
   window.addEventListener('resize', fit);
 })();
+
+// Спор: сообщение поддержке без перезагрузки (блок «Поддержка по спору»)
+document.addEventListener('submit', async (e) => {
+  const f = e.target.closest?.('[data-case-form]'); if (!f) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const ta = f.querySelector('textarea'); const text = ta.value.trim(); if (!text) return;
+  const btn = f.querySelector('button'); btn.disabled = true;
+  try {
+    const r = await fetch(f.action, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ body: text }), credentials: 'same-origin' }).then((x) => x.json());
+    if (r.ok) {
+      const list = f.closest('[data-case]').querySelector('[data-case-list]');
+      list.querySelector('.case-empty')?.remove();
+      const m = document.createElement('div'); m.className = 'case-m is-me'; m.textContent = text;
+      const t = document.createElement('time'); t.textContent = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); m.append(t);
+      list.prepend(m); list.scrollTop = list.scrollHeight; ta.value = '';
+    }
+  } catch {} finally { btn.disabled = false; }
+}, true);
+document.addEventListener('keydown', (e) => { const ta = e.target.closest?.('[data-case-form] textarea'); if (ta && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ta.form.requestSubmit(); } });

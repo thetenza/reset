@@ -1476,3 +1476,17 @@ form.is-off .sz-nrest{opacity:.45;pointer-events:none}
 .sc-last-row .sc-last, .sc-last { font-size: .88rem; }
 :root[data-theme="dark"] .sc-auto-tag { color: #b6a4ff; }
 .am-hours input[type="time"] { min-width: 128px; }
+
+/* Пачка 5: форматирование автосообщений (7.12.9) — панель кнопок и предпросмотр */
+.am-fmt { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.am-fmt-b { min-width: 32px; height: 30px; padding: 0 8px; border: 0; border-radius: 9px; background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text); font: 600 .85rem/1 inherit; cursor: pointer; }
+.am-fmt-b:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.am-fmt-b.am-fmt-b { font-family: inherit; }
+.am-fmt-i { font-style: italic; } .am-fmt-u { text-decoration: underline; } .am-fmt-s { text-decoration: line-through; }
+.am-fmt-mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .78rem; }
+.am-preview { margin-top: 10px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--text) 3%, transparent); display: grid; gap: 6px; }
+.am-preview-h { font-size: .75rem; color: var(--muted); }
+.am-preview .msg { display: flex; }
+.am-preview .msg-b { max-width: 100%; padding: 8px 12px; border-radius: 14px 14px 14px 4px; background: #eef1f5; font-size: .9rem; line-height: 1.4; white-space: normal; }
+:root[data-theme="dark"] .am-preview .msg-b { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.am-preview .sc-auto-tag { display: block; margin-bottom: 2px; }

@@ -1,6 +1,6 @@
 // Товары продавца: список (ТЗ 5.4–5.10) и редактор в 3 шага (5.11–5.16).
 import { html, raw } from './html.js';
-import { DELIVERY, MANUAL_MODE, PSTATUS, MOD_STATUS, MOD_REASONS, PARAM_TYPES, FEE_PCT, DEFAULT_INSTRUCTION, KEYS_PER_UPLOAD, missing, net, priceFor, variantKey } from './seller.js';
+import { DELIVERY, MANUAL_MODE, PSTATUS, MOD_STATUS, MOD_REASONS, PARAM_TYPES, FEE_PCT, feeFor, DEFAULT_INSTRUCTION, KEYS_PER_UPLOAD, missing, net, priceFor, variantKey } from './seller.js';
 import { I, rub, fmtDT, fmtD, pill, thumb, flash, tip, copyId, qs, pager, sortTh, shell, pageHead, empty } from './seller-ui.js';
 
 const PTONE = { active: 'green', paused: 'blue', draft: 'gray', archived: 'gray' };
@@ -108,12 +108,13 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
   const loc = (l, k) => p.i18n?.[l]?.[k] || '';
   const variantKeys = sp ? sp.variants.map((v) => [variantKey(sp, v), v.name]) : [];
   const catName = cats.find((c) => c.id === p.category_id)?.label;
+  const fee = feeFor(store, p.category_id);
   return shell({
     user, store, counts, title: isNew ? 'Новый товар' : 'Редактирование товара', active: 'products',
     body: html`
       <nav class="sz-crumbs" aria-label="Навигация"><a href="/seller/products">${I.chevL} Все товары</a></nav>
       ${flash(f)}
-      <form method="post" action="${isNew ? '/seller/products/new' : `/seller/products/${p.id}/edit`}" class="sz-editor" data-editor data-stock-free="${p.stock?.free || 0}" data-fee="${FEE_PCT}" data-status="${p.status}" data-id="${p.id || ''}" novalidate>
+      <form method="post" action="${isNew ? '/seller/products/new' : `/seller/products/${p.id}/edit`}" class="sz-editor" data-editor data-stock-free="${p.stock?.free || 0}" data-fee="${fee}" data-status="${p.status}" data-id="${p.id || ''}" novalidate>
         <div class="sz-ed-main">
           ${p.mod_status === 'blocked' ? html`<div class="sz-mod is-blocked">${I.info}<div><b>Товар снят с продажи модератором</b><p>Причина: ${MOD_REASONS[p.mod_reason] || 'нарушение правил'}${p.mod_note ? html`. ${p.mod_note}` : ''}</p><small>Исправьте товар и сохраните — он уйдёт на проверку и вернётся в продажу после одобрения.</small></div></div>`
             : p.mod_status === 'review' ? html`<div class="sz-mod">${I.info}<div><b>Товар на проверке</b><p>Вы исправили товар. Модератор проверит его, обычно в течение дня, и он снова появится в продаже.</p></div></div>` : ''}
@@ -122,8 +123,8 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
           <section class="sz-card sz-step" data-step="0">
             <div class="sz-field"><span>Категория</span>
               <div class="sz-row2"><select name="category_id" data-watch="category">
-                <option value="">Выберите категорию</option>${cats.map((c) => html`<option value="${c.id}" ${p.category_id === c.id ? 'selected' : ''}>Каталог / ${c.label || c.name}</option>`)}</select>
-                <span class="sz-ro sz-fee">Комиссия ${FEE_PCT}%</span></div></div>
+                <option value="">Выберите категорию</option>${cats.map((c) => html`<option value="${c.id}" data-fee="${feeFor(store, c.id)}" ${p.category_id === c.id ? 'selected' : ''}>Каталог / ${c.label || c.name}</option>`)}</select>
+                <span class="sz-ro sz-fee">Комиссия <b data-fee-pct>${fee}</b>%</span></div></div>
             ${locTabs('text')}
             ${LOCALES.map(([l], i) => html`<div data-loc-pane="text:${l}" ${i ? 'hidden' : ''}>
               <label class="sz-field"><span>Название${l === 'ru' ? '' : html` <em>${l.toUpperCase()}, по желанию</em>`}</span>
@@ -147,7 +148,7 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
             <div class="sz-price-row">
               <label class="sz-field"><span>Цена товара</span><span class="sz-money"><input name="price" value="${p.price || ''}" inputmode="decimal" placeholder="0" data-watch="price"><i>₽</i></span></label>
               <dl class="sz-money-rows"><div><dt>Цена для покупателя ${tip('Базовая цена плюс надбавки вариантов, отмеченных «по умолчанию». Её покупатель видит в каталоге.')}</dt><dd data-pv-buyer>${rub(buyerPrice)}</dd></div>
-                <div><dt>Ваша выручка ${tip(`Цена для покупателя минус комиссия площадки ${FEE_PCT}%.`)}</dt><dd data-pv-net>${rub(net(buyerPrice))}</dd></div></dl>
+                <div><dt>Ваша выручка ${tip('Цена для покупателя минус комиссия площадки: товары 3%, услуги 10%.')}</dt><dd data-pv-net>${rub(net(buyerPrice, fee))}</dd></div></dl>
             </div>
             <div class="sz-field" data-only="manual" ${type === 'manual' ? '' : 'hidden'}><span>Количество</span>
               <div class="sz-seg"><label><input type="radio" name="stock_mode" value="unlimited" ${p.stock_mode !== 'limited' ? 'checked' : ''}><span>Без ограничений ∞</span></label><label><input type="radio" name="stock_mode" value="limited" ${p.stock_mode === 'limited' ? 'checked' : ''}><span>Ограничено</span></label></div>

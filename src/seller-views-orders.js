@@ -1,4 +1,6 @@
 // Заказы продавца (блок 6) и чаты (блок 7): список с фильтрами и быстрым просмотром, чат в 3 колонки с тегами, скриптами и уведомлениями.
+import { formatted, plainText } from './fmt.js';
+import { caseBox } from './views.js';
 import { html, raw } from './html.js';
 import { config } from './config.js';
 import { OSTATUS, TAG_COLORS, FEE_PCT, SLA_MS, HOLD_MS, canDeleteReview, REPLY_EDITS, chatEdit } from './seller.js';
@@ -42,6 +44,8 @@ function orderInfo(o, { full = true, withTimers = true } = {}) {
 const timerList = (o) => timers(o).map(([t, v]) => html`<div class="sz-timer">${I.clock}<span><b>${t}.</b> ${v}</span></div>`);
 
 // ---------- Заказы ----------
+// Имя покупателя в списке чатов: ник, если есть, иначе скрытая почта
+const who = (d) => (d.buyer && !d.buyer.startsWith('ID ') ? d.buyer : d.buyerEmail || d.buyer);
 export function ordersPage({ user, store, data, params, counts, productList, view }) {
   const base = '/seller/orders';
   const P = { ...params, page: '' };
@@ -105,7 +109,7 @@ export function bubbles(messages, readUpTo, prevDay = '') {
     const d = dayLabel(m.created_at); const sep = d !== day ? html`<div class="sc-day" data-day="${d}"><span>${d}</span></div>` : ''; day = d;
     const me = m.sender === 'seller';
     const ce = chatEdit();
-    return html`${sep}<div class="msg ${me ? 'msg-me' : 'msg-them'} ${m.kind === 'deleted' ? 'is-del' : ''}" data-mid="${m.id}" ${ce && me && !m.read_at && m.kind !== 'deleted' ? raw('data-del') : ''} ${ce && me && !m.kind ? raw(`data-edit="${m.created_at}"`) : ''}><div class="msg-b">${m.kind === 'auto' ? html`<span class="sc-auto-tag" data-tip="Отправлено автоматически по вашим настройкам">Автосообщение</span>` : ''}${m.quote ? (m.reply_to ? html`<button type="button" class="sc-quote" data-goto="${m.reply_to}">${m.quote}</button>` : html`<span class="sc-quote">${m.quote}</span>`) : ''}${m.images?.length ? html`<span class="sc-imgs">${m.images.map((src) => html`<a href="${src}" target="_blank" rel="noopener" data-no-spa><img src="${src}" alt="Фото" loading="lazy"></a>`)}</span>` : ''}${m.body}<span class="msg-t">${m.edited_at && m.kind !== 'deleted' ? html`<span class="sc-edited" data-tip="Изменено: ${fmtDT(m.edited_at)}">изменено</span>` : ''}${timeShort(m.created_at)}${me ? tick(m.id <= readUpTo) : ''}</span></div></div>`;
+    return html`${sep}<div class="msg ${me ? 'msg-me' : 'msg-them'} ${m.kind === 'deleted' ? 'is-del' : ''}" data-mid="${m.id}" ${ce && me && !m.read_at && m.kind !== 'deleted' ? raw('data-del') : ''} ${ce && me && !m.kind ? raw(`data-edit="${m.created_at}"`) : ''}><div class="msg-b">${m.kind === 'auto' ? html`<span class="sc-auto-tag" data-tip="Отправлено автоматически по вашим настройкам">Автосообщение</span>` : ''}${m.quote ? (m.reply_to ? html`<button type="button" class="sc-quote" data-goto="${m.reply_to}">${m.quote}</button>` : html`<span class="sc-quote">${m.quote}</span>`) : ''}${m.images?.length ? html`<span class="sc-imgs">${m.images.map((src) => html`<a href="${src}" target="_blank" rel="noopener" data-no-spa><img src="${src}" alt="Фото" loading="lazy"></a>`)}</span>` : ''}${m.kind === 'auto' ? formatted(m.body) : m.body}<span class="msg-t">${m.edited_at && m.kind !== 'deleted' ? html`<span class="sc-edited" data-tip="Изменено: ${fmtDT(m.edited_at)}">изменено</span>` : ''}${timeShort(m.created_at)}${me ? tick(m.id <= readUpTo) : ''}</span></div></div>`;
   });
 }
 const sysEvents = (messages) => messages.filter((m) => m.sender === 'system');
@@ -201,9 +205,9 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
         <span class="sc-dlg-m"><span class="sc-dlg-top"><b>Поддержка ${config.brand}</b>${supportInfo.last ? html`<time>${timeShort(supportInfo.last.created_at)}</time>` : ''}</span>
           <span class="sc-last-row"><span class="sc-last">${supportInfo.last ? html`${supportInfo.last.sender === 'seller' ? 'Вы: ' : ''}${supportInfo.last.body || 'Фото'}` : 'Заказы, выплаты, правила площадки'}</span>${supportInfo.unread ? html`<span class="sz-n">${supportInfo.unread}</span>` : ''}</span></span></a>
       ${dialogs.length ? dialogs.map((d) => html`<a class="sc-dlg ${o && o.id === d.id ? 'is-on' : ''} ${d.unread ? 'is-unread' : ''}" href="${base}/${d.id}" data-dlg-text="${`${d.title} ${d.buyer} ${d.buyerEmail || ''} ${d.number}`.toLowerCase()}">
-          <span class="sc-ava">${(d.buyerEmail || d.buyer).slice(0, 1).toUpperCase()}</span>
-          <span class="sc-dlg-m"><span class="sc-dlg-top"><b>${d.buyerEmail || d.buyer}</b><time>${timeShort(d.last?.created_at || d.created)}</time></span>
-            <span class="sc-last-row"><span class="sc-last">${d.last ? html`${d.last.sender === 'seller' ? 'Вы: ' : ''}${d.last.body || 'Фото'}` : `Заказ № ${d.number}`}</span>${d.unread ? html`<span class="sz-n">${d.unread}</span>` : ''}</span></span>
+          <span class="sc-ava">${who(d).slice(0, 1).toUpperCase()}</span>
+          <span class="sc-dlg-m"><span class="sc-dlg-top"><b>${who(d)}</b><time>${timeShort(d.last?.created_at || d.created)}</time></span>
+            <span class="sc-last-row"><span class="sc-last">${d.last ? html`${d.last.sender === 'seller' ? 'Вы: ' : ''}${(d.last.kind === 'auto' ? plainText(d.last.body) : d.last.body) || 'Фото'}` : `Заказ № ${d.number}`}</span>${d.unread ? html`<span class="sz-n">${d.unread}</span>` : ''}</span></span>
         </a>`) : html`<p class="sz-muted sz-pad">${filtered ? 'По фильтрам ничего нет.' : 'Здесь появятся чаты с покупателями — по одному на заказ.'}</p>`}
     </div>
   </aside>`;
@@ -266,6 +270,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
         <div class="sc-prod">${thumb(o.image, 'sc-prod-img')}<div><a href="${o.slug ? `/p/${o.slug}` : '#'}" target="_blank" rel="noopener" data-no-spa>${o.title}</a><span>${rub(o.amount)}</span></div></div>
         ${sla.map(([t, v]) => html`<div class="sc-sla">${I.clock}<span>${v}</span></div>`)}
         ${o.dispute ? html`<div class="sc-dispute ${o.dispute.kind === 'refund' ? 'is-refund' : ''}">${I.info}<span><b>${o.dispute.kind === 'refund' ? 'Покупатель просит вернуть деньги' : 'Покупатель открыл спор'}</b><small>${o.status === 'dispute' ? 'Напишите покупателю в чате и узнайте, что случилось. Помогите решить вопрос или оформите возврат в меню «…». Если не договоритесь, подключится поддержка.' : fmtDT(o.dispute.created_at)}</small></span></div>` : ''}
+        ${o.dispute ? caseBox(`/seller/orders/${o.id}/support-msg`, o.caseMsgs || [], 'seller', 'Покупатель эту переписку не видит') : ''}
         ${o.refundAmount != null ? html`<div class="sc-sla">${I.refund}<span>Оформлен возврат ${rub(o.refundAmount)}${o.refundAmount < o.amount ? ` из ${rub(o.amount)}` : ''}</span></div>` : ''}
       </section>
       <details class="sc-acc" data-keep="buyer-orders"><summary>${I.bag} Заказы покупателя <i class="sc-acc-n" data-tip="Сколько всего заказов у этого покупателя в вашем магазине">всего ${history.length || 1}</i> ${I.chevD}</summary>

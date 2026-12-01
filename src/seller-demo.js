@@ -5,6 +5,7 @@ import { config } from './config.js';
 import * as S from './seller.js';
 import * as buyer from './buyer.js';
 import { listCategories } from './catalog.js';
+import { demoMoney } from './money-demo.js';
 
 const demoUser = (email, nickname) => {
   let u = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
@@ -31,6 +32,7 @@ export function ensureDemoStore(user) {
   if (!r.ok) r = S.createStore(user.id, { name: `Shop ${user.id.slice(-6)}`, agree: '1' });
   if (!r.ok) return null;
   const store = r.store;
+  db.prepare("UPDATE store_automsgs SET body = ? WHERE store_id = ? AND trigger = 'new_order'").run('**Спасибо за покупку!** 🎮\nКлюч и инструкция — в блоке «Ваш товар».\n1. Откройте PS Store → «Активировать код»\n2. Вставьте ключ: нажмите на него, чтобы скопировать\nПромокод на следующую покупку: {{RESET5}}\n*Если что-то не получится — напишите сюда.*', store.id);
   try {
     const cat = listCategories()[0]?.id;
     const sub = (slug) => (db.prepare('SELECT id FROM categories WHERE slug = ?').get(slug)?.id) || cat; // подкатегории для каскада рекламы
@@ -47,15 +49,18 @@ export function ensureDemoStore(user) {
     S.saveProduct(store, null, { title: 'Черновик без цены', action: 'draft' }, user.id);
     const p3 = S.saveProduct(store, null, { title: 'GTA Online: деньги на аккаунт', category_id: sub('gta-money'), description: 'Введите сумму или количество — второе посчитается само. Зачисление за 1–2 часа.', delivery_type: 'manual', manual_mode: 'full_manual', price: '10', stock_mode: 'unlimited',
       params_json: JSON.stringify([{ type: 'qty', name: 'Сколько денег', unit: 'млн $', rate: 15, min: 10, max: 5000, step: 10, presets: [500, 1000, 3000] }, { type: 'input', name: 'Логин Rockstar', required: true }]), action: 'publish' }, user.id);
-    const b1 = demoUser('demo-buyer1@reset.local', 'ViceFan'); const b2 = demoUser('demo-buyer2@reset.local', null);
+    const b1 = demoUser('demo-buyer1@reset.local', 'ViceFan'); const b2 = demoUser('demo-buyer2@reset.local', 'Lev_Play');
     const P1 = S.publicProduct(S.productFor(store, p1.id).product.slug); const P2 = S.publicProduct(S.productFor(store, p2.id).product.slug);
     const id = (P, name) => P.params.find((x) => x.label === name || x.name === name)?.id;
     const o1 = buy(b1, P1.slug, { [id(P1, 'Издание')]: 'std' });
     const o2 = buy(b2, P1.slug, { [id(P1, 'Издание')]: 'dlx' });
     const o3 = buy(b1, P2.slug, { [id(P2, 'Валюта')]: 'm100', [id(P2, 'Уровень')]: 'l200', [id(P2, 'Недвижимость')]: ['villa'], [id(P2, 'Логин Rockstar')]: 'vicefan_rs', [id(P2, 'Пароль')]: 'Qwerty-2026' });
     if (o1) {
-      buyer.sendMessage(b1.id, o1, 'Здравствуйте! Ключ подошёл, спасибо'); S.onBuyerMessage(o1);
       const past = Date.now() - 50 * 3600_000;
+      S.sendDue();
+      talk(store, o1, b1.id, past, [['b', 'Здравствуйте! А ключ точно турецкий? У меня аккаунт российский', 2], ['s', 'Добрый день! Да, Турция. На российский аккаунт не активируется — нужен турецкий. Создать его можно за пару минут, прислать инструкцию?', 5],
+        ['b', 'Да, давайте', 1], ['s', '1) Выйдите из аккаунта на сайте PlayStation.\n2) «Создать аккаунт», страна — Турция.\n3) Зайдите с ним на консоли как второй пользователь и активируйте ключ.\nИграть можно с основного профиля.', 3],
+        ['b', 'Получилось, игра качается. Спасибо!', 18], ['s', 'Отлично, приятной игры! Будем рады отзыву 🙂', 1]]);
       db.prepare('UPDATE orders SET delivered_at = ?, paid_at = ?, created_at = ? WHERE id = ?').run(new Date(past).toISOString(), new Date(past).toISOString(), past, o1);
       db.prepare('UPDATE store_ledger SET available_at = ? WHERE order_id = ?').run(Date.now() - 3600_000, o1);
       S.autoComplete();
@@ -65,9 +70,24 @@ export function ensureDemoStore(user) {
       const P3 = S.publicProduct(S.productFor(store, p3.id).product.slug);
       const o4 = buy(b2, P3.slug, { [id(P3, 'Сколько денег')]: '200', [id(P3, 'Логин Rockstar')]: 'rs_player' });
       if (o4) S.confirmDelivered(store, o4);
-      if (o2 && buyer.openDispute(b2.id, o2, { kind: 'dispute', reason: 'not_working', text: '' }).ok) S.onDispute(o2);
+      if (o2) {
+        backdate(o2, Date.now() - 5.2 * 3600_000);
+        talk(store, o2, b2.id, Date.now() - 5 * 3600_000, [['b', 'Ключ не активируется, пишет «Код недействителен»', 3], ['s', 'Здравствуйте! Пришлите, пожалуйста, скриншот ошибки и в какой регион аккаунт', 12],
+          ['b', 'Аккаунт турецкий, скрин ниже. Ввожу через PS Store на консоли', 4], ['s', 'Ключ проверил — он рабочий, у меня активировался бы. Попробуйте ввести через сайт PlayStation, а не с консоли', 20],
+          ['b', 'Через сайт тоже ошибка. Хочу вернуть деньги', 35]]);
+        if (buyer.openDispute(b2.id, o2, { kind: 'dispute', reason: 'not_working', text: 'Ключ не активируется ни на консоли, ни через сайт' }).ok) S.onDispute(o2);
+        caseTalk(o2, [['buyer', 'support', 'Здравствуйте! Вижу спор по ключу GTA VI. Пришлите, пожалуйста, скриншот ошибки целиком и фото страницы аккаунта, где видна страна.', 10],
+          ['buyer', 'buyer', 'Отправил скрин в чат заказа. Страна — Турция', 6], ['buyer', 'support', 'Спасибо. Проверяем ключ у продавца, ответим в течение часа. Деньги заморожены, продавец их не получит до решения.', 3],
+          ['seller', 'support', 'Здравствуйте! Покупатель пишет, что ключ не активируется. Пришлите, пожалуйста, скриншот из вашего кабинета у поставщика, где видно, что ключ не был активирован раньше.', 12],
+          ['seller', 'seller', 'Сейчас пришлю. Ключ из новой партии, раньше проблем не было', 8]], Date.now() - 3 * 3600_000);
+      }
     } catch (e) { console.error('[demo] третий товар/спор:', e.message); }
-    if (o3) { buyer.sendMessage(b1.id, o3, 'Добрый день! Данные от аккаунта указал, жду прокачку'); S.onBuyerMessage(o3); }
+    if (o3) {
+      S.sendDue();
+      talk(store, o3, b1.id, Date.now() - 40 * 60_000, [['b', 'Добрый день! Данные от аккаунта указал, жду прокачку', 2], ['b', 'Подскажите, сколько примерно по времени?', 6]]);
+      S.onBuyerMessage(o3);
+    }
+    try { demoMoney(store, { b1, b2, P1, P3: S.publicProduct(S.productFor(store, p3.id).product.slug), id, o2 }); } catch (e) { console.error('[demo] деньги:', e.message); }
     S.sendDue();
   } catch (e) { console.error('[demo] магазин создан без части данных:', e.message); }
   return S.storeOf(user.id);
@@ -88,6 +108,11 @@ function talk(store, orderId, buyerId, startMs, lines) {
   const mins = [0, ...lines.map((l) => l[2] ?? 3)];
   let t = startMs;
   msgs.forEach((m, i) => { t += (mins[Math.min(i, mins.length - 1)] || 1) * 60_000; db.prepare('UPDATE order_messages SET created_at = ?, read_at = COALESCE(read_at, ?) WHERE id = ?').run(t, t + 60_000, m.id); });
+}
+// Спор: личная переписка поддержки с покупателем и с продавцом (таблица case_msgs — src/admin/core.js)
+function caseTalk(orderId, lines, startMs) {
+  let t = startMs;
+  try { for (const [side, sender, body, min] of lines) { t += (min || 2) * 60_000; db.prepare('INSERT INTO case_msgs (order_id, side, sender, actor, body, created_at) VALUES (?,?,?,?,?,?)').run(orderId, side, sender, sender === 'support' ? 'demo' : null, body, t); } } catch {}
 }
 function backdate(orderId, ms) {
   if (!orderId) return;
@@ -114,6 +139,12 @@ function review(store, b, orderId, stars, text, replyText, atMs) {
   if (replyText) S.replyReview(store, orderId, replyText);
 }
 
+// Автосообщения демо-магазинов — с форматированием (7.12.9), чтобы было видно, как это выглядит у покупателя
+const AUTO = {
+  ViceKeys: '**Спасибо за покупку!** 🎮\nКлюч уже в заказе, в блоке «Ваш товар».\n1. Включите VPN нужного региона\n2. Откройте [страницу активации](https://redeem.microsoft.com)\n3. Вставьте ключ и подтвердите\nСкидка 5% на следующую покупку: {{VICE5}}\n*Если ключ не активируется — напишите сюда, отвечаем за 10 минут.*',
+  'LS Boost': '**Заказ принят** 💰\nНачнём в течение часа. Пока идёт работа, **не заходите в игру** — иначе прогресс может не сохраниться.\n- Двухэтапную защиту лучше отключить на время работы\n- Когда закончим, напишем сюда\nЗапасной контакт в Discord: ||lsboost_support||',
+  GiftHub: '**Спасибо, что выбрали GiftHub!**\nРаботаем с 9:00 до 23:00 по Москве. Если заказ пришёл ночью, выполним утром.\nКод карты (если он есть) — в блоке «Ваш товар».',
+};
 export function ensureDemoMarket() {
   if (!config.demo) return;
   if (db.prepare("SELECT 1 FROM stores WHERE name = 'ViceKeys'").get()) return;
@@ -124,6 +155,7 @@ export function ensureDemoMarket() {
     const r = S.createStore(u.id, { name, about, agree: '1' });
     if (!r.ok) return null;
     db.prepare('UPDATE stores SET created_at = ? WHERE id = ?').run(Date.now() - ageDays * 24 * H, r.store.id);
+    if (AUTO[name]) db.prepare("UPDATE store_automsgs SET body = ? WHERE store_id = ? AND trigger = 'new_order'").run(AUTO[name], r.store.id);
     return { store: r.store, owner: u };
   };
   const product = (s, body, image) => {
@@ -228,5 +260,8 @@ export function ensureDemoMarket() {
       if (g4) { const o = buy(B.mar, g4.slug, { [pid(g4, 'Почта аккаунта')]: 'marat@example.com' }); backdate(o, ago(18 * 24)); deliver(gh.store, o); review(gh.store, B.mar, o, 5, 'Всё быстро', null, ago(18 * 24 - 1)); }
     }
     S.autoComplete();
+    // «Заказ завершён» — через 48 ч после доставки, а не в момент запуска сервера
+    db.prepare(`UPDATE order_messages SET created_at = (SELECT CAST(strftime('%s', o.delivered_at) AS INTEGER) * 1000 + ? FROM orders o WHERE o.id = order_messages.order_id)
+      WHERE sender = 'system' AND body = 'Заказ завершён' AND order_id IN (SELECT o.id FROM orders o JOIN stores s ON s.id = o.store_id WHERE s.name IN ('ViceKeys', 'LS Boost', 'GiftHub'))`).run(S.HOLD_MS);
   } catch (e) { console.error('[demo] площадка создана не полностью:', e.message); }
 }
