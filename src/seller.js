@@ -212,7 +212,7 @@ export function feeFor(store, categoryId) {
 const MSK = 3 * 3_600_000;
 export const dayStart = (t) => Math.floor((t + MSK) / 86_400_000) * 86_400_000 - MSK;
 
-export const DELIVERY = { auto: 'Автоматическая', manual: 'Ручная' };
+export const DELIVERY = { auto: 'Автоматическая', manual: 'Ручная', link: 'По ссылке' };
 export const MANUAL_MODE = { automatic_manual: 'Автоподтверждение доставки', full_manual: 'Полностью ручная доставка' };
 // Модерация (5.17, мягкий режим): товар продаётся сразу, модератор может снять его с причиной
 addCol('store_products', 'mod_status', 'TEXT');   // blocked — снят модератором; review — исправлен, ждёт проверки
@@ -249,6 +249,7 @@ export const PARAM_TYPES = { select: 'Выпадающий список', radio:
 // Пример инструкции — шаги, что покупателю делать с товаром. Срок выдачи и «Помощь с товаром» RESET показывает сам
 export const DEFAULT_INSTRUCTION = {
   auto: '1. Скопируйте ключ из блока «Ваш товар».\n2. Откройте магазин платформы и найдите «Активировать код».\n3. Вставьте ключ и подтвердите.\nКлюч не подошёл? Напишите в чат заказа.',
+  link: '1. Откройте ссылку из блока «Ваш товар».\n2. Следуйте шагам на открывшейся странице.\n3. Если ссылка не открывается, напишите продавцу в чат заказа.',
   manual: '1. Напишите в чат заказа данные, которые нужны для выполнения (например, логин).\n2. Не меняйте пароль и не заходите в аккаунт, пока продавец работает.\n3. Когда продавец напишет «Готово», проверьте результат.',
 };
 export const TAG_COLORS = { gray: '#8a8f98', blue: '#2f6fe0', sky: '#2bb3e6', teal: '#14a39a', green: '#1f9d55', lime: '#7cb518', yellow: '#e0b100', orange: '#ff6a13', red: '#e03a3a', pink: '#e64a9a', violet: '#7c5cff', graphite: '#2b2b30' };
@@ -427,7 +428,7 @@ export const variantKey = (prm, v) => `${prm.id}:${v.id}`;
 const toProduct = (r) => {
   if (!r) return r;
   const params = parse(r.params, []);
-  return { ...r, params: params.length ? params : legacyParams(r), i18n: parse(r.i18n, {}) };
+  return { ...r, delivery_type: r.link_url && r.delivery_type === 'auto' ? 'link' : r.delivery_type, params: params.length ? params : legacyParams(r), i18n: parse(r.i18n, {}) };
 };
 
 export function stockStats(productId, variant) {
@@ -502,6 +503,7 @@ export function missing(p) {
   if (p.params?.length && priceFor(p) < 10) m.push('цена базовой конфигурации от 10 ₽');
   const sp = p.params && splitParam(p);
   if (sp && p.delivery_type === 'manual' && sp.variants.some((v) => !v.instruction)) m.push('инструкция для каждого варианта');
+  if (p.delivery_type === 'link' && !p.link_url) m.push('ссылка для выдачи (https://…)');
   return m;
 }
 
@@ -515,7 +517,8 @@ function readForm(body) {
     title: clean(body.title, 100),
     category_id: clean(body.category_id, 40) || null,
     description: clean(body.description, 5000),
-    delivery_type: body.delivery_type === 'manual' ? 'manual' : 'auto',
+    delivery_type: ['manual', 'link'].includes(body.delivery_type) ? body.delivery_type : 'auto',
+    link_url: /^https:\/\/[^\s"'<>]{4,500}$/i.test(clean(body.link_url, 500)) ? clean(body.link_url, 500) : '', // 5.14 LINK: только https
     manual_mode: body.manual_mode === 'full_manual' ? 'full_manual' : 'automatic_manual',
     price: num(body.price),
     params: cleanParams(parse(body.params_json, [])),
@@ -555,7 +558,8 @@ export function saveProduct(store, id, body, actor) {
   if (status === 'active' && m.length) status = 'draft'; // неполный товар не может продаваться
   const fixed = existing?.mod_status === 'blocked' && action !== 'autosave' && action !== 'draft';
   if (existing?.mod_status && status === 'active') status = 'paused'; // снятый товар вернётся в продажу после проверки
-  const vals = [f.title || 'Новый товар', f.category_id, f.description || null, f.delivery_type, f.price, JSON.stringify(f.params), f.instruction || null, status, now(),
+  // LINK хранится как auto + link_url (в старой схеме CHECK разрешает только auto/manual)
+  const vals = [f.title || 'Новый товар', f.category_id, f.description || null, f.delivery_type === 'link' ? 'auto' : f.delivery_type, f.price, JSON.stringify(f.params), f.instruction || null, status, now(),
     f.manual_mode, f.stock_mode, f.stock_limit, f.low_stock_on, f.low_stock_n, JSON.stringify(f.i18n)];
   let pid = existing?.id;
   tx(() => {
@@ -571,6 +575,7 @@ export function saveProduct(store, id, body, actor) {
     priceHistory(pid, existing, f, actor);
     if (fixed) db.prepare("UPDATE store_products SET mod_status = 'review', mod_at = ? WHERE id = ?").run(now(), pid);
   });
+  db.prepare('UPDATE store_products SET link_url = ? WHERE id = ?').run(f.delivery_type === 'link' ? f.link_url || null : null, pid);
   if (body.keys && f.delivery_type === 'auto') addStock(store, pid, body.keys, body.keys_variant);
   return { ok: true, id: pid, status, published: action === 'publish' && !m.length && status === 'active', review: fixed || existing?.mod_status === 'review', missing: action === 'publish' ? m : [], imageError, savedAt: now() };
 }
@@ -695,7 +700,7 @@ export function asResolved(p) {
   });
   return {
     row: { id: p.id, slug: p.slug, title: p.title, short: null, description: p.description, limitations: null,
-      delivery: p.delivery_type === 'auto' ? 'Автоматическая выдача: товар придёт сразу после оплаты.' : 'Продавец выполнит заказ вручную, обычно в течение 24 часов.',
+      delivery: p.delivery_type === 'auto' ? 'Автоматическая выдача: товар придёт сразу после оплаты.' : p.delivery_type === 'link' ? 'Сразу после оплаты на странице заказа появится ссылка на товар.' : 'Продавец выполнит заказ вручную, обычно в течение 24 часов.',
       instruction: null, images: p.image ? [p.image] : [], attrs: { Продавец: p.store?.name || '' }, kind: p.delivery_type === 'auto' ? 'Автовыдача' : 'Выдача продавцом',
       badge: null, category_id: p.category_id, visibility: p.status === 'active' ? 'visible' : 'hidden', created_at: p.created_at },
     live: { price: p.price, currency: 'RUB', available: isAvailable(p), options, addInfo: '', images: [], stats: { sales: p.sales } },
@@ -762,15 +767,18 @@ export function checkout(user, slug, options = {}, shownPrice) {
       key = vKey ? db.prepare('SELECT id, value FROM store_stock WHERE product_id = ? AND sold_at IS NULL AND (variant = ? OR variant IS NULL) ORDER BY (variant IS NULL), id LIMIT 1').get(p.id, vKey)
         : db.prepare('SELECT id, value FROM store_stock WHERE product_id = ? AND sold_at IS NULL ORDER BY id LIMIT 1').get(p.id);
       if (!key) return { status: 'unavailable', message: 'Этот вариант закончился. Выберите другой или загляните позже.' };
+    } else if (p.delivery_type === 'link' && !p.link_url) {
+      return { status: 'unavailable', message: 'Продавец ещё не добавил ссылку. Загляните позже.' };
     } else if (p.stock_mode === 'limited') {
       if ((p.stock_limit ?? 0) < 1) return { status: 'unavailable', message: 'Товар закончился. Загляните позже.' };
       db.prepare('UPDATE store_products SET stock_limit = stock_limit - 1 WHERE id = ?').run(p.id);
     }
+    if (p.delivery_type === 'link') key = { id: null, value: p.link_url, kind: 'link' }; // LINK: ссылка выдаётся сразу, склада нет
     const t = now(); const iso = new Date(t).toISOString();
     const id = newId('ord'); const fee = feeFor(p.store, p.category_id);
     const variant = chosen.map((c) => c.value).join(', ') || null;
     const raw = { slug: p.slug, title: p.title, images: p.image ? [p.image] : [], store: p.store.name, store_slug: p.store.slug, variant, options: chosen, fields,
-      instruction, delivery: key ? { kind: 'key', value: key.value } : null,
+      instruction, delivery: key ? { kind: key.kind || 'key', value: key.value } : null,
       snapshot: { title: p.title, price, description: p.description, instruction, delivery_type: p.delivery_type, manual_mode: p.delivery_type === 'manual' ? p.manual_mode : null,
         category_id: p.category_id, options: chosen, images: p.image ? [p.image] : [], fee_pct: fee, variant_key: vKey } };
     db.prepare(`INSERT INTO orders (id, source, external_id, product_id, external_product_id, variant, amount, currency, status, refunded, paid_at, delivered_at, completed_at,
@@ -780,8 +788,8 @@ export function checkout(user, slug, options = {}, shownPrice) {
       .run(p.store.id, net(price, fee), id, `Продажа, комиссия ${fee}%`, key ? t + HOLD_MS : NEVER, t);
     message(id, 'system', 'Заказ оплачен', t);
     if (key) {
-      db.prepare('UPDATE store_stock SET sold_at = ?, order_id = ? WHERE id = ?').run(t, id, key.id);
-      message(id, 'system', 'Автовыдача выполнена — товар на странице заказа', t + 1);
+      if (key.id) db.prepare('UPDATE store_stock SET sold_at = ?, order_id = ? WHERE id = ?').run(t, id, key.id);
+      message(id, 'system', key.kind === 'link' ? 'Ссылка выдана — она на странице заказа' : 'Автовыдача выполнена — товар на странице заказа', t + 1);
     }
     event(p.store.id, 'order', `Новый заказ: ${p.title}`, `${price} ₽${variant ? ` · ${variant}` : ''}`, id);
     const left = p.delivery_type === 'auto' ? p.stock.free - 1 : p.stock_mode === 'limited' ? (p.stock_limit ?? 1) - 1 : null;
@@ -1386,7 +1394,7 @@ export function dashboard(store, q = {}) {
   if (rest) pie.push({ label: 'Остальные', value: round2(rest), orders: 0 });
   const toDeliver = db.prepare("SELECT COUNT(*) AS n FROM orders WHERE store_id = ? AND status = 'paid'").get(store.id).n;
   const disputes = db.prepare("SELECT COUNT(*) AS n FROM orders WHERE store_id = ? AND status = 'dispute'").get(store.id).n;
-  const empty = db.prepare(`SELECT COUNT(*) AS n FROM store_products p WHERE p.store_id = ? AND p.status = 'active' AND ((p.delivery_type = 'auto'
+  const empty = db.prepare(`SELECT COUNT(*) AS n FROM store_products p WHERE p.store_id = ? AND p.status = 'active' AND ((p.delivery_type = 'auto' AND p.link_url IS NULL
     AND NOT EXISTS (SELECT 1 FROM store_stock k WHERE k.product_id = p.id AND k.sold_at IS NULL)) OR (p.delivery_type = 'manual' AND p.stock_mode = 'limited' AND COALESCE(p.stock_limit, 0) <= 0))`).get(store.id).n;
   return { range: r, cur: c, change: { gmv: pct(c.gmv, p.gmv), sales: pct(c.sales, p.sales), views: pct(c.views, p.views), cr: pct(c.cr, p.cr) },
     series, pie, products: allP, selected: pids, attention: { toDeliver, disputes, unread: unreadTotal(store), empty }, balance: balance(store) };

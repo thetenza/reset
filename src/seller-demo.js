@@ -247,6 +247,9 @@ export function ensureDemoMarket() {
         description: 'Подключим Premium на ваш аккаунт. Плейлисты и подписки сохранятся.', params_json: JSON.stringify([{ type: 'input', name: 'Почта аккаунта Spotify', required: true }]) }, '/static/img/tiles/spotify.webp');
       const g4 = product(gh, { title: 'ChatGPT Plus — 1 месяц на ваш аккаунт', category_id: cat('subscriptions'), price: '2290', delivery_type: 'manual', manual_mode: 'full_manual',
         description: 'Оплатим подписку Plus на ваш аккаунт OpenAI. Нужен доступ к аккаунту на 10 минут.', params_json: JSON.stringify([{ type: 'input', name: 'Почта аккаунта', required: true }]) }, '/static/img/tiles/gpt.webp');
+      const g5 = product(gh, { title: 'Telegram Premium на 3 месяца — подарочная ссылка', category_id: cat('subscriptions'), price: '1390', delivery_type: 'link', link_url: 'https://t.me/giftcode/DEMO-RESET-3M',
+        description: 'После оплаты на странице заказа появится подарочная ссылка. Откройте её в Telegram — Premium подключится на ваш аккаунт.' }, '/demo/tile/telegram.svg');
+      if (g5) { const o = buy(B.den, g5.slug, {}); backdate(o, ago(40)); review(gh.store, B.den, o, 5, 'Ссылка пришла сразу, всё активировалось', null, ago(39)); }
       if (g1) { const o = buy(B.ols, g1.slug, { [pid(g1, 'Сумма пополнения')]: '1000', [pid(g1, 'Логин Steam')]: 'olesya_k' }); backdate(o, ago(5 * 24)); deliver(gh.store, o); review(gh.store, B.ols, o, 5, 'Пришло за 3 минуты', null, ago(5 * 24 - 1)); }
       if (g2) { for (const [b, h] of [[B.kir, 300], [B.den, 90], [B.vic, 20]]) { const o = buy(b, g2.slug, {}); backdate(o, ago(h)); review(gh.store, b, o, 5, h === 90 ? 'Код рабочий, спасибо' : '', null, ago(h - 1)); } }
       if (g3) {
@@ -263,5 +266,5 @@ export function ensureDemoMarket() {
     // «Заказ завершён» — через 48 ч после доставки, а не в момент запуска сервера
     db.prepare(`UPDATE order_messages SET created_at = (SELECT CAST(strftime('%s', o.delivered_at) AS INTEGER) * 1000 + ? FROM orders o WHERE o.id = order_messages.order_id)
       WHERE sender = 'system' AND body = 'Заказ завершён' AND order_id IN (SELECT o.id FROM orders o JOIN stores s ON s.id = o.store_id WHERE s.name IN ('ViceKeys', 'LS Boost', 'GiftHub'))`).run(S.HOLD_MS);
-  } catch (e) { console.error('[demo] площадка создана не полностью:', e.message); }
+  } catch (e) { console.error('[demo] площадка создана не полностью:', e.stack); }
 }

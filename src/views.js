@@ -975,6 +975,9 @@ function goods(o) {
   if (o.source === 'digiseller') return html`<section class="cp-sec cp-goods"><div class="cp-row">${cap}</div><p class="muted small">Товар выдан на странице Digiseller сразу после оплаты и продублирован в письме от Digiseller.</p></section>`;
   if (!delivered || !o.delivery) return html`<section class="cp-sec cp-goods"><div class="cp-row">${cap}</div><p class="muted small">${WAIT_TEXT}</p></section>`;
   if (o.delivery.kind === 'text') return html`<section class="cp-sec cp-goods"><div class="cp-row">${cap}</div><p class="goods-note">${o.delivery.value}</p></section>`;
+  if (o.delivery.kind === 'link' && /^https:\/\//i.test(o.delivery.value)) return html`<section class="cp-sec cp-goods goods"><div class="cp-row">${cap}</div>
+      <a class="goods-link" href="${o.delivery.value}" target="_blank" rel="noopener nofollow">${svgIcon('<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>', 18)}<span><b>Открыть ссылку</b><small>${o.delivery.value.replace(/^https:\/\//, '').slice(0, 60)}</small></span></a>
+      <p class="small muted goods-warn">Не передавайте ссылку третьим лицам.</p></section>`;
   const rows = goodsRows(o.delivery.value);
   return html`<section class="cp-sec cp-goods goods" data-secret>
       <div class="cp-row">${cap}<span class="goods-tools">

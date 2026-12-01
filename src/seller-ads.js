@@ -74,12 +74,12 @@ export function contexts(categoryId) {
 // ---------- Доступность товара ----------
 // null — может показываться; иначе { why, sys }: sys=true — системная причина (возврат за часы), false — снял продавец
 function availability(pid) {
-  const p = db.prepare('SELECT p.status, p.mod_status, p.delivery_type, s.status AS store_status FROM store_products p JOIN stores s ON s.id = p.store_id WHERE p.id = ?').get(pid);
+  const p = db.prepare('SELECT p.status, p.mod_status, p.delivery_type, p.link_url, s.status AS store_status FROM store_products p JOIN stores s ON s.id = p.store_id WHERE p.id = ?').get(pid);
   if (!p) return { why: 'Товар удалён', sys: false };
   if (p.store_status !== 'active') return { why: 'Магазин ограничен', sys: true };
   if (p.mod_status === 'blocked') return { why: 'Товар снят модерацией', sys: true };
   if (p.status !== 'active') return { why: 'Товар снят с продажи', sys: false };
-  if (p.delivery_type === 'auto' && !db.prepare('SELECT 1 FROM store_stock WHERE product_id = ? AND sold_at IS NULL LIMIT 1').get(pid)) return { why: 'Товар закончился на складе', sys: true };
+  if (p.delivery_type === 'auto' && !p.link_url && !db.prepare('SELECT 1 FROM store_stock WHERE product_id = ? AND sold_at IS NULL LIMIT 1').get(pid)) return { why: 'Товар закончился на складе', sys: true };
   return null;
 }
 export const productIssue = (pid) => availability(pid)?.why || null;

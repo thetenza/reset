@@ -2648,3 +2648,9 @@ body:has(.sup-fab) .footer-chat { display: none; }
 .feed-spin { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, var(--text) 12%, transparent); border-top-color: color-mix(in srgb, var(--text) 55%, transparent); animation: feedspin .8s linear infinite; }
 @keyframes feedspin { to { transform: rotate(360deg); } }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* правки 47: выдача по ссылке (LINK) */
+.goods-link { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; text-decoration: none; color: var(--text); background: color-mix(in srgb, var(--text) 4%, transparent); box-shadow: inset 0 0 0 1px var(--border); }
+.goods-link:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.goods-link span { display: grid; min-width: 0; }
+.goods-link small { color: var(--muted); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

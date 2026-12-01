@@ -140,8 +140,11 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
             <div class="sz-field"><span>Тип выдачи</span>
               <div class="sz-choice">
                 <label><input type="radio" name="delivery_type" value="auto" ${type === 'auto' ? 'checked' : ''} data-type><span><b>${I.bolt} Автоматическая</b><small>Покупатель сразу получает товар из содержимого, которое вы загрузили.</small></span></label>
+                <label><input type="radio" name="delivery_type" value="link" ${type === 'link' ? 'checked' : ''} data-type><span><b>${I.link || I.bolt} По ссылке</b><small>Покупатель сразу получает вашу ссылку: на файл, приглашение, страницу активации.</small></span></label>
                 <label><input type="radio" name="delivery_type" value="manual" ${type === 'manual' ? 'checked' : ''} data-type><span><b>${I.user} Ручная</b><small>Вы выполняете заказ через чат с покупателем, обычно в течение 24 часов.</small></span></label>
               </div></div>
+            <label class="sz-field" data-only="link" ${type === 'link' ? '' : 'hidden'}><span>Ссылка для покупателя ${tip('Её увидит только покупатель на странице заказа сразу после оплаты. Только https://')}</span>
+              <input name="link_url" value="${p.link_url || ''}" inputmode="url" placeholder="https://" maxlength="500" autocomplete="off"></label>
           </section>
 
           <section class="sz-card sz-step" data-step="1" hidden>
