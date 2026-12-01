@@ -2910,10 +2910,73 @@ body:has(.sup-fab) .footer-chat { display: none; }
 .is-flash { animation: flashInstr 2.2s ease !important; }
 @keyframes flashInstr { 0%, 45% { box-shadow: inset 0 0 0 2px #ff6a13, 0 0 0 4px rgba(255, 106, 19, .18); background-color: color-mix(in srgb, #ff6a13 7%, var(--surface)); } 100% { } }
 /* настройки: дата рождения тем же размером, выбранный пол тёмно-серый, «Сохранено» в одну строку */
-.set-field input, .set-field input::placeholder { font-size: .95rem !important; }
 .gseg input:checked + span { background: #3a3b40 !important; color: #fff !important; box-shadow: none !important; }
 .set-saved { white-space: nowrap; color: var(--muted) !important; font-weight: 500; }
 
 .am-head { padding: 8px !important; }
 /* в «Сообщениях» круглая кнопка поддержки стоит выше поля ввода, чтобы не закрывать «Отправить» */
-body:has(.acc-msgs .conv) .sup-fab { bottom: 104px !important; }
+
+/* правки 56 (4-й разбор) */
+/* поддержка: круглая кнопка, «?» по центру; в «Сообщениях» прячется, пока внизу экрана чат */
+.sup-fab svg { width: 24px !important; height: 24px !important; }
+.sup-fab { transition: transform .2s, opacity .2s, visibility .2s; }
+.sup-fab.is-away { opacity: 0; visibility: hidden; transform: translateY(12px); pointer-events: none; }
+/* «Все категории» на главной: обычный шрифт, список не шире кнопки */
+.section-head .dd { position: relative; }
+.section-head .dd .sdd-btn { font-weight: 400 !important; }
+.section-head .dd .dd-pop { min-width: 0; width: 100%; box-sizing: border-box; }
+.section-head .dd .dd-pop a { font-weight: 400; font-size: .9rem; padding: 8px 10px; }
+/* карточки деталей заказа: рамка чуть толще, одинаковые отступы и иконки */
+.od .cp-sec, .od .cp-goods, .od .cp-instr, .od .cp-desc, .od .od-rate, .od .od-help { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 16%, transparent) !important; padding: 18px 20px !important; }
+.od .cp-cap { display: flex !important; align-items: center; gap: 10px !important; margin: 0 0 12px !important; padding: 0 !important; }
+.od .cp-cap svg { margin: 0 !important; flex: none; }
+/* товар и статус: слева товар и цена, справа статус и срок */
+.od-top { display: flex; align-items: stretch; gap: 0; border-radius: 20px; background: var(--surface-2); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 10%, transparent); }
+.od-top .od-prod { flex: 1; min-width: 0; background: none !important; box-shadow: none !important; }
+.od-top .od-prod-st { display: grid; align-content: center; justify-items: start; text-align: left; gap: 2px; width: 230px; flex: none; padding: 10px 16px; margin: 0; border-left: 1px solid color-mix(in srgb, var(--text) 10%, transparent); }
+.od-st-l { font-size: .72rem; color: var(--muted); }
+.od-top .od-prod-st b { font-size: .9rem; font-weight: 650; }
+.od-top .od-prod-st small { font-size: .78rem; color: var(--muted); line-height: 1.35; max-width: none; }
+@media (max-width: 640px) { .od-top { flex-direction: column; } .od-top .od-prod-st { width: auto; border-left: 0; border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent); } }
+/* подсветка инструкции: поверх карточки, чтобы её не перебивали её же стили */
+.is-hl { position: relative; }
+.is-hl::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2; animation: hlInstr 2.6s ease forwards; }
+@keyframes hlInstr { 0%, 55% { box-shadow: inset 0 0 0 2px #ff6a13, 0 0 0 4px rgba(255, 106, 19, .16); background: rgba(255, 106, 19, .06); } 100% { box-shadow: inset 0 0 0 2px transparent, 0 0 0 4px transparent; background: transparent; } }
+/* «Детали заказа»: мигающее кольцо и светлая подсказка */
+.conv-order.is-blink::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; border: 2px solid var(--text); pointer-events: none; animation: detRing 1.2s ease-in-out infinite; }
+@keyframes detRing { 0%, 100% { opacity: 0; } 50% { opacity: .55; } }
+.conv-order-tip { color: var(--text) !important; background: var(--surface) !important; border: 1px solid var(--border); box-shadow: 0 10px 28px rgba(0, 0, 0, .12) !important; }
+.conv-order-tip::before { background: var(--surface) !important; border-left: 1px solid var(--border); border-top: 1px solid var(--border); }
+/* «Язык и валюта»: компактно, кнопки не вылезают */
+.region2-pop { width: 248px !important; padding: 12px !important; }
+.region2-pop .r2-list { gap: 5px; margin-bottom: 10px; }
+.region2-pop .r2-opt { min-width: 0; padding: 7px 9px; font-size: .84rem; gap: 6px; overflow: hidden; white-space: nowrap; }
+.region2-pop .r2-opt b { width: 18px; flex: none; }
+.region2-pop .r2-cur { grid-template-columns: 1fr 1fr; }
+.region2-pop .r2-soon { font-size: .66rem; }
+/* настройки: дата как остальные поля, «Пол» по высоте и линии с почтой */
+.set-field input[data-date-mask] { font-size: inherit; }
+.set-gender legend { margin-bottom: 12px !important; }
+.set-gender .gseg span { min-height: 38px; }
+/* «Безопасность»: «Это устройство» снова зелёная, меньше и по центру строки */
+.sess-main b { vertical-align: middle; }
+.sess .st.st-green { vertical-align: middle; margin-left: 6px; padding: 2px 8px; font-size: .7rem; gap: 5px; color: #15803d !important; background: rgba(34, 197, 94, .13) !important; }
+.sess .st.st-green::before { width: 5px; height: 5px; }
+:root[data-theme="dark"] .sess .st.st-green { color: #4ade80 !important; background: rgba(74, 222, 128, .13) !important; }
+/* аватар без фото — нейтральный человечек; окно обрезки */
+.ava.ava-none { color: color-mix(in srgb, var(--text) 45%, transparent) !important; background: color-mix(in srgb, var(--text) 9%, var(--surface)) !important; box-shadow: none !important; }
+.ava-crop { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 16px; background: rgba(10, 10, 14, .45); }
+.ava-crop-box { width: min(340px, 100%); padding: 18px; border-radius: 20px; background: var(--surface); box-shadow: 0 20px 60px rgba(0, 0, 0, .25); display: grid; gap: 14px; }
+.ava-crop-box b { font-size: 1rem; }
+.ava-crop-view { position: relative; width: 260px; height: 260px; margin: 0 auto; border-radius: 50%; overflow: hidden; background: var(--surface-2); cursor: grab; touch-action: none; }
+.ava-crop-view:active { cursor: grabbing; }
+.ava-crop-view img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; user-select: none; pointer-events: none; }
+.ava-crop-zoom { width: 100%; accent-color: #8b5cf6; }
+.ava-crop-row { display: flex; justify-content: flex-end; gap: 8px; }
+/* уведомление: маленькое, аккуратное, снизу по центру */
+.toast { display: inline-flex; align-items: center; gap: 8px; bottom: 24px !important; padding: 9px 14px 9px 11px !important; border-radius: 12px !important; font-size: .85rem !important; font-weight: 500; color: var(--text) !important; background: var(--surface) !important; border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0, 0, 0, .12) !important; animation: toastIn .22s ease-out; max-width: calc(100vw - 32px); }
+.toast svg { flex: none; width: 16px; height: 16px; color: #16a34a; }
+.toast.is-warn svg { color: #dc2626; }
+.toast.is-out { opacity: 0; transform: translate(-50%, 6px); transition: opacity .3s, transform .3s; }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.notice[data-autohide] { display: none !important; }

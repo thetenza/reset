@@ -168,9 +168,8 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
           <div class="r2-list">${langs.map(([k, v], i) => (i ? html`<button type="button" class="r2-opt is-soon" disabled aria-disabled="true" title="Скоро"><span class="flag">${raw(flags[k])}</span>${v}</button>`
             : html`<button type="button" class="r2-opt is-on" data-lang="${k}"><span class="flag">${raw(flags[k])}</span>${v}</button>`))}</div>
           <div class="r2-title">Валюта</div>
-          <div class="r2-list r2-cur">${[['RUB', '₽', 'Рубль'], ['USD', '$', 'Доллар'], ['EUR', '€', 'Евро']].map(([k, sy, n], i) => (i ? html`<button type="button" class="r2-opt is-soon" disabled aria-disabled="true" title="Скоро"><b>${sy}</b>${k} · ${n}<em class="r2-soon">Скоро</em></button>`
-            : html`<button type="button" class="r2-opt is-on" data-cur="${k}" data-sym="${sy}"><b>${sy}</b>${k} · ${n}</button>`))}</div>
-          <p class="r2-note muted small">Другие языки и валюты — скоро. Пока сайт работает на русском и в рублях.</p>
+          <div class="r2-list r2-cur">${[['RUB', '₽', 'Рубль'], ['USD', '$', 'Доллар'], ['EUR', '€', 'Евро']].map(([k, sy, n], i) => (i ? html`<button type="button" class="r2-opt is-soon" disabled aria-disabled="true" title="Скоро"><b>${sy}</b>${k}<em class="r2-soon">скоро</em></button>`
+            : html`<button type="button" class="r2-opt is-on" data-cur="${k}" data-sym="${sy}"><b>${sy}</b>${k}</button>`))}</div>
         </div>
       </details>
       <button type="button" class="eclipse" data-theme-toggle role="switch" aria-label="Тёмная тема" title="Светлая / тёмная тема"><span class="ec-track"><span class="ec-sun"></span><span class="ec-moon"></span></span></button>
@@ -748,7 +747,7 @@ function supportForm({ user, form = {}, topic = 'order', orderId = '', inline = 
   </form>`;
 }
 function supportWidget(user) {
-  return html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${icon.chat}</button>
+  return html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${raw('<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L4 20.5l1.4-4.5A8.5 8.5 0 1 1 21 11.5z"/><path d="M10.1 9.3a2 2 0 1 1 2.9 1.8c-.6.3-1 .8-1 1.4v.3"/><path d="M12 15.6h.01" stroke-width="2.4"/></svg>')}</button>
   <div class="sup" data-sup hidden>
     <div class="sup-box" role="dialog" aria-modal="false" aria-labelledby="sup-t">
       <div class="sup-head"><span class="sup-ava">${mark()}</span><div><b id="sup-t">Поддержка ${config.brand}</b><small>Отвечает человек${S.hours ? html`, ${S.hours}` : ''}. Ответ придёт на почту</small></div>
@@ -794,9 +793,10 @@ export function demoCover(n) {
 // ---------- Кабинет покупателя (MVP 2, блок 2) ----------
 // =====================================================================
 const displayName = (u) => u.nickname || String(u.email || '').split('@')[0];
+const AVA_NONE = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.2" r="4.2"/><path d="M3.8 20.6c.9-4.1 4.2-6.6 8.2-6.6s7.3 2.5 8.2 6.6c.1.5-.3.9-.8.9H4.6c-.5 0-.9-.4-.8-.9z"/></svg>';
 const avatar = (u, cls = '') => (u?.avatar
   ? html`<span class="ava ava-img ${cls}" aria-hidden="true" data-ava><img src="${u.avatar}" alt=""></span>`
-  : html`<span class="ava ${cls}" aria-hidden="true" data-ava>${displayName(u).slice(0, 1).toUpperCase()}</span>`);
+  : html`<span class="ava ava-none ${cls}" aria-hidden="true" data-ava>${raw(AVA_NONE)}</span>`);
 const badge = (n) => (n > 0 ? html`<span class="acct-badge">${n > 99 ? '99+' : n}</span>` : '');
 const fmtDT = (d) => {
   const t = typeof d === 'number' ? d : Date.parse(d);
@@ -1012,7 +1012,7 @@ export function purchasesPage({ user, categories, list, awaiting, filters, flash
     user, categories, title: 'Покупки', active: 'purchases',
     body: html`
       <h1 class="acc-h1">Покупки ${total ? html`<span class="count">${total}</span>` : ''}</h1>
-      ${flash ? html`<div class="notice ${flash.ok ? 'notice-ok' : 'notice-warn'}" role="status">${flash.text}</div>` : ''}
+      ${flash ? html`<div class="notice ${flash.ok ? 'notice-ok' : 'notice-warn'}" role="status" data-autohide>${flash.text}</div>` : ''}
       ${awaiting.length ? html`<div class="rate-strip">
         <div class="acc-sub">Ожидают оценки <span class="count" data-rate-count>${awaiting.length}</span></div>
         <div class="rate-row">${awaiting.map((o) => html`<div class="rate-card glass" data-rate-card="${o.id}">
@@ -1153,16 +1153,17 @@ function statusLine(o) {
   const hint = {
     paid: 'Продавец выдаст товар в течение 24 часов',
     delivered: 'У вас есть 48 часов, чтобы проверить заказ',
-    dispute: 'Идёт спор, деньги заморожены',
+    completed: 'Всё готово. Если появится вопрос, напишите продавцу в чат',
+    dispute: 'Идёт спор, деньги заморожены до решения',
     refunding: 'Оформляем возврат',
     refunded: 'Деньги возвращены',
   }[o.status] || '';
-  return html`<span class="od-prod-st"><b>${o.statusInfo.label}</b>${hint ? html`<small>${hint}</small>` : ''}</span>`;
+  return html`<div class="od-prod-st"><span class="od-st-l">Статус</span><b>${o.statusInfo.label}</b>${hint ? html`<small>${hint}</small>` : ''}</div>`;
 }
 function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true } = {}) {
   const d = help.dispute;
   return html`<div class="od">
-    <section class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main"><b>${o.title}</b><small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-price">${price(o.amount, o.currency)}</span>${chatLink ? statusLine(o) : ''}</section>
+    <section class="od-top"><div class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main"><b>${o.title}</b><small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-price">${price(o.amount, o.currency)}</span></div>${statusLine(o)}</section>
     <div class="od-grid">
       <div class="od-main">
         ${goods(o)}
@@ -1174,7 +1175,7 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
         ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит') : ''}
         <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
         ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat" href="/account/messages/${o.id}">${icon.chat} Чат с продавцом</a>` : ''}
-        ${repeat && o.slug && o.status === 'completed' ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost" href="/account/orders/${o.id}/repeat">Купить снова</a>` : ''}
+        ${o.slug ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-repeat" href="/account/orders/${o.id}/repeat">Купить снова</a>` : ''}
       </div>
     </div>
   </div>`;
@@ -1346,7 +1347,7 @@ export function settingsPage({ user, categories, profile, sessions, saved, error
           <div class="set-grid">
             <label class="set-field"><span>Никнейм</span><input type="text" name="nickname" value="${profile.nickname || ''}" maxlength="32" placeholder="${displayName(user)}"></label>
             <label class="set-field"><span>Имя</span><input type="text" name="name" value="${profile.name || ''}" maxlength="60" autocomplete="given-name"></label>
-            <label class="set-field"><span>Дата рождения</span><input type="text" name="birthdate" value="${profile.birthdate ? profile.birthdate.split('-').reverse().join('.') : ''}" placeholder="ДД.ММ.ГГГГ" inputmode="numeric" maxlength="10" autocomplete="bday" data-date-mask></label>
+            <label class="set-field"><span>Дата рождения</span><input type="text" name="birthdate" value="${profile.birthdate ? profile.birthdate.split('-').reverse().join('.') : ''}" placeholder="дд.мм.гггг" inputmode="numeric" maxlength="10" autocomplete="bday" data-date-mask></label>
             <label class="set-field set-wide"><span>Электронная почта ${qtip('Почта, с которой вы входите. На неё приходят коды входа и письма о заказах.')}</span><input type="email" value="${profile.email}" readonly aria-readonly="true" title="${profile.email}"></label>
             <fieldset class="set-field set-gender"><legend>Пол</legend><div class="gseg gseg-auto">
               ${[['male', 'Мужской'], ['female', 'Женский']].map(([k, v]) => html`<label><input type="radio" name="gender" value="${k}" ${profile.gender === k ? 'checked' : ''}><span>${v}</span></label>`)}
@@ -1443,7 +1444,7 @@ export function messagesPage({ user, categories, dialogs = [], active, orderMode
       <form class="conv-form" data-chat-form>
         <label class="conv-attach" title="Прикрепить фото (до 4)"><input type="file" accept="image/jpeg,image/png,image/webp" multiple data-attach hidden>${svgIcon('<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>', 20)}<span class="visually-hidden">Прикрепить фото</span></label>
         <textarea name="body" rows="1" maxlength="2000" placeholder="Введите сообщение" aria-label="Сообщение"></textarea>
-        <button type="submit" class="conv-send" aria-label="Отправить">${raw('<svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\"><path fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\" d=\"M12 3.5 19 12h-4.2v7.2a1 1 0 0 1-1 1h-3.6a1 1 0 0 1-1-1V12H5z\"/></svg>')}</button>
+        <button type="submit" class="conv-send" aria-label="Отправить">${raw('<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M3.5 20.2 21 12 3.5 3.8l.02 6.38L15 12 3.52 13.82z"/></svg>')}</button>
       </form>
       <p class="conv-err" data-chat-err role="alert" hidden></p>
     </section>`

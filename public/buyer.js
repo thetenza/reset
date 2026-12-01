@@ -280,6 +280,20 @@
     f.rating.value = b.dataset.star;
   });
 
+  // Отзыв отправляется без перезагрузки: звёзды остаются, форма закрывается, внизу маленькое «Отзыв сохранён»
+  document.addEventListener('submit', async (e) => {
+    const f = e.target.closest('[data-rv-inline]'); if (!f) return;
+    e.preventDefault();
+    const btn = f.querySelector('.rv-inline-send'); btn.disabled = true;
+    try {
+      const r = await fetch(f.action, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)) });
+      if (!r.ok || !r.url.includes('reviewed=1')) throw new Error();
+      const box = document.querySelector(`[data-quick-review][data-order="${f.dataset.for}"]`);
+      if (box) { box.dataset.init = f.rating.value; box.dataset.sel = f.rating.value; box.dataset.text = f.text.value; paintQuick(box, Number(f.rating.value)); }
+      f.remove(); window.resetToast('Отзыв сохранён');
+    } catch { btn.disabled = false; window.resetToast('Не получилось сохранить отзыв. Попробуйте ещё раз', true); }
+  });
+
   // Поле данных: клик (двойной, тройной) в любом месте поля выделяет само значение, а не подпись «Пароль»
   document.addEventListener('mousedown', (e) => {
     const row = e.target.closest('.goods-row'); if (!row || e.target.closest('small, code, button')) return;
@@ -481,7 +495,7 @@
   document.addEventListener('scroll', hideMenu, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideMenu(); });
   const flash = (el) => { el.classList.remove('is-flash'); void el.offsetWidth; el.classList.add('is-flash'); };
-  const toast = (t) => { const n = document.createElement('div'); n.className = 'toast'; n.textContent = t; document.body.append(n); setTimeout(() => n.classList.add('is-out'), 1200); setTimeout(() => { n.outerHTML = ''; }, 1600); };
+  const toast = (t) => window.resetToast(t);
   wrap.addEventListener('click', (e) => {
     const q = e.target.closest('[data-goto]');
     if (q) {
@@ -496,7 +510,7 @@
         if (box.matches('[data-instr]') && !box.classList.contains('is-open')) box.querySelector('[data-instr-toggle]')?.click();
         detSeen();
         // ждём, пока инструкция раскроется, и прокручиваем один раз — к началу блока
-        requestAnimationFrame(() => { const y = box.getBoundingClientRect().top + window.scrollY - 90; window.scrollTo({ top: y, behavior: 'smooth' }); setTimeout(() => flash(box), 450); });
+        requestAnimationFrame(() => { const nav = document.querySelector('.acc-link.is-on'); const off = nav ? nav.getBoundingClientRect().top : 90; const y = box.getBoundingClientRect().top + window.scrollY - off; window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); setTimeout(() => { box.classList.remove('is-hl'); void box.offsetWidth; box.classList.add('is-hl'); }, 500); });
       }
     }
   });
@@ -513,14 +527,12 @@
     t.value = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('.');
   });
   document.querySelectorAll('[data-live-switch]').forEach((sw) => {
-    const saved = document.querySelector('[data-live-saved]');
     sw.addEventListener('change', async () => {
       const f = sw.form;
       try {
         const r = await fetch(f.action, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'fetch' }, body: new URLSearchParams(new FormData(f)) });
         if (!r.ok) throw new Error();
-        if (saved) { saved.hidden = false; clearTimeout(sw.t); sw.t = setTimeout(() => { saved.hidden = true; }, 1800); }
-      } catch { sw.checked = !sw.checked; }
+      } catch { sw.checked = !sw.checked; window.resetToast('Не сохранилось. Попробуйте ещё раз', true); }
     });
   });
 })();
@@ -540,7 +552,7 @@
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('.sdd-btn');
     document.querySelectorAll('[data-dd].is-open').forEach((dd) => { if (!dd.contains(e.target)) close(dd); });
-    if (btn) { const dd = btn.closest('[data-dd]'); const l = dd.querySelector('.sdd-list'); const on = l.hidden; l.hidden = !on; dd.classList.toggle('is-open', on); btn.setAttribute('aria-expanded', String(on)); return; }
+    if (btn && btn.closest('[data-dd]')) { const dd = btn.closest('[data-dd]'); const l = dd.querySelector('.sdd-list'); const on = l.hidden; l.hidden = !on; dd.classList.toggle('is-open', on); btn.setAttribute('aria-expanded', String(on)); return; }
     const li = e.target.closest('[data-dd] li'); if (li) { const dd = li.closest('[data-dd]'); pick(dd, li); close(dd); }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('[data-dd].is-open').forEach(close); });
@@ -668,6 +680,16 @@ document.addEventListener('click', (e) => {
   if (d) { const el = document.getElementById('order-details'); if (el) { e.preventDefault(); detSeen(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
 });
 
+// Маленькое уведомление снизу по центру — одно на весь сайт
+window.resetToast = (text, warn = false) => {
+  document.querySelectorAll('.toast').forEach((t) => t.remove());
+  const n = document.createElement('div'); n.className = `toast${warn ? ' is-warn' : ''}`; n.setAttribute('role', 'status');
+  n.innerHTML = warn ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+  n.append(document.createTextNode(text)); document.body.append(n);
+  setTimeout(() => n.classList.add('is-out'), warn ? 4200 : 2200); setTimeout(() => n.remove(), warn ? 4600 : 2600);
+};
+
 // «Сообщения»: чат по высоте экрана, чтобы поле ввода было видно сразу, а снизу выглядывала полоска «ниже детали заказа».
 // Кнопка «Детали заказа» мигает, пока покупатель её не заметит (наведение или клик) — потом в этом диалоге больше никогда.
 const detKey = () => { const m = location.pathname.match(/^\/account\/messages\/([^/]+)/); return m ? `reset:det-seen:${m[1]}` : null; };
@@ -751,10 +773,12 @@ document.addEventListener('click', async (e) => {
   const box = document.querySelector('[data-ava-box]'); if (!box) return;
   const input = box.querySelector('[data-ava-input]'); const del = box.querySelector('[data-ava-del]'); const err = box.querySelector('[data-ava-err]');
   const upLabel = input.closest('label');
+  const AVA_NONE = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.2" r="4.2"/><path d="M3.8 20.6c.9-4.1 4.2-6.6 8.2-6.6s7.3 2.5 8.2 6.6c.1.5-.3.9-.8.9H4.6c-.5 0-.9-.4-.8-.9z"/></svg>';
   const paint = (url) => {
     document.querySelectorAll('[data-ava]').forEach((a) => {
       a.classList.toggle('ava-img', Boolean(url));
-      a.innerHTML = url ? `<img src="${url}" alt="">` : box.dataset.letter;
+      a.classList.toggle('ava-none', !url);
+      a.innerHTML = url ? `<img src="${url}" alt="">` : AVA_NONE;
     });
     del.hidden = !url; upLabel.lastChild.textContent = url ? 'Заменить' : 'Загрузить';
   };
@@ -772,17 +796,45 @@ document.addEventListener('click', async (e) => {
     const fr = new FileReader();
     fr.onload = () => {
       const img = new Image();
-      img.onload = () => {
-        const side = Math.min(img.width, img.height); const c = document.createElement('canvas'); c.width = c.height = 256;
-        c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 256, 256);
-        send({ image: c.toDataURL('image/jpeg', 0.86) });
-      };
+      img.onload = () => crop(img);
       img.onerror = () => fail('Не удалось открыть картинку.');
       img.src = fr.result;
     };
     fr.readAsDataURL(f);
   });
   del.addEventListener('click', () => send({ remove: true }));
+  // Окно обрезки: двигать картинку мышью или пальцем, приближать ползунком или колёсиком
+  function crop(img) {
+    const V = 260; const base = V / Math.min(img.width, img.height);
+    let k = 1; let x = 0; let y = 0;
+    const d = document.createElement('div'); d.className = 'ava-crop';
+    d.innerHTML = `<div class="ava-crop-box" role="dialog" aria-modal="true" aria-label="Фото профиля"><b>Фото профиля</b>
+      <div class="ava-crop-view"></div>
+      <input class="ava-crop-zoom" type="range" min="1" max="3" step="0.01" value="1" aria-label="Масштаб">
+      <div class="ava-crop-row"><button type="button" class="acc-btn acc-btn-ghost" data-x>Отмена</button><button type="button" class="acc-btn" data-ok>Сохранить</button></div></div>`;
+    const view = d.querySelector('.ava-crop-view'); const zoom = d.querySelector('.ava-crop-zoom'); view.append(img);
+    const s = () => base * k;
+    const clamp = () => { x = Math.min(0, Math.max(V - img.width * s(), x)); y = Math.min(0, Math.max(V - img.height * s(), y)); };
+    const draw = () => { clamp(); img.style.transform = `translate(${x}px, ${y}px) scale(${s()})`; };
+    const setK = (nk) => { const c = V / 2; const old = s(); k = Math.min(3, Math.max(1, nk)); x = c - (c - x) * s() / old; y = c - (c - y) * s() / old; zoom.value = k; draw(); };
+    x = (V - img.width * base) / 2; y = (V - img.height * base) / 2; draw();
+    let drag = null;
+    view.addEventListener('pointerdown', (e) => { drag = { px: e.clientX, py: e.clientY, x, y }; view.setPointerCapture(e.pointerId); });
+    view.addEventListener('pointermove', (e) => { if (!drag) return; x = drag.x + e.clientX - drag.px; y = drag.y + e.clientY - drag.py; draw(); });
+    view.addEventListener('pointerup', () => { drag = null; });
+    view.addEventListener('wheel', (e) => { e.preventDefault(); setK(k - e.deltaY * 0.002); }, { passive: false });
+    zoom.addEventListener('input', () => setK(Number(zoom.value)));
+    const close = () => { d.remove(); document.removeEventListener('keydown', esc); };
+    const esc = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc);
+    d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-x]')) close(); });
+    d.querySelector('[data-ok]').addEventListener('click', () => {
+      const c = document.createElement('canvas'); c.width = c.height = 256; const r = 256 / V;
+      c.getContext('2d').drawImage(img, x * r, y * r, img.width * s() * r, img.height * s() * r);
+      close(); send({ image: c.toDataURL('image/jpeg', 0.86) });
+    });
+    document.body.append(d); d.querySelector('[data-ok]').focus();
+  }
 })();
 
 // 2.16: удаление аккаунта — кнопка активна, только когда введено «УДАЛИТЬ»
@@ -857,6 +909,23 @@ document.addEventListener('click', (e) => {
 // Уведомления «Спасибо! Отзыв сохранён» и т. п.: исчезают через 4 секунды и не возвращаются после обновления страницы
 (() => {
   const n = document.querySelectorAll('[data-autohide]'); if (!n.length) return;
-  try { const u = new URL(location.href); ['reviewed', 'saved', 'notice', 'ok'].forEach((k) => u.searchParams.delete(k)); history.replaceState(history.state, '', u.pathname + (u.search || '') + u.hash); } catch {}
-  setTimeout(() => n.forEach((el) => { el.classList.add('is-hiding'); setTimeout(() => el.remove(), 400); }), 4000);
+  n.forEach((el) => window.resetToast(el.textContent.trim().replace(/\.$/, ''), el.classList.contains('notice-warn')));
+  try { const u = new URL(location.href); ['reviewed', 'saved', 'notice', 'ok', 'error', 'linked'].forEach((k) => u.searchParams.delete(k)); history.replaceState(history.state, '', u.pathname + (u.search || '') + u.hash); } catch {}
+  n.forEach((el) => el.remove());
+})();
+
+// «Сообщения»: кнопка поддержки не висит поверх чата — появляется, когда внизу экрана уже детали заказа
+(() => {
+  const fab = () => document.querySelector('.sup-fab');
+  const upd = () => {
+    const f = fab(); if (!f) return;
+    const chat = document.querySelector('.acc-msgs .msg-chat');
+    f.classList.toggle('is-away', Boolean(chat) && chat.getBoundingClientRect().bottom > window.innerHeight - 90);
+    // у подвала не налезает на ссылки: останавливается над ним, рядом с деталями заказа
+    const foot = chat && document.querySelector('.footer, footer');
+    const z = parseFloat(getComputedStyle(document.body).zoom) || 1;
+    const over = foot ? (window.innerHeight - foot.getBoundingClientRect().top) / z : 0;
+    f.style.bottom = over > 0 ? `${over + 16}px` : '';
+  };
+  addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); addEventListener('reset:dialog', upd); upd();
 })();

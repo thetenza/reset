@@ -95,11 +95,13 @@
   // Нижний край «Купить за …» — на одной линии с нижним краем кнопки «Купить» у карточки слева (только когда они рядом)
   const buyBtn = box.querySelector('[data-buy]');
   const alignBuy = () => {
-    buyBtn.style.marginBottom = '';
+    buyBtn.style.marginBottom = ''; buyBtn.style.position = 'relative'; buyBtn.style.top = '';
     const left = [...document.querySelectorAll('.spot-buy')].filter((b) => b.getBoundingClientRect().right < box.getBoundingClientRect().left).pop();
     if (!left) return;
-    const d = buyBtn.getBoundingClientRect().bottom - left.getBoundingClientRect().bottom;
-    if (d > 0 && d < 120) buyBtn.style.marginBottom = `${d}px`;
+    // у body бывает zoom (крупный шрифт): разницу на экране переводим в пиксели CSS
+    const z = parseFloat(getComputedStyle(document.body).zoom) || 1;
+    const d = (buyBtn.getBoundingClientRect().bottom - left.getBoundingClientRect().bottom) / z;
+    if (Math.abs(d) > 0.5 && Math.abs(d) < 120) buyBtn.style.top = `${-d}px`;
   };
   alignBuy(); addEventListener('resize', alignBuy); addEventListener('load', alignBuy); document.fonts?.ready.then(alignBuy);
   form.addEventListener('submit', (e) => {
