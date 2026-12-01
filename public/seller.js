@@ -5,7 +5,7 @@
   const root = document.documentElement;
   // Смена темы без плавных переходов: иначе иконки меню на долю секунды «мигают» старым цветом.
   // плавная смена темы, как на сайте: все цвета меняются одновременно за 0,35 с
-  const noFlash = () => { root.classList.add('sz-themeanim'); clearTimeout(noFlash.t); noFlash.t = setTimeout(() => root.classList.remove('sz-themeanim'), 420); };
+  const noFlash = () => { root.classList.add('sz-themeanim'); clearTimeout(noFlash.t); noFlash.t = setTimeout(() => root.classList.remove('sz-themeanim'), 260); };
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rub = (n) => `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(Math.round(n * 100) / 100)} ₽`;
@@ -132,6 +132,23 @@
     const action = new URL(form.getAttribute('action') || location.href, location.href);
     if (!inZone(action)) return;
     e.preventDefault();
+    // Автосообщение (разбор 7): вместо прыжка наверх — понятная ошибка у кнопки «Создать», что не заполнено
+    if (form.hasAttribute('data-am-form')) {
+      const miss = [];
+      const nm = form.querySelector('[name="name"]'); const bd = form.querySelector('[name="body"]');
+      if (nm && !nm.value.trim()) miss.push(['название', nm]);
+      if (form.querySelector('[name="trigger"]') && !form.querySelector('[name="trigger"]:checked')) miss.push(['когда отправить', form.querySelector('[name="trigger"]')]);
+      if (bd && !bd.value.trim()) miss.push(['текст сообщения', bd]);
+      $$('.is-miss', form).forEach((x) => x.classList.remove('is-miss'));
+      let err = $('[data-am-err]', form);
+      if (miss.length) {
+        miss.forEach(([, el]) => (el.closest('.am-step, label, .am-opts') || el).classList.add('is-miss'));
+        if (!err) { err = document.createElement('p'); err.className = 'am-err'; err.setAttribute('data-am-err', ''); err.setAttribute('role', 'alert'); (e.submitter || form.querySelector('[type=submit]'))?.closest('div')?.before(err); }
+        err.textContent = `Заполните: ${miss.map(([t]) => t).join(', ')}.`;
+        return;
+      }
+      err?.remove();
+    }
     const sub = e.submitter;
     const conf = sub?.dataset.confirm || form.dataset.confirm;
     if (conf && !(await confirmBox(conf))) return;
@@ -172,7 +189,7 @@
     const spl = t.closest('.fm-spoiler'); // 7.12.9.8: скрытый текст открывается нажатием
     if (spl) { spl.classList.toggle('is-open'); return; }
     const cp = t.closest('[data-copy]');
-    if (cp) { e.preventDefault(); const v = cp.dataset.copy; const fb = () => { const t = document.createElement('textarea'); t.value = v; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (ok) window.copyTip(cp); else toast('Не удалось скопировать', false); }; if (navigator.clipboard) navigator.clipboard.writeText(v).then(() => window.copyTip(cp), fb); else fb(); return; }
+    if (cp) { e.preventDefault(); const v = cp.dataset.copy; const fb = () => { const t = document.createElement('textarea'); t.value = v; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (ok) copied(cp); else toast('Не удалось скопировать', false); }; if (navigator.clipboard) navigator.clipboard.writeText(v).then(() => copied(cp), fb); else fb(); return; }
     const mo = t.closest('[data-modal-open]');
     if (mo) { const tpl = $(`[data-modal-tpl="${mo.dataset.modalOpen}"]`); if (tpl) openModal(tpl.content.cloneNode(true)); return; }
     const kd = t.closest('[data-key-del]');
@@ -652,7 +669,7 @@
       } catch {} finally { busy = false; }
     }
     timers.push(setInterval(poll, 2500));
-    const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 160)}px`; };
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 240)}px`; };
     ta.addEventListener('input', grow);
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); formEl.requestSubmit(); } });
     // Фото: скрепка, до 4 штук, до 1,5 МБ каждое
@@ -700,7 +717,10 @@
       const b = e.target.closest('.msg-b'); if (!b || b.closest('.is-del')) return;
       e.preventDefault(); ctxMsg = b.closest('[data-mid]');
       const sel = getSelection(); ctxSel = sel && !sel.isCollapsed && b.contains(sel.anchorNode) ? sel.toString().trim() : '';
-      menu.innerHTML = `<button type="button" data-ctx="copy">Скопировать</button>${canReply ? '<button type="button" data-ctx="reply">Ответить</button>' : ''}${canReply && ctxSel ? '<button type="button" data-ctx="quote">Ответить цитатой</button>' : ''}${canReply && ctxMsg.dataset.edit && Date.now() - Number(ctxMsg.dataset.edit) < 3_600_000 ? '<button type="button" data-ctx="edit">Изменить</button>' : ''}${canReply && ctxMsg.hasAttribute('data-del') ? '<button type="button" data-ctx="del" class="is-danger">Удалить</button>' : ''}`;
+      const ci = (d) => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+      const IC = { reply: ci('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v5"/>'), copy: ci('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'), quote: ci('<path d="M7 7h4v4c0 3-2 5-4 6"/><path d="M14 7h4v4c0 3-2 5-4 6"/>'), edit: ci('<path d="M4 20h4L19 9l-4-4L4 16z"/>'), del: ci('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>') };
+      // Разбор 7: сначала «Ответить», потом «Скопировать»; с иконками и компактнее
+      menu.innerHTML = `${canReply ? `<button type="button" data-ctx="reply">${IC.reply}Ответить</button>` : ''}<button type="button" data-ctx="copy">${IC.copy}Скопировать</button>${canReply && ctxSel ? `<button type="button" data-ctx="quote">${IC.quote}Ответить цитатой</button>` : ''}${canReply && ctxMsg.dataset.edit && Date.now() - Number(ctxMsg.dataset.edit) < 3_600_000 ? `<button type="button" data-ctx="edit">${IC.edit}Изменить</button>` : ''}${canReply && ctxMsg.hasAttribute('data-del') ? `<button type="button" data-ctx="del" class="is-danger">${IC.del}Удалить</button>` : ''}`;
       menu.hidden = false;
       menu.style.left = `${Math.min(e.clientX, innerWidth - menu.offsetWidth - 8)}px`; menu.style.top = `${Math.min(e.clientY, innerHeight - menu.offsetHeight - 8)}px`;
     });
@@ -759,7 +779,7 @@
   // ---------- Окно вывода: счета по способу, «Добавить новый счёт» ----------
   const WD_PH = { card: 'Номер карты', sbp: 'Телефон, например +79001234567', usdt: 'Адрес кошелька TRC-20' };
   function wdSync(f) {
-    const m = $('[data-wd-method]', f).value;
+    const m = ($('[data-wd-method]:checked', f) || $('[data-wd-method]', f)).value;
     $$('.sz-wd-acc', f).forEach((a) => { a.hidden = a.dataset.method !== m; if (a.hidden) $('input', a).checked = false; });
     let cur = $('input[name="account"]:checked', f);
     if (!cur) { cur = $$('.sz-wd-acc:not([hidden]) input', f)[0] || $('input[name="account"][value="new"]', f); cur.checked = true; }
@@ -771,6 +791,10 @@
     const f = e.target.closest('[data-wd]'); if (!f) return;
     if (e.target.matches('[data-wd-method], input[name="account"]')) { wdSync(f); if (e.target.name === 'account') $('[data-wd-dd]', f).open = false; }
   });
+  // сумма: «Всё» подставляет доступное (не больше лимита заявки), итог считается сразу
+  const wdTotal = (f) => { const v = Number(String($('[data-wd-amount]', f).value).replace(/\s/g, '').replace(',', '.')) || 0; $('[data-wd-total]', f).textContent = `${v.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ₽`; };
+  document.addEventListener('input', (e) => { const f = e.target.closest?.('[data-wd]'); if (f && e.target.matches('[data-wd-amount]')) wdTotal(f); });
+  document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-wd-all]'); if (!b) return; const f = b.closest('[data-wd]'); const i = $('[data-wd-amount]', f); i.value = i.dataset.max > 0 ? i.dataset.max : ''; wdTotal(f); i.focus(); });
   new MutationObserver(() => { $$('[data-wd]:not([data-wd-ok])').forEach((f) => { f.dataset.wdOk = '1'; wdSync(f); }); }).observe(document.body, { childList: true, subtree: true });
 
   // ---------- Реклама: таблица ставок товары × дни (/seller/ads) ----------
@@ -805,7 +829,14 @@
   }
   function adFilter() {
     const R = adRoot(); if (!R) return; const q = $('[data-ad-search]', R).value.trim().toLowerCase();
-    $$('[data-row]', R).forEach((r) => { r.hidden = Boolean(q && !r.dataset.title.includes(q)); });
+    const show = $('[data-ad-show].is-on', R)?.dataset.adShow || '';
+    let n = 0;
+    $$('[data-row]', R).forEach((r) => {
+      const has = $$('.ad-cell', r).some((c) => c.value.trim()) || Boolean($('.ad-today', r));
+      r.hidden = Boolean((q && !r.dataset.title.includes(q)) || (show === 'bid' && !has) || (show === 'nobid' && has)); if (!r.hidden) n += 1;
+    });
+    const none = $('[data-ad-none]', R); if (none) none.hidden = n > 0;
+    const cnt = $('[data-ad-count]', R); if (cnt) cnt.textContent = 'Товаров: ' + n;
     adRecalc();
   }
   document.addEventListener('input', (e) => {
@@ -814,6 +845,7 @@
     if (e.target.matches('.ad-cell')) adRecalc();
     if (e.target.matches('[data-ad-search]')) adFilter();
   });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-ad-show]'); if (!b || !adRoot()) return; $$('[data-ad-show]', adRoot()).forEach((x) => x.classList.toggle('is-on', x === b)); adFilter(); });
   document.addEventListener('change', (e) => {
     if (!adRoot()) return;
     if (e.target.matches('[data-rfill-tpl]')) { const o = e.target.selectedOptions[0]; const box = e.target.closest('.ad-rfill-pop')._box; if (o?.value) { $('[data-rfill-bid]', box._pop).value = o.dataset.bid; $$('input[type=radio]', box._pop).forEach((x) => { x.checked = +x.value === +o.dataset.days; }); box.dataset.days = o.dataset.days; } else delete box.dataset.days; }
@@ -881,25 +913,57 @@
   }
   init();
   window.addEventListener('resize', fit);
+  // Скопировано (разбор 7): без всплывающей плашки — иконка копирования на секунду меняется на галочку, поле слегка подсвечивается
+  function copied(el) {
+    const svg = el.querySelector('svg'); if (!svg) { window.copyTip?.(el); return; }
+    if (!el._ico) el._ico = svg.outerHTML;
+    svg.outerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="cp-ok"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+    el.classList.add('is-copied'); el.setAttribute('aria-label', 'Скопировано');
+    clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('is-copied'); el.querySelector('svg').outerHTML = el._ico; el.removeAttribute('aria-label'); }, 1200);
+  }
+  window.szToast = toast;
 })();
 
-// Спор: сообщение поддержке без перезагрузки (блок «Поддержка по спору»)
+const toast = (t, ok) => window.szToast?.(t, ok);
+// Спор: сообщение поддержке без перезагрузки (блок «Поддержка по спору»), с фото как в основном чате (разбор 7)
+const casePics = new WeakMap();
+const shrinkPic = (f) => new Promise((ok) => { const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1280 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); const w = c.toDataURL('image/webp', 0.8); ok(w.startsWith('data:image/webp') ? w : c.toDataURL('image/jpeg', 0.8)); }; img.onerror = () => ok(r.result); img.src = r.result; }; r.readAsDataURL(f); });
+const drawCasePics = (box) => {
+  const wrap = box.querySelector('[data-case-pics]'); const pics = casePics.get(box) || [];
+  wrap.hidden = !pics.length;
+  wrap.innerHTML = pics.map((u, i) => `<span class="case-pic"><img src="${u}" alt=""><button type="button" data-case-unpic="${i}" aria-label="Убрать фото">×</button></span>`).join('');
+};
+document.addEventListener('change', async (e) => {
+  const inp = e.target.closest?.('[data-case-file]'); if (!inp) return;
+  const box = inp.closest('[data-case]'); const pics = casePics.get(box) || [];
+  for (const f of [...inp.files].slice(0, 4 - pics.length)) { if (f.size > 15e6) { toast('Фото больше 15 МБ', false); continue; } pics.push(await shrinkPic(f)); }
+  casePics.set(box, pics); inp.value = ''; drawCasePics(box);
+});
+document.addEventListener('click', (e) => {
+  const x = e.target.closest?.('[data-case-unpic]'); if (!x) return;
+  const box = x.closest('[data-case]'); const pics = casePics.get(box) || []; pics.splice(Number(x.dataset.caseUnpic), 1); casePics.set(box, pics); drawCasePics(box);
+});
 document.addEventListener('submit', async (e) => {
   const f = e.target.closest?.('[data-case-form]'); if (!f) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  const ta = f.querySelector('textarea'); const text = ta.value.trim(); if (!text) return;
-  const btn = f.querySelector('button'); btn.disabled = true;
+  const box = f.closest('[data-case]'); const pics = (casePics.get(box) || []).slice();
+  const ta = f.querySelector('textarea'); const text = ta.value.trim(); if (!text && !pics.length) return;
+  const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
   try {
-    const r = await fetch(f.action, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ body: text }), credentials: 'same-origin' }).then((x) => x.json());
+    const r = await fetch(f.action, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ body: text, images: pics }), credentials: 'same-origin' }).then((x) => x.json());
     if (r.ok) {
-      const list = f.closest('[data-case]').querySelector('[data-case-list]');
+      const list = box.querySelector('[data-case-list]');
       list.querySelector('.case-empty')?.remove();
-      const m = document.createElement('div'); m.className = 'case-m is-me'; m.textContent = text;
+      const m = document.createElement('div'); m.className = 'case-m is-me';
+      if (r.images?.length) { const g = document.createElement('span'); g.className = `msg-imgs case-imgs n${Math.min(r.images.length, 4)}`; r.images.forEach((u) => { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('data-img-open', ''); const im = document.createElement('img'); im.src = u; im.alt = 'Фото'; a.append(im); g.append(a); }); m.append(g); }
+      if (text) m.append(text);
       const t = document.createElement('time'); t.textContent = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); m.append(t);
-      list.prepend(m); list.scrollTop = list.scrollHeight; ta.value = '';
-    }
-  } catch {} finally { btn.disabled = false; }
+      list.prepend(m); list.scrollTop = list.scrollHeight; ta.value = ''; ta.style.height = ''; casePics.set(box, []); drawCasePics(box);
+    } else toast(r.error === 'bad_image' ? 'Фото не подошло: нужен JPG, PNG, WebP или GIF' : 'Не отправилось. Попробуйте ещё раз', false);
+  } catch { toast('Не отправилось. Попробуйте ещё раз', false); } finally { btn.disabled = false; }
 }, true);
+// поле поддержки растёт по тексту, как основное
+document.addEventListener('input', (e) => { const ta = e.target.closest?.('[data-case-form] textarea'); if (!ta) return; ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 160)}px`; });
 document.addEventListener('keydown', (e) => { const ta = e.target.closest?.('[data-case-form] textarea'); if (ta && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ta.form.requestSubmit(); } });
 
 // Логотип магазина: уменьшаем до 256 px квадратом в браузере и сразу сохраняем
@@ -932,3 +996,45 @@ document.addEventListener('click', (e) => {
   img.onerror = () => { b.querySelector('span').textContent = 'Не удалось загрузить'; a.replaceWith(b); };
   a.append(img); b.replaceWith(a);
 }, true);
+
+// Разбор 7: двойной клик по тексту сообщения или поля ввода выделяет строку, тройной — весь текст
+document.addEventListener('click', (e) => {
+  if (e.detail !== 2 && e.detail !== 3) return;
+  const ta = e.target.closest?.('.sc-form textarea, .sc-form-in textarea, .case-form textarea');
+  if (ta) {
+    if (e.detail === 3) { ta.setSelectionRange(0, ta.value.length); return; }
+    const p = ta.selectionStart; const v = ta.value; const a = v.lastIndexOf('\n', p - 1) + 1; let b = v.indexOf('\n', p); if (b < 0) b = v.length;
+    ta.setSelectionRange(a, b); return;
+  }
+  const m = e.target.closest?.('.msg-b, .case-m'); if (!m) return;
+  const sel = getSelection(); if (!sel) return;
+  if (e.detail === 3) {
+    const r = document.createRange(); r.selectNodeContents(m);
+    const t = m.querySelector(':scope > .msg-t, :scope > time'); if (t) r.setEndBefore(t);
+    const who = m.querySelector(':scope > i'); if (who) r.setStartAfter(who);
+    sel.removeAllRanges(); sel.addRange(r); return;
+  }
+  if (sel.modify) { sel.collapseToStart(); sel.modify('move', 'backward', 'lineboundary'); sel.modify('extend', 'forward', 'lineboundary'); }
+});
+
+// Поддержка по спору: высоту окна тянем за полосу снизу (как ширину панели), запоминаем
+(() => {
+  const KEY = 'sz-case-h';
+  const apply = () => {
+    document.querySelectorAll('.sc-side [data-case]').forEach((box) => {
+      const list = box.querySelector('[data-case-list]'); if (!list) return;
+      try { const h = Number(localStorage.getItem(KEY)); if (h) list.style.setProperty('--case-h', `${h}px`); } catch {}
+      if (box.querySelector('.case-grip')) return;
+      const g = document.createElement('div'); g.className = 'case-grip'; g.title = 'Потяните, чтобы изменить высоту'; g.setAttribute('role', 'separator'); g.setAttribute('aria-orientation', 'horizontal');
+      list.after(g);
+      g.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add('is-drag');
+        const y0 = e.clientY; const h0 = list.getBoundingClientRect().height;
+        const move = (ev) => { const h = Math.max(160, Math.min(innerHeight - 160, h0 + ev.clientY - y0)); list.style.setProperty('--case-h', `${h}px`); };
+        const up = () => { g.classList.remove('is-drag'); g.removeEventListener('pointermove', move); try { localStorage.setItem(KEY, String(Math.round(list.getBoundingClientRect().height))); } catch {} };
+        g.addEventListener('pointermove', move); g.addEventListener('pointerup', up, { once: true });
+      });
+    });
+  };
+  let q = 0; apply(); new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; apply(); }); }).observe(document.body, { childList: true, subtree: true });
+})();

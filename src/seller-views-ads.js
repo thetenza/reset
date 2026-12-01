@@ -26,11 +26,11 @@ export const topupModal = (back, canTopup) => html`<template data-modal-tpl="top
   </form>
 </template>`;
 
-function planTab({ plan, templates, balance }) {
+function planTab({ plan, templates, balance, nav = '' }) {
   const { dates, today, rows } = plan;
   const prev = addDays(plan.start, -14) > today ? addDays(plan.start, -14) : null;
   const next = addDays(plan.start, 14) <= addDays(today, AD.daysAhead) ? addDays(plan.start, 14) : null;
-  if (!rows.length) return empty(I.bolt, 'Нет товаров для рекламы', plan.noCat ? 'У товаров не указана категория. Укажите её в редакторе товара.' : 'Добавьте товар, и его можно будет продвигать.', html`<a class="sz-btn sz-btn-ink" href="/seller/products/new">${I.plus} Добавить товар</a>`);
+  if (!rows.length) return html`${nav}${empty(I.bolt, 'Нет товаров для рекламы', plan.noCat ? 'У товаров не указана категория. Укажите её в редакторе товара.' : 'Добавьте товар, и его можно будет продвигать.', html`<a class="sz-btn sz-btn-ink" href="/seller/products/new">${I.plus} Добавить товар</a>`)}`;
   // Таблица по дням (решение Arthur 01.12, 6-й разбор): строка — товар, столбец — день, в клетку вписываешь ставку. Работает со следующих суток.
   const fill = (r) => html`<details class="ad-rfill" data-rfill><summary class="sz-btn sz-btn-ghost ad-rfill-btn">Заполнить ${I.chevD}</summary>
     <div class="ad-rfill-pop">
@@ -40,12 +40,14 @@ function planTab({ plan, templates, balance }) {
       <div class="ad-rfill-acts"><button type="button" class="sz-btn sz-btn-ghost" data-rfill-clear>Очистить строку</button><button type="button" class="sz-btn sz-btn-ink" data-rfill-go>Вписать</button></div>
     </div></details>`;
   return html`<div class="ad-plan" data-ad-plan data-min="${AD.minBid}" data-max="${AD.maxBid}" data-balance="${balance}" data-step="${AD.stepSmall}" data-step-big="${AD.stepLarge}">
-    <div class="ad-how">
-      <span><i>1</i>Найдите товар</span><span><i>2</i>Впишите ставку в клетку нужного дня</span><span><i>3</i>Нажмите «Сохранить и оплатить»</span>
-      <small class="sz-muted">Реклама начнётся со следующих суток, в 00:00 МСК.</small>
+    <div class="ad-top">${nav}
+      <div class="ad-tools2">
+        <label class="sz-search ad-search">${I.search}<input type="search" placeholder="Найти товар" data-ad-search aria-label="Поиск товара"></label>
+        <span class="sz-seg ad-show" role="group" aria-label="Какие товары показать">${[['', 'Все'], ['bid', 'Со ставками'], ['nobid', 'Без ставок']].map(([k, l], i) => html`<button type="button" data-ad-show="${k}" class="${i ? '' : 'is-on'}">${l}</button>`)}</span>
+      </div>
     </div>
-    <div class="ad-tools-row ad-tools2">
-      <label class="sz-search ad-search">${I.search}<input type="search" placeholder="Найти товар" data-ad-search aria-label="Поиск товара"></label>
+    <div class="ad-tools-row ad-tools3">
+      <span class="sz-muted ad-count" data-ad-count>Товаров: ${rows.length}</span>
       <span class="ad-nav">${prev ? html`<a class="sz-btn sz-btn-ghost" href="/seller/ads?from=${prev}">${I.chevL} Раньше</a>` : ''}${next ? html`<a class="sz-btn sz-btn-ghost" href="/seller/ads?from=${next}">Следующие 14 дней ${I.chevR}</a>` : ''}</span>
     </div>
     <div class="sz-card ad-grid-wrap">
@@ -62,7 +64,7 @@ function planTab({ plan, templates, balance }) {
             const v = c && c.status === 'paid' ? c.bid : '';
             return html`<td class="${v ? 'is-paid' : ''} ${c && c.status === 'refunded' ? 'is-refunded' : ''}"><input class="ad-cell" inputmode="numeric" placeholder="—" value="${v}" data-day="${d}" data-orig="${v}" aria-label="${r.title}, ${dd(d)}" ${r.issue && !v ? raw('disabled') : ''}></td>`;
           })}
-        </tr>`)}</tbody>
+        </tr>`)}<tr class="ad-none-row" data-ad-none hidden><td colspan="${dates.length + 1}">Ничего не найдено. Измените поиск или фильтр.</td></tr></tbody>
       </table>
     </div>
     <div class="ad-foot sz-card" data-ad-foot>
@@ -71,6 +73,10 @@ function planTab({ plan, templates, balance }) {
         <button type="button" class="sz-btn sz-btn-ghost" data-ad-reset disabled>Сбросить</button>
         <button type="button" class="sz-btn sz-btn-ghost" data-modal-open="topup" data-ad-topup hidden>Пополнить</button>
         <button type="button" class="sz-btn sz-btn-main" data-ad-save disabled>Сохранить и оплатить</button></div>
+    </div>
+    <div class="ad-how">
+      <span><i>1</i>Найдите товар</span><span><i>2</i>Впишите ставку в клетку нужного дня</span><span><i>3</i>Нажмите «Сохранить и оплатить»</span>
+      <small class="sz-muted">Реклама начнётся со следующих суток, в 00:00 МСК.</small>
     </div>
     <p class="sz-muted ad-help">Если товар закончится к 00:00, день не начнётся и деньги вернутся. Если закончится днём, вернём за часы без показа. Снизить или убрать ставку можно до начала дня, разница вернётся на баланс.</p>
   </div>`;
@@ -134,6 +140,7 @@ export function adsPage({ user, store, counts, tab, plan, list, summary, daily, 
   const card = (h, v, sub, extra = '', cls = '') => html`<div class="sz-card sz-kpi ${cls}"><div class="sz-kpi-h">${h}</div><b class="sz-kpi-v">${v}</b><span class="sz-delta">${sub}</span>${extra}</div>`;
   const spent14 = daily.reduce((n, x) => n + x.spent, 0); const views14 = daily.reduce((n, x) => n + x.views, 0);
   const chart = (title, body, foot) => html`<section class="sz-card ch-card"><div class="ch-head"><b>${title}</b></div><div class="ch-body">${body}</div><div class="ch-foot">${foot}</div></section>`;
+  const adNav = html`<nav class="sz-seg ad-tabs" aria-label="Разделы рекламы">${tabs.map(([k, t]) => html`<a href="/seller/ads${k === 'plan' ? '' : `?tab=${k}`}" class="${tab === k ? 'is-on' : ''}">${t}</a>`)}</nav>`;
   return shell({
     user, store, counts, title: 'Реклама', active: 'ads', wide: true,
     body: html`
@@ -144,8 +151,8 @@ export function adsPage({ user, store, counts, tab, plan, list, summary, daily, 
         ${card(html`Запланировано на завтра${tip('Сумма ставок на рекламные дни, которые начнутся в 00:00 МСК')}`, rub(summary.tomorrow), summary.active ? `Сегодня в рекламе: ${summary.active} тов.` : 'Сегодня рекламы нет')}
         ${card(html`Статус запуска на завтра${tip('Сможет ли реклама на завтра запуститься без ваших действий')}`, status.t, status.s, '', `ad-st-${status.tone}`)}
       </div>
-      <nav class="sz-seg ad-tabs" aria-label="Разделы рекламы">${tabs.map(([k, t]) => html`<a href="/seller/ads${k === 'plan' ? '' : `?tab=${k}`}" class="${tab === k ? 'is-on' : ''}">${t}</a>`)}</nav>
-      ${tab === 'plan' ? planTab({ plan, templates, balance }) : tab === 'list' ? html`${listTab({ list })}
+      ${tab === 'plan' ? '' : adNav}
+      ${tab === 'plan' ? planTab({ plan, templates, balance, nav: adNav }) : tab === 'list' ? html`${listTab({ list })}
         <div class="ch-grid2">
           ${chart('Расход на рекламу', lineChart(daily.map((x) => ({ ...x, spent: toCur(x.spent) })), [{ key: 'spent', label: 'Расход', color: 'c0', fill: true, unit: ` ${curSym()}` }], 'day'), html`За 14 дней: <b>${rub(spent14)}</b>`)}
           ${chart('Просмотры товаров в рекламе', lineChart(daily, [{ key: 'views', label: 'Просмотры', color: 'c2', fill: true }], 'day'), html`За 14 дней: <b>${views14}</b>`)}

@@ -306,6 +306,15 @@
       const box = document.querySelector(`[data-quick-review][data-order="${f.dataset.for}"]`);
       if (box) { box.dataset.init = f.rating.value; box.dataset.sel = f.rating.value; box.dataset.text = f.text.value; paintQuick(box, Number(f.rating.value)); }
       f.remove(); window.resetToast('Отзыв сохранён');
+      // «Ожидают оценки»: оценённый заказ уходит из полосы (решение Arthur, разбор 7)
+      const card = box?.closest('[data-rate-card]');
+      if (card) { card.classList.add('is-out'); setTimeout(() => { card.remove(); const st = document.querySelector('.rate-strip'); if (!st) return; const left = st.querySelectorAll('[data-rate-card]:not([hidden])').length; const n = st.querySelector('[data-rate-count]'); if (n) n.textContent = left || ''; st.hidden = !left; }, 200); }
+      // Страница заказа: справа от звёзд появляется маленькое полупрозрачное «Удалить»
+      else if (box && !document.querySelector(`[data-rv-del][data-order="${box.dataset.order}"]`)) {
+        const row = document.createElement('div'); row.className = 'rv-stars-row'; box.before(row); row.append(box);
+        row.insertAdjacentHTML('beforeend', `<button type="button" class="rv-del-chip" data-rv-del data-order="${box.dataset.order}">Удалить</button>`);
+        const h = box.closest('.rate-box')?.querySelector('.rate-box-h b'); if (h) h.textContent = 'Ваша оценка';
+      }
     } catch { btn.disabled = false; window.resetToast('Не получилось сохранить отзыв. Попробуйте ещё раз', true); }
   });
 
@@ -373,7 +382,7 @@
     const paintRead = () => body.querySelectorAll('.msg-me').forEach((el) => el.querySelector('.tick')?.classList.toggle('is-read', Number(el.dataset.mid) <= readUpTo));
     toBottom(false);
     // Поле растёт вместе с текстом до 180 px, дальше — тонкая прокрутка внутри
-    const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight + 2, 180)}px`; ta.classList.toggle('is-scroll', ta.scrollHeight > 180); };
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight + 2, 270)}px`; ta.classList.toggle('is-scroll', ta.scrollHeight > 270); };
     const errBox = chat.querySelector('[data-chat-err]');
     const showErr = (t) => { if (!errBox) return; errBox.textContent = t; errBox.hidden = !t; };
     const ERR = { limited: 'Аккаунт ограничен: писать сообщения сейчас нельзя. Напишите в поддержку.', empty: 'Напишите сообщение или прикрепите фото.', too_long: 'Сообщение слишком длинное: до 2000 символов.', too_many_images: 'Можно прикрепить до 4 фото.', bad_image: 'Не получилось загрузить фото. Попробуйте другое.', auth: 'Сессия закончилась — войдите снова.' };
@@ -975,6 +984,12 @@ document.addEventListener('keydown', (e) => {
       let t; c.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => settle(c), 90); paint(c); });
       c.addEventListener('click', (e) => { const it = e.target.closest('.bd-it'); if (it) c.scrollTo({ top: Number(it.dataset.i) * H, behavior: 'smooth' }); });
       c.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); c.scrollBy({ top: e.key === 'ArrowDown' ? H : -H, behavior: 'smooth' }); } });
+      // Один щелчок колёсика — ровно на один пункт (год, месяц, день), разбор 7
+      let lock = 0;
+      c.addEventListener('wheel', (e) => {
+        e.preventDefault(); const now2 = Date.now(); if (Math.abs(e.deltaY) < 1 || now2 - lock < 90) return; lock = now2;
+        const i = Math.round(c.scrollTop / H) + (e.deltaY > 0 ? 1 : -1); c.scrollTo({ top: Math.max(0, i) * H, behavior: 'smooth' });
+      }, { passive: false });
     });
     dim();
   };

@@ -997,7 +997,7 @@ function rateBox(o, back) {
   const r = o.review;
   if (r && r.canEdit) return html`<div class="rate-box">
     <div class="rate-box-h"><b>Ваша оценка</b></div>
-    <div class="rv-stars-row">${quickStars(o, back, 30, r)}<button type="button" class="rv-del-chip" data-rv-del data-order="${o.id}">Удалить отзыв</button></div>${r.text ? html`<p class="rv-text" data-rv-text="${o.id}">${r.text}</p>` : ''}
+    <div class="rv-stars-row">${quickStars(o, back, 30, r)}<button type="button" class="rv-del-chip" data-rv-del data-order="${o.id}">Удалить</button></div>${r.text ? html`<p class="rv-text" data-rv-text="${o.id}">${r.text}</p>` : ''}
   </div>`;
   if (r && r.canRaise) return html`<div class="rate-box">
     <div class="rate-box-h"><b>Ваша оценка</b><small>Можно один раз повысить оценку, если продавец исправил ситуацию. Это изменение будет последним.</small></div>
@@ -1040,7 +1040,7 @@ export function purchasesPage({ user, categories, list, awaiting, filters, flash
             <span class="o-title">${o.title}</span>
             <span class="o-meta">Продавец: ${o.store}</span></span>
           <span class="o-side"><span class="o-price">${price(o.amount, o.currency)}</span>
-            <span class="o-det">Детали заказа ${o.unread ? html`<span class="acct-badge o-unread" aria-label="Непрочитанных сообщений: ${o.unread}">${o.unread}</span>` : ''}${icon.chevR}</span>${o.slug ? html`<span class="o-repeat" role="link" tabindex="0" data-href="/account/orders/${o.id}/repeat">Купить снова</span>` : ''}</span>
+            <span class="o-det">Детали заказа ${o.unread ? html`<span class="acct-badge o-unread" aria-label="Непрочитанных сообщений: ${o.unread}">${o.unread}</span>` : ''}${icon.chevR}</span></span>
         </a>`)}</div>`
         : html`<div class="acc-empty glass"><div class="empty-ico">${mark()}</div>
           ${total ? html`<b>Ничего не нашлось</b><p class="muted">Попробуйте изменить поиск или фильтр.</p><a class="acc-btn acc-btn-ghost" href="/account/purchases">Сбросить</a>`
@@ -1101,8 +1101,9 @@ function goods(o) {
       <a class="goods-link" href="${o.delivery.value}" target="_blank" rel="noopener nofollow">${svgIcon('<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>', 18)}<span><b>Открыть ссылку</b><small>${o.delivery.value.replace(/^https:\/\//, '').slice(0, 60)}</small></span></a>
       <p class="small muted goods-warn">Не передавайте ссылку третьим лицам.</p></section>`;
   const rows = goodsRows(o.delivery.value);
-  return html`<section class="cp-sec cp-goods goods is-shown" data-secret>
+  return html`<section class="cp-sec cp-goods goods" data-secret>
       <div class="cp-row">${cap}<span class="goods-tools">
+        <button type="button" class="goods-tool" data-secret-toggle>${icon.eye}<span data-secret-label>Показать</span></button>
         ${rows.length > 1 ? html`<button type="button" class="goods-tool" data-copy="${o.delivery.value}" title="Скопировать всё">${icon.copy}<span>Всё</span></button>` : ''}
       </span></div>
       ${rows.map((r) => html`<div class="goods-row">
@@ -1146,12 +1147,14 @@ function dealBlock(o) {
 // Содержимое заказа. Главное — «Ваш товар» и инструкция (слева, крупно); справа — оценка, сделка, помощь.
 // Используется и на странице заказа, и в «Сообщениях» под перепиской (решение Arthur 30.11).
 // Спор: личная переписка стороны с поддержкой (решение Arthur 01.12) — у покупателя и у продавца одинаковый блок
-export function caseBox(action, msgs, me, note) {
+const caseImgs = (m) => { try { const a = m.images ? JSON.parse(m.images) : []; return a.length ? html`<span class="msg-imgs case-imgs n${Math.min(a.length, 4)}">${a.map((u) => chatPhoto(u, html`<a href="${u}" target="_blank" rel="noopener" data-img-open><img src="${u}" alt="Фото" loading="lazy"></a>`))}</span>` : ''; } catch { return ''; } };
+export function caseBox(action, msgs, me, note, { attach = false } = {}) {
   return html`<section class="case-box" data-case>
     <div class="case-h"><b>Поддержка по спору</b><small>${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 13)} ${note}</small></div>
-    <div class="case-list" data-case-list>${msgs.length ? [...msgs].reverse().map((m) => html`<div class="case-m ${m.sender === me ? 'is-me' : ''}">${m.sender === me ? '' : html`<i>Поддержка RESET</i>`}${m.body}<time>${timeShort(m.created_at)}</time></div>`)
+    <div class="case-list" data-case-list>${msgs.length ? [...msgs].reverse().map((m) => html`<div class="case-m ${m.sender === me ? 'is-me' : ''}">${m.sender === me ? '' : html`<i>Поддержка RESET</i>`}${caseImgs(m)}${m.body}<time>${timeShort(m.created_at)}</time></div>`)
       : html`<p class="case-empty">Поддержка напишет сюда, если понадобятся подробности. Можете сами объяснить, что случилось.</p>`}</div>
-    <form class="case-form" method="post" action="${action}" data-case-form><textarea name="body" rows="1" maxlength="2000" required placeholder="Написать поддержке" aria-label="Сообщение поддержке"></textarea><button type="submit" class="case-send" aria-label="Отправить">${raw('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M3.5 20.2 21 12 3.5 3.8l.02 6.38L15 12 3.52 13.82z"/></svg>')}</button></form>
+    <div class="case-pics" data-case-pics hidden></div>
+    <form class="case-form" method="post" action="${action}" data-case-form>${attach ? html`<label class="case-clip" data-tip="Фото или скриншот" aria-label="Прикрепить фото">${raw('<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>')}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden data-case-file></label>` : ''}<textarea name="body" rows="1" maxlength="2000" required placeholder="Написать поддержке" aria-label="Сообщение поддержке"></textarea><button type="submit" class="case-send" aria-label="Отправить">${raw('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M3.5 20.2 21 12 3.5 3.8l.02 6.38L15 12 3.52 13.82z"/></svg>')}</button></form>
   </section>`;
 }
 // Статус заказа одной строкой (вместо блока «Безопасная сделка», решение Arthur 01.12): коротко и без цветных рамок
@@ -1170,7 +1173,7 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
   const d = help.dispute;
   return html`<div class="od">
     <div class="od-top2">
-        <section class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main"><b>${o.title}</b><small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-price">${price(o.amount, o.currency)}</span></section>
+        <section class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main"><b>${o.title}</b><small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-prod-r"><span class="od-price">${price(o.amount, o.currency)}</span>${repeat && o.slug ? html`<a class="od-repeat" href="/account/orders/${o.id}/repeat">Купить снова</a>` : ''}</span></section>
         ${statusLine(o)}
     </div>
     <div class="od-grid">
@@ -1184,7 +1187,7 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
         ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит') : ''}
         <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
         ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat" href="/account/messages/${o.id}">${icon.chat} Чат с продавцом${o.unread ? html`<span class="acct-badge od-chat-n" aria-label="Непрочитанных: ${o.unread}">${o.unread}</span>` : ''}</a>` : ''}
-        ${o.slug || o.storeSlug ? html`<div class="od-acts">${o.slug ? html`<a class="od-act od-act-main" href="/account/orders/${o.id}/repeat">${icon.cart || ''}Купить снова</a>` : ''}${o.storeSlug ? html`<a class="od-act" href="/store/${o.storeSlug}">${svgIcon('<path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M4 10v10h16V10"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/>', 16)}В магазин продавца</a>` : ''}</div>` : ''}
+        ${o.store ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat od-store" href="${o.storeSlug ? `/store/${o.storeSlug}` : '/catalog'}">${svgIcon('<path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M4 10v10h16V10"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/>', 16)} Перейти в магазин продавца</a>` : ''}
       </div>
     </div>
   </div>`;

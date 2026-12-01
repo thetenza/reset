@@ -224,13 +224,14 @@ export function loadHours(fromMs) {
 db.exec(`CREATE TABLE IF NOT EXISTS case_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT NOT NULL, side TEXT NOT NULL, sender TEXT NOT NULL, actor TEXT, body TEXT NOT NULL,
   created_at INTEGER NOT NULL, read_at INTEGER);
 CREATE INDEX IF NOT EXISTS case_msgs_o ON case_msgs(order_id, side, id);`);
+try { db.exec('ALTER TABLE case_msgs ADD COLUMN images TEXT'); } catch {} // фото в переписке по спору (разбор 7)
 export const SIDES = { buyer: 'Покупатель', seller: 'Продавец' };
 export const sideMsgs = (orderId, side) => db.prepare('SELECT * FROM case_msgs WHERE order_id = ? AND side = ? ORDER BY id').all(orderId, side);
 // sender: support | buyer | seller. Возвращает id сообщения или null
-export function sideSay(orderId, side, sender, body, actor = null, at = now()) {
+export function sideSay(orderId, side, sender, body, actor = null, at = now(), images = []) {
   const t = String(body || '').trim().slice(0, 2000);
-  if (!t || !SIDES[side] || !['support', side].includes(sender)) return null;
-  return Number(db.prepare('INSERT INTO case_msgs (order_id, side, sender, actor, body, created_at) VALUES (?,?,?,?,?,?)').run(orderId, side, sender, actor, t, at).lastInsertRowid);
+  if ((!t && !images.length) || !SIDES[side] || !['support', side].includes(sender)) return null;
+  return Number(db.prepare('INSERT INTO case_msgs (order_id, side, sender, actor, body, created_at, images) VALUES (?,?,?,?,?,?,?)').run(orderId, side, sender, actor, t, at, images.length ? JSON.stringify(images) : null).lastInsertRowid);
 }
 // Непрочитанные ответы поддержки для покупателя или продавца по заказу
 export const sideUnread = (orderId, side) => db.prepare("SELECT COUNT(*) AS n FROM case_msgs WHERE order_id = ? AND side = ? AND sender = 'support' AND read_at IS NULL").get(orderId, side).n;

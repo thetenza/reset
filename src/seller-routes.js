@@ -22,10 +22,12 @@ import { curStore } from './seller-ui.js';
 
 export const sellerRoutes = express.Router();
 // валюта кабинета из куки (по умолчанию рубли) — rub() в разметке берёт её отсюда
-sellerRoutes.use('/seller', (req, res, next) => curStore.run({ cur: req.cookies?.sz_cur }, next));
+// Две настройки (разбор 7): sz_cur_bal — баланс («Доступно к выводу», «Финансы»), sz_cur — всё остальное (цены товаров, суммы в заказах и чатах).
+// Только отображение в своём кабинете: на сайте цены всегда в рублях.
+sellerRoutes.use('/seller', (req, res, next) => curStore.run({ cur: req.cookies?.sz_cur, bal: req.cookies?.sz_cur_bal }, next));
 sellerRoutes.get('/seller/currency', (req, res) => {
   const c = ['USD', 'RUB', 'EUR'].includes(req.query.c) ? req.query.c : 'RUB';
-  res.cookie('sz_cur', c, { maxAge: 365 * 86400_000, sameSite: 'lax', httpOnly: true, secure: req.secure });
+  res.cookie(req.query.k === 'bal' ? 'sz_cur_bal' : 'sz_cur', c, { maxAge: 365 * 86400_000, sameSite: 'lax', httpOnly: true, secure: req.secure });
   res.redirect(back(req, '/seller'));
 });
 const form = express.urlencoded({ extended: false, limit: '64kb' });
@@ -279,7 +281,8 @@ seller.post('/finance/topup', form, (req, res) => {
 });
 seller.get('/finance', (req, res) => {
   const params = pick(req.query, ['mode', 'period', 'type', 'pstatus', 'page', 'per']);
-  send(res, V.financePage({ ...base(req), b: S.balance(req.store), ledger: S.ledger(req.store, params), payouts: S.payouts(req.store, params), accounts: S.payoutAccounts(req.store), canTopup: config.demo || config.isPreview, params, flash: flashOf(req) }));
+  const st = curStore.getStore() || {};
+  curStore.run({ ...st, cur: st.bal }, () => send(res, V.financePage({ ...base(req), b: S.balance(req.store), ledger: S.ledger(req.store, params), payouts: S.payouts(req.store, params), accounts: S.payoutAccounts(req.store), canTopup: config.demo || config.isPreview, params, flash: flashOf(req) })));
 });
 seller.get('/finance/export.csv', (req, res) => {
   const params = pick(req.query, ['period', 'type']);

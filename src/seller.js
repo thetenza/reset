@@ -1203,7 +1203,8 @@ export function dialogs(store, q = {}) {
   const unread = db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender = 'buyer' AND read_at IS NULL");
   const tagMap = {};
   db.prepare('SELECT bt.buyer_id, t.* FROM store_buyer_tags bt JOIN store_tags t ON t.id = bt.tag_id WHERE bt.store_id = ?').all(store.id).forEach((t) => { (tagMap[t.buyer_id] ||= []).push(t); });
-  let list = rows.map((o) => ({ ...o, last: last.get(o.id) || null, unread: unread.get(o.id).n, tags: tagMap[o.buyerId] || [] }));
+  const disp = db.prepare("SELECT 1 FROM order_disputes WHERE order_id = ? AND kind <> 'refund'");
+  let list = rows.map((o) => ({ ...o, last: last.get(o.id) || null, unread: unread.get(o.id).n, tags: tagMap[o.buyerId] || [], inDispute: o.status === 'dispute' || (['paid', 'delivered'].includes(o.status) && Boolean(disp.get(o.id))) }));
   if (q.unread) list = list.filter((d) => d.unread);
   if (OSTATUS[q.status]) list = list.filter((d) => d.status === q.status);
   if (q.tag) list = list.filter((d) => d.tags.some((t) => String(t.id) === String(q.tag)));

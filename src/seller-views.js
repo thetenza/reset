@@ -9,7 +9,7 @@ import { config } from './config.js';
 import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_MAX, maskDetails, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, WEEKDAYS, NOTIFY, NOTIFY_FMT, DPERIODS, asResolved } from './seller.js';
 import { topupModal } from './seller-views-ads.js';
 import { holdsBlock } from './money-views.js';
-import { I, rub, toCur, curSym, curNow, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect } from './seller-ui.js';
+import { I, rub, rubR, toCur, curSym, curNow, balNow, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 export * from './seller-views-products.js';
 export * from './seller-views-orders.js';
@@ -166,12 +166,12 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
   const card = (k, t, v, sub, action = '') => html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}${tip(FTIPS[k])}</div><b class="sz-kpi-v" data-fit>${rub(v)}</b><span class="sz-delta">${sub}</span>${action}</div>`;
   const can = b.available >= PAYOUT_MIN && !b.inPayout;
   // страницы и «сколько показывать» (решение Arthur 01.12)
-  const per = [20, 50, 100].includes(Number(params.per)) ? Number(params.per) : 20;
+  const per = [10, 20, 50, 100].includes(Number(params.per)) ? Number(params.per) : 20;
   const all = mode === 'payouts' ? payouts : ledger;
   const pages = Math.max(1, Math.ceil(all.length / per)); const page = Math.min(pages, Math.max(1, Number(params.page) || 1));
   const cut = (list) => list.slice((page - 1) * per, page * per);
   const pq = { mode, period: params.period, type: params.type, pstatus: params.pstatus, per: per === 20 ? '' : per };
-  const pager = all.length ? html`<div class="sz-pager2"><span class="sz-muted">Показывать по</span><span class="sz-seg sz-seg-sm">${[20, 50, 100].map((n) => html`<a href="${qs('/seller/finance', pq, { per: n === 20 ? '' : n, page: '' })}" class="${per === n ? 'is-on' : ''}">${n}</a>`)}</span>
+  const pager = all.length ? html`<div class="sz-pager2"><span class="sz-muted">Показывать по</span><span class="sz-seg sz-seg-sm">${[10, 20, 50, 100].map((n) => html`<a href="${qs('/seller/finance', pq, { per: n === 20 ? '' : n, page: '' })}" class="${per === n ? 'is-on' : ''}">${n}</a>`)}</span>
     ${pages > 1 ? html`<nav class="sz-pages" aria-label="Страницы">${page > 1 ? html`<a href="${qs('/seller/finance', pq, { page: page - 1 })}" aria-label="Назад">${I.chevL}</a>` : ''}${Array.from({ length: pages }, (_, i) => i + 1).filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 2).map((n, i, a) => html`${i && n - a[i - 1] > 1 ? html`<span class="sz-muted">…</span>` : ''}<a href="${qs('/seller/finance', pq, { page: n === 1 ? '' : n })}" class="${n === page ? 'is-on' : ''}">${n}</a>`)}${page < pages ? html`<a href="${qs('/seller/finance', pq, { page: page + 1 })}" aria-label="Дальше">${I.chevR}</a>` : ''}</nav>` : ''}
     <span class="sz-muted">Всего: ${all.length}</span></div>` : '';
   return shell({
@@ -211,10 +211,11 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
       <template data-modal-tpl="payout">
         <form class="sz-form sz-wd" method="post" action="/seller/finance/payout" data-wd>
           <h2 class="sz-h2">Заявка на вывод</h2>
-          <label class="sz-field"><span>Способ вывода</span><select name="method" data-wd-method>${Object.entries(PAYOUT_METHODS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select></label>
-          <div class="sz-wd-bal"><span>Баланс для вывода</span><b>${rub(b.available)}</b></div>
-          <label class="sz-field"><span>Сумма вывода</span><span class="sz-money sz-money-lg"><input name="amount" inputmode="decimal" placeholder="Сумма" value="${b.available >= PAYOUT_MIN ? Math.min(PAYOUT_MAX, Math.floor(b.available)) : ''}" required autocomplete="off"><i>₽</i></span>
-            <small class="sz-wd-hint"><span>Мин. сумма — ${rub(PAYOUT_MIN)}</span><span>Макс. сумма — ${rub(PAYOUT_MAX)}</span></small></label>
+          <div class="sz-wd-bal"><span>Доступный баланс</span><b>${rubR(b.available)}</b></div>
+          <div class="sz-field"><span>Способ вывода</span>
+            <div class="sz-wd-ways" role="radiogroup" aria-label="Способ вывода">${Object.entries(PAYOUT_METHODS).map(([k, t], i) => html`<label class="sz-wd-way"><input type="radio" name="method" value="${k}" data-wd-method ${i === 0 ? 'checked' : ''}><span>${raw(WD_ICO[k] || '')}<b>${WD_SHORT[k] || t}</b></span></label>`)}</div></div>
+          <label class="sz-field"><span>Сумма вывода</span><span class="sz-money sz-wd-sum"><input name="amount" inputmode="decimal" placeholder="0" value="" required autocomplete="off" data-wd-amount data-max="${Math.min(PAYOUT_MAX, Math.floor(b.available))}"><i>₽</i><button type="button" class="sz-wd-all" data-wd-all>Всё</button></span>
+            <small class="sz-wd-hint"><span>От ${rubR(PAYOUT_MIN)} до ${rubR(PAYOUT_MAX)} за одну заявку</span></small></label>
           <div class="sz-field"><span>Выберите счёт для вывода</span>
             <details class="sz-wd-dd" data-wd-dd>
               <summary><span data-wd-current>${accounts.length ? 'Выберите счёт' : 'Добавьте счёт'}</span>${I.down || ''}</summary>
@@ -226,6 +227,7 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
             </details>
             <label class="sz-wd-new" data-wd-new ${accounts.length ? raw('hidden') : ''}><span class="visually-hidden">Реквизиты</span><input name="details" maxlength="60" placeholder="Номер карты" autocomplete="off" data-wd-details></label>
           </div>
+          <div class="sz-wd-total"><span>Итого к выводу</span><b data-wd-total>0 ₽</b></div>
           <p class="sz-muted sz-wd-note">Заявки проверяем вручную, обычно в течение суток. Новый счёт сохранится для следующих выводов.</p>
           <div class="sz-form-foot sz-foot-2"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отменить</button><button class="sz-btn sz-btn-main" type="submit">Вывести</button></div>
         </form>
@@ -234,6 +236,10 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
   });
 }
 
+// Окно вывода (разбор 7): способы — плитками с иконками
+const WD_SHORT = { card: 'Карта РФ', sbp: 'СБП', usdt: 'USDT TRC-20' };
+const wdIco = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const WD_ICO = { card: wdIco('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h3"/>'), sbp: wdIco('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/>'), usdt: wdIco('<circle cx="12" cy="12" r="9"/><path d="M8 8h8M12 8v9M8.5 11.5c1 .6 2.2.9 3.5.9s2.5-.3 3.5-.9"/>') };
 const uaName = (ua = '') => { const u = String(ua); const os = /Windows/.test(u) ? 'Windows' : /Mac OS/.test(u) ? 'macOS' : /Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Linux/.test(u) ? 'Linux' : 'Устройство'; const br = /Edg\//.test(u) ? 'Edge' : /YaBrowser/.test(u) ? 'Яндекс Браузер' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'браузер'; return `${br}, ${os}`; };
 const whenText = (m) => {
   const d = m.delay_mode === 'now' || !m.delay_value ? 'сразу' : `через ${m.delay_value} ${DELAY_LABEL[m.delay_mode]}`;
@@ -270,8 +276,11 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
         <div class="sz-card sz-cab-theme">
           <div class="sz-card-h">Тема</div>
           <div class="sz-seg" data-theme-seg>${[['system', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, l]) => html`<button type="button" data-theme-set="${k}">${l}</button>`)}</div>
-          <div class="sz-card-h sz-cur-h">Отображение сумм <small class="sz-muted">баланс, цены товаров и суммы в чатах</small></div>
+          <div class="sz-card-h sz-cur-h">Валюта баланса <small class="sz-muted">«Доступно к выводу» и «Финансы»</small></div>
+          <div class="sz-seg sz-cur-seg">${[['RUB', '₽ Рубли'], ['USD', '$ Доллары'], ['EUR', '€ Евро']].map(([k, l]) => html`<a href="/seller/currency?k=bal&c=${k}" class="${balNow() === k ? 'is-on' : ''}" data-no-spa>${l}</a>`)}</div>
+          <div class="sz-card-h sz-cur-h">Валюта цен <small class="sz-muted">товары, заказы и суммы в чатах</small></div>
           <div class="sz-seg sz-cur-seg">${[['RUB', '₽ Рубли'], ['USD', '$ Доллары'], ['EUR', '€ Евро']].map(([k, l]) => html`<a href="/seller/currency?c=${k}" class="${curNow() === k ? 'is-on' : ''}" data-no-spa>${l}</a>`)}</div>
+          <p class="sz-muted sz-cur-note">Меняет только то, как суммы видны вам в кабинете. Покупатели на сайте всегда видят цены в рублях.</p>
         </div>
         <div class="sz-card sz-form">
           <div class="sz-card-h">Безопасность</div>
@@ -334,7 +343,7 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
               <form method="post" action="/seller/settings/automsgs/${m.id}/delete" data-confirm="Удалить автосообщение «${m.name}»?"><button class="sz-ibtn" type="submit" aria-label="Удалить" data-tip="Удалить">${I.trash}</button></form>
             </div></div>`)}${fresh ? html`<div class="sz-li is-cur am-li-new"><div class="sz-grow am-li-main"><b data-am-new-name>Новое автосообщение</b><small>Черновик · ещё не сохранено</small></div></div>` : ''}</div>` : html`<p class="sz-muted">Пока нет ни одного. Нажмите «Новое автосообщение».</p>`}
       </div>
-      ${open ? html`<form class="sz-card sz-form am-form" method="post" action="/seller/settings/automsgs${edit ? `/${edit.id}` : ''}" data-am-form data-am-key="${edit ? edit.id : 'new'}">
+      ${open ? html`<form class="sz-card sz-form am-form" method="post" action="/seller/settings/automsgs${edit ? `/${edit.id}` : ''}" novalidate data-am-form data-am-key="${edit ? edit.id : 'new'}">
         <div class="sz-card-h am-form-h"><span>${edit ? html`Изменить «${edit.name}»` : 'Новое автосообщение'}</span><a class="sz-ibtn am-x" href="/seller/settings?tab=automsgs" aria-label="Закрыть" data-tip="Закрыть">${I.x}</a></div>
         ${step(1, 'Название', html`<input name="name" value="${a.name || ''}" maxlength="80" required placeholder="Например, Спасибо за покупку" aria-label="Название">`, 'видите только вы')}
         ${step(2, 'Когда отправить', html`<div class="am-opts">${Object.entries(TRIGGERS).map(([k, l]) => html`<label class="am-opt"><input type="radio" name="trigger" value="${k}" ${a.trigger === k ? 'checked' : ''} required><span>${l}</span></label>`)}</div>
