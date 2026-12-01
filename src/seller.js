@@ -297,6 +297,14 @@ export function createStore(userId, body) {
   return { ok: true, store: storeOf(userId) };
 }
 
+// Логотип магазина (3.15): квадрат до 256 px, сжимается в браузере; null — убрать
+export function setStoreLogo(store, dataUrl) {
+  if (!dataUrl) { db.prepare('UPDATE stores SET logo = NULL WHERE id = ?').run(store.id); return { ok: true, logo: null }; }
+  const file = saveImage(dataUrl);
+  if (!file) return { ok: false, error: 'Нужна картинка JPG, PNG или WebP до 1,5 МБ.' };
+  db.prepare('UPDATE stores SET logo = ? WHERE id = ?').run(file, store.id);
+  return { ok: true, logo: file };
+}
 export function updateStore(store, body) {
   const name = clean(body.name, 40);
   if (!NAME_RE.test(name)) return { ok: false, error: NAME_ERR };

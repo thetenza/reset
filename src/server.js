@@ -49,7 +49,7 @@ app.use((req, res, next) => {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'X-Frame-Options': 'DENY',
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; form-action 'self' https://www.oplata.info https://oplata.info; frame-ancestors 'none'",
+    'Content-Security-Policy': "default-src 'self'; img-src 'self' https: data: blob:; style-src 'self'; script-src 'self'; form-action 'self' https://www.oplata.info https://oplata.info; frame-ancestors 'none'",
   });
   next();
 });

@@ -785,3 +785,24 @@ document.addEventListener('submit', async (e) => {
   } catch {} finally { btn.disabled = false; }
 }, true);
 document.addEventListener('keydown', (e) => { const ta = e.target.closest?.('[data-case-form] textarea'); if (ta && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ta.form.requestSubmit(); } });
+
+// Логотип магазина: уменьшаем до 256 px квадратом в браузере и сразу сохраняем
+document.addEventListener('change', (e) => {
+  const inp = e.target.closest?.('[data-logo-input]'); if (!inp || !inp.files[0]) return;
+  const img = new Image();
+  img.onload = async () => {
+    const s = Math.min(img.width, img.height); const c = document.createElement('canvas'); c.width = c.height = 256;
+    c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256);
+    let url = c.toDataURL('image/webp', 0.9); if (!url.startsWith('data:image/webp')) url = c.toDataURL('image/jpeg', 0.9);
+    const r = await fetch('/seller/api/store-logo', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ data: url }), credentials: 'same-origin' }).then((x) => x.json()).catch(() => null);
+    const box = inp.closest('[data-logo]');
+    if (r?.ok) { box.querySelector('[data-logo-img]').innerHTML = `<img src="${r.logo}" alt="">`; box.querySelector('[data-logo-del]').hidden = false; document.querySelectorAll('.sz-ava').forEach((a) => { a.innerHTML = `<img src="${r.logo}" alt="">`; }); }
+    inp.value = '';
+  };
+  const fr = new FileReader(); fr.onload = () => { img.src = fr.result; }; fr.readAsDataURL(inp.files[0]);
+});
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest?.('[data-logo-del]'); if (!b) return;
+  const r = await fetch('/seller/api/store-logo', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: '{}', credentials: 'same-origin' }).then((x) => x.json()).catch(() => null);
+  if (r?.ok) { const box = b.closest('[data-logo]'); const letter = (document.querySelector('[name="name"]')?.value || 'S').slice(0, 1).toUpperCase(); box.querySelector('[data-logo-img]').textContent = letter; b.hidden = true; }
+});

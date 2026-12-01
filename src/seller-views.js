@@ -288,6 +288,13 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
         <div class="sz-card-h">Основное</div>
         <label class="sz-field"><span>Название магазина</span><input name="name" value="${store.name}" maxlength="40" required></label>
         <label class="sz-field"><span>Коротко о магазине <em>до 120 символов</em></span><textarea name="about" rows="3" maxlength="120" data-count="120" placeholder="Например: ключи GTA VI и пополнение Steam за 5 минут">${store.about || ''}</textarea></label>
+        <div class="sz-field"><span>Логотип <em>квадрат, JPG, PNG или WebP</em></span>
+          <div class="sz-logo" data-logo>
+            <span class="sz-logo-img" data-logo-img>${store.logo ? html`<img src="${store.logo}" alt="">` : store.name.slice(0, 1).toUpperCase()}</span>
+            <label class="sz-btn sz-btn-ghost">Загрузить<input type="file" accept="image/png,image/jpeg,image/webp" data-logo-input hidden></label>
+            <button type="button" class="sz-logo-del" data-logo-del ${store.logo ? '' : 'hidden'}>Убрать</button>
+            <small class="sz-muted">Покупатели видят его на странице товара</small>
+          </div></div>
         <div class="sz-field"><span>Адрес магазина</span><div class="sz-ro"><a href="/store/${store.slug}" target="_blank" rel="noopener" data-no-spa>/store/${store.slug}</a></div></div>
         <div class="sz-form-foot"><button class="sz-btn sz-btn-ink" type="submit">Сохранить</button></div>
       </form>`;

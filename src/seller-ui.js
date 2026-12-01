@@ -153,9 +153,9 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
         <button type="button" class="eclipse" data-sz-theme role="switch" aria-label="Тёмная тема" title="Светлая / тёмная тема"><span class="ec-track"><span class="ec-sun"></span><span class="ec-moon"></span></span></button>
       </div>
       <div class="sz-pop-wrap sz-acc" data-pop>
-        <button type="button" class="sz-acc-btn" data-pop-btn aria-label="Меню аккаунта" aria-expanded="false"><span class="sz-ava">${store.name.slice(0, 1).toUpperCase()}</span><span class="sz-acc-t"><b>${store.name}</b><small>${nick}</small></span>${I.chevD}</button>
+        <button type="button" class="sz-acc-btn" data-pop-btn aria-label="Меню аккаунта" aria-expanded="false"><span class="sz-ava">${store.logo ? html`<img src="${store.logo}" alt="">` : store.name.slice(0, 1).toUpperCase()}</span><span class="sz-acc-t"><b>${store.name}</b><small>${nick}</small></span>${I.chevD}</button>
         <div class="sz-pop sz-acc-pop">
-          <div class="sz-acc-head"><span class="sz-ava">${store.name.slice(0, 1).toUpperCase()}</span><span><b>${store.name}</b><small>Магазин (Владелец)</small></span></div>
+          <div class="sz-acc-head"><span class="sz-ava">${store.logo ? html`<img src="${store.logo}" alt="">` : store.name.slice(0, 1).toUpperCase()}</span><span><b>${store.name}</b><small>Магазин (Владелец)</small></span></div>
           <a href="/seller/settings">${I.gear}Настройки</a>
           <a href="/seller/settings?tab=store">${I.store}Настройки магазина</a>
           <a href="/store/${store.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext}Магазин на сайте</a>

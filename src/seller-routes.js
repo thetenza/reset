@@ -301,6 +301,7 @@ seller.get('/settings', (req, res) => {
 // После сохранения автосообщения форма остаётся на нём же (раньше открывалась пустая — казалось, что выбор сбросился)
 const saved = (res, tab, r) => res.redirect(r.ok === false ? withFlash(`/seller/settings?tab=${tab}`, 'err', r.error || 'Не получилось.') : `/seller/settings?tab=${tab}${r.id ? `&edit=${r.id}` : ''}&ok=saved`);
 seller.post('/settings/profile', form, (req, res) => saved(res, 'cabinet', S.updateSellerProfile(req.user.id, req.body)));
+seller.post('/api/store-logo', express.json({ limit: '2mb' }), (req, res) => res.json(S.setStoreLogo(req.store, req.body?.data || null)));
 seller.post('/settings/store', form, (req, res) => saved(res, 'store', S.updateStore(req.store, req.body)));
 seller.post('/settings/automsgs', form, (req, res) => saved(res, 'automsgs', S.saveAutomsg(req.store, null, req.body)));
 seller.post('/settings/automsgs/:id', form, (req, res) => saved(res, 'automsgs', S.saveAutomsg(req.store, req.params.id, req.body)));
