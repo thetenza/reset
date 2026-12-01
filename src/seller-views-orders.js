@@ -3,7 +3,7 @@ import { formatted, plainText } from './fmt.js';
 import { caseBox, chatPhoto } from './views.js';
 import { html, raw } from './html.js';
 import { config } from './config.js';
-import { OSTATUS, TAG_COLORS, FEE_PCT, SLA_MS, HOLD_MS, canDeleteReview, REPLY_EDITS, chatEdit } from './seller.js';
+import { payCode, OSTATUS, TAG_COLORS, FEE_PCT, SLA_MS, HOLD_MS, canDeleteReview, REPLY_EDITS, chatEdit } from './seller.js';
 import { I, rub, fmtDT, timeShort, leftTime, pill, thumb, flash, copyId, qs, pager, sortTh, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 const stars = (n) => html`<span class="sz-rate" aria-label="${n} из 5">${n} ${I.star}</span>`;
@@ -31,6 +31,7 @@ function orderInfo(o, { full = true, withTimers = true } = {}) {
     ${o.options.map((x) => html`<div><dt>${x.param}</dt><dd>${x.value}</dd></div>`)}
     ${Object.entries(o.fields).map(([k, v]) => html`<div><dt>${k}</dt><dd><button type="button" class="sz-id" data-copy="${v}">${v}${I.copy}</button></dd></div>`)}
     <div><dt>Выдача</dt><dd>${typeLabel(o)}</dd></div>
+    <div><dt>Код оплаты</dt><dd><button type="button" class="sz-id" data-copy="${payCode(o.id)}" data-tip="Подставляется в ссылку выдачи вместо {code}">${payCode(o.id)}${I.copy}</button></dd></div>
     <div><dt>Сумма</dt><dd>${rub(o.amount)}</dd></div>
     <div><dt>Комиссия ${o.feePct ?? FEE_PCT}%</dt><dd>−${rub(o.fee)}</dd></div>
     <div><dt>Ваша выручка</dt><dd><b>${rub(o.net)}</b></dd></div>
@@ -155,7 +156,7 @@ function contentBox(o) {
       <section class="sc-box"><div class="sc-box-h sc-box-h-no">Содержимое заказа ${copyId(o.number, `№ ${o.number}`)}</div>
         <dl class="sc-kv sc-price">
           <div><dt>Цена товара</dt><dd>${rub(baseP)}</dd></div>
-          ${o.options.map((x) => html`<div><dt>${x.param}: <b>${x.value}</b></dt><dd class="sc-dlt">${Number(x.delta) ? sign(Number(x.delta)) : '0 ₽'}</dd></div>`)}
+          ${o.options.map((x) => html`<div><dt>${x.param}: <b>${x.value}</b></dt><dd class="sc-dlt">${Number(x.delta) ? sign(Number(x.delta)) : rub(0)}</dd></div>`)}
           <div class="sc-total"><dt>Итого</dt><dd>${rub(o.amount)}</dd></div>
         </dl>
         ${fields.length ? html`<dl class="sc-kv sc-fields">${fields.map(([k, v]) => { const secret = k === 'Выдано' || /парол|password|pass|ключ|key|код/i.test(k);

@@ -583,6 +583,13 @@ const starReview = (r) => html`<li class="review review-stars">
     ${r.reply ? html`<p class="seller-reply"><b>Ответ продавца:</b> ${r.reply}</p>` : ''}
   </li>`;
 
+// Подсказка продавца на странице товара — пока выключена (решение Arthur 01.12): её не видит никто
+const HINT_ON = false;
+// Быстрые суммы калькулятора: сразу округляем до шага, чтобы «500 ₽» не превращалось в 450 после нажатия
+const calcPresets = (o) => [...new Set(o.presets.map((x) => {
+  const q = Math.min(o.max, Math.max(o.min, Math.round(x / o.rate / (o.step || 1)) * (o.step || 1)));
+  return Math.round(q * o.rate * 100) / 100;
+}))];
 export function productPage({ p, cat, categories, reviews, user, preview = null }) {
   const live = p.live;
   const states = {
@@ -603,7 +610,7 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
           <label class="pp-calc-in"><small>Получу, ${o.unit}</small><input inputmode="decimal" autocomplete="off" data-calc-get aria-label="Получу, ${o.unit}"></label>
         </div>
         <input type="hidden" name="${name}" data-opt="${o.id}" value="${o.min}">
-        ${o.presets?.length ? html`<div class="pp-chips">${o.presets.map((x) => html`<button type="button" data-calc-preset="${x}">${formatPrice(x, live.currency).replace(/,00/, '')}</button>`)}</div>` : ''}
+        ${o.presets?.length ? html`<div class="pp-chips">${calcPresets(o).map((x) => html`<button type="button" data-calc-preset="${x}">${formatPrice(x, live.currency).replace(/,00/, '')}</button>`)}</div>` : ''}
         <span class="hint">От ${o.min} до ${o.max} ${o.unit}${o.step !== 1 ? `, шаг ${o.step}` : ''}</span>${err}</fieldset>`;
     }
     if (o.type === 'text') {
@@ -662,7 +669,7 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
       ${live ? html`<form id="buy-form" class="buy-form pp-form" data-slug="${p.row.slug}" data-base-price="${live.fullPrice ?? live.price}" data-discount="${live.discount || 0}" data-currency="${live.currency}" novalidate>
         ${live.options.map(optionField)}
       </form>` : ''}
-      ${p.row.hint_title && p.row.hint_text ? html`<button type="button" class="pp-hint" data-hint-open>${raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17h.01"/></svg>')}<span>${p.row.hint_title}</span>${raw('<svg class="pp-hint-go" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>')}</button>
+      ${HINT_ON && p.row.hint_title && p.row.hint_text ? html`<button type="button" class="pp-hint" data-hint-open>${raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17h.01"/></svg>')}<span>${p.row.hint_title}</span>${raw('<svg class="pp-hint-go" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>')}</button>
       <dialog class="pp-hint-dlg" data-hint aria-labelledby="pp-hint-h"><div class="pp-hint-in">
         <div class="pp-hint-top"><h2 id="pp-hint-h">${p.row.hint_title}</h2><button type="button" class="pp-hint-x" data-hint-close aria-label="Закрыть">${raw('<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>')}</button></div>
         <div class="pp-hint-body">${formatted(p.row.hint_text)}</div>
@@ -793,7 +800,7 @@ export function demoCover(n) {
 // ---------- Кабинет покупателя (MVP 2, блок 2) ----------
 // =====================================================================
 const displayName = (u) => u.nickname || String(u.email || '').split('@')[0];
-const AVA_NONE = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.2" r="4.2"/><path d="M3.8 20.6c.9-4.1 4.2-6.6 8.2-6.6s7.3 2.5 8.2 6.6c.1.5-.3.9-.8.9H4.6c-.5 0-.9-.4-.8-.9z"/></svg>';
+const AVA_NONE = '<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><circle cx="12" cy="9.6" r="3.9" fill="#fff"/><path d="M4.6 21.2c1.2-3.9 4.1-5.9 7.4-5.9s6.2 2 7.4 5.9" fill="#fff"/></svg>';
 const avatar = (u, cls = '') => (u?.avatar
   ? html`<span class="ava ava-img ${cls}" aria-hidden="true" data-ava><img src="${u.avatar}" alt=""></span>`
   : html`<span class="ava ava-none ${cls}" aria-hidden="true" data-ava>${raw(AVA_NONE)}</span>`);
@@ -1033,7 +1040,7 @@ export function purchasesPage({ user, categories, list, awaiting, filters, flash
             <span class="o-title">${o.title}</span>
             <span class="o-meta">Продавец: ${o.store}</span></span>
           <span class="o-side"><span class="o-price">${price(o.amount, o.currency)}</span>
-            <span class="o-det">Детали заказа ${o.unread ? html`<i class="o-dot" aria-label="Есть непрочитанные сообщения"></i>` : ''}${icon.chevR}</span></span>
+            <span class="o-det">Детали заказа ${o.unread ? html`<span class="acct-badge o-unread" aria-label="Непрочитанных сообщений: ${o.unread}">${o.unread}</span>` : ''}${icon.chevR}</span>${o.slug ? html`<span class="o-repeat" role="link" tabindex="0" data-href="/account/orders/${o.id}/repeat">Купить снова</span>` : ''}</span>
         </a>`)}</div>`
         : html`<div class="acc-empty glass"><div class="empty-ico">${mark()}</div>
           ${total ? html`<b>Ничего не нашлось</b><p class="muted">Попробуйте изменить поиск или фильтр.</p><a class="acc-btn acc-btn-ghost" href="/account/purchases">Сбросить</a>`
@@ -1075,7 +1082,7 @@ function instructionBlock(text) {
   const long = lines > 6 || String(text).length > 420;
   // Длинная инструкция раскрывается на месте одной кнопкой (вариант B ТЗ 2.11.8, решение Arthur 30.11)
   return html`<section class="cp-sec cp-instr ${long ? 'is-long' : ''}" data-instr>
-    <div class="cp-row"><span class="cp-cap">${svgIcon('<path d="M12 21V3"/><path d="M5 5h11l3 3-3 3H5z"/><path d="M19 13H8l-3 3 3 3h11z"/>', 18)} Инструкция</span></div>
+    <div class="cp-row"><span class="cp-cap">${svgIcon('<rect x="5" y="3.5" width="14" height="18" rx="2.5"/><path d="M9 3.5h6v2.5H9z"/><path d="m8.5 11 1.3 1.3 2.2-2.3M8.5 16.5l1.3 1.3 2.2-2.3M14 11.5h2M14 17h2"/>', 18)} Инструкция</span></div>
     <div class="goods-how-text" data-instr-text>${text}</div>
     ${long ? html`<button type="button" class="goods-more" data-instr-toggle aria-expanded="false"><span>Развернуть</span>${icon.chevD}</button>` : ''}
   </section>`;
@@ -1158,24 +1165,25 @@ function statusLine(o) {
     refunding: 'Оформляем возврат',
     refunded: 'Деньги возвращены',
   }[o.status] || '';
-  return html`<div class="od-prod-st"><span class="od-st-l">Статус</span><b>${o.statusInfo.label}</b>${hint ? html`<small>${hint}</small>` : ''}</div>`;
+  return html`<section class="od-prod-st"><span class="od-st-l">Статус</span><b>${o.statusInfo.label}</b>${hint ? html`<small>${hint}</small>` : ''}</section>`;
 }
 function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true } = {}) {
   const d = help.dispute;
   return html`<div class="od">
-    <section class="od-top"><div class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main"><b>${o.title}</b><small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-price">${price(o.amount, o.currency)}</span></div>${statusLine(o)}</section>
     <div class="od-grid">
       <div class="od-main">
+        <section class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main"><b>${o.title}</b><small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-price">${price(o.amount, o.currency)}</span></section>
         ${goods(o)}
         ${instructionBlock(o.instruction)}
         ${descBlock(o)}
       </div>
       <div class="od-side">
+        ${statusLine(o)}
         ${canRate(o) ? html`<section class="cp-sec od-rate">${rateBox(o, back)}</section>` : ''}
         ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит') : ''}
         <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
-        ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat" href="/account/messages/${o.id}">${icon.chat} Чат с продавцом</a>` : ''}
-        ${o.slug ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-repeat" href="/account/orders/${o.id}/repeat">Купить снова</a>` : ''}
+        ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat" href="/account/messages/${o.id}">${icon.chat} Чат с продавцом${o.unread ? html`<span class="acct-badge od-chat-n" aria-label="Непрочитанных: ${o.unread}">${o.unread}</span>` : ''}</a>` : ''}
+        ${o.slug || o.storeSlug ? html`<div class="od-acts">${o.slug ? html`<a class="od-act od-act-main" href="/account/orders/${o.id}/repeat">${icon.cart || ''}Купить снова</a>` : ''}${o.storeSlug ? html`<a class="od-act" href="/store/${o.storeSlug}">${svgIcon('<path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M4 10v10h16V10"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/>', 16)}В магазин продавца</a>` : ''}</div>` : ''}
       </div>
     </div>
   </div>`;
@@ -1347,7 +1355,10 @@ export function settingsPage({ user, categories, profile, sessions, saved, error
           <div class="set-grid">
             <label class="set-field"><span>Никнейм</span><input type="text" name="nickname" value="${profile.nickname || ''}" maxlength="32" placeholder="${displayName(user)}"></label>
             <label class="set-field"><span>Имя</span><input type="text" name="name" value="${profile.name || ''}" maxlength="60" autocomplete="given-name"></label>
-            <label class="set-field"><span>Дата рождения</span><input type="text" name="birthdate" value="${profile.birthdate ? profile.birthdate.split('-').reverse().join('.') : ''}" placeholder="дд.мм.гггг" inputmode="numeric" maxlength="10" autocomplete="bday" data-date-mask></label>
+            <div class="set-field set-bday" data-bday><span id="bday-l">Дата рождения</span>
+              <input type="hidden" name="birthdate" value="${profile.birthdate || ''}" data-bday-val>
+              <button type="button" class="set-date" data-bday-btn aria-haspopup="dialog" aria-expanded="false" aria-labelledby="bday-l"><span data-bday-label class="${profile.birthdate ? '' : 'is-ph'}">${profile.birthdate ? new Date(`${profile.birthdate}T12:00:00Z`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace(/\s?г\.$/, '') : 'Выберите дату'}</span>${svgIcon('<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/>', 18)}</button>
+              <div class="bday-pop" data-bday-pop role="dialog" aria-label="Дата рождения" hidden></div></div>
             <label class="set-field set-wide"><span>Электронная почта ${qtip('Почта, с которой вы входите. На неё приходят коды входа и письма о заказах.')}</span><input type="email" value="${profile.email}" readonly aria-readonly="true" title="${profile.email}"></label>
             <fieldset class="set-field set-gender"><legend>Пол</legend><div class="gseg gseg-auto">
               ${[['male', 'Мужской'], ['female', 'Женский']].map(([k, v]) => html`<label><input type="radio" name="gender" value="${k}" ${profile.gender === k ? 'checked' : ''}><span>${v}</span></label>`)}

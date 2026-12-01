@@ -9,7 +9,7 @@ import { config } from './config.js';
 import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_MAX, maskDetails, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, WEEKDAYS, NOTIFY, NOTIFY_FMT, DPERIODS, asResolved } from './seller.js';
 import { topupModal } from './seller-views-ads.js';
 import { holdsBlock } from './money-views.js';
-import { I, rub, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect } from './seller-ui.js';
+import { I, rub, toCur, curSym, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 export * from './seller-views-products.js';
 export * from './seller-views-orders.js';
@@ -102,15 +102,18 @@ export function dashboardPage({ user, store, d, counts, q }) {
     ['/seller/chats?unread=1', I.chat, 'Чаты с новыми сообщениями', d.attention.unread],
     ['/seller/products?stock=out', I.key, 'Товары без остатка', d.attention.empty],
   ];
+  // Аналитика (просмотры, конверсия, графики) включается в админке. Пока выключена — внизу серым и по нулям (решение Arthur 01.12)
+  const on = setting('cab_seller_analytics') === true;
   const cards = [
     ['gmv', 'Сумма продаж', rub(d.cur.gmv)], ['sales', 'Продажи', `${nfmt(d.cur.sales)} шт.`],
-    ['views', 'Просмотры', nfmt(d.cur.views)], ['cr', 'Конверсия', d.cur.cr === null ? '–' : `${nfmt(d.cur.cr)}%`],
+    ...(on ? [['views', 'Просмотры', nfmt(d.cur.views)], ['cr', 'Конверсия', d.cur.cr === null ? '–' : `${nfmt(d.cur.cr)}%`]] : []),
   ];
+  const series = on ? d.series.map((x) => ({ ...x, gmv: toCur(x.gmv) })) : d.series.map((x) => ({ t: x.t, gmv: 0, views: 0, checkouts: 0, orders: 0, cr: 0 }));
   const sel = new Set(d.selected);
   const chart = (key, title, body, foot) => (setting(`cab_seller_chart_${key}`) === false ? '' : html`<section class="sz-card ch-card" data-chart="${key}">
-    <div class="ch-head"><b>${title}</b><button type="button" class="sz-ibtn" data-chart-expand aria-label="Развернуть">${I.expand}${I.shrink}</button></div>
+    <div class="ch-head"><b>${title}</b>${on ? html`<button type="button" class="sz-ibtn" data-chart-expand aria-label="Развернуть">${I.expand}${I.shrink}</button>` : ''}</div>
     <div class="ch-body">${body}</div>${foot ? html`<div class="ch-foot">${foot}</div>` : ''}</section>`);
-  const total = (k) => d.series.reduce((s, x) => s + (x[k] || 0), 0);
+  const total = (k) => series.reduce((s, x) => s + (x[k] || 0), 0);
   return shell({
     user, store, counts, title: 'Дашборд', active: 'dashboard',
     body: html`
@@ -138,12 +141,14 @@ export function dashboardPage({ user, store, d, counts, q }) {
         ${setting('cab_seller_attn') ? html`<section class="sz-card sz-attn2" aria-label="Требует внимания"><div class="sz-card-h">Требует внимания</div>
           ${att.map(([href, icon, t, n]) => html`<a href="${href}" class="${n ? 'is-hot' : ''}">${icon}<span>${t}</span><b>${n}</b>${I.chevR}</a>`)}</section>` : ''}
       </div>
-      <div class="ch-grid2" data-charts>
-        ${chart('gmv', 'Сумма продаж', lineChart(d.series, [{ key: 'gmv', label: 'Сумма', color: 'c0', fill: true, unit: ' ₽' }], r.gran), html`Итого за период: <b>${rub(total('gmv'))}</b>`)}
-        ${chart('orders', 'Заказы', lineChart(d.series, [{ key: 'views', label: 'Просмотры', color: 'c0' }, { key: 'checkouts', label: 'Переходы на оплату', color: 'c1' }, { key: 'orders', label: 'Заказы', color: 'c2' }], r.gran),
+      ${on ? '' : html`<div class="sz-off-h"><b>Аналитика</b><span>Просмотры, конверсия и графики пока не настроены — включим позже</span></div>
+      <div class="sz-kpis sz-off" aria-hidden="true">${[['Просмотры', '0'], ['Конверсия', '0%']].map(([t, v]) => html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}</div><b class="sz-kpi-v">${v}</b><span class="sz-muted">пока не настроено</span></div>`)}</div>`}
+      <div class="ch-grid2 ${on ? '' : 'sz-off'}" data-charts ${on ? '' : raw('aria-hidden="true"')}>
+        ${chart('gmv', 'Сумма продаж', lineChart(series, [{ key: 'gmv', label: 'Сумма', color: 'c0', fill: true, unit: ` ${curSym()}` }], r.gran), html`Итого за период: <b>${on ? rub(d.cur.gmv) : rub(0)}</b>`)}
+        ${chart('orders', 'Заказы', lineChart(series, [{ key: 'views', label: 'Просмотры', color: 'c0' }, { key: 'checkouts', label: 'Переходы на оплату', color: 'c1' }, { key: 'orders', label: 'Заказы', color: 'c2' }], r.gran),
           html`<span class="ch-key"><i class="ch-b-c0"></i>Просмотры ${nfmt(total('views'))}</span><span class="ch-key"><i class="ch-b-c1"></i>Переходы на оплату ${nfmt(total('checkouts'))}</span><span class="ch-key"><i class="ch-b-c2"></i>Заказы ${nfmt(total('orders'))}</span>`)}
-        ${chart('cr', 'Конверсия', lineChart(d.series, [{ key: 'cr', label: 'Конверсия', color: 'c0', unit: '%' }], r.gran), html`Доля просмотров, которые закончились покупкой. За период: <b>${d.cur.cr === null ? '–' : `${nfmt(d.cur.cr)}%`}</b>`)}
-        ${chart('pie', 'Топ товаров по продажам', pieChart(d.pie), html`Доля каждого товара в выручке`)}
+        ${chart('cr', 'Конверсия', lineChart(series, [{ key: 'cr', label: 'Конверсия', color: 'c0', fill: true, unit: '%' }], r.gran), html`Доля просмотров, которые закончились покупкой. За период: <b>${!on ? '0%' : d.cur.cr === null ? '–' : `${nfmt(d.cur.cr)}%`}</b>`)}
+        ${on ? chart('pie', 'Топ товаров по продажам', pieChart(d.pie), html`Доля каждого товара в выручке`) : ''}
       </div>
       <div class="ch-tip" data-ch-tip hidden></div>`,
   });

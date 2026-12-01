@@ -1634,3 +1634,50 @@ form.is-off .sz-nrest{opacity:.45;pointer-events:none}
 :root[data-side="mini"] .sz-pushes { left: 84px; bottom: 60px; width: 240px; }
 @media (max-width: 860px) { .sz-pushes { left: auto; right: 12px; top: 12px; bottom: auto; width: min(300px, calc(100vw - 24px)); } }
 .sz-push-h b { min-width: 0; }
+
+/* правки S9 (5-й разбор): валюта кабинета, выключенная аналитика */
+.sz-cur { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.sz-cur a { min-width: 26px; height: 24px; display: grid; place-items: center; border-radius: 7px; font-size: .82rem; font-weight: 600; color: var(--muted); text-decoration: none; }
+.sz-cur a.is-on { color: var(--text); background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+:root[data-side="mini"] .sz-cur { flex-direction: column; }
+.sz-off-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 26px 2px 10px; }
+.sz-off-h b { font-size: 1rem; }
+.sz-off-h span { font-size: .86rem; color: var(--muted); }
+.sz-off { opacity: .5; filter: grayscale(1); pointer-events: none; user-select: none; }
+.sz-kpis.sz-off { margin-bottom: 14px; }
+.sz-kpis.sz-off .sz-kpi .sz-muted { font-size: .82rem; }
+/* редактор: три ровных блока цены */
+.sz-price-row { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 10px !important; align-items: stretch !important; margin-bottom: 18px !important; }
+.sz-price-row > [hidden] { display: none !important; }
+.sz-pbox { display: grid; align-content: center; gap: 4px; min-height: 68px; padding: 10px 14px; border-radius: 14px; box-sizing: border-box; background: var(--sz-soft); min-width: 0; }
+.sz-pbox small { display: flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--muted); }
+.sz-pbox b { font-family: "Onest", var(--font); font-size: 1.1rem; font-weight: 700; line-height: 1.3; }
+.sz-pbox-in { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--border); cursor: text; }
+.sz-pbox-in:focus-within { box-shadow: inset 0 0 0 1.5px var(--text); }
+.sz-pbox-v { display: flex; align-items: baseline; gap: 6px; }
+.sz-pbox-v input { flex: 1; min-width: 0; padding: 0 !important; min-height: 0 !important; height: auto !important; border: 0 !important; outline: 0 !important; box-shadow: none !important; background: none !important; font-family: "Onest", var(--font); font-size: 1.1rem !important; font-weight: 700; line-height: 1.3; color: var(--text); }
+.sz-pbox-v i { font-style: normal; color: var(--muted); font-weight: 600; }
+@media (max-width: 700px) { .sz-price-row { grid-template-columns: minmax(0, 1fr) !important; } }
+/* категория: выбор по шагам — категория, потом подкатегория */
+.sz-cat { position: relative; min-width: 0; }
+.sz-cat-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding: 0 14px; border: 0; border-radius: 12px; font: inherit; text-align: left; color: var(--text); background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--border); cursor: pointer; }
+.sz-cat-btn .is-ph { color: var(--muted); }
+.sz-cat.is-open .sz-cat-btn { box-shadow: inset 0 0 0 1.5px var(--text); }
+.sz-cat-btn svg { flex: none; color: var(--muted); }
+.sz-cat-pop { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 6px); padding: 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 14px 40px rgba(0, 0, 0, .14); display: grid; gap: 6px; }
+.sz-cat-list { display: grid; gap: 2px; max-height: 320px; overflow: auto; scrollbar-width: thin; }
+.sz-cat-list button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 9px 10px; border: 0; border-radius: 9px; font: inherit; font-size: .92rem; text-align: left; color: var(--text); background: none; cursor: pointer; }
+.sz-cat-list button:hover, .sz-cat-list button.is-on { background: var(--sz-soft); }
+.sz-cat-list button small { color: var(--muted); font-size: .78rem; }
+.sz-cat-list button svg { color: var(--muted); flex: none; }
+.sz-cat-back { color: var(--muted) !important; font-size: .84rem !important; justify-content: flex-start !important; }
+.sz-cat-path { padding: 4px 10px 2px; font-size: .76rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.sz-cat-empty { padding: 10px; font-size: .86rem; color: var(--muted); }
+/* карточка справа: верх вровень с формой, превью как маленькая карточка товара */
+.sz-ed-pv { position: relative; padding: 12px !important; border-radius: 16px !important; background: var(--surface) !important; box-shadow: inset 0 0 0 1.5px var(--border); }
+.sz-ed-pv .sz-pv-img { border-radius: 12px; overflow: hidden; }
+.sz-need li:not(.is-ok) { color: var(--muted); }
+.sz-cat select { display: none !important; }
+.sz-ed-side { top: 16px !important; } /* было 76px: липкая карточка съезжала ниже формы ещё до прокрутки */
+.sz-field > .sz-ro { display: block; padding: 10px 12px; line-height: 1.45; }
+.sz-ed-side-h { margin-bottom: 4px !important; }

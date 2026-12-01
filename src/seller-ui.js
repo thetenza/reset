@@ -1,5 +1,6 @@
 // Общие части кабинета продавца: отдельная зона со своим каркасом (ТЗ 3.6–3.11).
 // Левое меню во всю высоту у края экрана, шапка: баланс, уведомления, тема, меню аккаунта. Без каталога и поиска витрины.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { html, raw, formatPrice } from './html.js';
 import { setting } from './settings.js';
 import { logo } from './views.js';
@@ -54,7 +55,16 @@ export const I = {
   info: ico('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>', 14),
 };
 
-export const rub = (n) => formatPrice(n ?? 0, 'RUB').replace(',00', '');
+// Валюта кабинета продавца: по умолчанию доллары, переключатель $ ₽ € внизу меню (решение Arthur 01.12).
+// Деньги хранятся в рублях; на экране пересчитываем по курсу. Курс пока фиксированный — до подключения платёжки.
+export const curStore = new AsyncLocalStorage();
+export const CURS = { USD: { sym: '$', rate: 1 / 80 }, RUB: { sym: '₽', rate: 1 }, EUR: { sym: '€', rate: 1 / 92 } };
+export const curNow = () => (CURS[curStore.getStore()?.cur] ? curStore.getStore().cur : 'USD');
+export const curSym = () => CURS[curNow()].sym;
+export const toCur = (n) => Math.round((n ?? 0) * CURS[curNow()].rate * 100) / 100;
+export const rub = (n) => formatPrice(toCur(n), curNow()).replace(',00', '');
+// цены, которые продавец вводит в рублях (редактор товара): без пересчёта
+export const rubR = (n) => formatPrice(n ?? 0, 'RUB').replace(',00', '');
 const TZ = { timeZone: 'Europe/Moscow' };
 export const fmtDT = (t) => { const d = typeof t === 'number' ? t : Date.parse(t); return d ? new Date(d).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...TZ }) : '—'; };
 export const fmtD = (t) => { const d = typeof t === 'number' ? t : Date.parse(t); return d ? new Date(d).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', ...TZ }) : '—'; };
@@ -152,6 +162,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
           <button type="button" class="sz-ibtn" data-pop-btn data-bell aria-label="Уведомления" title="Уведомления" aria-expanded="false">${I.bell}${counts.events ? html`<span class="sz-dot" data-bell-dot>${counts.events > 99 ? '99+' : counts.events}</span>` : ''}</button>
           <div class="sz-pop sz-bell" data-bell-list><div class="sz-pop-h">Уведомления <a href="/seller/chats/notifications">Все</a></div><div data-bell-items><p class="sz-muted sz-pad">Загружаем…</p></div></div>
         </div>
+        <div class="sz-cur" role="group" aria-label="Валюта">${Object.entries(CURS).map(([k, c]) => html`<a href="/seller/currency?c=${k}" class="${curNow() === k ? 'is-on' : ''}" title="${k}" data-no-spa>${c.sym}</a>`)}</div>
         <button type="button" class="eclipse" data-sz-theme role="switch" aria-label="Тёмная тема" title="Светлая / тёмная тема"><span class="ec-track"><span class="ec-sun"></span><span class="ec-moon"></span></span></button>
       </div>
       <div class="sz-pop-wrap sz-acc" data-pop>

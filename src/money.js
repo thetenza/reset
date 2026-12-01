@@ -91,7 +91,7 @@ function move(o, h, to, kind, at, memo) {
 
 // Решение Arthur (01.12): товары 3%, услуги (прокачка и т.п.) 10%. Один раз ставим 10% подкатегориям-услугам,
 // дальше комиссию меняют в админке (Категории). Полную сетку по категориям Arthur пришлёт.
-const SERVICE_SLUGS = ['gta-boost'];
+const SERVICE_SLUGS = ['gta-boost', 'gta-money']; // деньги GTA Online — тоже услуга (Arthur 01.12, 5-й разбор)
 db.exec('CREATE TABLE IF NOT EXISTS ledger_marks (name TEXT PRIMARY KEY, at INTEGER NOT NULL)');
 function marks() {
   if (db.prepare("SELECT 1 FROM ledger_marks WHERE name = 'fee_services_v1'").get()) return;
@@ -100,13 +100,20 @@ function marks() {
   const n = db.prepare(`UPDATE categories SET fee_pct = 10 WHERE fee_pct IS NULL AND slug IN (${SERVICE_SLUGS.map(() => '?').join(',')})`).run(...SERVICE_SLUGS).changes;
   if (n || db.prepare('SELECT COUNT(*) AS n FROM categories').get().n) db.prepare("INSERT INTO ledger_marks (name, at) VALUES ('fee_services_v1', ?)").run(now());
 }
-try { marks(); } catch {}
-export const initFees = () => { try { marks(); } catch {} };
+// v2: «Деньги GTA Online» — услуга, 10% (там, где комиссию ещё не меняли в админке)
+function marks2() {
+  if (db.prepare("SELECT 1 FROM ledger_marks WHERE name = 'fee_services_v2'").get()) return;
+  if (!db.prepare('PRAGMA table_info(categories)').all().some((c) => c.name === 'fee_pct')) return;
+  db.prepare("UPDATE categories SET fee_pct = 10 WHERE fee_pct IS NULL AND slug = 'gta-money'").run();
+  if (db.prepare('SELECT COUNT(*) AS n FROM categories').get().n) db.prepare("INSERT INTO ledger_marks (name, at) VALUES ('fee_services_v2', ?)").run(now());
+}
+try { marks(); marks2(); } catch {}
+export const initFees = () => { try { marks(); marks2(); } catch {} };
 
 // Сверка журнала с рабочими таблицами. Безопасно запускать сколько угодно раз.
 export function sync() {
   const t = now();
-  try { marks(); } catch {}
+  try { marks(); marks2(); } catch {}
   tx(() => {
     // 1. Оплаты: покупатель → продавец (ждёт) + комиссия площадки
     const fresh = db.prepare(`SELECT o.*, l.amount AS sale FROM orders o JOIN store_ledger l ON l.order_id = o.id AND l.kind = 'sale'

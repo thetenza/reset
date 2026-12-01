@@ -205,6 +205,13 @@ const round2 = (n) => Math.round(n * 100) / 100;
 const num = (v) => round2(Number(String(v ?? '').replace(',', '.').replace(/\s/g, '')) || 0);
 export const net = (amount, pct = FEE_PCT) => round2(amount * (1 - pct / 100));
 // Комиссия продажи (12.10): своя у магазина → у категории → у родительской категории → по умолчанию из настроек
+// Уникальный код оплаты: свой для каждого заказа, из секрета сервера — подобрать соседний нельзя
+const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function payCode(orderId) {
+  const h = crypto.createHmac('sha256', config.sessionSecret || 'reset-local').update(`pay:${orderId}`).digest();
+  const c = [...h.subarray(0, 12)].map((b) => CODE_ABC[b % 32]).join('');
+  return `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8, 12)}`;
+}
 export function feeFor(store, categoryId) {
   if (store?.fee_pct != null) return store.fee_pct;
   const c = categoryId ? db.prepare('SELECT fee_pct, parent_id FROM categories WHERE id = ?').get(categoryId) : null;
@@ -530,13 +537,13 @@ export function missing(p) {
 function readForm(body) {
   const i18n = {};
   for (const l of ['en', 'de']) {
-    const t = clean(body[`title_${l}`], 100); const d = clean(body[`description_${l}`], 5000); const ins = clean(body[`instruction_${l}`], 5000);
+    const t = clean(body[`title_${l}`], 100); const d = clean(body[`description_${l}`], 3000); const ins = clean(body[`instruction_${l}`], 1000);
     if (t || d || ins) i18n[l] = { title: t, description: d, instruction: ins };
   }
   return {
     title: clean(body.title, 100),
     category_id: clean(body.category_id, 40) || null,
-    description: clean(body.description, 10000),
+    description: clean(body.description, 3000),
     hint_title: clean(body.hint_title, 60), hint_text: clean(body.hint_text, 5000), // подсказка-окно на странице товара
     discount_pct: Math.max(0, Math.min(90, Math.round(num(body.discount_pct)))),
     discount_until: (() => { const v = String(body.discount_until || ''); if (/^\d{12,14}$/.test(v)) return Number(v); const t = Date.parse(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(v) ? `${v}:00+03:00` : v); return Number.isFinite(t) ? t : null; })(), // время по Москве из поля datetime-local
@@ -550,7 +557,7 @@ function readForm(body) {
     stock_limit: Math.max(0, Math.floor(num(body.stock_limit))),
     low_stock_on: body.low_stock_on ? 1 : 0,
     low_stock_n: Math.max(1, Math.min(100000, Math.floor(num(body.low_stock_n)) || 10)),
-    instruction: clean(body.instruction, 5000),
+    instruction: clean(body.instruction, 1000),
     i18n,
   };
 }
@@ -801,7 +808,8 @@ export function checkout(user, slug, options = {}, shownPrice) {
     if (p.delivery_type === 'link') key = { id: null, value: p.link_url, kind: 'link' }; // LINK: ссылка выдаётся сразу, склада нет
     const t = now(); const iso = new Date(t).toISOString();
     const id = newId('ord'); const fee = feeFor(p.store, p.category_id);
-    if (key?.kind === 'link') key = { ...key, value: key.value.replace(/\{(order_id|deal_id)\}/gi, orderNo(id)) }; // LINK-шаблон: номер заказа подставляется в ссылку
+    // LINK-шаблон: {code} — уникальный код этой оплаты, угадать его по номеру заказа нельзя. Старые {order_id}/{deal_id} тоже заменяем кодом
+    if (key?.kind === 'link') key = { ...key, value: key.value.replace(/\{(code|order_id|deal_id)\}/gi, payCode(id)) };
     const variant = chosen.map((c) => c.value).join(', ') || null;
     const raw = { slug: p.slug, title: p.title, images: p.image ? [p.image] : [], store: p.store.name, store_slug: p.store.slug, variant, options: chosen, fields,
       instruction, delivery: key ? { kind: key.kind || 'key', value: key.value } : null,

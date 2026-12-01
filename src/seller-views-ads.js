@@ -3,7 +3,7 @@
 // вкладки: «Ставки» (таблица товары × дни), «Мои рекламы», «Ставки в категориях», «Шаблоны ставок».
 import { html, raw } from './html.js';
 import { qtip } from './views.js';
-import { I, rub, pill, thumb, flash, shell, pageHead, empty, tip } from './seller-ui.js';
+import { I, rub, pill, thumb, flash, shell, pageHead, empty, tip, toCur, curSym } from './seller-ui.js';
 import { AD, DAY_STATUS, addDays, TOPUP } from './seller-ads.js';
 import { lineChart } from './seller-views.js';
 
@@ -154,7 +154,7 @@ export function adsPage({ user, store, counts, tab, plan, list, summary, daily, 
       <nav class="sz-seg ad-tabs" aria-label="Разделы рекламы">${tabs.map(([k, t]) => html`<a href="/seller/ads${k === 'plan' ? '' : `?tab=${k}`}" class="${tab === k ? 'is-on' : ''}">${t}</a>`)}</nav>
       ${tab === 'plan' ? planTab({ plan, templates, tree, balance }) : tab === 'list' ? html`${listTab({ list })}
         <div class="ch-grid2">
-          ${chart('Расход на рекламу', lineChart(daily, [{ key: 'spent', label: 'Расход', color: 'c0', fill: true, unit: ' ₽' }], 'day'), html`За 14 дней: <b>${rub(spent14)}</b>`)}
+          ${chart('Расход на рекламу', lineChart(daily.map((x) => ({ ...x, spent: toCur(x.spent) })), [{ key: 'spent', label: 'Расход', color: 'c0', fill: true, unit: ` ${curSym()}` }], 'day'), html`За 14 дней: <b>${rub(spent14)}</b>`)}
           ${chart('Просмотры товаров в рекламе', lineChart(daily, [{ key: 'views', label: 'Просмотры', color: 'c2', fill: true }], 'day'), html`За 14 дней: <b>${views14}</b>`)}
         </div>` : tab === 'market' ? marketTab({ tree, mcat, market }) : templatesTab({ templates })}
       ${topupModal('/seller/ads', canTopup)}`,

@@ -1,7 +1,7 @@
 // Товары продавца: список (ТЗ 5.4–5.10) и редактор в 3 шага (5.11–5.16).
 import { html, raw } from './html.js';
 import { DELIVERY, MANUAL_MODE, PSTATUS, MOD_STATUS, MOD_REASONS, PARAM_TYPES, FEE_PCT, feeFor, DEFAULT_INSTRUCTION, KEYS_PER_UPLOAD, missing, net, priceFor, variantKey } from './seller.js';
-import { I, rub, fmtDT, fmtD, pill, thumb, flash, tip, copyId, qs, pager, sortTh, shell, pageHead, empty } from './seller-ui.js';
+import { I, rub, fmtDT, fmtD, pill, thumb, flash, tip, copyId, qs, pager, sortTh, shell, pageHead, empty, rubR } from './seller-ui.js';
 
 const PTONE = { active: 'orange', paused: 'gray', draft: 'gray', archived: 'gray' }; // тоны нейтральные: orange = серый фон, gray = только текст
 const stPill = (p) => pill(MOD_STATUS[p.mod_status] || { label: PSTATUS[p.status], tone: PTONE[p.status] });
@@ -108,6 +108,10 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
   const loc = (l, k) => p.i18n?.[l]?.[k] || '';
   const variantKeys = sp ? sp.variants.map((v) => [variantKey(sp, v), v.name]) : [];
   const catName = cats.find((c) => c.id === p.category_id)?.label;
+  // дерево категорий для выбора по шагам; комиссию знаем только у конечной подкатегории
+  const isLeaf = (c) => !cats.some((x) => x.parent_id === c.id);
+  const tree = cats.filter((c) => !c.parent_id).map((c) => ({ id: c.id, n: c.name, fee: isLeaf(c) ? feeFor(store, c.id) : null,
+    sub: cats.filter((x) => x.parent_id === c.id).map((x) => ({ id: x.id, n: x.name, fee: feeFor(store, x.id) })) }));
   const fee = feeFor(store, p.category_id);
   return shell({
     user, store, counts, title: isNew ? 'Новый товар' : 'Редактирование товара', active: 'products',
@@ -122,21 +126,21 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
 
           <section class="sz-card sz-step" data-step="0">
             <div class="sz-field"><span>Категория</span>
-              <div class="sz-row2"><select name="category_id" data-watch="category">
-                <option value="">Выберите категорию</option>${cats.map((c) => html`<option value="${c.id}" data-fee="${feeFor(store, c.id)}" ${p.category_id === c.id ? 'selected' : ''}>Каталог / ${c.label || c.name}</option>`)}</select>
+              <div class="sz-row2"><div class="sz-cat" data-cat-pick data-cat-tree="${JSON.stringify(tree)}">
+                <button type="button" class="sz-cat-btn" data-cat-open aria-haspopup="listbox" aria-expanded="false"><span data-cat-label class="${catName ? '' : 'is-ph'}">${catName || 'Выберите категорию'}</span>${I.chevD}</button>
+                <div class="sz-cat-pop" data-cat-pop hidden><label class="sz-search-in">${I.search}<input type="search" placeholder="Найти категорию или игру" data-cat-q aria-label="Поиск категории"></label><div class="sz-cat-list" data-cat-list role="listbox"></div></div>
+                <select name="category_id" data-watch="category" data-native hidden tabindex="-1" aria-hidden="true">
+                <option value="">Выберите категорию</option>${cats.filter((c) => isLeaf(c) || c.id === p.category_id).map((c) => html`<option value="${c.id}" data-fee="${feeFor(store, c.id)}" ${p.category_id === c.id ? 'selected' : ''}>${c.label || c.name}</option>`)}</select></div>
                 <span class="sz-ro sz-fee" data-fee-box ${p.category_id ? '' : 'hidden'}>Комиссия площадки&nbsp;<b data-fee-pct>${fee}</b>%</span></div></div>
             ${locTabs('text')}
             ${LOCALES.map(([l], i) => html`<div data-loc-pane="text:${l}" ${i ? 'hidden' : ''}>
               <label class="sz-field"><span>Название${l === 'ru' ? '' : html` <em>${l.toUpperCase()}, по желанию</em>`}</span>
                 <input name="${l === 'ru' ? 'title' : `title_${l}`}" value="${l === 'ru' ? (isNew ? '' : p.title) : loc(l, 'title')}" maxlength="100" placeholder="GTA VI ключ PlayStation 5, Турция" ${l === 'ru' ? raw('data-watch="title" data-title') : ''} data-count="55" data-soft></label>
               <label class="sz-field"><span>Описание${l === 'ru' ? '' : html` <em>${l.toUpperCase()}, по желанию</em>`}</span>
-                <textarea name="${l === 'ru' ? 'description' : `description_${l}`}" rows="9" maxlength="10000" placeholder="Что получает покупатель, для какой платформы и региона, как быстро" ${l === 'ru' ? raw('data-watch="description"') : ''} data-contacts data-count="10000">${l === 'ru' ? p.description || '' : loc(l, 'description')}</textarea></label>
+                <textarea name="${l === 'ru' ? 'description' : `description_${l}`}" rows="9" maxlength="3000" placeholder="Что получает покупатель, для какой платформы и региона, как быстро" ${l === 'ru' ? raw('data-watch="description"') : ''} data-contacts data-count="3000">${l === 'ru' ? p.description || '' : loc(l, 'description')}</textarea></label>
               <div class="sz-warn" data-contacts-warn hidden>${I.info}<span>Похоже, в описании есть контакты (телефон, почта или Telegram). Их нельзя публиковать: общение — только в чате заказа.</span></div>
             </div>`)}
-            <div class="sz-field"><span>Подсказка покупателю <em>по желанию</em></span>
-              <small class="sz-muted">Кнопка под параметрами товара, по нажатию открывается окно. Например: «Как оформить подписку PS Plus?» и шаги. Разметка как в автосообщениях: **жирный**, списки «- », ссылки.</small>
-              <input name="hint_title" value="${p.hint_title || ''}" maxlength="60" placeholder="Как оформить подписку PS Plus?">
-              <textarea name="hint_text" rows="5" maxlength="5000" data-count="5000" placeholder="1. Включите двухфакторную защиту&#10;2. Сохраните резервные коды&#10;3. Пришлите их в чат заказа">${p.hint_text || ''}</textarea></div>
+            <input type="hidden" name="hint_title" value="${p.hint_title || ''}"><input type="hidden" name="hint_text" value="${p.hint_text || ''}">
             <div class="sz-field"><span>Обложка <em>рекомендуем 720×720, JPG или WebP</em></span>
               <span class="sz-img-wrap"><label class="sz-img" data-img>${p.image ? html`<img src="${p.image}" alt="">` : html`${I.img}<small>Загрузить</small>`}
                 <input type="file" accept="image/png,image/jpeg,image/webp" data-img-input aria-label="Загрузить обложку"></label>
@@ -149,41 +153,37 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
                 <label><input type="radio" name="delivery_type" value="manual" ${type === 'manual' ? 'checked' : ''} data-type><span><b>${I.user} Ручная</b><small>Вы выполняете заказ через чат с покупателем, обычно в течение 24 часов.</small></span></label>
               </div></div>
             <label class="sz-field" data-only="link" ${type === 'link' ? '' : 'hidden'}><span>Ссылка для покупателя ${tip('Её увидит только покупатель на странице заказа сразу после оплаты. Только https://')}</span>
-              <input name="link_url" value="${p.link_url || ''}" inputmode="url" placeholder="https://example.com/activate?order={order_id}" maxlength="500" autocomplete="off">
-              <small class="sz-link-help">Если ваш сервис выдаёт товар по номеру сделки, вставьте в ссылку <code>{order_id}</code>: мы заменим его на номер заказа. Например, <code>https://site.com/get?deal={order_id}</code> превратится в <code>…?deal=482913507</code>.</small></label>
+              <input name="link_url" value="${p.link_url || ''}" inputmode="url" placeholder="https://example.com/activate?code={code}" maxlength="500" autocomplete="off">
+              <small class="sz-link-help">Если ваш сервис выдаёт товар по коду, вставьте в ссылку <code>{code}</code>. Для каждой оплаты мы подставим новый уникальный код, например <code>…?code=7KQ2-M9XA-4TPE</code>. Угадать чужой код по номеру заказа нельзя. Этот же код вы увидите в заказе.</small></label>
           </section>
 
           <section class="sz-card sz-step" data-step="1" hidden>
             <div class="sz-price-row">
-              <label class="sz-field"><span>Цена товара</span><span class="sz-money"><input name="price" value="${p.price || ''}" inputmode="decimal" placeholder="0" data-watch="price"><i>₽</i></span></label>
-              <dl class="sz-money-rows"><div><dt>Цена для покупателя ${tip('Базовая цена плюс надбавки вариантов, отмеченных «по умолчанию». Её покупатель видит в каталоге.')}</dt><dd data-pv-buyer>${rub(buyerPrice)}</dd></div>
-                <div><dt>Ваша выручка ${tip('Цена для покупателя минус комиссия площадки: товары 3%, услуги 10%.')}</dt><dd data-pv-net>${rub(net(buyerPrice, fee))}</dd></div></dl>
+              <label class="sz-pbox sz-pbox-in" data-price-in><small>Цена товара</small><span class="sz-pbox-v"><input name="price" value="${p.price || ''}" inputmode="decimal" placeholder="0" data-watch="price" aria-label="Цена товара"><i>₽</i></span></label>
+              <div class="sz-pbox" data-price-calc hidden><small>Цена товара ${tip('Цену считает калькулятор в параметрах ниже: количество × цена за единицу. Чтобы её изменить, откройте этот параметр.')}</small><b></b></div>
+              <div class="sz-pbox"><small>Цена для покупателя ${tip('Базовая цена плюс надбавки вариантов, отмеченных «по умолчанию». Её покупатель видит в каталоге.')}</small><b data-pv-buyer>${rubR(buyerPrice)}</b></div>
+              <div class="sz-pbox"><small>Ваша выручка ${tip('Цена для покупателя минус комиссия площадки: товары 3%, услуги 10%.')}</small><b data-pv-net>${rubR(net(buyerPrice, fee))}</b></div>
             </div>
-            <div class="sz-field sz-disc"><span>Скидка <em>по желанию</em> ${tip('Покупатель увидит старую цену зачёркнутой, процент скидки и сколько осталось до её конца. Когда время выйдет, цена сама вернётся к обычной. Время — московское.')}</span>
-              <div class="sz-disc-row"><span class="sz-money sz-w120"><input name="discount_pct" value="${p.discount_pct > 0 && p.discount_until > Date.now() ? p.discount_pct : ''}" inputmode="numeric" placeholder="0" maxlength="2" aria-label="Скидка, процентов"><i>%</i></span>
-                <span class="sz-muted">до</span><input type="datetime-local" name="discount_until" value="${p.discount_until > Date.now() ? new Date(p.discount_until + 3 * 3600000).toISOString().slice(0, 16) : ''}" aria-label="Скидка действует до"></div></div>
+            <input type="hidden" name="discount_pct" value="${p.discount_pct > 0 && p.discount_until > Date.now() ? p.discount_pct : ''}"><input type="hidden" name="discount_until" value="${p.discount_until > Date.now() ? new Date(p.discount_until + 3 * 3600000).toISOString().slice(0, 16) : ''}">
             <div class="sz-field" data-only="manual link" ${type === 'manual' || type === 'link' ? '' : 'hidden'}><span>Количество</span>
               <div class="sz-seg"><label><input type="radio" name="stock_mode" value="unlimited" ${p.stock_mode !== 'limited' ? 'checked' : ''}><span>Без ограничений ∞</span></label><label><input type="radio" name="stock_mode" value="limited" ${p.stock_mode === 'limited' ? 'checked' : ''}><span>Ограничено</span></label></div>
               <input name="stock_limit" value="${p.stock_limit ?? ''}" inputmode="numeric" placeholder="Сколько штук можно продать" class="sz-w200"></div>
             <div class="sz-field" data-only="auto" ${type === 'auto' ? '' : 'hidden'}><span>Количество</span>
               <div class="sz-ro">Сколько строк (ключей, кодов) загрузите на шаге «Выдача», столько и продадим. Сейчас доступно <b>${p.stock?.free || 0}</b>, продано ${p.stock?.sold || 0}.</div></div>
-            <label class="sz-chk"><input type="checkbox" name="low_stock_on" value="1" ${p.low_stock_on !== 0 ? 'checked' : ''}><span>Уведомить, когда останется меньше</span><input name="low_stock_n" value="${p.low_stock_n || 10}" inputmode="numeric" class="sz-w80" aria-label="Порог"><span>шт.</span></label>
+            <label class="sz-chk" data-low-stock ${type === 'auto' || p.stock_mode === 'limited' ? '' : 'hidden'}><input type="checkbox" name="low_stock_on" value="1" ${p.low_stock_on !== 0 ? 'checked' : ''}><span>Уведомить, когда останется меньше</span><input name="low_stock_n" value="${p.low_stock_n || 10}" inputmode="numeric" class="sz-w80" aria-label="Порог"><span>шт.</span></label>
 
             <div class="sz-field"><span>Параметры ${tip('Варианты товара (издание, срок, регион) и поля, которые заполняет покупатель. Порядок здесь = порядок на странице товара.')}</span>
               <div class="sz-params" data-params-list></div>
               <input type="hidden" name="params_json" value="${JSON.stringify(p.params || [])}" data-params-json>
               <button type="button" class="sz-btn sz-btn-line" data-param-add>${I.plus} Добавить параметр</button></div>
 
-            ${!isNew && p.history?.length ? html`<details class="sz-hist"><summary>История цен ${I.chevD}</summary>
-              <div class="sz-table sz-t-hist"><div class="sz-tr sz-th"><span>Когда</span><span>Что</span><span>Было</span><span>Стало</span><span>Источник</span></div>
-              ${p.history.map((h) => html`<div class="sz-tr"><span>${fmtDT(h.changed_at)}</span><span>${h.scope === 'base' ? 'Базовая цена' : 'Цена для покупателя'}</span><span>${h.old_price == null ? '—' : rub(h.old_price)}</span><span><b>${rub(h.new_price)}</b></span><span>${{ ui: 'Редактор', bulk: 'Массово', system: 'Система' }[h.source] || h.source}</span></div>`)}</div></details>` : ''}
           </section>
 
           <section class="sz-card sz-step" data-step="2" hidden>
             ${locTabs('ins')}
             ${LOCALES.map(([l], i) => html`<label class="sz-field" data-loc-pane="ins:${l}" ${i ? 'hidden' : ''}><span>Инструкция покупателю${l === 'ru' ? '' : html` <em>${l.toUpperCase()}</em>`}</span>
               <small class="sz-muted">Что покупателю делать с товаром, по шагам: как активировать ключ, что прислать в чат. Срок выдачи и кнопку «Помощь с товаром» сайт показывает сам. Если оставить поле пустым, покупатель увидит пример, который сейчас написан в поле серым.</small>
-              <textarea name="${l === 'ru' ? 'instruction' : `instruction_${l}`}" rows="5" maxlength="5000" data-count="5000" ${l === 'ru' ? raw(`data-default-auto="${DEFAULT_INSTRUCTION.auto}" data-default-manual="${DEFAULT_INSTRUCTION.manual}" placeholder="${DEFAULT_INSTRUCTION[type]}" data-ins`) : ''}>${l === 'ru' ? p.instruction || '' : loc(l, 'instruction')}</textarea></label>`)}
+              <textarea name="${l === 'ru' ? 'instruction' : `instruction_${l}`}" rows="5" maxlength="1000" data-count="1000" ${l === 'ru' ? raw(`data-default-auto="${DEFAULT_INSTRUCTION.auto}" data-default-manual="${DEFAULT_INSTRUCTION.manual}" placeholder="${DEFAULT_INSTRUCTION[type]}" data-ins`) : ''}>${l === 'ru' ? p.instruction || '' : loc(l, 'instruction')}</textarea></label>`)}
 
             <div data-only="auto" ${type === 'auto' ? '' : 'hidden'}>
               <div class="sz-card-h">${I.key} Склад ${!isNew ? html`<span class="sz-kstat">Загружено ${p.stock.total} · Доступно <b>${p.stock.free}</b> · Продано ${p.stock.sold}</span>` : ''}</div>
@@ -201,7 +201,7 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
 
             <div class="sz-field" data-only="manual" ${type === 'manual' ? '' : 'hidden'}><span>Режим подтверждения доставки</span>
               <div class="sz-choice">
-                <label><input type="radio" name="manual_mode" value="automatic_manual" ${p.manual_mode !== 'full_manual' ? 'checked' : ''}><span><b>${MANUAL_MODE.automatic_manual}</b><small>Через 24 часа после оплаты система сама отметит заказ доставленным. Подходит, если вы всегда успеваете в срок.</small></span></label>
+                <label><input type="radio" name="manual_mode" value="automatic_manual" ${p.manual_mode !== 'full_manual' ? 'checked' : ''}><span><b>${MANUAL_MODE.automatic_manual}</b><small>Через 24 часа после оплаты система сама отметит заказ доставленным. Кнопки «Доставлено» у вас не будет. Подходит, если вы всегда успеваете в срок.</small></span></label>
                 <label><input type="radio" name="manual_mode" value="full_manual" ${p.manual_mode === 'full_manual' ? 'checked' : ''}><span><b>${MANUAL_MODE.full_manual}</b><small>Вы сами нажимаете «Доставлено» в чате заказа, когда всё готово.</small></span></label>
               </div>
               <small class="sz-muted">Деньги приходят на баланс через 48 часов после доставки. Режим фиксируется в заказе в момент оплаты.</small>
@@ -214,12 +214,11 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
           <div class="sz-ed-side-h">Карточка товара</div>
           <div class="sz-card sz-ed-panel">
             <div class="sz-ed-st">${isNew ? pill({ label: 'Новый', tone: 'gray' }) : stPill(p)}<small class="sz-muted" data-saved>${isNew ? 'Ещё не сохранён' : `Последнее сохранение: ${fmtDT(p.updated_at)}`}</small></div>
-            <div class="sz-ed-pv"><div class="sz-pv-img" data-pv-img>${p.image ? html`<img src="${p.image}" alt="">` : I.img}</div><div><b data-pv-title>${isNew ? 'Название товара' : p.title}</b><span data-pv-price>${rub(buyerPrice)}</span><small>${catName || ''}</small></div></div>
-            <ul class="sz-need" data-need>${[['title', 'Название'], ['category', 'Категория'], ['description', 'Описание без контактов'], ['price', 'Цена от 10 ₽']].map(([k, t]) => html`<li data-need-item="${k}" class="${m.some((x) => x.startsWith(t.toLowerCase().split(' ')[0])) ? '' : 'is-ok'}">${I.check}${t}</li>`)}</ul>
+            <div class="sz-ed-pv"><div class="sz-pv-img" data-pv-img>${p.image ? html`<img src="${p.image}" alt="">` : I.img}</div><div><b data-pv-title>${isNew ? 'Название товара' : p.title}</b><span data-pv-price>${rubR(buyerPrice)}</span><small>${catName || ''}</small></div></div>
+            <ul class="sz-need" data-need>${[['title', 'Название'], ['category', 'Категория'], ['description', 'Описание'], ['price', 'Цена от 10 ₽']].map(([k, t]) => html`<li data-need-item="${k}" class="${m.some((x) => x.startsWith(t.toLowerCase().split(' ')[0])) ? '' : 'is-ok'}">${I.check}${t}</li>`)}</ul>
             <button class="sz-btn sz-btn-main sz-wide" type="submit" name="action" value="publish" data-publish>${p.mod_status === 'blocked' ? 'Отправить на проверку' : p.mod_status === 'review' ? 'Сохранить' : p.status === 'active' ? 'Сохранить и оставить в продаже' : 'Опубликовать'}</button>
             ${p.status === 'active' || p.mod_status ? '' : html`<button class="sz-btn sz-btn-ink sz-wide" type="submit" name="action" value="save">Сохранить изменения</button>`}
             <div class="sz-ed-row">
-              <button type="button" class="sz-btn sz-btn-ghost" data-preview>${I.eye} Предпросмотр</button>
               ${!isNew && p.status === 'active' ? html`<a class="sz-btn sz-btn-ghost" href="/p/${p.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext} На сайте</a>` : ''}
             </div>
             ${!isNew && p.status !== 'draft' ? html`<button class="sz-btn sz-btn-ghost sz-wide" type="submit" name="action" value="draft" data-confirm="Перенести товар в черновики? Он пропадёт с сайта, пока вы не опубликуете его снова.">В черновик</button>` : ''}
@@ -237,7 +236,7 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
             <label class="sz-chk" data-pf-split><input type="checkbox" name="split"><span>Раздельное содержимое ${tip('Для каждого варианта свой склад (автовыдача) или своя инструкция (ручная выдача).')}</span></label>
           </div>
           <div class="sz-pf-qty" data-pf-qty hidden>
-            <p class="sz-muted">Покупатель вводит сумму или количество — второе считается само. Цена товара = количество × цена за единицу.</p>
+            <p class="sz-muted">Покупатель вписывает, сколько заплатит или сколько получит, а второе поле сайт считает сам. Цена = количество × цена за единицу. Быстрые суммы округлим до шага.</p>
             <div class="sz-row2"><label class="sz-field"><span>Что получает покупатель</span><input name="q_unit" maxlength="30" placeholder="Например, подписчиков или млн $"></label>
               <label class="sz-field"><span>Цена за 1 единицу, ₽</span><input name="q_rate" inputmode="decimal" placeholder="0,9"></label></div>
             <div class="sz-row3"><label class="sz-field"><span>Минимум</span><input name="q_min" inputmode="decimal" placeholder="100"></label>

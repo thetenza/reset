@@ -169,7 +169,8 @@ function toView(o) {
     image: images[0] || null,
     store: raw.store || o.store_name || config.brand,
     storeId: o.store_id || null,
-    storeSlug: o.store_slug || null,
+    // у демо-заказов магазин записан только названием — находим его, чтобы работала кнопка «В магазин продавца»
+    storeSlug: o.store_slug || raw.store_slug || (raw.store ? db.prepare("SELECT slug FROM stores WHERE name = ? AND status = 'active'").get(raw.store)?.slug : null) || null,
     variant: raw.variant || null,
     amount: o.amount,
     currency: o.currency || 'RUB',
@@ -227,6 +228,15 @@ export function orderFor(userId, id) {
 
 // Срок правки отзыва — из настроек админки (по умолчанию 7 дней)
 export const reviewEditMs = () => Number(setting('buyer_review_edit_days')) * 86_400_000;
+// Удалить свой отзыв (Arthur 01.12): например, после конфликта покупатель не хочет держать плохую оценку
+export function deleteReview(userId, orderId) {
+  const r = db.prepare('SELECT user_id FROM order_reviews WHERE order_id = ?').get(String(orderId || ''));
+  if (!r) return { ok: false, error: 'not_found' };
+  if (r.user_id !== userId) return { ok: false, error: 'forbidden' };
+  db.prepare('DELETE FROM order_reviews WHERE order_id = ?').run(String(orderId));
+  return { ok: true };
+}
+
 export function leaveReview(userId, orderId, rating, text) {
   const r = Number(rating);
   if (!(r >= 1 && r <= 5 && Number.isInteger(r))) return { ok: false, error: 'bad_rating' };
@@ -317,25 +327,25 @@ export function seedDemoOrders(userId) {
       delivery: { kind: 'key', value: 'SPFY-3M8N-QW2R-LK7P' },
       instruction: 'spotify.com/redeem → войдите в аккаунт → введите код.' },
     { slug: 'demo-7', amount: 1990, status: 'paid', paid: t - 40 * 60_000 },
-    { slug: 'demo-15', description: CLAUDE_DESC, amount: 2490, status: 'delivered', paid: t - 3 * 3_600_000, delivered: t - 3 * 3_600_000 + 90_000, store: 'Neon Keys',
+    { slug: 'demo-15', description: CLAUDE_DESC, amount: 2490, status: 'delivered', paid: t - 3 * 3_600_000, delivered: t - 3 * 3_600_000 + 90_000, store: 'ViceKeys',
       delivery: { kind: 'account', value: 'Логин: neo.player.2291@outlook.com\nПароль: Rk7#pW2qLm9!zT\nРезервная почта: backup.neo2291@gmail.com\nКод 2FA: 4821 7730 1956\nСтрана: Турция\nГод регистрации: 2023' },
       instruction: 'Войдите на claude.ai с этими данными.\nСразу смените пароль и резервную почту на свои.\nКод 2FA одноразовый — после входа включите свой.' },
-    { slug: 'demo-14', description: XBOX_DESC, amount: 890, status: 'delivered', paid: t - 7 * 3_600_000, delivered: t - 7 * 3_600_000 + 60_000, store: 'GameHub',
+    { slug: 'demo-14', description: XBOX_DESC, amount: 890, status: 'delivered', paid: t - 7 * 3_600_000, delivered: t - 7 * 3_600_000 + 60_000, store: 'GiftHub',
       delivery: { kind: 'key', value: 'XGPU-8H2K-M4QZ-7RTV-PL3N' }, instruction: "1. Откройте сайт xbox.com/redeem или приложение Xbox на консоли.\n2. Войдите в аккаунт Microsoft, на который нужна подписка.\n3. Нажмите «Ввести код» и вставьте ключ из блока «Ваш товар».\n4. Подтвердите активацию — подписка появится в разделе «Подписки».\n5. Если у вас уже есть Game Pass Core или PC, оставшиеся дни пересчитаются автоматически.\n6. Перезапустите консоль, чтобы обновился список игр.\n7. Игры из каталога ставятся из раздела «Game Pass» → «Библиотека».\n8. Облачный гейминг доступен в браузере на xbox.com/play.\n9. Регион аккаунта менять не нужно, ключ глобальный.\n10. Если появилась ошибка «Код уже использован», напишите продавцу сюда в чат.\n11. Если ошибка «Код недействителен в вашем регионе», пришлите скриншот — разберёмся.\n12. Не активируйте ключ через VPN других стран.\n13. Автопродление можно отключить в настройках аккаунта Microsoft.\n14. Срок подписки начинается с момента активации, а не покупки.\n15. После активации оставьте, пожалуйста, отзыв — это помогает другим покупателям." },
-    { slug: 'demo-16', amount: 190, status: 'paid', paid: t - 2 * 3_600_000, store: 'StarShop' },
-    { slug: 'demo-11', amount: 1000, status: 'completed', paid: t - 1 * day, delivered: t - 1 * day + 30_000, completed: t - 1 * day + 3 * 3_600_000, store: 'GameHub',
+    { slug: 'demo-16', amount: 190, status: 'paid', paid: t - 2 * 3_600_000, store: 'GiftHub' },
+    { slug: 'demo-11', amount: 1000, status: 'completed', paid: t - 1 * day, delivered: t - 1 * day + 30_000, completed: t - 1 * day + 3 * 3_600_000, store: 'GiftHub',
       delivery: { kind: 'key', value: 'STM-4QW9-ZX2C-88KL' }, instruction: 'Steam → «Активировать продукт» → введите код.' },
-    { slug: 'demo-12', amount: 390, status: 'completed', paid: t - 2 * day, delivered: t - 2 * day + 30_000, completed: t - 2 * day + 3_600_000, store: 'Roblox Market',
+    { slug: 'demo-12', amount: 390, status: 'completed', paid: t - 2 * day, delivered: t - 2 * day + 30_000, completed: t - 2 * day + 3_600_000, store: 'GiftHub',
       delivery: { kind: 'key', value: 'RBX-7731-2290-4451' }, instruction: 'roblox.com/redeem → введите код.' },
-    { slug: 'demo-17', amount: 1590, status: 'completed', paid: t - 3 * day, delivered: t - 3 * day + 600_000, completed: t - 2 * day, store: 'Neon Keys',
+    { slug: 'demo-17', amount: 1590, status: 'completed', paid: t - 3 * day, delivered: t - 3 * day + 600_000, completed: t - 2 * day, store: 'ViceKeys',
       delivery: { kind: 'account', value: 'Логин: blockfan_77@mail.com\nПароль: Mc!8822qwe' }, instruction: 'Войдите в лаунчер Minecraft и смените пароль.' },
-    { slug: 'demo-18', amount: 290, status: 'completed', paid: t - 5 * day, delivered: t - 5 * day + 900_000, completed: t - 4 * day, store: 'Supercell Store',
+    { slug: 'demo-18', amount: 290, status: 'completed', paid: t - 5 * day, delivered: t - 5 * day + 900_000, completed: t - 4 * day, store: 'GiftHub',
       delivery: { kind: 'text', value: 'Продавец отметил заказ выполненным. Проверьте аккаунт Brawl Stars — если что-то не так, напишите продавцу в чат.' } },
-    { slug: 'demo-20', amount: 990, status: 'completed', paid: t - 7 * day, delivered: t - 7 * day + 60_000, completed: t - 6 * day, store: 'GameHub',
+    { slug: 'demo-20', amount: 990, status: 'completed', paid: t - 7 * day, delivered: t - 7 * day + 60_000, completed: t - 6 * day, store: 'GiftHub',
       delivery: { kind: 'key', value: 'PSN-9XK2-T4L8-Q1MZ' }, instruction: 'PlayStation Store → «Активировать код».' },
-    { slug: 'demo-19', amount: 390, status: 'completed', paid: t - 9 * day, delivered: t - 9 * day + 600_000, completed: t - 8 * day, store: 'Supercell Store',
+    { slug: 'demo-19', amount: 390, status: 'completed', paid: t - 9 * day, delivered: t - 9 * day + 600_000, completed: t - 8 * day, store: 'GiftHub',
       delivery: { kind: 'text', value: 'Продавец отметил заказ выполненным. Проверьте аккаунт Clash Royale — если что-то не так, напишите продавцу в чат.' } },
-    { slug: 'demo-13', amount: 990, status: 'completed', paid: t - 14 * day, delivered: t - 14 * day + 60_000, completed: t - 13 * day, store: 'Apple Cards',
+    { slug: 'demo-13', amount: 990, status: 'completed', paid: t - 14 * day, delivered: t - 14 * day + 60_000, completed: t - 13 * day, store: 'GiftHub',
       delivery: { kind: 'key', value: 'XQ7M-2KLP-99RT-4ZWN' }, instruction: 'App Store → аватар → «Погасить подарочную карту».' },
   ];
   const fresh = !db.prepare("SELECT 1 FROM orders WHERE user_id = ? AND source = 'demo' LIMIT 1").get(userId);
@@ -367,6 +377,7 @@ export function dialogs(userId) {
     .sort((a, b) => (b.last?.created_at ?? Date.parse(b.paidAt) ?? 0) - (a.last?.created_at ?? Date.parse(a.paidAt) ?? 0));
 }
 
+export const orderUnread = (orderId) => db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender != 'buyer' AND read_at IS NULL").get(orderId).n;
 export const unreadTotal = (userId) => db.prepare(`SELECT COUNT(*) AS n FROM order_messages m JOIN orders o ON o.id = m.order_id
   WHERE o.user_id = ? AND m.sender != 'buyer' AND m.read_at IS NULL`).get(userId).n;
 

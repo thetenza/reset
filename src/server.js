@@ -419,6 +419,7 @@ app.get('/account/orders/:id', buyerOnly, (req, res) => {
   if (r.error === 403) return res.status(403).send(String(views.messagePage({ user: req.user, categories: req.cats, title: 'Нет доступа', text: 'Этот заказ оформлен с другого аккаунта.' })));
   const notice = req.query.dispute === 'dispute' ? 'Спор открыт. Поддержка ответит на почту, деньги заморожены до решения.'
     : req.query.dispute === 'refund' ? 'Запрос на возврат отправлен. Поддержка ответит на почту.' : '';
+  r.order.unread = buyer.orderUnread(r.order.id);
   res.send(String(views.orderPage({ user: req.user, categories: req.cats, o: r.order, reviewed: req.query.reviewed === '1', help: buyer.helpActions(r.order), notice })));
   seller.caseRead(r.order.id, 'buyer');
 });
@@ -449,6 +450,11 @@ app.post('/account/orders/:id/dispute', buyerOnly, limit('dispute', 60 * 60_000,
   res.redirect(`${back}?dispute=${kind}`);
 });
 
+app.post('/account/orders/:id/review/delete', buyerOnly, (req, res) => {
+  const r = buyer.deleteReview(req.user.id, req.params.id);
+  if (req.get('x-requested-with') === 'fetch') return res.status(r.ok ? 200 : 400).json(r);
+  res.redirect(`/account/orders/${encodeURIComponent(req.params.id)}`);
+});
 app.post('/account/orders/:id/review', buyerOnly, express.urlencoded({ extended: false, limit: '10kb' }), (req, res) => {
   const r = buyer.leaveReview(req.user.id, req.params.id, req.body.rating, req.body.text);
   if (r.ok && !r.edited) seller.onReview(req.params.id);

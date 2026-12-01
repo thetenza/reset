@@ -18,8 +18,16 @@ import { orderNo } from './db.js';
 import { adsPage } from './seller-views-ads.js';
 import { setting } from './settings.js';
 import { config } from './config.js';
+import { curStore } from './seller-ui.js';
 
 export const sellerRoutes = express.Router();
+// валюта кабинета из куки (по умолчанию доллары) — rub() в разметке берёт её отсюда
+sellerRoutes.use('/seller', (req, res, next) => curStore.run({ cur: req.cookies?.sz_cur }, next));
+sellerRoutes.get('/seller/currency', (req, res) => {
+  const c = ['USD', 'RUB', 'EUR'].includes(req.query.c) ? req.query.c : 'USD';
+  res.cookie('sz_cur', c, { maxAge: 365 * 86400_000, sameSite: 'lax', httpOnly: true, secure: req.secure });
+  res.redirect(back(req, '/seller'));
+});
 const form = express.urlencoded({ extended: false, limit: '64kb' });
 const bigForm = express.urlencoded({ extended: false, limit: '2mb' }); // редактор товара: с обложкой и складом
 const str = (v, max = 80) => (typeof v === 'string' ? v.slice(0, max) : '');

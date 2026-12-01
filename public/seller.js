@@ -351,6 +351,39 @@
       const fb = $('[data-fee-box]', form); if (fb) fb.hidden = !catSel.value;
       form.dispatchEvent(new Event('input', { bubbles: true }));
     });
+    // Категория по шагам: сначала категория (игра), потом её подкатегория. Поиск — сразу по всем
+    const pick = $('[data-cat-pick]', form);
+    if (pick && catSel) {
+      const tree = JSON.parse(pick.dataset.catTree || '[]');
+      const pop = $('[data-cat-pop]', pick); const list = $('[data-cat-list]', pick); const q = $('[data-cat-q]', pick); const btn = $('[data-cat-open]', pick);
+      const chev = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>';
+      let at = null; // открытая категория
+      const leafBtn = (id, label, path) => `<button type="button" data-cat-id="${id}" class="${catSel.value === id ? 'is-on' : ''}" role="option"><span>${esc(label)}${path ? ` <small>${esc(path)}</small>` : ''}</span></button>`;
+      const render = () => {
+        const term = q.value.trim().toLowerCase();
+        if (term) {
+          const hits = [];
+          tree.forEach((c) => { if (!c.sub.length && c.n.toLowerCase().includes(term)) hits.push(leafBtn(c.id, c.n)); c.sub.forEach((x) => { if (x.n.toLowerCase().includes(term) || c.n.toLowerCase().includes(term)) hits.push(leafBtn(x.id, x.n, c.n)); }); });
+          list.innerHTML = hits.join('') || '<p class="sz-cat-empty">Ничего не нашли</p>'; return;
+        }
+        const c = tree.find((x) => x.id === at);
+        list.innerHTML = c ? `<button type="button" class="sz-cat-back" data-cat-back>← Все категории</button><div class="sz-cat-path">${esc(c.n)}</div>${c.sub.map((x) => leafBtn(x.id, x.n)).join('')}`
+          : tree.map((x) => (x.sub.length ? `<button type="button" data-cat-open-id="${x.id}"><span>${esc(x.n)} <small>${x.sub.length}</small></span>${chev}</button>` : leafBtn(x.id, x.n))).join('');
+      };
+      const open = (on) => { pop.hidden = !on; pick.classList.toggle('is-open', on); btn.setAttribute('aria-expanded', String(on)); if (on) { at = tree.find((c) => c.sub.some((x) => x.id === catSel.value))?.id || null; q.value = ''; render(); q.focus(); } };
+      btn.addEventListener('click', () => open(pop.hidden));
+      q.addEventListener('input', render);
+      list.addEventListener('click', (e) => {
+        const o = e.target.closest('[data-cat-open-id]'); if (o) { at = o.dataset.catOpenId; render(); return; }
+        if (e.target.closest('[data-cat-back]')) { at = null; render(); return; }
+        const b = e.target.closest('[data-cat-id]'); if (!b) return;
+        catSel.value = b.dataset.catId;
+        const lb = $('[data-cat-label]', pick); lb.textContent = catSel.selectedOptions[0]?.textContent || ''; lb.classList.remove('is-ph');
+        catSel.dispatchEvent(new Event('change', { bubbles: true })); open(false); btn.focus();
+      });
+      document.addEventListener('click', (e) => { if (!e.composedPath().includes(pick)) open(false); });
+      pick.addEventListener('keydown', (e) => { if (e.key === 'Escape') { open(false); btn.focus(); } });
+    }
     const hidden = $('[data-params-json]', form);
     ed = { form, params: JSON.parse(hidden.value || '[]'), dirty: false, status: form.dataset.status };
     const val = (n) => form.elements[n]?.value ?? '';
@@ -379,7 +412,11 @@
       const contacts = $$('[data-contacts]', form).some((t) => CONTACT.test(t.value));
       $$('[data-contacts-warn]', form).forEach((w) => { w.hidden = !CONTACT.test(w.previousElementSibling?.querySelector('textarea')?.value || ''); });
       const c = calc(); const pin = form.elements.price;
-      if (c) { pin.value = String(Math.round(c.min * c.rate * 100) / 100); pin.readOnly = true; pin.title = ''; pin.closest('label').dataset.tip = 'Считается калькулятором: минимум × цена за единицу'; } else if (pin.readOnly) { pin.readOnly = false; delete pin.closest('label').dataset.tip; }
+      // есть калькулятор (плачу ↔ получу) — цену задаёт он: показываем это вместо поля, чтобы не казалось, что поле сломано
+      const pIn = $('[data-price-in]', form); const pCalc = $('[data-price-calc]', form);
+      if (c) { pin.value = String(Math.round(c.min * c.rate * 100) / 100); if (pIn) pIn.hidden = true; if (pCalc) { pCalc.hidden = false; pCalc.querySelector('b').textContent = `${String(c.rate).replace('.', ',')} ₽ за 1 ${c.unit || 'ед.'}`; } }
+      else { if (pIn) pIn.hidden = false; if (pCalc) pCalc.hidden = true; }
+      const low = $('[data-low-stock]', form); if (low) low.hidden = !(type() === 'auto' || form.querySelector('[name=stock_mode]:checked')?.value === 'limited');
       const need = { title: title.length >= 3, category: Boolean(val('category_id')), description: Boolean(desc.trim()) && !contacts, price: (Number(String(val('price')).replace(',', '.')) || 0) >= 10 && bp >= 10 };
       Object.entries(need).forEach(([k, ok]) => $(`[data-need-item="${k}"]`, form)?.classList.toggle('is-ok', ok));
       const pub = $('[data-publish]', form); const all = Object.values(need).every(Boolean);
@@ -565,7 +602,7 @@
     const beacon = () => { if (canAuto()) navigator.sendBeacon?.(form.getAttribute('action'), new Blob([payload().toString()], { type: 'application/x-www-form-urlencoded' })); };
     window.onpagehide = beacon;
     // Предпросмотр (5.15)
-    $('[data-preview]', form).addEventListener('click', () => {
+    $('[data-preview]', form)?.addEventListener('click', () => {
       const img = $('[data-pv-img] img', form)?.src;
       const opts = ed.params.map((p) => (isChoice(p.type)
         ? `<div class="sz-pv-opt"><b>${esc(p.name)}${p.required ? ' *' : ''}</b><div>${p.variants.map((v) => `<span class="${v.default ? 'is-on' : ''}">${esc(v.name)}${Number(v.value) && !p.hide_price ? ` (${v.sign}${v.value}${v.mode === 'pct' ? '%' : ' ₽'})` : ''}</span>`).join('')}</div></div>`

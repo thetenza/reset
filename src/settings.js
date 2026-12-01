@@ -68,6 +68,7 @@ const LIST = [
   ['cab_seller_finance', 'cabinets', 'Пункт «Финансы»', 'Баланс, удержания и выводы. Плашка баланса в меню тоже скрывается.', 'bool', true, { wired: true, group: 'Продавец: меню' }],
   ['cab_seller_kpis', 'cabinets', 'Цифры сверху', 'Сумма продаж, заказы, средний чек и другие плитки.', 'bool', true, { wired: true, group: 'Продавец: дашборд' }],
   ['cab_seller_attn', 'cabinets', 'Блок «Требует внимания»', 'Заказы к выдаче, непрочитанные чаты, споры.', 'bool', true, { wired: true, group: 'Продавец: дашборд' }],
+  ['cab_seller_analytics', 'cabinets', 'Аналитика продавца', 'Просмотры, конверсия и графики. Выключено: продавец видит только сумму и количество продаж, графики внизу серые и по нулям, с подписью «пока не настроены».', 'bool', false, { wired: true, group: 'Продавец: дашборд' }],
   ['cab_seller_chart_gmv', 'cabinets', 'График «Сумма продаж»', '', 'bool', true, { wired: true, group: 'Продавец: дашборд' }],
   ['cab_seller_chart_orders', 'cabinets', 'График «Заказы»', 'Просмотры, переходы на оплату и заказы.', 'bool', true, { wired: true, group: 'Продавец: дашборд' }],
   ['cab_seller_chart_cr', 'cabinets', 'График «Конверсия»', '', 'bool', true, { wired: true, group: 'Продавец: дашборд' }],

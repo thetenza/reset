@@ -271,6 +271,7 @@
         <div class="rv-inline-row"><button type="button" class="rv-inline-cancel" data-rv-cancel>Отмена</button><button type="submit" class="rv-inline-send">Отправить</button></div>`;
       if (box.dataset.text) f.text.value = box.dataset.text;
       if (box.dataset.init) f.querySelector('.rv-inline-send').textContent = 'Сохранить';
+      if (box.dataset.init) f.querySelector('.rv-inline-row').insertAdjacentHTML('afterbegin', '<button type="button" class="rv-inline-del" data-rv-del>Удалить отзыв</button>');
       const card = box.closest('.rate-card');
       if (card) card.append(f); else box.after(f);
       const ta = f.text;
@@ -280,6 +281,19 @@
     f.rating.value = b.dataset.star;
   });
 
+  // Удалить отзыв: первое нажатие спрашивает «Точно удалить?», второе удаляет
+  document.addEventListener('click', async (e) => {
+    const d = e.target.closest('[data-rv-del]'); if (!d) return;
+    if (!d.classList.contains('is-sure')) { d.classList.add('is-sure'); d.textContent = 'Точно удалить?'; return; }
+    const f = d.closest('[data-rv-inline]'); d.disabled = true;
+    try {
+      const r = await fetch(`/account/orders/${f.dataset.for}/review/delete`, { method: 'POST', headers: { 'X-Requested-With': 'fetch' } });
+      if (!r.ok) throw new Error();
+      const box = document.querySelector(`[data-quick-review][data-order="${f.dataset.for}"]`);
+      if (box) { delete box.dataset.init; delete box.dataset.sel; delete box.dataset.text; delete box.dataset.min; paintQuick(box, 0); }
+      f.remove(); window.resetToast('Отзыв удалён');
+    } catch { d.disabled = false; window.resetToast('Не получилось удалить отзыв', true); }
+  });
   // Отзыв отправляется без перезагрузки: звёзды остаются, форма закрывается, внизу маленькое «Отзыв сохранён»
   document.addEventListener('submit', async (e) => {
     const f = e.target.closest('[data-rv-inline]'); if (!f) return;
@@ -773,7 +787,7 @@ document.addEventListener('click', async (e) => {
   const box = document.querySelector('[data-ava-box]'); if (!box) return;
   const input = box.querySelector('[data-ava-input]'); const del = box.querySelector('[data-ava-del]'); const err = box.querySelector('[data-ava-err]');
   const upLabel = input.closest('label');
-  const AVA_NONE = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.2" r="4.2"/><path d="M3.8 20.6c.9-4.1 4.2-6.6 8.2-6.6s7.3 2.5 8.2 6.6c.1.5-.3.9-.8.9H4.6c-.5 0-.9-.4-.8-.9z"/></svg>';
+  const AVA_NONE = '<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><circle cx="12" cy="9.6" r="3.9" fill="#fff"/><path d="M4.6 21.2c1.2-3.9 4.1-5.9 7.4-5.9s6.2 2 7.4 5.9" fill="#fff"/></svg>';
   const paint = (url) => {
     document.querySelectorAll('[data-ava]').forEach((a) => {
       a.classList.toggle('ava-img', Boolean(url));
@@ -928,4 +942,62 @@ document.addEventListener('click', (e) => {
     f.style.bottom = over > 0 ? `${over + 16}px` : '';
   };
   addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); addEventListener('reset:dialog', upd); upd();
+})();
+
+// «Покупки»: маленькая «Купить снова» внутри строки заказа (сама строка — ссылка на заказ)
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.o-repeat[data-href]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation(); location.href = b.dataset.href;
+}, true);
+document.addEventListener('keydown', (e) => {
+  const b = e.target.closest?.('.o-repeat[data-href]'); if (!b || (e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault(); location.href = b.dataset.href;
+});
+
+// Настройки: дата рождения «18 дек. 2000». Окно: год → месяц → день, без листания по месяцам на 40 лет назад
+(() => {
+  const box = document.querySelector('[data-bday]'); if (!box) return;
+  const val = box.querySelector('[data-bday-val]'); const btn = box.querySelector('[data-bday-btn]'); const pop = box.querySelector('[data-bday-pop]'); const lbl = box.querySelector('[data-bday-label]');
+  const MS = ['янв.', 'февр.', 'март', 'апр.', 'май', 'июнь', 'июль', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'];
+  const MF = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const now = new Date(); const maxY = now.getFullYear();
+  const fmt = (y, m, d) => new Date(Date.UTC(y, m, d, 12)).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace(/\s?г\.$/, '');
+  let y; let m; let view;
+  const cur = () => { const r = /^(\d{4})-(\d{2})-(\d{2})$/.exec(val.value); return r ? [Number(r[1]), Number(r[2]) - 1, Number(r[3])] : null; };
+  const chev = (d) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="${d}"/></svg>`;
+  const head = (title, nav) => `<div class="bd-head"><button type="button" class="bd-title" data-bd-view="${view === 'year' ? 'day' : 'year'}">${title}${chev(view === 'year' ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6')}</button>${nav ? `<span class="bd-nav"><button type="button" data-bd-step="-1" aria-label="Назад">${chev('m15 6-6 6 6 6')}</button><button type="button" data-bd-step="1" aria-label="Вперёд">${chev('m9 6 6 6-6 6')}</button></span>` : ''}</div>`;
+  const draw = () => {
+    const c = cur();
+    if (view === 'year') {
+      let h = ''; for (let k = maxY; k >= 1930; k -= 1) h += `<button type="button" data-bd-y="${k}" class="${k === y ? 'is-on' : ''}">${k}</button>`;
+      pop.innerHTML = `${head('Год', false)}<div class="bd-years">${h}</div>`;
+      const on = pop.querySelector('.bd-years .is-on'); const g = pop.querySelector('.bd-years'); if (on) g.scrollTop = on.offsetTop - g.clientHeight / 2 + 18;
+    } else if (view === 'month') {
+      pop.innerHTML = `${head(String(y), false)}<div class="bd-months">${MS.map((t, k) => `<button type="button" data-bd-m="${k}" class="${c && c[0] === y && c[1] === k ? 'is-on' : ''}">${t}</button>`).join('')}</div>`;
+    } else {
+      const first = (new Date(y, m, 1).getDay() + 6) % 7; const days = new Date(y, m + 1, 0).getDate();
+      let h = '<span></span>'.repeat(first);
+      for (let d = 1; d <= days; d += 1) h += `<button type="button" data-bd-d="${d}" class="${c && c[0] === y && c[1] === m && c[2] === d ? 'is-on' : ''}" ${new Date(y, m, d) > now ? 'disabled' : ''}>${d}</button>`;
+      pop.innerHTML = `${head(`${MF[m]} ${y}`, true)}<div class="bd-wd">${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map((t) => `<span>${t}</span>`).join('')}</div><div class="bd-days">${h}</div>`;
+    }
+  };
+  const open = (on) => {
+    pop.hidden = !on; btn.setAttribute('aria-expanded', String(on)); box.classList.toggle('is-open', on);
+    if (on) { const c = cur(); y = c ? c[0] : 2000; m = c ? c[1] : 0; view = c ? 'day' : 'year'; draw(); }
+  };
+  btn.addEventListener('click', () => open(pop.hidden));
+  pop.addEventListener('click', (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.bdView) { view = t.dataset.bdView === 'year' ? 'year' : 'day'; draw(); return; }
+    if (t.dataset.bdStep) { m += Number(t.dataset.bdStep); if (m < 0) { m = 11; y -= 1; } if (m > 11) { m = 0; y += 1; } draw(); return; }
+    if (t.dataset.bdY) { y = Number(t.dataset.bdY); view = 'month'; draw(); return; }
+    if (t.dataset.bdM) { m = Number(t.dataset.bdM); view = 'day'; draw(); return; }
+    if (t.dataset.bdD) {
+      const d = Number(t.dataset.bdD);
+      val.value = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      lbl.textContent = fmt(y, m, d); lbl.classList.remove('is-ph'); open(false); btn.focus();
+    }
+  });
+  document.addEventListener('click', (e) => { if (!e.composedPath().includes(box)) open(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { open(false); btn.focus(); } });
 })();
