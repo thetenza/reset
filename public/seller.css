@@ -1940,3 +1940,4 @@ details.sc-dispute > small { display: block; margin: 6px 0 0 24px; }
 .sz-body .case-form .case-send { flex: none; }
 .sz-wd-sum i { position: static !important; transform: none !important; }
 .sc-instr-echo { margin-top: 24px !important; }
+.sz-body .case-form textarea { field-sizing: fixed !important; }
