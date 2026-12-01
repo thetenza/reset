@@ -2663,3 +2663,9 @@ body:has(.sup-fab) .footer-chat { display: none; }
 .topup2 .tp2-btn { margin-top: 0; }
 .topup2 .tp-note:empty { display: none; }
 .topup2 { padding-bottom: 11px; }
+/* правки 48: фото чата в архиве — кнопка «Показать скриншот», фото грузится по нажатию */
+.ph-arch { display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; border: 0; border-radius: 12px; font: inherit; font-size: .86rem; font-weight: 500; color: var(--text); cursor: pointer; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.ph-arch:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.ph-gone { cursor: default; color: var(--muted); }
+.ph-gone:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.ph-open img { max-width: 100%; border-radius: 12px; display: block; }

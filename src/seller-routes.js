@@ -1,5 +1,6 @@
 // Маршруты кабинета продавца, публичной страницы магазина и раздела «Продавцы» в админке.
 import { formatHtml } from './fmt.js';
+import { serveArchived } from './chat-archive.js';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,6 +39,9 @@ const FLASH = {
 };
 const flashOf = (req) => (req.query.err ? { ok: false, text: str(req.query.err, 300) } : FLASH[str(req.query.ok, 20)] ? { ok: true, text: FLASH[str(req.query.ok, 20)] } : null);
 
+// ---------- Фото чатов из архива (src/chat-archive.js) ----------
+sellerRoutes.get('/u/a/:file', (req, res) => serveArchived(req.params.file, res));
+sellerRoutes.get('/u/x/:file', (req, res) => res.status(410).end());
 // ---------- Картинки товаров ----------
 sellerRoutes.get('/u/:file', (req, res) => {
   if (!/^[a-f0-9]{24}\.(jpg|png|webp)$/.test(req.params.file)) return res.status(404).end();
