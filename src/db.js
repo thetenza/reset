@@ -202,6 +202,7 @@ addColumn('products', 'badge', 'TEXT');                // короткая пл�
 addColumn('products', 'attrs', "TEXT NOT NULL DEFAULT '{}'"); // {"Платформа":"PlayStation","Регион":"Турция"}
 addColumn('products', 'featured', 'INTEGER NOT NULL DEFAULT 0'); // показывать на главной
 addColumn('categories', 'parent_id', 'TEXT');           // подкатегория (L3) → категория (L2); пусто — верхний уровень
+addColumn('categories', 'chips', 'TEXT');               // 1.7.2.1: чипы-подборки, по строке: «Название» или «Название = запрос»
 
 // Первичное наполнение категорий и товаров из config/*.json (только если таблицы пусты).
 export function seedProducts() {
@@ -218,6 +219,12 @@ export function seedProducts() {
       ['cat_games', 'games-steam', 'Ключи Steam', 'default'], ['cat_games', 'games-ps', 'Игры PlayStation', 'default'],
       ['cat_topup', 'topup-steam', 'Пополнение Steam', 'default'], ['cat_topup', 'topup-psn', 'Пополнение PSN', 'default']];
     tx(() => subs.forEach(([parent, slug, name, theme], i) => { if (db.prepare('SELECT 1 FROM categories WHERE id = ?').get(parent)) ins.run(`sub_${slug.replace(/-/g, '_')}`, slug, name, null, theme, i, 'visible', parent, now()); }));
+  }
+  // Демо: чипы-подборки для разделов без подкатегорий (1.7.2.1, режим B)
+  if (config.demo) {
+    const set = db.prepare("UPDATE categories SET chips = ? WHERE slug = ? AND (chips IS NULL OR chips = '')");
+    set.run('ChatGPT\nClaude\nSpotify\nGame Pass = Game Pass\nНа ваш аккаунт = на ваш аккаунт\n1 месяц\n3 месяца', 'subscriptions');
+    set.run('PS5\nXbox\nPC\nТурция\nАргентина\nDeluxe = Deluxe', 'gta-keys');
   }
   if (db.prepare('SELECT COUNT(*) AS n FROM products').get().n > 0) return;
   const list = readCfg('products.json');

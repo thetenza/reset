@@ -180,6 +180,8 @@ addCol('store_automsgs', 'work_days', "TEXT NOT NULL DEFAULT '12345'"); // 1 = �
 addCol('stores', 'notify', 'TEXT');
 addCol('stores', 'limited_at', 'INTEGER'); // админка: продажи ограничены (товары видны, купить нельзя)
 addCol('stores', 'closed_at', 'INTEGER');  // админка: магазин закрыт навсегда (status = blocked)
+addCol('stores', 'logo', 'TEXT');           // логотип магазина (3.15): путь /uploads/…
+addCol('store_products', 'link_url', 'TEXT'); // тип выдачи LINK (5.14): ссылка, которую покупатель получает после оплаты
 addCol('order_messages', 'kind', 'TEXT');           // 'auto' — автосообщение продавца
 addCol('order_messages', 'images', 'TEXT');         // фото покупателя (кабинет покупателя)
 addCol('order_messages', 'reply_to', 'INTEGER');
@@ -657,6 +659,23 @@ export function publicProduct(slug) {
   const stock = stockStats(p.id);
   return { ...p, store, stock, left: stockLeft(p, stock), sales: salesCount(p.id) };
 }
+// Отзывы о товаре продавца для страницы товара (скрытые модератором не показываем)
+export const productReviews = (productId, limit = 20) => db.prepare(`SELECT r.rating, r.text, r.created_at, r.seller_reply, u.nickname, u.email
+  FROM order_reviews r JOIN orders o ON o.id = r.order_id LEFT JOIN users u ON u.id = r.user_id
+  WHERE o.store_product_id = ? AND r.hidden_at IS NULL ORDER BY r.created_at DESC LIMIT ?`).all(productId, limit)
+  .map((r) => ({ rating: r.rating, text: r.text, review_date: new Date(r.created_at).toISOString(), reply: r.seller_reply, author: r.nickname || `${String(r.email || 'Покупатель').split('@')[0].slice(0, 2)}***` }));
+// Блок продавца на странице товара (1.11): рейтинг, отзывы, продажи, сколько на площадке
+export function storeStats(storeId) {
+  const r = db.prepare(`SELECT COUNT(*) AS n, AVG(r.rating) AS avg FROM order_reviews r JOIN orders o ON o.id = r.order_id WHERE o.store_id = ? AND r.hidden_at IS NULL`).get(storeId);
+  const sales = db.prepare("SELECT COUNT(*) AS n FROM orders WHERE store_id = ? AND status NOT IN ('refunded')").get(storeId).n;
+  const st = db.prepare('SELECT created_at FROM stores WHERE id = ?').get(storeId);
+  return { reviews: r.n, rating: r.avg ? Math.round(r.avg * 10) / 10 : null, sales, since: st?.created_at || null,
+    products: db.prepare("SELECT COUNT(*) AS n FROM store_products WHERE store_id = ? AND status = 'active'").get(storeId).n };
+}
+// Все товары продавцов в продаже — для каталога, поиска и подкатегорий витрины
+export const allPublicResolved = () => db.prepare(`SELECT p.slug FROM store_products p JOIN stores s ON s.id = p.store_id
+  WHERE p.status = 'active' AND p.mod_status IS NULL AND s.status = 'active' ORDER BY p.updated_at DESC`).all()
+  .map((r) => publicProduct(r.slug)).filter(Boolean).map(asResolved).filter((p) => p.state !== 'hidden');
 export const storeProductsPublic = (storeId) => db.prepare("SELECT slug FROM store_products WHERE store_id = ? AND status = 'active' ORDER BY updated_at DESC").all(storeId).map((r) => publicProduct(r.slug));
 
 const variantFree = (p, key) => db.prepare('SELECT COUNT(*) AS n FROM store_stock WHERE product_id = ? AND sold_at IS NULL AND (variant IS NULL OR variant = ?)').get(p.id, key).n;

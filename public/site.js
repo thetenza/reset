@@ -151,3 +151,24 @@ document.addEventListener('click', (e) => {
     if (e.key === 'Escape') { show(false); input.focus(); }
   });
 })();
+
+// 1.7.2.1: чипы-подборки — фильтр без перезагрузки (если на странице все товары раздела), «Ещё» раскрывает остальные
+(() => {
+  const nav = document.querySelector('[data-picks]');
+  if (!nav) return;
+  const full = !new URLSearchParams(location.search).get('pick');
+  const cards = [...document.querySelectorAll('.pgrid .pcard')];
+  const more = nav.querySelector('[data-picks-more]');
+  if (more) more.addEventListener('click', () => { const on = nav.classList.toggle('is-open'); more.setAttribute('aria-expanded', String(on)); });
+  if (!full) return;
+  nav.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-pick]');
+    if (!a || e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    const q = a.dataset.pick.toLowerCase();
+    nav.querySelectorAll('a[data-pick]').forEach((x) => x.classList.toggle('is-on', x === a));
+    cards.forEach((c) => { c.hidden = Boolean(q) && !c.textContent.toLowerCase().includes(q); });
+    const u = new URL(location.href); if (q) u.searchParams.set('pick', a.dataset.pick); else u.searchParams.delete('pick');
+    history.replaceState(null, '', u);
+  });
+})();

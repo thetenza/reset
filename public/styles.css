@@ -2584,3 +2584,27 @@ body:has(.sup-fab) .footer-chat { display: none; }
   .qn-ico { width: 32px; height: 32px; border-radius: 10px; }
   .qn-txt small, .qn-go { display: none; }
 }
+
+/* правки 43: меню «Каталог» с подкатегориями; блок продавца на странице товара; отзывы со звёздами */
+.catalog-group { display: grid; }
+.catalog-subs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px 8px 58px; margin-top: -4px; }
+.catalog-subs a { font-size: .78rem; padding: 4px 9px; border-radius: 9px; color: var(--muted); text-decoration: none; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.catalog-subs a:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.pp-seller { padding: 8px; margin: 0 -8px; border-radius: 14px; }
+.pp-seller:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.pp-seller:hover b { text-decoration: none; }
+.pp-seller-ava { overflow: hidden; }
+.pp-seller-ava img { width: 100%; height: 100%; object-fit: cover; }
+.pp-seller-txt { flex: 1; min-width: 0; }
+.pp-seller-go { color: var(--muted); display: grid; }
+.pp-star { font-style: normal; color: #ffb21a; }
+.pp-seller-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .8rem; color: var(--muted); margin: 2px 0 14px; }
+.pp-seller-facts:empty { display: none; }
+.review-stars .stars-view { display: inline-flex; gap: 1px; font-size: .95rem; }
+.picks { margin-bottom: 14px; }
+.pick small { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: .78em; }
+.picks .pick-more { display: none; }
+.picks.is-open .pick-more { display: inline-flex; }
+.pick-toggle { border: 0; font: inherit; cursor: pointer; }
+.pgrid .pcard[hidden] { display: none; }
+.chip.pick { padding: 8px 14px; font-weight: 600; }

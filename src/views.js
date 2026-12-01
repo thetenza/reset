@@ -129,7 +129,7 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
     <details class="catalog-menu">
       <summary class="btn btn-catalog"><span class="cat-ico-wrap" aria-hidden="true"><span class="ci-grid">${icon.grid}</span><span class="ci-close">${svgIcon('<path d="M6 6l12 12M18 6L6 18"/>', 18)}</span></span><span class="cat-label">Каталог</span></summary>
       <div class="catalog-pop">
-        ${categories.map((c) => html`<a class="catalog-item" href="/c/${c.slug}"><span class="cat-ico cat-ico-${c.theme}">${c.name.slice(0, 1)}</span><span><b>${c.name}</b>${c.short ? html`<small>${c.short}</small>` : ''}</span></a>`)}
+        ${categories.map((c) => html`<div class="catalog-group"><a class="catalog-item" href="/c/${c.slug}"><span class="cat-ico cat-ico-${c.theme}">${c.name.slice(0, 1)}</span><span><b>${c.name}</b>${c.short ? html`<small>${c.short}</small>` : ''}</span></a>${c.subs?.length ? html`<div class="catalog-subs">${c.subs.map((x) => html`<a href="/c/${x.slug}">${x.name}</a>`)}</div>` : ''}</div>`)}
       </div>
     </details>
     <form class="search" action="/search" method="get" role="search">
@@ -368,7 +368,23 @@ export function demoTile(key) {
 }
 
 // ---------- Категория (раздел в стиле маркетплейса) ----------
-export function categoryPage({ user, categories, cat, list, facets, filters, sort, demo, quick, subs = [], parent = null }) {
+// 1.7.2.1: чипы-подборки — по строке «Название» или «Название = запрос» (задаются в админке у категории)
+const chipsOf = (cat) => String(cat.chips || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 30)
+  .map((l) => { const [label, q] = l.split('=').map((x) => x.trim()); return { label: label.slice(0, 30), q: (q || label).slice(0, 60) }; }).filter((c) => c.label);
+const CHIPS_LIMIT = 7;
+function pickChips(cat, pick, all) {
+  const chips = chipsOf(cat);
+  if (!chips.length) return '';
+  const n = (q) => all.filter((p) => `${p.title} ${p.row.kind || ''} ${Object.values(p.row.attrs || {}).join(' ')}`.toLowerCase().includes(q.toLowerCase())).length;
+  const chip = (c, i) => html`<a class="chip pick ${pick === c.q ? 'is-on' : ''} ${i >= CHIPS_LIMIT ? 'pick-more' : ''}" href="?pick=${encodeURIComponent(c.q)}" data-pick="${c.q}">${c.label}<small>${n(c.q)}</small></a>`;
+  return html`<nav class="chips picks" aria-label="Быстрые подборки" data-picks>
+    <a class="chip pick ${!pick ? 'is-on' : ''}" href="?" data-pick="">Все<small>${all.length}</small></a>
+    ${chips.map(chip)}
+    ${chips.length > CHIPS_LIMIT ? html`<button type="button" class="chip pick pick-toggle" data-picks-more aria-expanded="false">Ещё ${chips.length - CHIPS_LIMIT}</button>` : ''}
+  </nav>`;
+}
+
+export function categoryPage({ user, categories, cat, list, facets, filters, sort, demo, quick, subs = [], parent = null, pick = '', all = null }) {
   const chipAttr = cat.chip_attr && facets[cat.chip_attr] ? cat.chip_attr : null;
   const qs = (patch) => {
     const p = new URLSearchParams();
@@ -388,6 +404,7 @@ export function categoryPage({ user, categories, cat, list, facets, filters, sor
   ${themed ? viceBanner(cat, { title: cat.name, sub: cat.short || 'Раздел' }) : ''}
 
   ${subs.length ? html`<nav class="chips cat-subs" aria-label="Подкатегории">${(parent ? [{ slug: parent.slug, name: 'Все' }, ...subs] : [{ slug: cat.slug, name: 'Все' }, ...subs]).map((c) => html`<a class="chip ${c.slug === cat.slug ? 'is-on' : ''}" href="/c/${c.slug}">${c.name}</a>`)}</nav>` : ''}
+  ${pickChips(cat, pick, all || list)}
   ${chipAttr ? html`<div class="chips" role="list">
     <a role="listitem" class="chip ${!filters[chipAttr] ? 'is-on' : ''}" href="${qs({ [chipAttr]: '' })}">Все</a>
     ${facets[chipAttr].map((v) => html`<a role="listitem" class="chip ${filters[chipAttr] === v ? 'is-on' : ''}" href="${qs({ [chipAttr]: v })}"><span class="chip-ico">${v.slice(0, 2)}</span>${v}</a>`)}
@@ -438,6 +455,30 @@ export function searchPage({ user, categories, q, list }) {
 }
 
 // ---------- Страница товара ----------
+// Блок продавца на странице товара (1.11): кто продаёт, рейтинг магазина, продажи, сколько на площадке
+const onSite = (ms) => {
+  const m = Math.floor((Date.now() - ms) / (30.44 * 86_400_000));
+  if (m < 1) return 'Новый магазин';
+  if (m < 12) return `На RESET ${m} мес.`;
+  const y = Math.floor(m / 12); return `На RESET ${y} ${plural(y, 'год', 'года', 'лет')}`;
+};
+function sellerBlock(store, st = {}) {
+  const num = (n) => new Intl.NumberFormat('ru-RU').format(n);
+  return html`<a class="pp-seller" href="/store/${store.slug}">
+    <span class="pp-seller-ava">${store.logo ? html`<img src="${store.logo}" alt="">` : String(store.name || 'S').slice(0, 1).toUpperCase()}</span>
+    <span class="pp-seller-txt"><b>${store.name}</b><small>${st.rating ? html`<i class="pp-star">★</i> ${String(st.rating).replace('.', ',')} · ${num(st.reviews)} ${plural(st.reviews, 'отзыв', 'отзыва', 'отзывов')}` : 'Новый продавец'}</small></span>
+    <span class="pp-seller-go" aria-hidden="true">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>')}</span>
+  </a>
+  <div class="pp-seller-facts">${st.sales ? html`<span>${num(st.sales)} ${plural(st.sales, 'продажа', 'продажи', 'продаж')}</span>` : ''}${st.since ? html`<span>${onSite(st.since)}</span>` : ''}</div>`;
+}
+// Отзыв о товаре продавца: звёзды, автор, дата, текст и ответ продавца
+const starReview = (r) => html`<li class="review review-stars">
+    <div class="review-head"><span class="stars stars-view" aria-label="${r.rating} из 5">${[1, 2, 3, 4, 5].map((i) => html`<i class="${i <= r.rating ? 'on' : ''}">★</i>`)}</span>
+      <span class="muted small">${r.author} · ${formatDate(r.review_date)}</span></div>
+    ${r.text ? html`<p>${r.text}</p>` : ''}
+    ${r.reply ? html`<p class="seller-reply"><b>Ответ продавца:</b> ${r.reply}</p>` : ''}
+  </li>`;
+
 export function productPage({ p, cat, categories, reviews, user, preview = null }) {
   const live = p.live;
   const states = {
@@ -497,7 +538,7 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
     body: html`
 <div class="wrap product pp">
   ${preview ? html`<div class="pp-preview" role="status"><b>Предпросмотр</b><span>Так товар увидят покупатели. Купить отсюда нельзя.</span><a href="/seller/products/${preview}/edit">Вернуться к редактированию</a></div>` : ''}
-  <nav class="crumbs small" aria-label="Навигация"><a href="/">Главная</a> › ${cat ? html`<a href="/c/${cat.slug}">${cat.name}</a> › ` : ''}<span>${p.title}</span></nav>
+  <nav class="crumbs small" aria-label="Навигация"><a href="/">Главная</a> › ${cat?.parent ? html`<a href="/c/${cat.parent.slug}">${cat.parent.name}</a> › ` : ''}${cat ? html`<a href="/c/${cat.slug}">${cat.name}</a> › ` : ''}<span>${p.title}</span></nav>
   <div class="pp-grid">
     <div class="pp-cover">
       <div class="gallery-main">${p.images.length ? html`<img src="${p.images[0]}" alt="${p.title}" data-gallery-main>` : html`<span class="media-placeholder big">${mark()}</span>`}
@@ -527,7 +568,7 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
     <aside class="pp-buy" aria-label="Покупка">
       <div class="pp-buy-card">
         ${live ? html`<div class="pp-price" data-price-out>${formatPrice(live.price, live.currency).replace(/,00(?=\s)/, '')}</div>` : ''}
-        ${own ? html`<a class="pp-seller" href="/store/${p.store.slug}"><span class="pp-seller-ava">${String(p.store.name || 'S').slice(0, 1).toUpperCase()}</span><span><b>${p.store.name}</b><small>Продавец${avg ? ` · ★ ${String(avg).replace('.', ',')}` : ''}</small></span></a>` : ''}
+        ${own ? sellerBlock(p.store, p.storeStats) : ''}
         ${live ? html`<div id="buy-message" class="buy-message" role="status" aria-live="polite" hidden></div>
         <button type="submit" form="buy-form" class="btn btn-wide pp-buy-btn" id="buy-btn" data-short ${canBuy ? '' : 'disabled'}>${canBuy ? 'Купить' : p.state === 'unavailable' ? 'Нет в наличии' : 'Недоступно'}</button>` : ''}
       </div>
@@ -542,7 +583,7 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
 
   <section class="pblock" id="reviews">
     <div class="section-head"><h2>Отзывы${reviews.length ? html` <span class="muted">${reviews.length}</span>` : ''}</h2></div>
-    ${reviews.length ? html`<ul class="reviews">${reviews.map((r) => reviewItem(r))}</ul>` : html`<p class="muted">Отзывов пока нет.</p>`}
+    ${reviews.length ? html`<ul class="reviews">${reviews.map((r) => (own ? starReview(r) : reviewItem(r)))}</ul>` : html`<p class="muted">Отзывов пока нет.</p>`}
   </section>
 </div>`,
   });
