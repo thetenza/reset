@@ -274,7 +274,7 @@
       svg.addEventListener('pointermove', (e) => {
         const hit = e.target.closest('.ch-hit'); if (!hit) return;
         cur.classList.add('is-on'); cur.setAttribute('x1', hit.dataset.x); cur.setAttribute('x2', hit.dataset.x);
-        tipEl.innerHTML = `<b>${esc(hit.dataset.label)}</b>${hit.dataset.vals.split('|').map((v) => `<span>${esc(v)}</span>`).join('')}`;
+        tipEl.innerHTML = `<b>${esc(hit.dataset.label)}</b>${hit.dataset.vals.split('|').map((v) => { const [c, t] = v.includes('~') ? v.split('~') : ['', v]; return `<span>${c ? `<i class="ch-b-${esc(c)}"></i>` : ''}${esc(t)}</span>`; }).join('')}`;
         place(e);
       });
       svg.addEventListener('pointerleave', () => { tipEl.hidden = true; cur.classList.remove('is-on'); });
@@ -288,6 +288,49 @@
     });
   }
 
+
+  // ---------- Автосообщения: шаги по порядку и черновик, который не теряется при переключении ----------
+  function amInit() {
+    const form = $('[data-am-form]');
+    const ls = { get: (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }, del: (k) => { try { localStorage.removeItem(k); } catch {} } };
+    const NEW = 'reset:am:new';
+    // Черновик нового автосообщения виден в списке, даже если ушли смотреть другое
+    const list = $('[data-am-list]') || $('.am-list .sz-list');
+    const nd = ls.get(NEW);
+    if (list && nd && !$('.am-li-new', list) && !(form && form.dataset.amKey === 'new')) {
+      list.insertAdjacentHTML('beforeend', `<a class="sz-li am-li-new" href="/seller/settings?tab=automsgs&new=1"><span class="sz-grow am-li-main"><b>${esc(nd.name || 'Новое автосообщение')}</b><small>Черновик · ещё не сохранено</small></span></a>`);
+    }
+    if (!form) return;
+    const key = `reset:am:${form.dataset.amKey}`;
+    const read = () => { const d = {}; new FormData(form).forEach((v, k) => { (d[k] ||= []).push(String(v)); }); return d; };
+    const apply = (d) => {
+      [...form.elements].forEach((el) => {
+        if (!el.name || !(el.name in d) && el.type !== 'checkbox') return;
+        const vals = d[el.name] || [];
+        if (el.type === 'radio' || el.type === 'checkbox') el.checked = vals.includes(el.value);
+        else if (vals.length) el.value = vals[0];
+      });
+    };
+    const steps = $$('[data-am-step]', form);
+    const lock = () => {
+      const named = form.elements.name.value.trim().length > 0;
+      const trig = Boolean(form.querySelector('[name=trigger]:checked'));
+      steps.forEach((st) => { const n = Number(st.dataset.amStep); const off = (n >= 2 && !named) || (n >= 3 && !trig); st.classList.toggle('is-locked', off); st.inert = off; });
+      const nn = $('[data-am-new-name]'); if (nn) nn.textContent = form.elements.name.value.trim() || 'Новое автосообщение';
+    };
+    const start = JSON.stringify(read());
+    const saved = ls.get(key);
+    if (saved && JSON.stringify(saved) !== start) { apply(saved); const r = $('[data-am-restored]', form); if (r) r.hidden = false; form.dispatchEvent(new Event('input', { bubbles: true })); }
+    let t = 0;
+    const keep = () => { clearTimeout(t); t = setTimeout(() => { const d = read(); if (JSON.stringify(d) === start) ls.del(key); else ls.set(key, d); }, 250); };
+    form.addEventListener('input', () => { lock(); keep(); });
+    form.addEventListener('change', () => { lock(); keep(); });
+    form.addEventListener('submit', () => { clearTimeout(t); ls.del(key); });
+    $('[data-am-cancel]', form)?.addEventListener('click', () => { clearTimeout(t); ls.del(key); });
+    $('[data-am-discard]', form)?.addEventListener('click', () => { clearTimeout(t); ls.del(key); location.reload(); });
+    lock();
+    requestAnimationFrame(() => form.classList.add('is-in'));
+  }
 
   // ---------- Редактор товара (5.11–5.16) ----------
   const CONTACT = /(\+?\d[\d\s()-]{8,}\d)|([\w.+-]+@[\w-]+\.[\w.]+)|(t\.me\/|telegram\.me\/|wa\.me\/)/i;
@@ -795,7 +838,7 @@
   function init() {
     $$('.sz-search-in input[type=search]').forEach((i) => { if (!i.parentNode.querySelector('.sz-clear')) i.insertAdjacentHTML('afterend', '<button type="button" class="sz-clear" aria-label="Очистить" data-tip="Очистить"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'); });
     $$('details[data-keep]').forEach((d) => { if (store.get(`reset:acc:${d.dataset.keep}`) === '1') d.open = true; });
-    syncSegs(); syncDash(); fit(); charts(); initEditor(); initChat(); syncBulk(); adInit();
+    syncSegs(); syncDash(); fit(); charts(); initEditor(); initChat(); syncBulk(); adInit(); amInit();
     const tm = $('[data-toast-msg]'); if (tm) toast(tm.dataset.toastMsg, tm.dataset.toastOk === '1');
   }
   init();

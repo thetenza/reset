@@ -152,7 +152,7 @@ function contentBox(o) {
   const baseP = Math.round((o.amount - deltas) * 100) / 100;
   const fields = [...Object.entries(o.fields), ...(o.delivery?.value ? [['Выдано', o.delivery.value]] : [])];
   return html`
-      <section class="sc-box"><div class="sc-box-h">Содержимое заказа</div>
+      <section class="sc-box"><div class="sc-box-h sc-box-h-no">Содержимое заказа ${copyId(o.number, `№ ${o.number}`)}</div>
         <dl class="sc-kv sc-price">
           <div><dt>Цена товара</dt><dd>${rub(baseP)}</dd></div>
           ${o.options.map((x) => html`<div><dt>${x.param}: <b>${x.value}</b></dt><dd class="sc-dlt">${Number(x.delta) ? sign(Number(x.delta)) : '0 ₽'}</dd></div>`)}

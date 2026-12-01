@@ -1237,7 +1237,7 @@ export function editMessage(store, orderId, mid, rawBody) {
   db.prepare('UPDATE order_messages SET body = ?, edited_at = ?, edit_history = ? WHERE id = ?').run(body, now(), JSON.stringify(hist), m.id);
   return { ok: true };
 }
-export const unreadTotal = (store) => (store ? db.prepare(`SELECT COUNT(*) AS n FROM order_messages m JOIN orders o ON o.id = m.order_id
+export const unreadTotal = (store) => (store ? db.prepare(`SELECT COUNT(DISTINCT m.order_id) AS n FROM order_messages m JOIN orders o ON o.id = m.order_id
   WHERE o.store_id = ? AND m.sender = 'buyer' AND m.read_at IS NULL`).get(store.id).n : 0);
 
 export function thread(store, orderId, afterId = 0, { markRead = true } = {}) {

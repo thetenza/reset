@@ -174,15 +174,17 @@ document.addEventListener('change', (e) => {
       o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.3);
     } catch {}
   };
-  const push = (it) => {
+  // Компактное уведомление: выезжает над колокольчиком в меню и плавно исчезает. Одновременно одно, остальные — счётчиком «ещё N».
+  const push = (it, more = 0) => {
     if (!box) { box = document.createElement('div'); box.className = 'sz-pushes'; box.setAttribute('aria-live', 'polite'); document.body.append(box); }
-    const n = document.createElement('a'); n.className = 'sz-push'; n.href = it.link; n.style.setProperty('--d', '7000ms');
-    n.innerHTML = `<span class="sz-push-h"><b>${esc(it.title)}</b><time>сейчас</time></span>${it.text ? `<span class="sz-push-t">${esc(it.text.slice(0, 140))}</span>` : ''}<button type="button" class="sz-push-x" aria-label="Закрыть">×</button><i class="sz-push-bar"></i>`;
+    const prev = box.querySelector('.sz-push:not(.is-out)'); if (prev) more += 1 + (Number(prev.dataset.more) || 0);
+    const n = document.createElement('a'); n.className = 'sz-push'; n.href = more ? '/seller/chats/notifications' : it.link; n.dataset.more = more; n.style.setProperty('--d', '6000ms');
+    n.innerHTML = `<span class="sz-push-h"><b>${esc(it.title)}</b>${more ? `<em>ещё ${more}</em>` : ''}</span>${it.text ? `<span class="sz-push-t">${esc(it.text.slice(0, 90))}</span>` : ''}<button type="button" class="sz-push-x" aria-label="Закрыть">×</button><i class="sz-push-bar"></i>`;
     const out = () => { n.classList.add('is-out'); setTimeout(() => n.remove(), 250); };
     n.querySelector('.sz-push-x').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); out(); });
     n.querySelector('.sz-push-bar').addEventListener('animationend', out);
     n.addEventListener('click', () => setTimeout(out, 50));
-    box.prepend(n); while (box.children.length > 3) box.lastElementChild.remove();
+    box.prepend(n); while (box.children.length > 1) box.lastElementChild.remove();
   };
   const badge = (sel, v) => {
     const a = document.querySelector(sel); if (!a) return;
@@ -201,7 +203,7 @@ document.addEventListener('change', (e) => {
       const open = document.querySelector('[data-sl-chat]')?.dataset.slChat;
       const items = cur ? r.items.filter((it) => !(it.kind === 'chat' && it.order === open)) : [];
       cur = { ev: r.ev, msg: r.msg };
-      if (items.length) { if (r.push) items.slice(-3).forEach(push); if (r.sound) beep(); }
+      if (items.length) { if (r.push) push(items[items.length - 1], items.length - 1); if (r.sound) beep(); }
       badge('.sz-link[href="/seller/orders"]', r.counts.orders); badge('.sz-link[href="/seller/chats"]', r.counts.chats);
       if (!document.querySelector('[data-pop].is-open [data-bell-list]')) dot(r.counts.events);
     } catch {}

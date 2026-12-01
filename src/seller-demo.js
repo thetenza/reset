@@ -92,6 +92,16 @@ export function ensureDemoStore(user) {
       S.onBuyerMessage(o3);
     }
     try { demoMoney(store, { b1, b2, P1, P3: S.publicProduct(S.productFor(store, p3.id).product.slug), id, o2 }); } catch (e) { console.error('[demo] деньги:', e.message); }
+    // Просмотры и переходы к оплате за 90 дней: просмотров всегда больше, чем переходов, переходов больше, чем заказов
+    try {
+      const up = db.prepare('INSERT INTO store_product_stats (product_id, day, views, checkouts) VALUES (?, ?, ?, ?) ON CONFLICT(product_id, day) DO UPDATE SET views = views + excluded.views, checkouts = checkouts + excluded.checkouts');
+      [[p1.id, 46], [p2.id, 22], [p3.id, 30]].forEach(([pid, avg]) => {
+        for (let d = 0; d < 90; d += 1) {
+          const v = Math.max(3, Math.round(avg * (0.6 + Math.random() * 0.8) * (1 + (d < 30 ? 0.25 : 0))));
+          up.run(pid, S.dayStart(Date.now() - d * 86_400_000), v, Math.round(v * (0.05 + Math.random() * 0.07)));
+        }
+      });
+    } catch (e) { console.error('[demo] статистика:', e.message); }
     S.sendDue();
   } catch (e) { console.error('[demo] магазин создан без части данных:', e.message); }
   return S.storeOf(user.id);

@@ -300,7 +300,7 @@ seller.get('/settings', (req, res) => {
   const id = Number(req.query.edit) || 0;
   const automsgs = S.automsgs(req.store); const scripts = S.scripts(req.store);
   const edit = id ? (tab === 'automsgs' ? automsgs : tab === 'scripts' ? scripts : []).find((x) => x.id === id) || null : null;
-  send(res, V.settingsPage({ ...base(req), tab, automsgs, scripts, productList: S.productOptions(req.store.id), edit, flash: flashOf(req), notify: S.notifyPrefs(req.store), sessions: auth.listSessions(req.user.id), sid: req.user.sid }));
+  send(res, V.settingsPage({ ...base(req), tab, automsgs, scripts, productList: S.productOptions(req.store.id), edit, fresh: req.query.new === '1', flash: flashOf(req), notify: S.notifyPrefs(req.store), sessions: auth.listSessions(req.user.id), sid: req.user.sid }));
 });
 // После сохранения автосообщения форма остаётся на нём же (раньше открывалась пустая — казалось, что выбор сбросился)
 const saved = (res, tab, r) => res.redirect(r.ok === false ? withFlash(`/seller/settings?tab=${tab}`, 'err', r.error || 'Не получилось.') : `/seller/settings?tab=${tab}${r.id ? `&edit=${r.id}` : ''}&ok=saved`);

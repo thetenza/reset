@@ -571,7 +571,7 @@ const onSite = (ms) => {
 function sellerBlock(store, st = {}) {
   const num = (n) => new Intl.NumberFormat('ru-RU').format(n);
   return html`<a class="pp-seller" href="/store/${store.slug}">
-    <span class="pp-seller-ava">${store.logo ? html`<img src="${store.logo}" alt="">` : String(store.name || 'S').slice(0, 1).toUpperCase()}</span>
+    <span class="pp-seller-ava">${String(store.name || 'S').slice(0, 1).toUpperCase()}</span>
     <span class="pp-seller-txt"><b>${store.name}</b><small>${st.rating ? html`<span class="pp-star">★</span> ${String(st.rating).replace('.', ',')} · ${num(st.reviews)} ${plural(st.reviews, 'отзыв', 'отзыва', 'отзывов')}` : 'Новый продавец'}</small></span>
     <span class="pp-seller-go" aria-hidden="true">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>')}</span>
   </a>

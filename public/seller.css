@@ -1560,3 +1560,77 @@ form.is-off .sz-nrest{opacity:.45;pointer-events:none}
 /* ссылка-шаблон */
 .sz-link-help { font-size: .8rem; color: var(--muted); }
 .sz-link-help code { padding: 1px 5px; border-radius: 6px; background: var(--sz-hover); font-size: .78rem; }
+/* правки S4: дашборд — цвета графика (просмотры чёрные, переходы оранжевые, заказы фиолетовые) и в подсказке; пункты «Требует внимания» явно кликабельные */
+.ch-s-c2 { stroke: #7c5cff !important; } .ch-b-c2 { background: #7c5cff !important; }
+.ch-tip span { display: flex; align-items: center; gap: 7px; }
+.ch-tip span i { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--bg); }
+.sz-attn2 { overflow: visible; -webkit-mask-image: none; mask-image: none; }
+.sz-attn2 a { margin: 0 -6px; padding: 10px 8px; border-radius: 10px; color: var(--text); transition: background .12s; }
+.sz-attn2 a + a { border-top-color: transparent; box-shadow: 0 -1px 0 var(--sz-line); }
+.sz-attn2 a:hover { background: var(--sz-hover); }
+.sz-attn2 a > svg:last-child { width: 14px; height: 14px; color: var(--muted); opacity: .6; }
+.sz-attn2 a:hover > svg:last-child { opacity: 1; }
+.sz-attn2 a b { color: var(--muted); font-weight: 600; }
+/* топ товаров в развёрнутом виде: круг крупнее и по центру, без пустого места */
+.ch-card.is-expanded { display: flex; flex-direction: column; }
+.ch-card.is-expanded .ch-body { flex: 1; min-height: 0; display: grid; align-items: center; }
+.ch-card.is-expanded .ch-pie { justify-content: center; gap: 56px; }
+.ch-card.is-expanded .ch-pie svg { width: min(340px, 42vh); height: auto; }
+.ch-card.is-expanded .ch-legend { font-size: 1rem; min-width: 320px; }
+.ch-card.is-expanded .ch-legend { flex: 0 1 520px; }
+/* правки S5: чат продавца — нейтральные «туманные» пузыри без лаванды; пузырь покупателя заметен на фоне в обеих темах */
+.sc .msg-them .msg-b { background: var(--sz-panel) !important; box-shadow: inset 0 0 0 1px rgba(18, 18, 18, .1), 0 1px 2px rgba(0, 0, 0, .04) !important; }
+.sc .msg-me .msg-b { background: #e6e7ea !important; box-shadow: none !important; }
+:root[data-theme="dark"] .sc .msg-them .msg-b { background: #1f1f24 !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09) !important; }
+:root[data-theme="dark"] .sc .msg-me .msg-b { background: #2e2f35 !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sc .msg-them .msg-b { background: #1f1f24 !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09) !important; } :root:not([data-theme="light"]) .sc .msg-me .msg-b { background: #2e2f35 !important; } }
+.sc .msg-me .tick.is-read { color: var(--text) !important; filter: none !important; }
+/* детали заказа: номер рядом с «Содержимое заказа», текст крупнее */
+.sc-box-h-no { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.sc-box-h-no .sz-id { font-size: .8rem; }
+.sc-box .sc-kv dt, .sc-box .sc-kv dd { font-size: .9rem; }
+.sc-box .sc-box-h, .sc-acc > summary { font-size: .95rem; }
+/* статусы заказов без цвета: «Оплачен» (ждёт вас) тёмный, «Доставлен» серый, «Завершён» и «Возврат» только текстом, спор — приглушённый красный */
+.sz-body .st { box-shadow: none; }
+.sz-body .st-blue { color: var(--sz-panel) !important; background: var(--text) !important; }
+.sz-body .st-orange { color: var(--text) !important; background: color-mix(in srgb, var(--text) 8%, transparent) !important; }
+.sz-body .st-green, .sz-body .st-gray { color: var(--muted) !important; background: transparent !important; box-shadow: inset 0 0 0 1px var(--sz-line); }
+.sz-body .st-red { color: #b4474f !important; background: color-mix(in srgb, #b4474f 9%, transparent) !important; }
+:root[data-theme="dark"] .sz-body .st-red { color: #e08a90 !important; }
+/* правки S6: финансы — строки тоньше, обычный вес, + приглушённо-зелёный, − приглушённо-красный; «Скачать CSV» пока выключена */
+.sz-t-fin .sz-tr { padding-top: 7px; padding-bottom: 7px; }
+.sz-t-fin .sz-tr b { font-weight: 500; }
+.sz-t-fin .sz-tr small { font-size: .76rem; }
+.sz-t-fin .sz-sum { font-weight: 500; }
+.sz-sum.is-pos { color: #3f8a5f; }
+.sz-sum.is-neg { color: #b4565c !important; }
+:root[data-theme="dark"] .sz-sum.is-pos { color: #79c59a; } :root[data-theme="dark"] .sz-sum.is-neg { color: #e0959a !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sz-sum.is-pos { color: #79c59a; } :root:not([data-theme="light"]) .sz-sum.is-neg { color: #e0959a !important; } }
+.sz-csv.is-off { opacity: .45; cursor: not-allowed; pointer-events: auto; }
+.sl-ava { overflow: hidden; } .sl-ava img { width: 100%; height: 100%; object-fit: cover; }
+/* правки S7: автосообщения — форма появляется по «Новое» или «Изменить», шаги открываются по порядку, время списком */
+.am-split.is-closed { grid-template-columns: minmax(0, 1fr); }
+.am-form { opacity: 0; transform: translateX(10px); transition: opacity .18s ease, transform .18s ease; }
+.am-form.is-in { opacity: 1; transform: none; }
+.am-step { transition: opacity .15s; }
+.am-step.is-locked { opacity: .38; }
+.am-step.is-locked .am-step-h i { background: color-mix(in srgb, var(--text) 35%, transparent); }
+.am-li-new { border: 1px dashed color-mix(in srgb, var(--text) 25%, transparent); text-decoration: none; color: inherit; }
+.am-li-new small { color: var(--muted); }
+.am-tw { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.am-time { width: auto !important; min-width: 92px; padding-right: 28px; font-variant-numeric: tabular-nums; }
+.am-draft-note { font-size: .82rem; color: var(--muted); }
+.am-draft-note button { border: 0; background: none; padding: 0; font: inherit; color: var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* правки S8: уведомление маленькое, выезжает из-под колокольчика в пустое место меню и плавно уходит */
+.sz-pushes { top: auto; right: auto; left: 20px; bottom: 112px; width: calc(var(--sz-side) - 40px); gap: 0; }
+.sz-push { gap: 1px; padding: 9px 28px 10px 12px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .12), 0 0 0 1px var(--sz-line); animation: sz-push-up .26s cubic-bezier(.2, .9, .25, 1); }
+.sz-push.is-out { opacity: 0; transform: translateY(8px); transition: opacity .3s ease, transform .3s ease; }
+.sz-push-h b { font-size: .8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sz-push-h em { flex: none; font-style: normal; font-size: .7rem; color: var(--muted); }
+.sz-push-t { font-size: .76rem; -webkit-line-clamp: 1; }
+.sz-push-x { top: 6px; right: 5px; width: 20px; height: 20px; font-size: 16px; }
+.sz-push-bar { height: 2px; background: color-mix(in srgb, var(--text) 25%, transparent); }
+@keyframes sz-push-up { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+:root[data-side="mini"] .sz-pushes { left: 84px; bottom: 60px; width: 240px; }
+@media (max-width: 860px) { .sz-pushes { left: auto; right: 12px; top: 12px; bottom: auto; width: min(300px, calc(100vw - 24px)); } }
+.sz-push-h b { min-width: 0; }

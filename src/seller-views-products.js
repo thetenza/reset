@@ -3,7 +3,7 @@ import { html, raw } from './html.js';
 import { DELIVERY, MANUAL_MODE, PSTATUS, MOD_STATUS, MOD_REASONS, PARAM_TYPES, FEE_PCT, feeFor, DEFAULT_INSTRUCTION, KEYS_PER_UPLOAD, missing, net, priceFor, variantKey } from './seller.js';
 import { I, rub, fmtDT, fmtD, pill, thumb, flash, tip, copyId, qs, pager, sortTh, shell, pageHead, empty } from './seller-ui.js';
 
-const PTONE = { active: 'green', paused: 'blue', draft: 'gray', archived: 'gray' };
+const PTONE = { active: 'orange', paused: 'gray', draft: 'gray', archived: 'gray' }; // тоны нейтральные: orange = серый фон, gray = только текст
 const stPill = (p) => pill(MOD_STATUS[p.mod_status] || { label: PSTATUS[p.status], tone: PTONE[p.status] });
 const stockCell = (p) => (p.left === null ? html`<span class="sz-inf" title="Без ограничений">∞</span>` : p.left > 0 ? String(p.left) : html`<span class="sz-out">Нет в наличии</span>`);
 const priceCell = (p) => html`${p.from !== p.price || p.params.some((x) => x.variants.length > 1) ? html`<small>от</small> ` : ''}${rub(p.from)}`;
