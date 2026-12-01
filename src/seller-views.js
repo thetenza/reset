@@ -7,6 +7,7 @@ import { layout, productCard } from './views.js';
 import { config } from './config.js';
 import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_MAX, maskDetails, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, WEEKDAYS, NOTIFY, NOTIFY_FMT, DPERIODS, asResolved } from './seller.js';
 import { topupModal } from './seller-views-ads.js';
+import { holdsBlock } from './money-views.js';
 import { I, rub, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 export * from './seller-views-products.js';
@@ -155,7 +156,7 @@ const FTIPS = {
   withdrawn: 'Сумма выполненных выплат за всё время.',
 };
 export function financePage({ user, store, b, ledger, payouts, accounts = [], canTopup, counts, flash: f, params }) {
-  const mode = params.mode === 'payouts' ? 'payouts' : 'ops';
+  const mode = ['payouts', 'holds'].includes(params.mode) ? params.mode : 'ops';
   const now = Date.now();
   const card = (k, t, v, sub, action = '') => html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}${tip(FTIPS[k])}</div><b class="sz-kpi-v" data-fit>${rub(v)}</b><span class="sz-delta">${sub}</span>${action}</div>`;
   const can = b.available >= PAYOUT_MIN && !b.inPayout;
@@ -172,15 +173,15 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
         ${card('withdrawn', 'Выведено', b.withdrawn, 'За всё время')}
       </div>
       <form class="sz-filters" method="get" action="/seller/finance">
-        <div class="sz-seg">${[['ops', 'Операции'], ['payouts', 'Выводы']].map(([k, t]) => html`<a href="${qs('/seller/finance', { period: params.period }, { mode: k })}" class="${mode === k ? 'is-on' : ''}">${t}</a>`)}</div>
+        <div class="sz-seg">${[['ops', 'Операции'], ['holds', 'Холды'], ['payouts', 'Выводы']].map(([k, t]) => html`<a href="${qs('/seller/finance', { period: params.period }, { mode: k })}" class="${mode === k ? 'is-on' : ''}">${t}</a>`)}</div>
         <input type="hidden" name="mode" value="${mode}">
-        ${periodSelect(params)}
+        ${mode === 'holds' ? '' : periodSelect(params)}
         ${mode === 'ops' ? html`<select name="type" data-autosubmit aria-label="Тип операции"><option value="">Все операции</option>${Object.entries(LEDGER_KIND).map(([k, t]) => html`<option value="${k}" ${params.type === k ? 'selected' : ''}>${t}</option>`)}</select>`
-          : html`<select name="pstatus" data-autosubmit aria-label="Статус"><option value="">Все статусы</option>${Object.entries(PAYOUT_STATUS).map(([k, s]) => html`<option value="${k}" ${params.pstatus === k ? 'selected' : ''}>${s.label}</option>`)}</select>`}
+          : mode === 'holds' ? '' : html`<select name="pstatus" data-autosubmit aria-label="Статус"><option value="">Все статусы</option>${Object.entries(PAYOUT_STATUS).map(([k, s]) => html`<option value="${k}" ${params.pstatus === k ? 'selected' : ''}>${s.label}</option>`)}</select>`}
         ${params.period || params.type || params.pstatus ? html`<a class="sz-btn sz-btn-ghost" href="/seller/finance?mode=${mode}">Сбросить</a>` : ''}
         ${mode === 'ops' && ledger.length ? html`<a class="sz-btn sz-btn-ghost sz-csv" href="${qs('/seller/finance/export.csv', { period: params.period, type: params.type })}" download data-no-spa>${I.download || ''}Скачать CSV</a>` : ''}
       </form>
-      ${mode === 'ops' ? (ledger.length ? html`<div class="sz-card sz-table sz-t-fin">
+      ${mode === 'holds' ? holdsBlock(store) : mode === 'ops' ? (ledger.length ? html`<div class="sz-card sz-table sz-t-fin">
           <div class="sz-tr sz-th"><span>Дата</span><span>Операция</span><span>Заказ</span><span class="sz-r">Сумма</span></div>
           ${ledger.map((e) => html`<div class="sz-tr">
             <span data-label="Дата">${fmtDT(e.created_at)}</span>

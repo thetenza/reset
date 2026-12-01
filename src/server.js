@@ -16,6 +16,9 @@ import './admin/support.js';
 import './admin/platform.js';
 import './admin/load.js';
 import { caseChat } from './case-chat.js';
+import './admin/ledger.js';
+import * as money from './money.js';
+import { buyerPayments } from './money-views.js';
 import * as AC from './admin/core.js';
 import { setting } from './settings.js';
 import * as buyer from './buyer.js';
@@ -30,6 +33,7 @@ import { limit, clientIp } from './ratelimit.js';
 seedProducts();
 catalog.setExtraProducts(seller.allPublicResolved);
 ensureDemoMarket(); // DEMO: магазины, товары, отзывы и переписка на предпросмотре // товары продавцов — в каталоге, поиске и подкатегориях
+try { money.sync(); } catch (e) { console.error('[money]', e.message); }
 
 const app = express();
 app.disable('x-powered-by');
@@ -377,6 +381,7 @@ app.post('/account/orders/:id/review', buyerOnly, express.urlencoded({ extended:
   res.redirect(r.ok ? `${back}${back.includes('?') ? '&' : '?'}reviewed=1` : back);
 });
 
+app.get('/account/payments', buyerOnly, (req, res) => res.send(String(views.accountPaymentsPage({ user: req.user, categories: req.cats, body: buyerPayments(req.user) }))));
 app.get('/account/favorites', buyerOnly, async (req, res) => {
   const slugs = req.user.favs;
   const all = slugs.length ? (await catalog.categoryProducts(null)).list : [];

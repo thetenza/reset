@@ -5,6 +5,7 @@ import { config } from './config.js';
 import * as S from './seller.js';
 import * as buyer from './buyer.js';
 import { listCategories } from './catalog.js';
+import { demoMoney } from './money-demo.js';
 
 const demoUser = (email, nickname) => {
   let u = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
@@ -76,6 +77,7 @@ export function ensureDemoStore(user) {
       talk(store, o3, b1.id, Date.now() - 40 * 60_000, [['b', 'Добрый день! Данные от аккаунта указал, жду прокачку', 2], ['b', 'Подскажите, сколько примерно по времени?', 6]]);
       S.onBuyerMessage(o3);
     }
+    try { demoMoney(store, { b1, b2, P1, P3: S.publicProduct(S.productFor(store, p3.id).product.slug), id, o2 }); } catch (e) { console.error('[demo] деньги:', e.message); }
     S.sendDue();
   } catch (e) { console.error('[demo] магазин создан без части данных:', e.message); }
   return S.storeOf(user.id);

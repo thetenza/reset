@@ -825,11 +825,11 @@ function reviewModal() {
 }
 
 // Общий каркас кабинета: слева меню, справа содержимое
-function accountShell({ user, categories, title, active, body, scripts = [], support = true, rail = false }) {
+function accountShell({ user, categories, title, active, body, scripts = [], support = true, rail = false, styles }) {
   const c = user.counts || {};
   const item = (key, href, ico, label, n) => html`<a href="${href}" title="${label}" class="acc-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''}>${ico}<span>${label}</span>${n ? html`<span class="acc-n">${n}</span>` : ''}</a>`;
   return layout({
-    title, user, categories, noindex: true, scripts, quicknav: false, support,
+    title, user, categories, noindex: true, scripts, quicknav: false, support, ...(styles ? { styles } : {}),
     body: html`<div class="wrap acc ${rail ? 'acc-rail' : ''} ${active === 'messages' ? 'acc-msgs' : ''}">
       <div class="acc-glow" aria-hidden="true"></div>
       <aside class="acc-side glass">
@@ -838,6 +838,7 @@ function accountShell({ user, categories, title, active, body, scripts = [], sup
           ${item('purchases', '/account/purchases', icon.bag, 'Покупки', 0)}
           ${item('messages', '/account/messages', icon.chat, 'Сообщения', c.messages)}
           ${item('favorites', '/account/favorites', icon.heart, 'Избранное', 0)}
+          ${item('payments', '/account/payments', svgIcon('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/>', 18), 'Платежи', 0)}
           ${item('settings', '/account/settings', icon.gear, 'Настройки', 0)}
           ${user.isAdmin ? item('admin', '/admin', icon.admin, 'Админка', 0) : ''}
         </nav>
@@ -1161,6 +1162,12 @@ export function repeatPage({ user, categories, r }) {
 }
 
 // 2.12: Избранное (товары). Купить — прямо с карточки. Вкладку «Магазины» пока не показываем (решение Arthur 29.11).
+// Платежи и возвраты покупателя (журнал операций, src/money-views.js)
+export function accountPaymentsPage({ user, categories, body }) {
+  return accountShell({ user, categories, title: 'Платежи', active: 'payments', styles: ['/static/money.css'],
+    body: html`<h1 class="acc-h1">Платежи и возвраты</h1>${body}` });
+}
+
 export function accountFavoritesPage({ user, categories, list }) {
   return accountShell({
     user, categories, title: 'Избранное', active: 'favorites',

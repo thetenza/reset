@@ -296,7 +296,15 @@
   function editorBeforeSubmit(form, data) { if (ed) { data.set('params_json', JSON.stringify(ed.params)); ed.dirty = false; } }
   function initEditor() {
     const form = $('[data-editor]'); if (!form) { ed = null; return; }
-    const fee = Number(form.dataset.fee) || 0;
+    let fee = Number(form.dataset.fee) || 0;
+    // Комиссия зависит от категории (3% товары, 10% услуги — настраивается в админке)
+    const catSel = form.elements.category_id;
+    catSel?.addEventListener('change', () => {
+      const f = catSel.selectedOptions[0]?.dataset.fee; if (f === undefined) return;
+      fee = Number(f); form.dataset.fee = f;
+      $$('[data-fee-pct]', form).forEach((x) => { x.textContent = f; });
+      form.dispatchEvent(new Event('input', { bubbles: true }));
+    });
     const hidden = $('[data-params-json]', form);
     ed = { form, params: JSON.parse(hidden.value || '[]'), dirty: false, status: form.dataset.status };
     const val = (n) => form.elements[n]?.value ?? '';
