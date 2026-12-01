@@ -125,8 +125,24 @@ app.get('/', async (req, res) => {
   if (!cat && sort !== 'popular') featured = [...featured].sort((a, b) => ((a.live?.price ?? 1e9) - (b.live?.price ?? 1e9)) * (sort === 'price_asc' ? 1 : -1));
   const spot = await catalog.spotlight(readJson('spotlight.json', []));
   res.send(String(views.homePage({ user: req.user, categories: req.cats, featured, spot, demo: catalog.isDemoStorefront(), catFilter: cat?.slug || '', sort,
-    reviews: catalog.allReviews(6), faq: readJson('faq.json', []), banners: readJson('banners.json', []).slice(0, 6),
+    feedMore: (await feedList(cat)).length > featured.length, banners: readJson('banners.json', []).slice(0, 6),
     tiles: readJson('tiles.json', []), topup: readJson('topup.json', []).filter((t) => !t.hidden) })));
+});
+
+// «Чаще покупают» — лента с догрузкой при прокрутке (решение Arthur 01.12: вместо отзывов и вопросов внизу главной)
+const FEED_PAGE = 18;
+async function feedList(cat) {
+  if (cat) return (await catalog.categoryProducts(cat)).list;
+  const top = await catalog.featured(FEED_PAGE);
+  const seen = new Set(top.map((p) => p.row.slug));
+  return [...top, ...(await catalog.categoryProducts(null)).list.filter((p) => !seen.has(p.row.slug))];
+}
+app.get('/api/feed', async (req, res) => {
+  const cat = typeof req.query.cat === 'string' && req.query.cat ? catalog.getCategoryBySlug(req.query.cat) : null;
+  const offset = Math.max(0, Math.min(10_000, Number(req.query.offset) || 0));
+  const list = await feedList(cat);
+  const page = list.slice(offset, offset + FEED_PAGE);
+  res.set('Cache-Control', 'no-store').json({ html: page.map((p) => String(views.productCard(p))).join(''), next: offset + page.length < list.length ? offset + page.length : null });
 });
 
 app.get('/demo/tile/:key.svg', (req, res) => {

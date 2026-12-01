@@ -170,6 +170,7 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
     <a class="logo" href="/">${logo()}</a>
     <nav class="footer-links" aria-label="Подвал">
       <a href="${categories[0] ? `/c/${categories[0].slug}` : '/'}">Каталог</a>
+      <a href="/sell">Стать продавцом</a>
       <a href="/support">Помощь</a>
       <a href="/docs/rules">Правила</a>
       <a href="/support#contacts">Контакты</a>
@@ -299,7 +300,7 @@ export const topupBlock = (topup) => (topup.length ? html`<div class="glass topu
     <script type="application/json" id="topup-data">${raw(JSON.stringify(topup).replace(/</g, '\\u003c'))}</script>
   </div>` : '');
 
-export function homePage({ user, categories, featured, reviews, faq, demo, banners = [], tiles = [], topup = [], spot = [], catFilter = '', sort = 'popular' }) {
+export function homePage({ user, categories, featured, feedMore = false, demo, banners = [], tiles = [], topup = [], spot = [], catFilter = '', sort = 'popular' }) {
   return layout({
     user, categories, home: true,
     description: `${config.brand} — игры, подписки и пополнение сервисов. Оплата и получение через Digiseller.`,
@@ -346,17 +347,9 @@ ${banners.length ? html`<section class="wrap hero" data-hero aria-roledescriptio
       <div class="dd-pop dd-right"><a href="/#popular" class="${!catFilter ? 'is-on' : ''}">Все категории</a>${categories.map((c) => html`<a href="/?cat=${c.slug}#popular" class="${catFilter === c.slug ? 'is-on' : ''}">${c.name}</a>`)}</div></details>
   </div>
   ${grid(featured, 'Скоро здесь появятся товары.')}
+  ${feedMore && sort === 'popular' ? html`<div class="feed-more" data-feed="${catFilter}" data-offset="${featured.length}"><span class="feed-spin" aria-hidden="true"></span><span class="sr-only">Загружаем ещё товары</span></div>` : ''}
 </section>
 
-${reviews.length ? html`<section class="wrap section">
-  <div class="section-head"><h2>Отзывы</h2><span class="muted small">Отзывы из Digiseller</span></div>
-  <ul class="reviews reviews-grid">${reviews.map((r) => reviewItem(r, true))}</ul>
-</section>` : ''}
-
-${faq.length ? html`<section class="wrap section narrow-block">
-  <h2>Вопросы</h2>
-  ${faq.map((f) => html`<details class="faq"><summary>${f.q}</summary>${paragraphs(f.a)}</details>`)}
-</section>` : ''}
 `,
   });
 }

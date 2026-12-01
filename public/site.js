@@ -49,6 +49,7 @@ document.querySelectorAll('[data-confirm]').forEach((b) => b.addEventListener('c
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
   const write = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} };
   const sync = () => { const f = read(); document.querySelectorAll('[data-fav]').forEach((b) => { const on = f.includes(b.dataset.fav); b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); }); };
+  document.addEventListener('reset:cards', sync); // карточки, догруженные в ленту
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-fav]'); if (!b) return;
     const f = read(); const i = f.indexOf(b.dataset.fav);
@@ -171,4 +172,24 @@ document.addEventListener('click', (e) => {
     const u = new URL(location.href); if (q) u.searchParams.set('pick', a.dataset.pick); else u.searchParams.delete('pick');
     history.replaceState(null, '', u);
   });
+})();
+
+// Главная: «Чаще покупают» догружается при прокрутке (как лента на крупных площадках)
+(() => {
+  const more = document.querySelector('[data-feed]');
+  if (!more || !('IntersectionObserver' in window)) return;
+  const grid = more.previousElementSibling;
+  let busy = false;
+  const io = new IntersectionObserver(async (en) => {
+    if (!en.some((e) => e.isIntersecting) || busy) return;
+    busy = true;
+    try {
+      const r = await fetch(`/api/feed?cat=${encodeURIComponent(more.dataset.feed)}&offset=${more.dataset.offset}`).then((x) => x.json());
+      grid.insertAdjacentHTML('beforeend', r.html);
+      grid.querySelectorAll('.reveal').forEach((c) => c.classList.add('in'));
+      if (r.next == null) { io.disconnect(); more.remove(); } else more.dataset.offset = r.next;
+      document.dispatchEvent(new CustomEvent('reset:cards'));
+    } catch { io.disconnect(); more.remove(); } finally { busy = false; }
+  }, { rootMargin: '600px 0px' });
+  io.observe(more);
 })();

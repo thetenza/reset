@@ -188,6 +188,7 @@
     let favs = [];
     try { favs = JSON.parse($('#buyer-data')?.textContent || '{}').favs || []; } catch {}
     const sync = () => $$('[data-fav]').forEach((b) => { const on = favs.includes(b.dataset.fav); b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+    document.addEventListener('reset:cards', sync); // карточки, догруженные в ленту
     const counter = () => {
       $$('[data-fav-count]').forEach((el) => { el.innerHTML = favs.length ? `<span class="acct-badge">${favs.length > 99 ? '99+' : favs.length}</span>` : ''; });
       const t = $('[data-fav-total]'); if (t) t.textContent = $$('[data-fav-grid] .pcard:not(.is-gone)').length || '';
