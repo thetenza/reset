@@ -18,7 +18,8 @@
 .mn-t-acc .sz-tr { grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.6fr) 120px 120px 130px; }
 .mn-t-rec .sz-tr { grid-template-columns: minmax(160px, 1fr) minmax(160px, 1fr) 130px 130px; }
 .mn-t-sh .sz-tr { grid-template-columns: minmax(200px, 1.6fr) 150px minmax(150px, 1fr) minmax(160px, 1fr); }
-.mn-t-sh .sz-th > span:nth-child(3), .mn-t-sh .sz-tr > span:nth-child(3) { padding-left: 24px; }
+@media (min-width: 1101px) { .mn-t-sh .sz-th > span:nth-child(3), .mn-t-sh .sz-tr > span:nth-child(3) { padding-left: 24px; } }
+.mn-t-sh .sz-sum small { font-weight: 400; }
 .mn-h2 { margin: 22px 0 10px; display: flex; gap: 6px; align-items: center; }
 
 /* карточки холдов (админка) */
