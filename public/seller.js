@@ -3,6 +3,8 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const root = document.documentElement;
+  // Смена темы без плавных переходов: иначе иконки меню на долю секунды «мигают» старым цветом.
+  const noFlash = () => { root.classList.add('sz-notrans'); requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('sz-notrans'))); };
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rub = (n) => `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(Math.round(n * 100) / 100)} ₽`;
@@ -161,9 +163,9 @@
     }
     if (!t.closest('[data-pop]')) closePops();
     if (!t.closest('details[data-menu], details.sz-dd')) $$('details[data-menu][open], details.sz-dd[open]').forEach((d) => d.removeAttribute('open'));
-    if (t.closest('[data-sz-theme]')) { const cur = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); const n = cur === 'dark' ? 'light' : 'dark'; root.dataset.theme = n; store.set('reset:theme', n); syncSegs(); return; }
+    if (t.closest('[data-sz-theme]')) { const cur = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); const n = cur === 'dark' ? 'light' : 'dark'; noFlash(); root.dataset.theme = n; store.set('reset:theme', n); syncSegs(); return; }
     const ts = t.closest('[data-theme-set]');
-    if (ts) { const v = ts.dataset.themeSet; if (v === 'system') { delete root.dataset.theme; try { localStorage.removeItem('reset:theme'); } catch {} } else { root.dataset.theme = v; store.set('reset:theme', v); } syncSegs(); return; }
+    if (ts) { const v = ts.dataset.themeSet; noFlash(); if (v === 'system') { delete root.dataset.theme; try { localStorage.removeItem('reset:theme'); } catch {} } else { root.dataset.theme = v; store.set('reset:theme', v); } syncSegs(); return; }
     const ss = t.closest('[data-side-set]');
     if (ss) { if (ss.dataset.sideSet === 'mini') root.dataset.side = 'mini'; else delete root.dataset.side; store.set('reset:side', ss.dataset.sideSet); syncSegs(); return; }
     const spl = t.closest('.fm-spoiler'); // 7.12.9.8: скрытый текст открывается нажатием
@@ -300,9 +302,10 @@
     // Комиссия зависит от категории (3% товары, 10% услуги — настраивается в админке)
     const catSel = form.elements.category_id;
     catSel?.addEventListener('change', () => {
-      const f = catSel.selectedOptions[0]?.dataset.fee; if (f === undefined) return;
+      const f = catSel.selectedOptions[0]?.dataset.fee; if (f === undefined) { const fb = $('[data-fee-box]', form); if (fb) fb.hidden = true; return; }
       fee = Number(f); form.dataset.fee = f;
       $$('[data-fee-pct]', form).forEach((x) => { x.textContent = f; });
+      const fb = $('[data-fee-box]', form); if (fb) fb.hidden = !catSel.value;
       form.dispatchEvent(new Event('input', { bubbles: true }));
     });
     const hidden = $('[data-params-json]', form);
@@ -317,7 +320,8 @@
     // Галочка у шага — только когда шаг правда заполнен
     let stepOk = [false, false, false];
     const paint = () => btns.forEach((b, k) => { b.classList.toggle('is-on', k === cur); b.classList.toggle('is-done', stepOk[k]); b.classList.toggle('is-line', stepOk[k]); });
-    const go = (i) => { cur = Math.max(0, Math.min(steps.length - 1, i)); steps.forEach((s, k) => { s.hidden = k !== cur; }); paint(); $('[data-step-prev]', form).hidden = cur === 0; $('[data-step-next]', form).hidden = cur === steps.length - 1; };
+    let edReady = false; const seen = new Set([0]); // шаг «Выдача» отмечаем готовым только после того, как продавец его открыл
+    const go = (i) => { cur = Math.max(0, Math.min(steps.length - 1, i)); seen.add(cur); if (edReady) sync(); steps.forEach((s, k) => { s.hidden = k !== cur; }); paint(); $('[data-step-prev]', form).hidden = cur === 0; $('[data-step-next]', form).hidden = cur === steps.length - 1; };
     btns.forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.stepBtn))));
     $('[data-step-prev]', form).addEventListener('click', () => go(cur - 1));
     $('[data-step-next]', form).addEventListener('click', () => go(cur + 1));
@@ -338,16 +342,18 @@
       const pub = $('[data-publish]', form); const all = Object.values(need).every(Boolean);
       pub.disabled = !all; pub.title = all ? '' : 'Заполните обязательные поля';
       const t = type();
-      $$('[data-only]', form).forEach((el) => { el.hidden = el.dataset.only !== t; });
+      $$('[data-only]', form).forEach((el) => { el.hidden = !el.dataset.only.split(' ').includes(t); });
       const ins = $('[data-ins]', form); if (ins) ins.placeholder = ins.dataset[t === 'auto' ? 'defaultAuto' : 'defaultManual'];
       const kc = $('[data-keys-count]', form); const ki = $('[data-keys-input]', form);
       const kn = ki ? ki.value.split('\n').filter((l) => l.trim()).length : 0;
       if (kc) kc.textContent = kn ? `Строк к загрузке: ${kn}` : '';
       const lim = form.querySelector('[name=stock_mode]:checked')?.value === 'limited';
+      if (form.elements.stock_limit) form.elements.stock_limit.hidden = !lim;
       stepOk = [need.title && need.category && need.description, need.price,
-        t === 'auto' ? (Number(form.dataset.stockFree) || 0) + kn > 0 : !lim || (Number(val('stock_limit')) || 0) > 0];
+        Boolean(form.dataset.id || seen.has(2)) && (t === 'auto' ? (Number(form.dataset.stockFree) || 0) + kn > 0 : (t !== 'link' || /^https:\/\/\S{4,}/i.test(val('link_url'))) && (!lim || (Number(val('stock_limit')) || 0) > 0))];
       paint();
     };
+    edReady = true;
     const kf = $('[data-keys-file]', form);
     if (kf) kf.addEventListener('change', async () => {
       const file = kf.files[0]; kf.value = ''; if (!file) return;
@@ -364,20 +370,49 @@
     form.addEventListener('input', () => { ed.dirty = true; sync(); schedule(); });
     form.addEventListener('change', () => { ed.dirty = true; sync(); schedule(); });
     $$('[data-count]', form).forEach(counter);
-    // Обложка: уменьшаем до 720 px в браузере
-    const imgIn = $('[data-img-input]', form);
-    imgIn?.addEventListener('change', () => {
-      const f = imgIn.files[0]; if (!f) return;
-      const img = new Image();
-      img.onload = () => {
-        const s = Math.min(1, 720 / Math.max(img.width, img.height)); const c = document.createElement('canvas');
-        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    // Обложка: кадрирование квадратом, как аватарка в Telegram (двигать мышью или пальцем, масштаб ползунком или колёсиком), потом 720×720
+    const imgIn = $('[data-img-input]', form); const imgDel = $('[data-img-del]', form);
+    const setCover = (url) => {
+      const box = $('[data-img]', form); box.querySelector('img, svg, small')?.remove();
+      if (url) { box.insertAdjacentHTML('afterbegin', `<img src="${url}" alt="">`); $('[data-pv-img]', form).innerHTML = `<img src="${url}" alt="">`; }
+      else { box.insertAdjacentHTML('afterbegin', '<small>Загрузить</small>'); $('[data-pv-img]', form).innerHTML = ''; }
+      if (imgDel) imgDel.hidden = !url; ed.dirty = true; schedule();
+    };
+    imgDel?.addEventListener('click', () => { $('[data-img-data]', form).value = 'clear'; setCover(''); });
+    const cropOpen = (img) => {
+      const dlg = document.createElement('dialog'); dlg.className = 'sz-crop';
+      dlg.innerHTML = `<div class="sz-crop-h">Обложка<button type="button" class="sz-ibtn" data-c-x aria-label="Закрыть">×</button></div>
+        <div class="sz-crop-stage" data-c-stage></div>
+        <label class="sz-crop-zoom"><span aria-hidden="true">−</span><input type="range" min="1" max="4" step="0.01" value="1" data-c-z aria-label="Масштаб"><span aria-hidden="true">+</span></label>
+        <div class="sz-crop-f"><button type="button" class="sz-btn sz-btn-ghost" data-c-x>Отмена</button><button type="button" class="sz-btn sz-btn-ink" data-c-ok>Готово</button></div>`;
+      document.body.append(dlg); dlg.showModal();
+      const stage = $('[data-c-stage]', dlg); const S = stage.clientWidth; stage.append(img);
+      const base = Math.max(S / img.width, S / img.height); let z = 1; let x = 0; let y = 0;
+      const clamp = () => { const k = base * z; x = Math.min(0, Math.max(S - img.width * k, x)); y = Math.min(0, Math.max(S - img.height * k, y)); };
+      const draw = () => { clamp(); img.style.transform = `translate(${x}px, ${y}px) scale(${base * z})`; };
+      x = (S - img.width * base) / 2; y = (S - img.height * base) / 2; draw();
+      const zoomTo = (nz, cx = S / 2, cy = S / 2) => { nz = Math.min(4, Math.max(1, nz)); const r = nz / z; x = cx - (cx - x) * r; y = cy - (cy - y) * r; z = nz; $('[data-c-z]', dlg).value = z; draw(); };
+      $('[data-c-z]', dlg).addEventListener('input', (e) => zoomTo(Number(e.target.value)));
+      stage.addEventListener('wheel', (e) => { e.preventDefault(); const r = stage.getBoundingClientRect(); zoomTo(z * (e.deltaY < 0 ? 1.08 : 0.93), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+      let drag = null;
+      stage.addEventListener('pointerdown', (e) => { drag = { px: e.clientX, py: e.clientY, x, y }; stage.setPointerCapture(e.pointerId); });
+      stage.addEventListener('pointermove', (e) => { if (!drag) return; x = drag.x + e.clientX - drag.px; y = drag.y + e.clientY - drag.py; draw(); });
+      stage.addEventListener('pointerup', () => { drag = null; });
+      const close = () => { dlg.close(); dlg.remove(); };
+      dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+      $$('[data-c-x]', dlg).forEach((b) => b.addEventListener('click', close));
+      $('[data-c-ok]', dlg).addEventListener('click', () => {
+        const k = base * z; const c = document.createElement('canvas'); c.width = 720; c.height = 720;
+        c.getContext('2d').drawImage(img, -x / k, -y / k, S / k, S / k, 0, 0, 720, 720);
         let url = c.toDataURL('image/webp', 0.85); if (!url.startsWith('data:image/webp')) url = c.toDataURL('image/jpeg', 0.85);
-        $('[data-img-data]', form).value = url;
-        const tag = `<img src="${url}" alt="">`;
-        $('[data-img]', form).querySelector('img, svg, small')?.remove(); $('[data-img]', form).insertAdjacentHTML('afterbegin', tag);
-        $('[data-pv-img]', form).innerHTML = tag; ed.dirty = true; schedule();
-      };
+        $('[data-img-data]', form).value = url; setCover(url); close();
+      });
+    };
+    imgIn?.addEventListener('change', () => {
+      const f = imgIn.files[0]; imgIn.value = ''; if (!f) return;
+      const img = new Image(); img.alt = ''; img.draggable = false;
+      img.onload = () => cropOpen(img);
+      img.onerror = () => toast('Не получилось открыть картинку: нужен JPG, PNG или WebP', false);
       img.src = URL.createObjectURL(f);
     });
     // Параметры
@@ -443,7 +478,7 @@
           body = `<div class="pv-calc"><span><small>Заплачу, ₽</small>${rate ? Math.round(mn * rate * 100) / 100 : '—'}</span><i>⇄</i><span><small>Получу, ${unit}</small>${mn}</span></div>${pre.length ? `<div class="pv-chips">${pre.map((x) => `<span>${x} ₽</span>`).join('')}</div>` : ''}`;
         }
         else body = `<div class="pv-input ${t === 'textarea' ? 'is-area' : ''}">${esc(f.placeholder.value.trim() || (t === 'number' ? '0' : 'Ответ покупателя'))}</div>`;
-        pv.innerHTML = `<b class="pv-name">${nm}${req}</b>${body}`;
+        pv.innerHTML = `<b class="pv-name">${nm}:${req}</b>${body}`;
       };
       f.addEventListener('input', drawPv); f.addEventListener('change', drawPv);
       draw(p.variants.length ? p.variants : [{ id: pid(), name: '', default: true, sign: '+', mode: 'sum', value: 0 }]);

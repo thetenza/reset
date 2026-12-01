@@ -1497,3 +1497,66 @@ form.is-off .sz-nrest{opacity:.45;pointer-events:none}
 .sz-ava { overflow: hidden; }
 .sz-logo-del { border: 0; background: none; padding: 0; font: inherit; font-size: .88rem; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .sz-logo small { flex-basis: 100%; }
+/* правки S1: «Seller» снова справа от логотипа (его сносило вниз правило .sz-logo из настроек магазина) */
+.sz-side-top .sz-logo { flex-wrap: nowrap; gap: 8px; }
+.sz-side-top .sz-logo-tag { font-size: .62rem; padding: 2px 6px; border-radius: 6px; }
+/* правки S2: список товаров — вкладки и счётчик в одном блоке, панель выбора плавает внизу и не двигает список, черновики спокойнее */
+.sz-tabbox { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px; border-radius: 14px; background: var(--sz-panel); border: 1px solid var(--sz-line); }
+.sz-tabbox .sz-tabs { margin: 0; gap: 2px; }
+.sz-tabbox .sz-tabs a { min-height: 32px; padding: 0 12px; border-radius: 10px; color: var(--muted); }
+.sz-tabbox .sz-tabs a:hover { background: var(--sz-hover); color: var(--text); }
+.sz-tabbox .sz-tabs a.is-on { background: var(--text); color: var(--sz-panel); }
+.sz-tabbox-n { padding: 0 12px 0 8px; margin-left: 2px; border-left: 1px solid var(--sz-line); font-size: .84rem; color: var(--muted); white-space: nowrap; }
+.sz-tabbox-n a { color: var(--text); text-underline-offset: 3px; }
+.sz-bulk.sz-bulk-float { position: fixed; top: auto; bottom: 22px; left: calc(50% + var(--sz-side) / 2); transform: translateX(-50%); z-index: 40; margin: 0; padding: 6px 6px 6px 16px; gap: 6px; flex-wrap: nowrap; border-radius: 16px; background: var(--sz-panel); box-shadow: 0 12px 36px rgba(0, 0, 0, .16); animation: szBulkIn .18s ease-out; }
+.sz-bulk-float .sz-btn { min-height: 34px; padding: 0 12px; font-size: .86rem; }
+.sz-bulk-float b { margin: 0; font-weight: 600; font-size: .86rem; white-space: nowrap; }
+.sz-bulk-x { width: 26px; height: 26px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 1.15rem; line-height: 1; cursor: pointer; }
+.sz-bulk-x:hover { background: var(--sz-hover); color: var(--text); }
+.sz-bulk-sep { width: 1px; height: 22px; margin: 0 4px; background: var(--sz-line); }
+@keyframes szBulkIn { from { opacity: 0; transform: translate(-50%, 8px); } }
+@media (max-width: 900px) { .sz-bulk.sz-bulk-float { left: 50%; bottom: 14px; max-width: calc(100vw - 24px); overflow-x: auto; } }
+.sz-tr.is-draft { background: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--text) 1.6%, transparent) 7px 14px) !important; }
+.sz-tr.is-draft > * { background: transparent; }
+.sz-notrans :not(.eclipse, .eclipse *), .sz-notrans :not(.eclipse, .eclipse *)::before { transition: none !important; }
+/* правки S3: шаги редактора — неактивные как при наведении, активный чуть заметнее, без толстой обводки и оранжевого */
+.sz-prog button .sz-pb { background: var(--sz-panel); box-shadow: inset 0 0 0 1px var(--sz-line); }
+.sz-prog button:hover .sz-pb { background: var(--sz-panel); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent); }
+.sz-prog button.is-on .sz-pb { background: var(--sz-panel); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent), 0 2px 8px rgba(0, 0, 0, .06); }
+.sz-prog button.is-on .sz-pn { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 30%, transparent); }
+.sz-prog button.is-done .sz-pn { background: var(--text) !important; color: var(--sz-panel); }
+.sz-prog button.is-done.is-on .sz-pn { box-shadow: none; }
+.sz-prog button.is-line .sz-pl::after { background: color-mix(in srgb, var(--text) 35%, transparent); }
+/* категория и комиссия в одну линию, комиссия появляется после выбора */
+.sz-row2 { align-items: stretch; }
+.sz-row2 > select { min-height: 42px; }
+.sz-fee { display: inline-flex; align-items: center; gap: 4px; padding: 0 12px; border-radius: 12px; font-size: .86rem; }
+.sz-fee[hidden] { display: none; }
+.sz-row2:has(.sz-fee[hidden]) { grid-template-columns: 1fr; }
+/* языки: EN и DE пока недоступны */
+.sz-loc button:disabled { opacity: .45; cursor: not-allowed; }
+/* цена: всё в один ряд */
+.sz-price-row { grid-template-columns: minmax(0, 220px) minmax(0, 1fr); align-items: end; }
+.sz-money-rows { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 0; }
+.sz-money-rows div { flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 12px; min-height: 42px; justify-content: center; }
+.sz-money-rows dt { font-size: .76rem; }
+.sz-money-rows dd { margin: 0; font-weight: 650; font-size: .95rem; }
+.sz-disc-row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.sz-disc-row input[type="datetime-local"] { width: auto; flex: 0 1 240px; }
+/* обложка: кнопка удаления и окно кадрирования */
+.sz-img-wrap { position: relative; display: inline-block; }
+.sz-img-del { position: absolute; top: -8px; right: -8px; z-index: 2; width: 26px; height: 26px; border-radius: 50%; border: 0; display: grid; place-items: center; font-size: 1rem; line-height: 1; cursor: pointer; color: var(--sz-panel); background: var(--text); box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
+.sz-img-del[hidden] { display: none; }
+.sz-crop { border: 0; padding: 0; border-radius: 20px; background: var(--sz-panel); color: var(--text); width: min(420px, calc(100vw - 32px)); box-shadow: 0 24px 60px rgba(0, 0, 0, .3); }
+.sz-crop::backdrop { background: rgba(0, 0, 0, .55); }
+.sz-crop-h { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 10px; font-weight: 650; }
+.sz-crop-stage { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; background: #111; touch-action: none; cursor: grab; }
+.sz-crop-stage:active { cursor: grabbing; }
+.sz-crop-stage img { position: absolute; left: 0; top: 0; max-width: none; user-select: none; -webkit-user-drag: none; transform-origin: 0 0; }
+.sz-crop-stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .85); background: linear-gradient(rgba(255,255,255,.18), rgba(255,255,255,.18)) 33.33% 0 / 1px 100% no-repeat, linear-gradient(rgba(255,255,255,.18), rgba(255,255,255,.18)) 66.66% 0 / 1px 100% no-repeat, linear-gradient(rgba(255,255,255,.18), rgba(255,255,255,.18)) 0 33.33% / 100% 1px no-repeat, linear-gradient(rgba(255,255,255,.18), rgba(255,255,255,.18)) 0 66.66% / 100% 1px no-repeat; }
+.sz-crop-zoom { display: flex; align-items: center; gap: 10px; padding: 14px 16px 4px; color: var(--muted); }
+.sz-crop-zoom input { flex: 1; accent-color: var(--text); }
+.sz-crop-f { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px 16px; }
+/* ссылка-шаблон */
+.sz-link-help { font-size: .8rem; color: var(--muted); }
+.sz-link-help code { padding: 1px 5px; border-radius: 6px; background: var(--sz-hover); font-size: .78rem; }

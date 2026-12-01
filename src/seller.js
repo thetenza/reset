@@ -463,6 +463,9 @@ export function stockLeft(p, stock = stockStats(p.id)) {
 }
 
 const SORTS = { price: 'price', sales: 'sales', stock: 'stock', created: 'created_at', title: 'title' };
+// Категории, в которых у магазина есть товары: фильтр в списке показывает только их.
+export const storeCategoryIds = (storeId) => new Set(db.prepare('SELECT DISTINCT category_id AS c FROM store_products WHERE store_id = ? AND category_id IS NOT NULL').all(storeId).map((r) => r.c));
+
 export function products(storeId, q = {}) {
   const all = db.prepare('SELECT * FROM store_products WHERE store_id = ?').all(storeId).map(toProduct).map((p) => {
     const stock = stockStats(p.id);
@@ -568,8 +571,9 @@ export function saveProduct(store, id, body, actor) {
     if (r.error) return { ok: false, error: r.error };
     existing = r.product;
   }
-  const image = body.image_data ? saveImage(body.image_data) : null;
-  const imageError = body.image_data && !image ? 'Картинка не подошла: нужен JPG, PNG или WebP до 1,5 МБ.' : null;
+  const clearImg = body.image_data === 'clear'; // продавец нажал × у обложки
+  const image = body.image_data && !clearImg ? saveImage(body.image_data) : null;
+  const imageError = body.image_data && !clearImg && !image ? 'Картинка не подошла: нужен JPG, PNG или WebP до 1,5 МБ.' : null;
   const m = missing(f);
   const action = ['publish', 'save', 'draft', 'autosave'].includes(body.action) ? body.action : 'save';
   let status = existing?.status ?? 'draft';
@@ -585,7 +589,7 @@ export function saveProduct(store, id, body, actor) {
   tx(() => {
     if (existing) {
       db.prepare(`UPDATE store_products SET title=?, category_id=?, description=?, delivery_type=?, price=?, params=?, instruction=?, status=?, updated_at=?,
-        manual_mode=?, stock_mode=?, stock_limit=?, low_stock_on=?, low_stock_n=?, i18n=? ${image ? ', image = ?' : ''} WHERE id = ?`).run(...vals, ...(image ? [image] : []), existing.id);
+        manual_mode=?, stock_mode=?, stock_limit=?, low_stock_on=?, low_stock_n=?, i18n=? ${image ? ', image = ?' : clearImg ? ', image = NULL' : ''} WHERE id = ?`).run(...vals, ...(image ? [image] : []), existing.id);
     } else {
       pid = newId('sp');
       db.prepare(`INSERT INTO store_products (title, category_id, description, delivery_type, price, params, instruction, status, updated_at, manual_mode, stock_mode, stock_limit,
@@ -797,6 +801,7 @@ export function checkout(user, slug, options = {}, shownPrice) {
     if (p.delivery_type === 'link') key = { id: null, value: p.link_url, kind: 'link' }; // LINK: ссылка выдаётся сразу, склада нет
     const t = now(); const iso = new Date(t).toISOString();
     const id = newId('ord'); const fee = feeFor(p.store, p.category_id);
+    if (key?.kind === 'link') key = { ...key, value: key.value.replace(/\{(order_id|deal_id)\}/gi, orderNo(id)) }; // LINK-шаблон: номер заказа подставляется в ссылку
     const variant = chosen.map((c) => c.value).join(', ') || null;
     const raw = { slug: p.slug, title: p.title, images: p.image ? [p.image] : [], store: p.store.name, store_slug: p.store.slug, variant, options: chosen, fields,
       instruction, delivery: key ? { kind: key.kind || 'key', value: key.value } : null,

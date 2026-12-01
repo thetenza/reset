@@ -103,7 +103,7 @@ seller.get(['/', '/dashboard'], (req, res) => {
 const PKEYS = ['tab', 'type', 'q', 'cat', 'pmin', 'pmax', 'stock', 'sv', 'sort', 'dir', 'page', 'size', 'view'];
 seller.get('/products', (req, res) => {
   const params = pick(req.query, PKEYS);
-  send(res, V.productsPage({ ...base(req), data: S.products(req.store.id, params), params, cats: cats(), flash: flashOf(req) }));
+  send(res, V.productsPage({ ...base(req), data: S.products(req.store.id, params), params, cats: ((own) => cats().filter((c) => own.has(c.id)))(S.storeCategoryIds(req.store.id)), flash: flashOf(req) }));
 });
 seller.get('/products/new', (req, res) => send(res, V.editorPage({ ...base(req), cats: cats(), p: { params: [], i18n: {}, status: 'draft', low_stock_on: 1, low_stock_n: 10 } })));
 
