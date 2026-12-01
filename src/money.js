@@ -101,6 +101,7 @@ function marks() {
   if (n || db.prepare('SELECT COUNT(*) AS n FROM categories').get().n) db.prepare("INSERT INTO ledger_marks (name, at) VALUES ('fee_services_v1', ?)").run(now());
 }
 try { marks(); } catch {}
+export const initFees = () => { try { marks(); } catch {} };
 
 // Сверка журнала с рабочими таблицами. Безопасно запускать сколько угодно раз.
 export function sync() {
