@@ -106,6 +106,11 @@ const QN_ICO = {
   games: svg('<path d="M6 11h4M8 9v4"/><circle cx="15.5" cy="12" r=".6" fill="currentColor"/><circle cx="17.5" cy="10" r=".6" fill="currentColor"/><path d="M7 6h10a4 4 0 0 1 4 4l-.6 6a2.6 2.6 0 0 1-4.6 1.4L14.5 16h-5l-1.3 1.4A2.6 2.6 0 0 1 3.6 16L3 10a4 4 0 0 1 4-4z"/>'),
   topup: svg('<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M12 13v3M10.5 14.5h3"/>'),
   subscriptions: svg('<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/><path d="M9.5 12.5l2 2 3.5-4"/>'),
+  mobile: svg('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>'),
+  console: svg('<path d="M6 9h12a3 3 0 0 1 3 3v2.5a3.5 3.5 0 0 1-6.2 2.2L14 15.5h-4l-.8 1.2A3.5 3.5 0 0 1 3 14.5V12a3 3 0 0 1 3-3z"/><path d="M7.5 12.5h3M9 11v3"/><circle cx="16" cy="12.5" r=".7" fill="currentColor"/>'),
+  ai: svg('<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'),
+  software: svg('<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 8.5h18M8.5 13l-2 2 2 2M15.5 13l2 2-2 2"/>'),
+  social: svg('<circle cx="9" cy="9" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="10" r="2.3"/><path d="M15.5 14.6A4.5 4.5 0 0 1 21 19"/>'),
 };
 // Поиск: закреплённые админом подсказки (1.6.3.2), строка «Название = /ссылка» или просто «Название» (тогда — поиск)
 function searchPinned() {
@@ -117,6 +122,7 @@ function searchPinned() {
 // Плашки под шапкой: разделы и их популярные подкатегории по очереди, до 10 штук (компактно, как у маркетплейсов)
 function quickItems(categories, max = 10) {
   const out = categories.map((c) => ({ ...c, top: c.slug }));
+  if (out.length >= 6) return out; // 7 разделов (Arthur 02.12) — только они, без игр вперемешку
   const queues = categories.map((c) => (c.subs || []).map((x) => ({ ...x, top: c.slug, theme: x.theme || c.theme })));
   for (let round = 0; out.length < max && queues.some((q) => q.length); round++) for (const q of queues) if (q.length && out.length < max) out.push(q.shift());
   return out;

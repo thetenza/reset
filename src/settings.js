@@ -87,7 +87,7 @@ const LIST = [
 ];
 
 export const REGISTRY = Object.fromEntries(LIST.map(([key, area, label, hint, type, def, x]) => [key, { key, area, label, hint, type, def, ...x }]));
-export const FEES = [0, 1, 3, 5, 7, 8, 10, 15, 20];
+export const FEES = [0, 1, 2, 3, 4, 5, 7, 8, 10, 15, 20];
 
 // Флаги из полного ТЗ (только ключи и номера пунктов, без текста ТЗ) — для раздела «Все флаги»
 let tz = null; let tzMap = null;
@@ -118,7 +118,7 @@ export function check(key, raw) {
   if (r.type === 'int' || r.type === 'num' || r.type === 'fee') {
     const n = Number(String(raw ?? '').replace(',', '.').replace(/\s/g, ''));
     if (String(raw ?? '').trim() === '' || !Number.isFinite(n)) return { ok: false, error: `«${r.label || key}»: нужно число` };
-    if (r.type === 'fee' && !FEES.includes(n)) return { ok: false, error: 'Комиссия — только из шкалы 0, 1, 3, 5, 7, 8, 10, 15, 20%' };
+    if (r.type === 'fee' && !FEES.includes(n)) return { ok: false, error: 'Комиссия — только из шкалы 0, 1, 2, 3, 4, 5, 7, 8, 10, 15, 20%' };
     if (r.type === 'int' && !Number.isInteger(n)) return { ok: false, error: `«${r.label || key}»: нужно целое число` };
     if ((r.min != null && n < r.min) || (r.max != null && n > r.max)) return { ok: false, error: `«${r.label || key}»: от ${r.min} до ${r.max}` };
     return { ok: true, value: n };

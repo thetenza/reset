@@ -15,7 +15,7 @@ const S = await import('../src/seller.js');
 const auth = await import('../src/auth.js');
 
 test('настройка: проверка значения, история, откат', () => {
-  assert.equal(ST.saveSetting('seller_fee_pct', '4', 'boss@x.ru').ok, false); // только из шкалы
+  assert.equal(ST.saveSetting('seller_fee_pct', '6', 'boss@x.ru').ok, false); // только из шкалы
   assert.equal(ST.saveSetting('seller_fee_pct', '8', 'boss@x.ru').ok, true);
   assert.equal(ST.setting('seller_fee_pct'), 8);
   assert.equal(ST.saveSetting('nope_key', '1', 'boss@x.ru').ok, false);

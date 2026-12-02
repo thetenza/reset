@@ -370,38 +370,50 @@
       const fb = $('[data-fee-box]', form); if (fb) fb.hidden = !catSel.value;
       form.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    // Категория по шагам: сначала категория (игра), потом её подкатегория. Поиск — сразу по всем
-    const pick = $('[data-cat-pick]', form);
-    if (pick && catSel) {
-      const tree = JSON.parse(pick.dataset.catTree || '[]');
-      const pop = $('[data-cat-pop]', pick); const list = $('[data-cat-list]', pick); const q = $('[data-cat-q]', pick); const btn = $('[data-cat-open]', pick);
-      const chev = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>';
-      let at = null; // открытая категория
-      const leafBtn = (id, label, path) => `<button type="button" data-cat-id="${id}" class="${catSel.value === id ? 'is-on' : ''}" role="option"><span>${esc(label)}${path ? ` <small>${esc(path)}</small>` : ''}</span></button>`;
-      const render = () => {
-        const term = q.value.trim().toLowerCase();
-        if (term) {
-          const hits = [];
-          tree.forEach((c) => { if (!c.sub.length && c.n.toLowerCase().includes(term)) hits.push(leafBtn(c.id, c.n)); c.sub.forEach((x) => { if (x.n.toLowerCase().includes(term) || c.n.toLowerCase().includes(term)) hits.push(leafBtn(x.id, x.n, c.n)); }); });
-          list.innerHTML = hits.join('') || '<p class="sz-cat-empty">Ничего не нашли</p>'; return;
-        }
-        const c = tree.find((x) => x.id === at);
-        list.innerHTML = c ? `<button type="button" class="sz-cat-back" data-cat-back>← Все категории</button><div class="sz-cat-path">${esc(c.n)}</div>${c.sub.map((x) => leafBtn(x.id, x.n)).join('')}`
-          : tree.map((x) => (x.sub.length ? `<button type="button" data-cat-open-id="${x.id}"><span>${esc(x.n)} <small>${x.sub.length}</small></span>${chev}</button>` : leafBtn(x.id, x.n))).join('');
+    // Категория (02.12): ищем игру/сервис → все типы товара кнопками → комиссия типа
+    const c2 = $('[data-cat2]', form);
+    if (c2 && catSel) {
+      const tree = JSON.parse(c2.dataset.catTree || '[]');
+      const q = $('[data-cat2-q]', c2); const dd = $('[data-cat2-dd]', c2); const crumb = $('[data-cat2-crumb]', c2);
+      const wrap = $('[data-cat2-types-wrap]', form); const pills = $('[data-cat2-types]', form);
+      let game = tree.find((g) => g.t.some(([id]) => id === catSel.value)) || null; let act = -1; let hits = [];
+      const norm = (x) => x.toLowerCase().replace(/ё/g, 'е');
+      const showDd = (on) => { dd.hidden = !on; q.setAttribute('aria-expanded', String(on)); };
+      const drawCrumb = () => {
+        if (!game) { crumb.hidden = true; return; }
+        const t = game.t.find(([id]) => id === catSel.value);
+        crumb.innerHTML = `${game.s ? `${esc(game.s)} › ` : ''}<b>${esc(game.n)}</b>${t && game.t.length > 1 ? ` › <b>${esc(t[1])}</b>` : ''}`; crumb.hidden = false;
       };
-      const open = (on) => { pop.hidden = !on; pick.classList.toggle('is-open', on); btn.setAttribute('aria-expanded', String(on)); if (on) { at = tree.find((c) => c.sub.some((x) => x.id === catSel.value))?.id || null; q.value = ''; render(); q.focus(); } };
-      btn.addEventListener('click', () => open(pop.hidden));
+      const setCat = (id) => { catSel.value = id; catSel.dispatchEvent(new Event('change', { bubbles: true })); $$('[data-cat2-id]', pills).forEach((b) => { const on = b.dataset.cat2Id === id; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); }); drawCrumb(); };
+      const choose = (g) => {
+        game = g; q.value = g.n; showDd(false);
+        pills.innerHTML = g.t.map(([id, n]) => `<button type="button" class="sz-cat2-pill" data-cat2-id="${id}" aria-pressed="false">${esc(n)}</button>`).join('');
+        wrap.hidden = false;
+        if (g.t.length === 1) setCat(g.t[0][0]); else { catSel.value = ''; catSel.dispatchEvent(new Event('change', { bubbles: true })); drawCrumb(); }
+      };
+      const render = () => {
+        const term = norm(q.value.trim());
+        if (!term) { showDd(false); return; }
+        const starts = []; const has = [];
+        tree.forEach((g) => { const n = norm(g.n); if (n.startsWith(term)) starts.push(g); else if (n.includes(term) || norm(g.s).includes(term)) has.push(g); });
+        hits = starts.concat(has).slice(0, 8); act = hits.length ? 0 : -1;
+        dd.innerHTML = hits.length ? hits.map((g, i) => `<button type="button" role="option" data-cat2-g="${i}" class="${i === act ? 'is-act' : ''}"><span>${esc(g.n)}</span><small>${esc(g.s)}</small></button>`).join('') : '<p class="sz-cat-empty">Ничего не нашли. Напишите в поддержку, добавим</p>';
+        showDd(true);
+      };
       q.addEventListener('input', render);
-      list.addEventListener('click', (e) => {
-        const o = e.target.closest('[data-cat-open-id]'); if (o) { at = o.dataset.catOpenId; render(); return; }
-        if (e.target.closest('[data-cat-back]')) { at = null; render(); return; }
-        const b = e.target.closest('[data-cat-id]'); if (!b) return;
-        catSel.value = b.dataset.catId;
-        const lb = $('[data-cat-label]', pick); lb.textContent = catSel.selectedOptions[0]?.textContent || ''; lb.classList.remove('is-ph');
-        catSel.dispatchEvent(new Event('change', { bubbles: true })); open(false); btn.focus();
+      q.addEventListener('focus', () => { if (q.value && (!game || q.value !== game.n)) render(); });
+      q.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); if (hits[act]) choose(hits[act]); return; }
+        if (e.key === 'Escape') { showDd(false); return; }
+        if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hits.length && !dd.hidden) {
+          e.preventDefault(); act = (act + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length;
+          $$('[data-cat2-g]', dd).forEach((b, i) => b.classList.toggle('is-act', i === act));
+        }
       });
-      document.addEventListener('click', (e) => { if (!e.composedPath().includes(pick)) open(false); });
-      pick.addEventListener('keydown', (e) => { if (e.key === 'Escape') { open(false); btn.focus(); } });
+      dd.addEventListener('mousedown', (e) => e.preventDefault());
+      dd.addEventListener('click', (e) => { const b = e.target.closest('[data-cat2-g]'); if (b) choose(hits[Number(b.dataset.cat2G)]); });
+      pills.addEventListener('click', (e) => { const b = e.target.closest('[data-cat2-id]'); if (b) setCat(b.dataset.cat2Id); });
+      document.addEventListener('click', (e) => { if (!e.composedPath().includes(c2)) showDd(false); });
     }
     // Цена: комиссия RESET + комиссия платёжной системы, которую продавец делит с покупателем (ползунок = доля продавца, 0–100%)
     const pay = $('[data-pay]', form); const range = $('[data-pay-range]', form); const inS = $('[data-pay-s]', form); const inB = $('[data-pay-b]', form);

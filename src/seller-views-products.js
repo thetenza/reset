@@ -109,10 +109,13 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
   const loc = (l, k) => p.i18n?.[l]?.[k] || '';
   const variantKeys = sp ? sp.variants.map((v) => [variantKey(sp, v), v.name]) : [];
   const catName = cats.find((c) => c.id === p.category_id)?.label;
-  // дерево категорий для выбора по шагам; комиссию знаем только у конечной подкатегории
+  // Выбор категории (Arthur 02.12): поиск игры или сервиса → все типы товара кнопками; комиссию берём у типа
   const isLeaf = (c) => !cats.some((x) => x.parent_id === c.id);
-  const tree = cats.filter((c) => !c.parent_id).map((c) => ({ id: c.id, n: c.name, fee: isLeaf(c) ? feeFor(store, c.id) : null,
-    sub: cats.filter((x) => x.parent_id === c.id).map((x) => ({ id: x.id, n: x.name, fee: feeFor(store, x.id) })) }));
+  const kids = (id) => cats.filter((x) => x.parent_id === id);
+  const games = cats.filter((c) => c.depth === 1 || (c.depth === 0 && isLeaf(c))).map((g) => ({ id: g.id, n: g.name, s: g.parent?.name || '',
+    t: (isLeaf(g) ? [g] : kids(g.id)).map((x) => [x.id, x.name]) }));
+  const curLeaf = cats.find((c) => c.id === p.category_id);
+  const curGame = curLeaf ? (curLeaf.depth === 2 ? curLeaf.parent : curLeaf) : null;
   const fee = feeFor(store, p.category_id);
   return shell({
     user, store, counts, title: isNew ? 'Новый товар' : 'Редактирование товара', active: 'products',
@@ -127,12 +130,15 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
 
           <section class="sz-card sz-step" data-step="0">
             <div class="sz-field"><span>Категория</span>
-              <div class="sz-row2"><div class="sz-cat" data-cat-pick data-cat-tree="${JSON.stringify(tree)}">
-                <button type="button" class="sz-cat-btn" data-cat-open aria-haspopup="listbox" aria-expanded="false"><span data-cat-label class="${catName ? '' : 'is-ph'}">${catName || 'Выберите категорию'}</span>${I.chevD}</button>
-                <div class="sz-cat-pop" data-cat-pop hidden><label class="sz-search-in">${I.search}<input type="search" placeholder="Найти категорию или игру" data-cat-q aria-label="Поиск категории"></label><div class="sz-cat-list" data-cat-list role="listbox"></div></div>
+              <div class="sz-cat2" data-cat2 data-cat-tree="${JSON.stringify(games)}">
+                <label class="sz-pay-in sz-cat2-in">${I.search}<input type="search" data-cat2-q value="${curGame?.name || ''}" placeholder="Начните вводить: GTA, Roblox, ChatGPT" autocomplete="off" role="combobox" aria-expanded="false" aria-label="Найти игру или сервис"></label>
+                <div class="sz-cat2-dd" data-cat2-dd role="listbox" hidden></div>
+                <div class="sz-cat2-crumb" data-cat2-crumb ${curGame ? '' : 'hidden'}>${curGame?.parent?.name || ''}${curGame?.parent ? ' › ' : ''}<b>${curGame?.name || ''}</b>${curLeaf && curLeaf.depth === 2 ? raw(` › <b>${String(curLeaf.name).replace(/[&<>"]/g, '')}</b>`) : ''}</div>
                 <select name="category_id" data-watch="category" data-native hidden tabindex="-1" aria-hidden="true">
-                <option value="">Выберите категорию</option>${cats.filter((c) => isLeaf(c) || c.id === p.category_id).map((c) => html`<option value="${c.id}" data-fee="${feeFor(store, c.id)}" ${p.category_id === c.id ? 'selected' : ''}>${c.label || c.name}</option>`)}</select></div>
-                <span class="sz-ro sz-fee" data-fee-box ${p.category_id ? '' : 'hidden'}>Комиссия площадки&nbsp;<b data-fee-pct>${fee}</b>%</span></div></div>
+                <option value="">Выберите категорию</option>${cats.filter((c) => isLeaf(c) || c.id === p.category_id).map((c) => html`<option value="${c.id}" data-fee="${feeFor(store, c.id)}" ${p.category_id === c.id ? 'selected' : ''}>${c.label || c.name}</option>`)}</select></div></div>
+            <div class="sz-field" data-cat2-types-wrap ${curGame ? '' : 'hidden'}><span>Тип товара</span>
+              <div class="sz-cat2-pills" data-cat2-types>${curGame ? (isLeaf(curGame) ? [curGame] : kids(curGame.id)).map((x) => html`<button type="button" class="sz-cat2-pill ${x.id === p.category_id ? 'is-on' : ''}" data-cat2-id="${x.id}" aria-pressed="${x.id === p.category_id}">${x.name}</button>`) : ''}</div>
+              <span class="sz-cat2-fee" data-fee-box ${p.category_id ? '' : 'hidden'}>Комиссия площадки в этой категории: <b><span data-fee-pct>${fee}</span>%</b></span></div>
             ${locTabs('text')}
             ${LOCALES.map(([l], i) => html`<div data-loc-pane="text:${l}" ${i ? 'hidden' : ''}>
               <label class="sz-field"><span>Название${l === 'ru' ? '' : html` <em>${l.toUpperCase()}, по желанию</em>`}</span>

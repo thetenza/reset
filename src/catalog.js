@@ -20,7 +20,8 @@ export const subcategories = (parentId, { includeHidden = false } = {}) =>
 // Плоское дерево: категория, затем её подкатегории; у подкатегории label «Категория / Подкатегория»
 export function categoryTree({ includeHidden = false } = {}) {
   return listCategories({ includeHidden }).flatMap((c) => [{ ...c, label: c.name, depth: 0 },
-    ...subcategories(c.id, { includeHidden }).map((s) => ({ ...s, label: `${c.name} / ${s.name}`, depth: 1, parent: c }))]);
+    ...subcategories(c.id, { includeHidden }).flatMap((s) => [{ ...s, label: `${c.name} / ${s.name}`, depth: 1, parent: c },
+      ...subcategories(s.id, { includeHidden }).map((t) => ({ ...t, label: `${s.name} / ${t.name}`, depth: 2, parent: s }))])]);
 }
 export const getCategoryBySlug = (slug) => db.prepare('SELECT * FROM categories WHERE slug = ?').get(slug);
 export const getCategoryById = (id) => db.prepare('SELECT * FROM categories WHERE id = ?').get(id);
@@ -209,7 +210,8 @@ export const SORTS = { popular: 'Популярные', price_asc: 'Сначал
 // Товары категории с фильтрами по характеристикам, цене и сортировкой.
 export async function categoryProducts(category, { attrs = {}, sort = 'popular', priceMax = null, q = '' } = {}) {
   // Категория показывает и товары своих подкатегорий
-  const ids = category ? new Set([category.id, ...subcategories(category.id).map((c) => c.id)]) : null;
+  // Раздел → игра → тип товара: берём всех потомков (до 3 уровней)
+  const ids = category ? new Set([category.id, ...subcategories(category.id).flatMap((c) => [c.id, ...subcategories(c.id).map((x) => x.id)])]) : null;
   let list = (await visibleResolved()).filter((p) => !ids || ids.has(p.row.category_id));
   const facets = {};
   for (const p of list) for (const [k, v] of Object.entries(p.row.attrs || {})) if (k !== 'Продавец') (facets[k] ||= new Set()).add(v);
