@@ -485,7 +485,7 @@ adminV2.get('/ads', (req, res) => {
     <form class="sz-card ad-form ad-ads-set" method="post" action="/admin/ads/settings">
       <label class="ad-tgl-row"><span><b>Реклама включена</b><small>Выключите, чтобы остановить показы и приём новых ставок.</small></span><input type="hidden" name="enabled" value="0">${toggle('enabled', s.enabled)}</label>
       <div class="sz-row3">
-        <label class="sz-field"><span>Каскад в категорию ${tip('Ставка в подкатегории добавляет товару вес в родительской категории. 0,2 = 20%.')}</span><input name="k" value="${String(s.k).replace('.', ',')}" inputmode="decimal"></label>
+        <label class="sz-field"><span>Каскад в категорию ${tip('Ставка в подкатегории добавляет товару вес в родительской категории. 0,1 = 10% для первой ставки магазина, у каждой следующей вдвое меньше.')}</span><input name="k" value="${String(s.k).replace('.', ',')}" inputmode="decimal"></label>
         <label class="sz-field"><span>Минимальная ставка, ₽</span><input name="minBid" value="${s.minBid}" inputmode="numeric"></label>
         <label class="sz-field"><span>Рекламных мест на главной</span><input name="homeSlots" value="${s.homeSlots}" inputmode="numeric"></label>
       </div>
