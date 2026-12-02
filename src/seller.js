@@ -173,6 +173,7 @@ addCol('store_products', 'stock_mode', "TEXT NOT NULL DEFAULT 'unlimited'");
 addCol('store_products', 'stock_limit', 'INTEGER');
 addCol('store_products', 'low_stock_on', 'INTEGER NOT NULL DEFAULT 1');
 addCol('store_products', 'low_stock_n', 'INTEGER NOT NULL DEFAULT 10');
+addCol('store_products', 'pay_seller_pct', 'REAL NOT NULL DEFAULT 0'); // доля комиссии платёжной системы на продавце, 0–100% (остальное платит покупатель)
 addCol('store_automsgs', 'time_rule', "TEXT NOT NULL DEFAULT 'any'"); // any | in (в указанные часы) | out (вне указанных часов); старые night/offhours
 addCol('store_automsgs', 'work_from', "TEXT NOT NULL DEFAULT '10:00'"); // часы задаёт сам продавец (решение 30.11)
 addCol('store_automsgs', 'work_to', "TEXT NOT NULL DEFAULT '19:00'");
@@ -557,6 +558,7 @@ function readForm(body) {
     stock_limit: Math.max(0, Math.floor(num(body.stock_limit))),
     low_stock_on: body.low_stock_on ? 1 : 0,
     low_stock_n: Math.max(1, Math.min(100000, Math.floor(num(body.low_stock_n)) || 10)),
+    pay_seller_pct: Math.max(0, Math.min(100, Math.round(num(body.pay_seller_pct) * 100) / 100 || 0)),
     instruction: clean(body.instruction, 1000),
     i18n,
   };
@@ -603,6 +605,7 @@ export function saveProduct(store, id, body, actor) {
         low_stock_on, low_stock_n, i18n, id, store_id, slug, image, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
         .run(...vals, pid, store.id, uniqueSlug('store_products', `s-${translit(f.title) || 'tovar'}`), image, now());
     }
+    db.prepare('UPDATE store_products SET pay_seller_pct = ? WHERE id = ?').run(f.pay_seller_pct, pid);
     priceHistory(pid, existing, f, actor);
     if (fixed) db.prepare("UPDATE store_products SET mod_status = 'review', mod_at = ? WHERE id = ?").run(now(), pid);
   });

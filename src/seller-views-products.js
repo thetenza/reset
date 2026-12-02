@@ -1,6 +1,7 @@
 // Товары продавца: список (ТЗ 5.4–5.10) и редактор в 3 шага (5.11–5.16).
 import { html, raw } from './html.js';
 import { DELIVERY, MANUAL_MODE, PSTATUS, MOD_STATUS, MOD_REASONS, PARAM_TYPES, FEE_PCT, feeFor, DEFAULT_INSTRUCTION, KEYS_PER_UPLOAD, missing, net, priceFor, variantKey } from './seller.js';
+import { setting } from './settings.js';
 import { I, rub, fmtDT, fmtD, pill, thumb, flash, tip, copyId, qs, pager, sortTh, shell, pageHead, empty, rubR } from './seller-ui.js';
 
 const PTONE = { active: 'orange', paused: 'gray', draft: 'gray', archived: 'gray' }; // тоны нейтральные: orange = серый фон, gray = только текст
@@ -158,12 +159,30 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
           </section>
 
           <section class="sz-card sz-step" data-step="1" hidden>
-            <div class="sz-price-row">
-              <label class="sz-pbox sz-pbox-in" data-price-in><small>Цена товара</small><span class="sz-pbox-v"><input name="price" value="${p.price || ''}" inputmode="decimal" placeholder="0" data-watch="price" aria-label="Цена товара"><i>₽</i></span></label>
-              <div class="sz-pbox" data-price-calc hidden><small>Цена товара ${tip('Цену считает калькулятор в параметрах ниже: количество × цена за единицу. Чтобы её изменить, откройте этот параметр.')}</small><b></b></div>
-              <div class="sz-pbox"><small>Цена для покупателя ${tip('Базовая цена плюс надбавки вариантов, отмеченных «по умолчанию». Её покупатель видит в каталоге.')}</small><b data-pv-buyer>${rubR(buyerPrice)}</b></div>
-              <div class="sz-pbox"><small>Ваша выручка ${tip('Цена для покупателя минус комиссия площадки: товары 3%, услуги 10%.')}</small><b data-pv-net>${rubR(net(buyerPrice, fee))}</b></div>
-            </div>
+            ${(() => {
+              const psp = Number(setting('finance_psp_fee_pct')) || 0; const sh = Math.max(0, Math.min(100, Number(p.pay_seller_pct) || 0)) / 100;
+              const pct = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+              const pspS = buyerPrice * psp / 100 * sh; const feeAmt = buyerPrice * fee / 100;
+              return html`<div class="sz-pay" data-pay data-psp="${psp}">
+              <div class="sz-pay-l">
+                <div class="sz-field"><span>Цена товара</span>
+                  <label class="sz-pay-in" data-price-in><input name="price" value="${p.price || ''}" inputmode="decimal" placeholder="0" data-watch="price" aria-label="Цена товара"><i>₽</i></label>
+                  <div class="sz-pay-in sz-pay-ro" data-price-calc hidden><b></b>${tip('Цену считает калькулятор в параметрах ниже: количество × цена за единицу. Чтобы её изменить, откройте этот параметр.')}</div></div>
+                <div class="sz-field sz-pay-split"><span>Комиссию платёжной системы ${pct(psp)}% оплачивает</span>
+                  <div class="sz-pay-row">
+                    <label class="sz-pay-sm"><input data-pay-s value="${pct(psp * sh)}" inputmode="decimal" aria-label="Доля продавца, %"><i>%</i></label>
+                    <input type="range" class="sz-pay-range" name="pay_seller_pct" min="0" max="100" step="any" value="${Math.round(sh * 10000) / 100}" data-pay-range aria-label="Сколько комиссии платёжной системы платит продавец">
+                    <label class="sz-pay-sm"><input data-pay-b value="${pct(psp * (1 - sh))}" inputmode="decimal" aria-label="Доля покупателя, %"><i>%</i></label></div>
+                  <div class="sz-pay-who"><span><i class="is-s"></i>продавец</span><span>покупатель<i class="is-b"></i></span></div></div>
+              </div>
+              <div class="sz-pay-sum"><b class="sz-pay-h">Кто сколько платит</b>
+                <div class="sz-pay-r"><span>Цена товара</span><span data-pv-buyer>${rubR(buyerPrice)}</span></div>
+                <div class="sz-pay-r"><span>Комиссия RESET <small><span data-fee-pct>${fee}</span>%</small></span><span data-pv-fee>−${rubR(feeAmt)}</span></div>
+                <div class="sz-pay-r"><span><i class="is-s"></i>Платёжная система, доля продавца</span><span data-pv-psp>${pspS > 0.004 ? '−' : ''}${rubR(pspS)}</span></div>
+                <div class="sz-pay-r is-tot"><span>Продавец получит</span><span data-pv-net>${rubR(buyerPrice - feeAmt - pspS)}</span></div>
+                <div class="sz-pay-r is-mute"><span><i class="is-b"></i>Покупатель заплатит</span><span data-pv-pay>${rubR(buyerPrice + buyerPrice * psp / 100 * (1 - sh))}</span></div>
+              </div></div>`;
+            })()}
             <input type="hidden" name="discount_pct" value="${p.discount_pct > 0 && p.discount_until > Date.now() ? p.discount_pct : ''}"><input type="hidden" name="discount_until" value="${p.discount_until > Date.now() ? new Date(p.discount_until + 3 * 3600000).toISOString().slice(0, 16) : ''}">
             <div class="sz-field" data-only="manual link" ${type === 'manual' || type === 'link' ? '' : 'hidden'}><span>Количество</span>
               <div class="sz-seg"><label><input type="radio" name="stock_mode" value="unlimited" ${p.stock_mode !== 'limited' ? 'checked' : ''}><span>Без ограничений ∞</span></label><label><input type="radio" name="stock_mode" value="limited" ${p.stock_mode === 'limited' ? 'checked' : ''}><span>Ограничено</span></label></div>

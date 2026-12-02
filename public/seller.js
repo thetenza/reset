@@ -403,6 +403,28 @@
       document.addEventListener('click', (e) => { if (!e.composedPath().includes(pick)) open(false); });
       pick.addEventListener('keydown', (e) => { if (e.key === 'Escape') { open(false); btn.focus(); } });
     }
+    // Цена: комиссия RESET + комиссия платёжной системы, которую продавец делит с покупателем (ползунок = доля продавца, 0–100%)
+    const pay = $('[data-pay]', form); const range = $('[data-pay-range]', form); const inS = $('[data-pay-s]', form); const inB = $('[data-pay-b]', form);
+    const psp = Number(pay?.dataset.psp) || 0;
+    const pctTxt = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+    const setTx = (sel, v) => { const el = $(sel, form); if (el) el.textContent = v; };
+    function paySync(bp) {
+      if (!pay) { setTx('[data-pv-buyer]', rub(bp)); setTx('[data-pv-net]', rub(bp * (1 - fee / 100))); return; }
+      const sh = (Number(range.value) || 0) / 100;
+      range.style.setProperty('--p', `${sh * 100}%`);
+      if (document.activeElement !== inS) inS.value = pctTxt(psp * sh);
+      if (document.activeElement !== inB) inB.value = pctTxt(psp * (1 - sh));
+      const f = bp * fee / 100; const ps = bp * psp / 100 * sh; const pb = bp * psp / 100 * (1 - sh);
+      setTx('[data-pv-buyer]', rub(bp)); const neg = (n) => (n > 0.004 ? `−${rub(n)}` : rub(0));
+      setTx('[data-pv-fee]', neg(f)); setTx('[data-pv-psp]', neg(ps));
+      setTx('[data-pv-net]', rub(bp - f - ps)); setTx('[data-pv-pay]', rub(bp + pb));
+    }
+    const fromSmall = (el, seller) => el?.addEventListener('input', () => {
+      const v = Math.max(0, Math.min(psp, Number(String(el.value).replace(',', '.')) || 0));
+      range.value = String(psp ? Math.round((seller ? v : psp - v) / psp * 10000) / 100 : 0);
+    });
+    fromSmall(inS, true); fromSmall(inB, false);
+    [inS, inB].forEach((el) => el?.addEventListener('blur', () => form.dispatchEvent(new Event('input', { bubbles: true }))));
     const hidden = $('[data-params-json]', form);
     ed = { form, params: JSON.parse(hidden.value || '[]'), dirty: false, status: form.dataset.status };
     const val = (n) => form.elements[n]?.value ?? '';
@@ -426,7 +448,7 @@
       const title = val('title').trim();
       const pvt = $('[data-pv-title]', form); if (pvt) pvt.textContent = title || 'Название товара';
       const bp = buyerPrice();
-      $('[data-pv-price]', form).textContent = rub(bp); $('[data-pv-buyer]', form).textContent = rub(bp); $('[data-pv-net]', form).textContent = rub(bp * (1 - fee / 100));
+      $('[data-pv-price]', form).textContent = rub(bp); paySync(bp);
       const desc = val('description');
       const contacts = $$('[data-contacts]', form).some((t) => CONTACT.test(t.value));
       $$('[data-contacts-warn]', form).forEach((w) => { w.hidden = !CONTACT.test(w.previousElementSibling?.querySelector('textarea')?.value || ''); });
