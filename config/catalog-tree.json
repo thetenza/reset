@@ -132,14 +132,10 @@
           ],
           "types": [
             "keys",
-            "dlc",
-            "activation",
+            "boost",
             "accounts",
             "rent",
-            "offline",
-            "gtamoney",
-            "cards",
-            "boost"
+            "cards"
           ]
         },
         {

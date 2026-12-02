@@ -246,6 +246,23 @@ function seedCatalogTree(tree) {
   });
 }
 
+// Разбор 12 (решение Arthur): у GTA пять типов — ключи, прокачка (вместе с деньгами), аккаунты, аренда, карты пополнения.
+// Для старых баз: деньги переносим в прокачку, лишние типы прячем (товары из них — в ближайший тип).
+function gtaFiveTypes() {
+  const has = (id) => db.prepare('SELECT 1 FROM categories WHERE id = ?').get(id);
+  if (!has('sub_gta_boost')) return;
+  tx(() => {
+    db.prepare("UPDATE categories SET name = 'Прокачка и деньги' WHERE id = 'sub_gta_boost' AND name = 'Прокачка аккаунта'").run();
+    const move = [['sub_gta_money', 'sub_gta_boost'], ['cat_gta__gtamoney', 'sub_gta_boost'], ['cat_gta__dlc', 'sub_gta_keys'], ['cat_gta__activation', 'sub_gta_boost'], ['cat_gta__offline', 'cat_gta__accounts']];
+    for (const [from, to] of move) {
+      if (!has(from)) continue;
+      if (has(to)) db.prepare('UPDATE products SET category_id = ? WHERE category_id = ?').run(to, from);
+      if (has(to)) try { db.prepare('UPDATE store_products SET category_id = ? WHERE category_id = ?').run(to, from); } catch {}
+      db.prepare("UPDATE categories SET visibility = 'hidden' WHERE id = ?").run(from);
+    }
+  });
+}
+
 // Разбор 11 (решение Arthur): «Пополнение и подписки» → «Пополнение»; подписки (Spotify, Netflix…) — в новом разделе «Сервисы».
 // Один раз и безопасно: если раздел уже есть, ничего не трогаем — дальше разделы правят в админке.
 function splitServices(tree) {
@@ -274,7 +291,7 @@ export function seedProducts() {
   // Демо и предпросмотр: подкатегории, чтобы было видно рекламу в подкатегории и каскад в категорию
   if (config.demo && !db.prepare('SELECT 1 FROM categories WHERE parent_id IS NOT NULL LIMIT 1').get()) {
     const ins = db.prepare('INSERT OR IGNORE INTO categories (id, slug, name, short, theme, sort, visibility, parent_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)');
-    const subs = [['cat_gta', 'gta-keys', 'Ключи GTA VI', 'vice'], ['cat_gta', 'gta-money', 'Деньги GTA Online', 'vice'], ['cat_gta', 'gta-boost', 'Прокачка аккаунта', 'vice'],
+    const subs = [['cat_gta', 'gta-keys', 'Ключи GTA VI', 'vice'], ['cat_gta', 'gta-boost', 'Прокачка и деньги', 'vice'],
       ['cat_games', 'games-steam', 'Ключи Steam', 'default'], ['cat_games', 'games-ps', 'Игры PlayStation', 'default'],
       ['cat_topup', 'topup-steam', 'Пополнение Steam', 'default'], ['cat_topup', 'topup-psn', 'Пополнение PSN', 'default']];
     tx(() => subs.forEach(([parent, slug, name, theme], i) => { if (db.prepare('SELECT 1 FROM categories WHERE id = ?').get(parent)) ins.run(`sub_${slug.replace(/-/g, '_')}`, slug, name, null, theme, i, 'visible', parent, now()); }));
@@ -288,7 +305,6 @@ export function seedProducts() {
     const view = db.prepare('UPDATE categories SET layout = COALESCE(layout, ?), cover = COALESCE(cover, ?), about = COALESCE(about, ?), cross_sell = COALESCE(cross_sell, ?), also_in = COALESCE(also_in, ?) WHERE slug = ?');
     view.run('game', '/static/img/tiles/gta.webp', 'Grand Theft Auto VI возвращает серию в Вайс-Сити. Здесь всё для игры в одном месте: ключи для PlayStation, Xbox и PC, деньги для GTA Online и прокачка аккаунта. Выберите тип товара — ниже появятся все предложения продавцов, от самых популярных.', null, 'games', 'gta');
     view.run(null, '/static/img/tiles/gta.webp', null, 'Хотите сразу прокачанный аккаунт? | /c/gta-boost | Смотреть', null, 'gta-keys');
-    view.run(null, '/static/img/tiles/gta.webp', null, 'Без игры деньги не зачислить | /c/gta-keys | Купить ключ', null, 'gta-money');
     view.run(null, '/static/img/tiles/gta.webp', null, null, null, 'gta-boost');
     view.run(null, '/static/img/tiles/steam.webp', null, null, null, 'games-steam');
     view.run(null, '/static/img/tiles/ps.webp', null, null, null, 'games-ps');
@@ -301,6 +317,7 @@ export function seedProducts() {
   }
   seedCatalogTree(readCfg('catalog-tree.json'));
   splitServices(readCfg('catalog-tree.json'));
+  gtaFiveTypes();
   if (db.prepare('SELECT COUNT(*) AS n FROM products').get().n > 0) return;
   const list = readCfg('products.json');
   const ins = db.prepare(`INSERT INTO products

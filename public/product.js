@@ -201,9 +201,10 @@
 })();
 
 // Страница игры: описание под обложкой раскрывается по «Подробнее»
-document.querySelector('[data-gp-more]')?.addEventListener('click', (e) => {
-  const box = e.currentTarget.closest('[data-gp-about]'); const open = box.classList.toggle('is-open');
-  e.currentTarget.firstChild.textContent = open ? 'Свернуть ' : 'Подробнее ';
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-gp-more]'); if (!b) return;
+  const box = b.closest('[data-gp-about]'); const open = box.classList.toggle('is-open');
+  b.firstChild.textContent = open ? 'Свернуть ' : 'Подробнее ';
 });
 
 // Скидка: обратный отсчёт до конца; когда время выйдет — перезагружаем страницу с обычной ценой
@@ -219,3 +220,10 @@ document.querySelector('[data-gp-more]')?.addEventListener('click', (e) => {
   };
   tick();
 })();
+
+// Разбор 12: «В избранное» — короткая вспышка слова и сердца при нажатии (сама отметка — в buyer.js)
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.pp-fav'); if (!b) return;
+  b.classList.remove('is-flash'); void b.offsetWidth; b.classList.add('is-flash');
+  setTimeout(() => b.classList.remove('is-flash'), 950);
+});
