@@ -656,14 +656,14 @@ a.ad-kpi:hover { border-color: var(--ad-line2); }
 .ad-rank b { white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; min-width: 96px; }
 .ad .sz-card-h .sz-seg { margin-left: auto; } .ad .sz-card-h .sz-seg + a { margin-left: 8px; }
 /* Период «По дате» */
-.ad-range { position: relative; }
-.ad-range > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: 12px; background: var(--sz-hover); font-size: .86rem; font-weight: 550; color: var(--muted); cursor: pointer; }
-.ad-range > summary::-webkit-details-marker { display: none; }
-.ad-range.is-on > summary, .ad-range[open] > summary { color: var(--text); background: var(--sz-panel); box-shadow: inset 0 0 0 1px var(--sz-line); }
-.ad-range > summary svg { width: 15px; height: 15px; }
-.ad-range-pop { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; display: flex; gap: 10px; align-items: end; padding: 14px; border-radius: 14px; background: var(--sz-panel); box-shadow: 0 10px 30px rgba(0,0,0,.14); border: 1px solid var(--sz-line); }
-.ad-range-pop label { display: grid; gap: 4px; font-size: .8rem; color: var(--muted); }
-.ad-range-pop input[type=date] { height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--sz-line); background: var(--sz-field, var(--sz-hover)); font: inherit; color: var(--text); }
+.ad-period { position: relative; }
+.ad-period > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: 12px; background: var(--sz-hover); font-size: .86rem; font-weight: 550; color: var(--muted); cursor: pointer; }
+.ad-period > summary::-webkit-details-marker { display: none; }
+.ad-period.is-on > summary, .ad-period[open] > summary { color: var(--text); background: var(--sz-panel); box-shadow: inset 0 0 0 1px var(--sz-line); }
+.ad-period > summary svg { width: 15px; height: 15px; }
+.ad-period-pop { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; display: flex; gap: 10px; align-items: end; padding: 14px; border-radius: 14px; background: var(--sz-panel); box-shadow: 0 10px 30px rgba(0,0,0,.14); border: 1px solid var(--sz-line); }
+.ad-period-pop label { display: grid; gap: 4px; font-size: .8rem; color: var(--muted); }
+.ad-period-pop input[type=date] { height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--sz-line); background: var(--sz-field, var(--sz-hover)); font: inherit; color: var(--text); }
 .ad-dash-sec { margin-left: auto; min-width: 220px; }
 /* Меню профиля: разделитель и текущий кабинет */
 .sz-acc-pop hr { border: 0; border-top: 1px solid var(--sz-line); margin: 4px 0; }

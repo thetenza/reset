@@ -8,7 +8,7 @@ import * as ADS from '../seller-ads.js';
 import { categoryTree, listProductRows } from '../catalog.js';
 import * as AC from './core.js';
 import { FEES, setting } from '../settings.js';
-import { adminV2, form, json, send, back, str, paginate, params, dateRange, dateInputs, resetLink, prodRow, prodState, PST, device, auditList } from './index.js';
+import { adminV2, form, json, send, back, str, paginate, params, dateRange, dateInputs, resetLink, prodRow, prodState, PST, device, auditList, storeSections } from './index.js';
 import { pageHead, A, I, rub, fmtDT, timeShort, pill, copyId, empty, pager, qs, sortTh, tabs, kv, modalTpl, reasonField, staffChip, tip, thumb, toggle } from './ui.js';
 
 const cats = () => db.prepare('SELECT * FROM categories ORDER BY sort, name').all();
@@ -289,13 +289,18 @@ adminV2.post('/categories/import', json, (req, res) => {
 });
 
 // ---------- Заказы (12.12) ----------
-const ORD_P = ['q', 'status', 'store', 'from', 'to', 'amin', 'amax', 'sort', 'dir', 'page', 'size'];
+const ORD_P = ['q', 'status', 'sec', 'cat', 'store', 'from', 'to', 'amin', 'amax', 'sort', 'dir', 'page', 'size'];
 export const OST = { ...S.OSTATUS, pending: { label: 'Не оплачен', tone: 'gray' } };
 adminV2.get('/orders', (req, res) => {
   const P = params(req.query, ORD_P); const base = '/admin/orders'; const [a, b] = dateRange(P);
   let list = db.prepare(`SELECT o.*, s.name AS store_name, u.email FROM orders o LEFT JOIN stores s ON s.id = o.store_id LEFT JOIN users u ON u.id = o.user_id
     WHERE o.created_at >= ? AND o.created_at <= ? ORDER BY o.created_at DESC LIMIT 20000`).all(a, Number.isFinite(b) ? b : 8.64e15);
-  list.forEach((o) => { o.no = orderNo(o.id); const r = JSON.parse(o.raw || '{}') || {}; o.title = r.title || 'Товар'; o.image = r.images?.[0] || null; });
+  list.forEach((o) => { o.no = orderNo(o.id); const r = JSON.parse(o.raw || '{}') || {}; o.title = r.title || 'Товар'; o.image = r.images?.[0] || null; o.cat = r.snapshot?.category_id || null; });
+  // Разбор 11: сначала сузить раздел (и категорию) — тогда в списке магазинов только продавцы этого раздела
+  const all = cats(); const sections = all.filter((c) => !c.parent_id); const secs = storeSections();
+  const under = (id, root) => { for (let x = all.find((c) => c.id === id); x; x = all.find((c) => c.id === x.parent_id)) if (x.id === root) return true; return false; };
+  if (P.sec) list = list.filter((o) => o.cat && under(o.cat, P.sec));
+  if (P.cat) list = list.filter((o) => o.cat && under(o.cat, P.cat));
   const counts = Object.fromEntries(['paid', 'delivered', 'completed', 'dispute', 'refunding', 'refunded'].map((k) => [k, list.filter((o) => o.status === k).length]));
   if (OST[P.status]) list = list.filter((o) => o.status === P.status);
   if (P.store) list = list.filter((o) => o.store_id === P.store);
@@ -303,14 +308,18 @@ adminV2.get('/orders', (req, res) => {
   const q = P.q.toLowerCase().replace(/^№\s*/, '');
   if (q) list = list.filter((o) => `${o.no} ${o.id} ${o.email || ''} ${o.store_name || ''} ${o.title}`.toLowerCase().includes(q));
   if (P.sort === 'amount') list.sort((x, y) => (P.dir === 'asc' ? x.amount - y.amount : y.amount - x.amount)); else if (P.sort === 'date' && P.dir === 'asc') list.reverse();
-  const d = paginate(list, P); const Q = { ...P, page: '' }; const stores = db.prepare('SELECT id, name FROM stores ORDER BY name').all();
-  const filtered = ['q', 'store', 'from', 'to', 'amin', 'amax'].some((k) => P[k]);
+  const d = paginate(list, P); const Q = { ...P, page: '' };
+  const stores = db.prepare('SELECT s.id, s.name, u.email, u.nickname FROM stores s JOIN users u ON u.id = s.owner_user_id ORDER BY s.name').all().filter((s) => !P.sec || (secs[s.id] || []).includes(P.sec));
+  const subcats = P.sec ? all.filter((c) => c.parent_id === P.sec) : [];
+  const filtered = ['q', 'sec', 'cat', 'store', 'from', 'to', 'amin', 'amax'].some((k) => P[k]);
   const st = [['', 'Все', null], ['paid', 'Оплачен', counts.paid], ['delivered', 'Доставлен', counts.delivered], ['completed', 'Завершён', counts.completed], ['dispute', 'Спор', counts.dispute], ['refunded', 'Возврат', counts.refunded]];
   send(req, res, { title: 'Заказы', active: 'orders', body: html`
     ${pageHead('Заказы')}
     <form class="sz-filters" method="get" action="${base}"><input type="hidden" name="status" value="${P.status}">
       <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Номер заказа, почта покупателя, магазин, товар" data-debounce aria-label="Поиск"></label>
-      <select name="store" data-autosubmit aria-label="Магазин"><option value="">Все магазины</option>${stores.map((s) => html`<option value="${s.id}" ${P.store === s.id ? 'selected' : ''}>${s.name}</option>`)}</select>
+      <select name="sec" data-autosubmit aria-label="Раздел"><option value="">Все разделы</option>${sections.map((c) => html`<option value="${c.id}" ${P.sec === c.id ? 'selected' : ''}>${c.name}</option>`)}</select>
+      ${subcats.length ? html`<select name="cat" data-autosubmit data-search aria-label="Категория"><option value="">Все категории раздела</option>${subcats.map((c) => html`<option value="${c.id}" ${P.cat === c.id ? 'selected' : ''}>${c.name}</option>`)}</select>` : ''}
+      <select name="store" data-autosubmit data-search aria-label="Магазин"><option value="">${P.sec ? `Все магазины раздела (${stores.length})` : `Все магазины (${stores.length})`}</option>${stores.map((s) => html`<option value="${s.id}" data-q="${s.email} ${s.nickname || ''}" ${P.store === s.id ? 'selected' : ''}>${s.name}</option>`)}</select>
       <span class="ad-range" data-tip="Сумма от и до"><input name="amin" value="${P.amin}" inputmode="decimal" placeholder="Сумма от" data-debounce aria-label="Сумма от"><span>—</span><input name="amax" value="${P.amax}" inputmode="decimal" placeholder="до" data-debounce aria-label="Сумма до"></span>
       ${dateInputs(P)}<input type="hidden" name="sort" value="${P.sort}"><input type="hidden" name="dir" value="${P.dir}">${resetLink(base, filtered)}
     </form>
@@ -459,7 +468,7 @@ adminV2.get('/finance', (req, res) => {
     <form class="sz-filters" method="get" action="${base}">
       <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Номер заказа, магазин или комментарий" data-debounce aria-label="Поиск"></label>
       <select name="type" data-autosubmit aria-label="Тип"><option value="">Все операции</option>${Object.entries(FTYPE).map(([k, t]) => html`<option value="${k}" ${P.type === k ? 'selected' : ''}>${t}</option>`)}</select>
-      <select name="store" data-autosubmit aria-label="Магазин"><option value="">Все магазины</option>${stores.map((s) => html`<option value="${s.id}" ${P.store === s.id ? 'selected' : ''}>${s.name}</option>`)}</select>
+      <select name="store" data-autosubmit data-search aria-label="Магазин"><option value="">Все магазины (${stores.length})</option>${stores.map((s) => html`<option value="${s.id}" ${P.store === s.id ? 'selected' : ''}>${s.name}</option>`)}</select>
       <span class="ad-range" data-tip="Сумма от и до"><input name="amin" value="${P.amin}" inputmode="decimal" placeholder="Сумма от" data-debounce aria-label="Сумма от"><span>—</span><input name="amax" value="${P.amax}" inputmode="decimal" placeholder="до" data-debounce aria-label="Сумма до"></span>
       ${dateInputs(P)}${resetLink(base, filtered)}
     </form>

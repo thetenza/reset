@@ -172,8 +172,8 @@ adminV2.get('/', (req, res) => {
     ${pageHead('Дашборд', '', `Сегодня, ${new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' })}`)}
     <form class="sz-filters ad-dash-f" method="get" action="/admin">
       <div class="sz-seg">${Object.entries(DPER).map(([k, t]) => html`<a href="${link({ period: k, month: '', from: '', to: '' })}" class="${r.key === k ? 'is-on' : ''}">${t}</a>`)}</div>
-      <details class="ad-range ${r.key === 'range' ? 'is-on' : ''}"><summary>${I.cal || ''}${r.key === 'range' ? `${fmtD(r.a)} — ${fmtD(r.b - 1)}` : 'По дате'}${I.chevD}</summary>
-        <div class="ad-range-pop"><label>С <input type="date" name="from" value="${keep.from}" required></label><label>по <input type="date" name="to" value="${keep.to}"></label>
+      <details class="ad-period ${r.key === 'range' ? 'is-on' : ''}"><summary>${I.cal || ''}${r.key === 'range' ? `${fmtD(r.a)} — ${fmtD(r.b - 1)}` : 'По дате'}${I.chevD}</summary>
+        <div class="ad-period-pop"><label>С <input type="date" name="from" value="${keep.from}" required></label><label>по <input type="date" name="to" value="${keep.to}"></label>
           <input type="hidden" name="sec" value="${sec}"><button class="sz-btn sz-btn-ink">Показать</button></div></details>
       <div class="sz-month ${r.month ? 'is-on' : ''}" title="История по месяцам">
         <a class="sz-ibtn" href="${link({ month: shift(-1), period: '', from: '', to: '' })}" aria-label="Предыдущий месяц">${I.chevL}</a>
