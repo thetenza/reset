@@ -291,20 +291,8 @@ export const topupBlock = (topup) => (topup.length ? html`<div class="glass topu
     <div class="tp2-tabs" role="tablist">
       ${topup.map((t, i) => html`<button type="button" role="tab" class="ttab ttab-${t.brand} ${i === 0 ? 'is-on' : ''}" aria-selected="${i === 0}" data-tab="${i}"><span class="ttab-ico">${raw(brandIco[t.brand] || '')}</span><span class="ttab-txt"><b>${t.short || t.name}</b></span></button>`)}
     </div>
-    <form class="tp2-body" data-topup-form novalidate>
-      <div class="tp2-row2">
-        <span class="tp2-lbl">Баланс <span data-tab-name>${topup[0].name}</span></span>
-        <div class="tp2-line">
-          <label class="tp2-input tp2-grow"><input type="text" inputmode="numeric" name="amount" value="${topup[0].chips?.[1] ?? 1000}" autocomplete="off" aria-label="Сумма"></label>
-          <div class="tp2-input tp2-cur cdd" data-cdd><button type="button" class="cdd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Валюта"><span data-cdd-label></span><svg class="cdd-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="cdd-pop" role="listbox" aria-label="Валюта" hidden><div class="cdd-cap" data-cdd-cap>Регион</div><div class="cdd-list" data-cdd-list></div></div><select name="currency" data-currency data-native hidden tabindex="-1" aria-hidden="true"></select></div>
-        </div>
-      </div>
-      <div class="tp-chips tp2-chips" data-chips></div>
-      <div class="tp2-row2">
-        <span class="tp2-lbl" data-login-label-vis>Логин</span>
-        <label class="tp2-input"><input type="text" name="login" autocomplete="off" data-login aria-label="Логин"><a href="/support" class="tp2-info" data-login-help aria-label="Как узнать логин?">i</a></label>
-      </div>
-      <span class="visually-hidden" data-login-label></span>
+    <form class="tp2-body tp3" data-topup-form novalidate>
+      <div class="tp3-fields" data-fields></div>
       <button type="submit" class="tp2-btn" data-buy>Купить</button>
       <span class="tp-note small muted" data-note></span>
     </form>

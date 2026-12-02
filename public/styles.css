@@ -3290,3 +3290,30 @@ button.footer-chat { border: 0; padding: 0; cursor: pointer; font: inherit; bord
 .gp-best { background: var(--surface-2) !important; border: 0 !important; }
 .gp-offers .of-kind, .gp-best .of-kind { background: var(--surface) !important; box-shadow: inset 0 0 0 1px var(--border); }
 .gp-chips + .gp-chips-h { margin-top: 18px; }
+/* Пополнение сервисов (разбор 10): у каждой вкладки свои поля, подпись над значением, как у GGSEL */
+.tp3-fields { display: grid; gap: 10px; }
+.tp3-row { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 10px; }
+.topup2[data-kind="amount"] .tp3-row:not(:has(.tp3-cur)) { grid-template-columns: minmax(0, 1fr); }
+.tp3-row3 { grid-template-columns: minmax(0, 1fr); }
+.tp3 .tp2-input { height: 52px !important; min-height: 52px !important; position: relative; padding: 0 12px; }
+.tp3-amt { flex-direction: column; align-items: flex-start !important; justify-content: center; gap: 0 !important; }
+.tp3-amt input { min-height: 0 !important; height: 22px; padding: 0; font-weight: 600 !important; }
+.tp3-cap { display: block; font-size: .72rem; font-weight: 500; color: var(--muted); line-height: 1.1; text-align: left; }
+.tp3-dd { padding: 0 !important; }
+.tp3-dd .cdd-btn { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; justify-content: stretch; align-content: center; column-gap: 8px; row-gap: 1px; padding: 0 12px; text-align: left; }
+.tp3-dd .tp3-cap { grid-column: 1; grid-row: 1; }
+.tp3-dd .tp3-val { grid-column: 1; grid-row: 2; display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.tp3-dd .cdd-btn:not(:has(.tp3-cap)) .tp3-val { grid-row: 1 / span 2; }
+.tp3-dd .cdd-chev { grid-column: 2; grid-row: 1 / span 2; }
+.tp3-dd .tp3-val .flag { width: 18px !important; height: 18px !important; border-radius: 50%; }
+.tp3-dd .cdd-pop { left: 0; right: auto; min-width: 100%; }
+.tp3 .tp2-chips { margin: -2px 0 0 !important; justify-content: flex-start; height: auto; }
+.tp3-login input { font-weight: 600 !important; }
+.tp3-help { position: relative; justify-self: start; margin-top: -4px; font-size: .8rem; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; cursor: help; }
+.tp3-tip { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 30; width: 260px; padding: 8px 10px; border-radius: 10px; background: var(--text); color: var(--surface); font-size: .78rem; line-height: 1.35; text-decoration: none; opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none; }
+.tp3-help:hover .tp3-tip, .tp3-help:focus .tp3-tip { opacity: 1; visibility: visible; }
+.tp3 .tp-note a { color: inherit; text-decoration: underline; }
+.tp3-amt input { height: 22px !important; min-height: 0 !important; line-height: 22px; }
+.tp3-help { margin: 0 0 0 auto; flex: none; white-space: nowrap; }
+.tp3-tip { left: auto; right: 0; }
+.tp3-fields { gap: 9px; }
