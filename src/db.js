@@ -246,6 +246,23 @@ function seedCatalogTree(tree) {
   });
 }
 
+// Разбор 11 (решение Arthur): «Пополнение и подписки» → «Пополнение»; подписки (Spotify, Netflix…) — в новом разделе «Сервисы».
+// Один раз и безопасно: если раздел уже есть, ничего не трогаем — дальше разделы правят в админке.
+function splitServices(tree) {
+  const svc = tree?.sections?.find((x) => x.id === 'sec_services');
+  if (!svc || !db.prepare("SELECT 1 FROM categories WHERE id = 'cat_topup'").get() || db.prepare("SELECT 1 FROM categories WHERE id = 'sec_services'").get()) return;
+  tx(() => {
+    db.prepare("UPDATE categories SET name = 'Пополнение' WHERE id = 'cat_topup' AND name = 'Пополнение и подписки'").run();
+    const sort = db.prepare("SELECT sort FROM categories WHERE id = 'cat_topup'").get().sort;
+    db.prepare('UPDATE categories SET sort = sort + 1 WHERE parent_id IS NULL AND sort > ?').run(sort);
+    const slug = db.prepare("SELECT 1 FROM categories WHERE slug = 'services'").get() ? 'services-subs' : 'services';
+    db.prepare("INSERT INTO categories (id, slug, name, theme, sort, visibility, parent_id, created_at) VALUES ('sec_services', ?, 'Сервисы', 'default', ?, 'visible', NULL, ?)").run(slug, sort + 1, now());
+    const mv = db.prepare("UPDATE categories SET parent_id = 'sec_services' WHERE id = ? AND parent_id = 'cat_topup'");
+    for (const it of svc.items) mv.run(`g_${it.slug.replace(/-/g, '_')}`.slice(0, 60));
+    mv.run('cat_subs');
+  });
+}
+
 // Первичное наполнение категорий и товаров из config/*.json (только если таблицы пусты).
 export function seedProducts() {
   const readCfg = (name) => { try { return JSON.parse(fs.readFileSync(path.join(config.root, 'config', name), 'utf8')); } catch { return []; } };
@@ -283,6 +300,7 @@ export function seedProducts() {
     view.run(null, '/static/img/tiles/gpt.webp', null, null, null, 'subscriptions');
   }
   seedCatalogTree(readCfg('catalog-tree.json'));
+  splitServices(readCfg('catalog-tree.json'));
   if (db.prepare('SELECT COUNT(*) AS n FROM products').get().n > 0) return;
   const list = readCfg('products.json');
   const ins = db.prepare(`INSERT INTO products

@@ -105,6 +105,7 @@ const QN_ICO = {
   gta: '<b class="qn-vi">VI</b>',
   games: svg('<path d="M6 11h4M8 9v4"/><circle cx="15.5" cy="12" r=".6" fill="currentColor"/><circle cx="17.5" cy="10" r=".6" fill="currentColor"/><path d="M7 6h10a4 4 0 0 1 4 4l-.6 6a2.6 2.6 0 0 1-4.6 1.4L14.5 16h-5l-1.3 1.4A2.6 2.6 0 0 1 3.6 16L3 10a4 4 0 0 1 4-4z"/>'),
   topup: svg('<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M12 13v3M10.5 14.5h3"/>'),
+  services: svg('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
   subscriptions: svg('<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/><path d="M9.5 12.5l2 2 3.5-4"/>'),
   mobile: svg('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>'),
   console: svg('<path d="M6 9h12a3 3 0 0 1 3 3v2.5a3.5 3.5 0 0 1-6.2 2.2L14 15.5h-4l-.8 1.2A3.5 3.5 0 0 1 3 14.5V12a3 3 0 0 1 3-3z"/><path d="M7.5 12.5h3M9 11v3"/><circle cx="16" cy="12.5" r=".7" fill="currentColor"/>'),
@@ -182,10 +183,10 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
       ${accountMenu(user)}
     </div>
   </div>
-  ${!home && quicknav && categories.length ? html`<nav class="wrap quicknav" aria-label="Категории">
+</header>
+  ${!home && quicknav && categories.length ? html`<nav class="wrap quicknav quicknav-out" aria-label="Категории">
     ${quickItems(categories).map((c) => html`<a href="/c/${c.slug}" class="qn qn-${c.theme} qn-s-${c.top}" title="${c.short || c.name}"><span class="qn-ico">${raw(QN_ICO[c.slug] || `<b>${c.name.slice(0, 1)}</b>`)}</span><span class="qn-txt"><b>${c.name}</b></span></a>`)}
   </nav>` : ''}
-</header>
 <main id="main" class="${theme ? `theme-${theme}` : ''}">${body}</main>
 <footer class="site-footer">
   <div class="wrap footer-row">
@@ -334,7 +335,7 @@ ${tiles.length ? html`<section class="wrap tiles" aria-label="Популярны
     <span class="tile-name">${t.name}</span></a>`)}
 </section>` : ''}
 
-<section class="wrap showcase">
+${spot.length || topup.length ? html`<section class="wrap showcase ${spot.length && topup.length ? '' : 'showcase-one'}">
   <div class="glow glow-a" aria-hidden="true"></div><div class="glow glow-b" aria-hidden="true"></div>
   ${spot.length ? html`<div class="glass glass-orange spot-box" aria-label="Главные товары">
     ${spotCard(spot[0], true)}
@@ -342,7 +343,7 @@ ${tiles.length ? html`<section class="wrap tiles" aria-label="Популярны
   </div>` : ''}
 
   ${topupBlock(topup)}
-</section>
+</section>` : ''}
 
 <section class="wrap section" id="popular">
   <div class="section-head">
@@ -477,44 +478,70 @@ function leaderBlock(leaders, kindOf, statOf) {
       <small class="of-meta">${statOf(p)?.rating ? html`<span class="of-star">★ ${String(statOf(p).rating).replace('.', ',')}</span> · ` : ''}${p.sales ? salesShort(p.sales) : p.store?.name || ''}</small>
       <span class="ld-price">${priceOf(p)}</span></span></a>`)}</section>`;
 }
-export function gamePage({ user, categories, game, cat, subs, list, best = null, sort, statOf = () => null, kindOf = () => '', platforms = [], platform = '' }) {
+// Плюсы площадки под шапкой страницы игры (разбор 11: вариант 5; окончательный набор Arthur выберет из 10 вариантов)
+const PLUSES = [
+  ['shield', 'Деньги у нас', 'продавец получит их, когда товар у вас'],
+  ['bolt', 'Выдача сразу', 'у товаров с автовыдачей'],
+  ['chat', 'Продавец на связи', 'в чате заказа'],
+];
+const plusIco = {
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  chat: '<path d="M4 5h16v11H8l-4 4z"/>',
+};
+// Сортировка — свой выпадающий список (как «Все категории» на главной), без системного select
+const sortMenu = (sort, extra = {}) => {
+  const q = (k) => { const p = new URLSearchParams(Object.entries(extra).filter(([, v]) => v)); if (k !== 'popular') p.set('sort', k); const x = p.toString(); return x ? `?${x}` : '?'; };
+  return html`<details class="dd sortdd"><summary class="sdd-btn">${icon.sort}<span>${SORTS[sort] || SORTS.popular}</span>${icon.chevD}</summary>
+    <div class="dd-pop dd-right">${Object.entries(SORTS).map(([k, v]) => html`<a href="${q(k)}" class="${k === sort ? 'is-on' : ''}">${v}</a>`)}</div></details>`;
+};
+const sideLead = (p, kindOf) => html`<a class="g5-sl" href="/p/${p.row.slug}">
+  ${p.images[0] ? html`<img src="${p.images[0]}" alt="" loading="lazy">` : html`<span class="g5-sl-ph">${mark()}</span>`}
+  <span class="g5-sl-txt">${kindOf(p) ? html`<span class="of-kind">${kindOf(p)}</span>` : ''}<span class="g5-sl-t">${p.title}</span>
+  <span class="g5-sl-row"><b>${priceOf(p)}</b><span class="g5-sl-buy">Купить</span></span></span></a>`;
+export function gamePage({ user, categories, game, cat, subs, list, best = null, side = [], sort, statOf = () => null, kindOf = () => '', platforms = [], platform = '' }) {
   const isType = cat.id !== game.id;
   const cross = crossOf(cat) || (isType ? null : crossOf(game));
   const low = (t) => t.slice(0, 1).toLowerCase() + t.slice(1);
   const title = !isType ? `Купить ${game.name}` : cat.name.toLowerCase().includes(game.name.toLowerCase()) ? `Купить ${low(cat.name)}` : `Купить ${low(cat.name)} ${game.name}`;
   const plat = (x) => (x ? `?platform=${encodeURIComponent(x)}` : '');
+  // Разбор 11: кнопки «Все» нет — ничего не выбрано = все предложения; повторное нажатие снимает выбор
   return layout({
     user, categories, title, description: game.short || undefined, scripts: ['/static/product.js'],
     body: html`
-<div class="wrap gp">
+<div class="wrap gp g5">
   <nav class="crumbs small" aria-label="Навигация"><a href="/">Главная</a> › <a href="/catalog">Каталог</a> › ${isType ? html`<a href="/c/${game.slug}">${game.name}</a> › <span>${cat.name}</span>` : html`<span>${game.name}</span>`}</nav>
-  <div class="gp-body">
-  <div class="gp-top">
-    <div class="gp-cover">
-      ${game.cover ? html`<img src="${game.cover}" alt="${game.name}">` : html`<span class="media-placeholder big">${mark()}</span>`}
-      ${game.about ? html`<div class="gp-about" data-gp-about><p>${game.about}</p><button type="button" class="gp-more" data-gp-more>Подробнее ${raw('<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>')}</button></div>` : ''}
+  <div class="g5-head">
+    <div class="g5-frame">
+      <div class="gp-cover">
+        ${game.cover ? html`<img src="${game.cover}" alt="${game.name}">` : html`<span class="media-placeholder big">${mark()}</span>`}
+        ${game.about ? html`<div class="gp-about" data-gp-about><p>${game.about}</p><button type="button" class="gp-more" data-gp-more>Подробнее ${raw('<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>')}</button></div>` : ''}
+      </div>
+      <div class="g5-main">
+        <h1>${title}</h1>
+        ${platforms.length > 1 ? html`<div class="g5-cap">Платформа</div><nav class="gp-chips" aria-label="Платформа">${platforms.map((x) => html`<a class="gp-chip ${x === platform ? 'is-on' : ''}" href="/c/${cat.slug}${x === platform ? '' : plat(x)}">${x}</a>`)}</nav>` : ''}
+        ${subs.length ? html`<div class="g5-cap">Тип товара</div><nav class="gp-chips" aria-label="Тип товара">${subs.map((c) => html`<a class="gp-chip ${c.id === cat.id ? 'is-on' : ''}" href="/c/${c.id === cat.id ? game.slug : c.slug}${plat(platform)}" ${c.id === cat.id ? raw('aria-current="page"') : ''}>${c.name}</a>`)}</nav>` : ''}
+        ${cross ? html`<a class="g5-cross" href="${cross.href}">${game.cover ? html`<img src="${game.cover}" alt="">` : ''}<span>${cross.text}</span><b>${cross.btn}</b></a>` : ''}
+      </div>
     </div>
-    <div class="gp-main">
-      <h1>${title}</h1>
-      ${cross ? html`<div class="gp-cross">${game.cover ? html`<img src="${game.cover}" alt="">` : ''}<span>${cross.text}</span><a class="btn gp-cross-btn" href="${cross.href}">${cross.btn}</a></div>` : ''}
-      ${platforms.length > 1 ? html`<h2 class="gp-chips-h">Платформа</h2><nav class="gp-chips" aria-label="Платформа"><a class="gp-chip ${platform ? '' : 'is-on'}" href="/c/${cat.slug}">Все</a>${platforms.map((x) => html`<a class="gp-chip ${x === platform ? 'is-on' : ''}" href="/c/${cat.slug}${x === platform ? '' : plat(x)}">${x}</a>`)}</nav>` : ''}
-      ${subs.length ? html`<h2 class="gp-chips-h">Тип товара</h2><nav class="gp-chips" aria-label="Тип товара"><a class="gp-chip ${cat.id === game.id ? 'is-on' : ''}" href="/c/${game.slug}${plat(platform)}">Все</a>${subs.map((c) => html`<a class="gp-chip ${c.id === cat.id ? 'is-on' : ''}" href="/c/${c.id === cat.id ? game.slug : c.slug}${plat(platform)}" ${c.id === cat.id ? raw('aria-current="page"') : ''}>${c.name}</a>`)}</nav>` : ''}
-    </div>
-  </div>
-  <aside class="gp-side" aria-label="Лидер">
-    ${best ? html`<a class="gp-best" href="/p/${best.row.slug}">
-      <span class="gp-best-price">${priceOf(best)}</span>
+    ${best ? html`<a class="g5-best" href="/p/${best.row.slug}">
+      <span class="g5-lab">Лучшее предложение</span>
+      <span class="g5-best-price">${priceOf(best)}</span>
       ${kindOf(best) ? html`<span class="of-kind">${kindOf(best)}</span>` : ''}
-      <span class="gp-best-title">${best.title}</span>
+      <span class="g5-best-title">${best.title}</span>
       <small class="of-meta">${sellerLine(best, statOf(best))}</small>
-      <span class="btn btn-wide gp-best-btn">Купить</span></a>` : ''}
-    ${safeCard()}
-  </aside>
-  <section class="gp-offers">
-    <div class="gp-offers-h"><h2>Все предложения <span class="muted">${list.length}</span></h2>
-      <form method="get">${platform ? html`<input type="hidden" name="platform" value="${platform}">` : ''}<label class="tool">${icon.sort}<select name="sort" data-autosubmit aria-label="Сортировка">${Object.entries(SORTS).map(([k, v]) => html`<option value="${k}" ${k === sort ? 'selected' : ''}>${v}</option>`)}</select></label><noscript><button class="btn btn-small">OK</button></noscript></form></div>
-    ${list.length ? html`<ul class="of-list">${list.map((p) => offerRow(p, kindOf(p), statOf(p)))}</ul>` : html`<p class="muted">Предложений пока нет. Загляните позже или посмотрите другие типы товара.</p>`}
-  </section>
+      <span class="g5-best-btn">Купить за ${formatPrice(best.live.price, best.live.currency).replace(/,00(?=\s)/, '')}</span></a>` : ''}
+  </div>
+  <div class="g5-plus">${PLUSES.map(([i, b, t]) => html`<span>${raw(`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${plusIco[i]}</svg>`)}<b>${b}</b> ${t}</span>`)}</div>
+  <div class="g5-body">
+    <section class="gp-offers">
+      <div class="gp-offers-h"><h2>Все предложения <span class="muted">${list.length}</span></h2>${sortMenu(sort, { platform })}</div>
+      ${list.length ? html`<ul class="of-list">${list.map((p) => offerRow(p, kindOf(p), statOf(p)))}</ul>` : html`<p class="muted">Предложений пока нет. Загляните позже или посмотрите другие типы товара.</p>`}
+    </section>
+    <aside class="g5-side" aria-label="Лидеры">
+      ${side.length ? html`<div class="g5-side-h">Лидеры раздела</div>${side.map((p) => sideLead(p, kindOf))}` : ''}
+      ${safeCard()}
+    </aside>
   </div>
 </div>`,
   });

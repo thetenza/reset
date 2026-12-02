@@ -211,8 +211,10 @@ app.get('/c/:slug', async (req, res) => {
     // Лидер-блок свой у игры, у каждого типа товара и платформы: оплаченное продвижение → лидер из админки → самый продаваемый
     const popular = [...list].sort((a, b) => (b.sales ?? -1) - (a.sales ?? -1));
     const adSlugs = ADS.promoted(cat.id).map((id) => db.prepare('SELECT slug FROM store_products WHERE id = ?').get(id)?.slug).filter(Boolean);
-    const best = adSlugs.map((sl) => list.find((p) => p.row.slug === sl)).find(Boolean) || pickLeaders(cat, list)[0] || popular[0] || null;
-    return res.send(String(views.gamePage({ user: req.user, categories: req.cats, game, cat, subs: gsubs, list, best, sort, statOf, kindOf, platforms, platform })));
+    // Разбор 11: три места — «Лучшее предложение» в шапке и ещё два справа (кто выше в продвижении, потом лидеры админки, потом самые продаваемые)
+    const order = [...adSlugs.map((sl) => list.find((p) => p.row.slug === sl)), ...pickLeaders(cat, list), ...popular].filter(Boolean);
+    const top = [...new Map(order.map((p) => [p.row.slug, p])).values()].slice(0, 3);
+    return res.send(String(views.gamePage({ user: req.user, categories: req.cats, game, cat, subs: gsubs, list, best: top[0] || null, side: top.slice(1), sort, statOf, kindOf, platforms, platform })));
   }
   const { list, facets } = await catalog.categoryProducts(cat, { attrs: filters, sort, q: pick });
   // Продвижение: оплаченные товары продавцов — первыми, без метки (ТЗ 9.5.7, решение Arthur 30.11)
