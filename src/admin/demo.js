@@ -119,10 +119,10 @@ export function ensureAdminDemo() {
         const raw = JSON.stringify({ title, store: s.name, demo_hist: 1, delivery: { kind: 'key', value: `DEMO-${id.slice(-8).toUpperCase()}` }, snapshot: { title, price: amount, category_id: catId, fee_pct: fee, delivery_type: 'auto' } });
         insO.run(id, 'store', id, `demo-${s.name}-${title}`.slice(0, 80), null, amount, 'RUB', refunded ? 'refunded' : 'completed', refunded ? 1 : 0, iso, u.id, 'checkout', raw,
           at, at + H, new Date(at + 60_000).toISOString(), new Date(at + 2 * DAY).toISOString(), s.id,
-          refunded ? amount : partial ? Math.round(amount * 0.3) : null, refunded || partial ? at + 2 * DAY : null);
+          refunded ? amount : partial ? Math.round(amount * 0.3) : null, refunded || partial ? Math.min(t0 - H, at + 2 * DAY) : null);
         // Деньги продавцу: та же запись, что при настоящей продаже (холд 48 ч), чтобы журнал и балансы сходились
         insL.run(s.id, 'sale', Math.round(amount * (100 - fee)) / 100, id, null, `Продажа № ${id.slice(-6)}`, at + 2 * DAY + H, at);
-        if (refunded || partial) { const ra = refunded ? amount : Math.round(amount * 0.3); insR.run(s.id, id, -Math.round(ra * (100 - fee)) / 100, refunded ? 'Полный возврат покупателю' : `Частичный возврат ${ra} ₽ покупателю`, at + 2 * DAY - H); }
+        if (refunded || partial) { const ra = refunded ? amount : Math.round(amount * 0.3); insR.run(s.id, id, -Math.round(ra * (100 - fee)) / 100, refunded ? 'Полный возврат покупателю' : `Частичный возврат ${ra} ₽ покупателю`, Math.min(t0 - 2 * H, at + 2 * DAY - H)); }
       }
     }
     // 4. Заявки на вывод: несколько ждут выплаты, остальные выплачены

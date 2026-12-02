@@ -378,13 +378,24 @@ adminV2.get('/orders/:id', (req, res) => {
     </div>
     ${canRefund ? refundModal(o, base) : ''}` });
 });
-export const refundModal = (o, base, tplName = 'refund') => html`<template data-modal-tpl="${tplName}"><form method="post" action="${base}/refund" class="ad-mform">
+// Разбор 11.31–11.33: сумма или процент (от 1 ₽ до суммы заказа), кто сколько теряет, куда уходит комментарий, комиссия платёжки
+export const refundModal = (o, base, tplName = 'refund') => {
+  const fpct = (() => { try { return JSON.parse(o.raw || '{}')?.snapshot?.fee_pct ?? 0; } catch { return 0; } })();
+  const psp = Number(setting('finance_psp_fee_pct')) || 0; const total = Number(o.amount);
+  return html`<template data-modal-tpl="${tplName}"><form method="post" action="${base}/refund" class="ad-mform" data-refund data-total="${total}" data-fee="${fpct}" data-psp="${psp}">
   <h2 class="sz-h2">Вернуть деньги покупателю</h2>
-  <p class="sz-muted">Сумма спишется с продавца. Потом отправьте деньги покупателю через платёжную систему и отметьте это в разделе «Возвраты».</p>
-  <div class="ad-refund-kind"><label><input type="radio" name="kind" value="full" checked data-refund-kind><span><b>Всю сумму</b><small>${rub(o.amount)}</small></span></label>${setting('finance_partial_refund') ? html`<label><input type="radio" name="kind" value="part" data-refund-kind><span><b>Часть</b><small>укажите сумму</small></span></label>` : ''}</div>
-  <label class="sz-field" data-refund-amt hidden><span>Сколько вернуть, ₽</span><input name="amount" inputmode="decimal" placeholder="Например, ${Math.round(o.amount / 2)}"></label>
-  <label class="sz-field"><span>Причина (увидят покупатель и продавец)</span><textarea name="reason" rows="2" maxlength="300" required></textarea></label>
+  <div class="ad-refund-kind"><label><input type="radio" name="kind" value="full" checked data-refund-kind><span><b>Всю сумму</b><small>${rub(total)}</small></span></label>${setting('finance_partial_refund') ? html`<label><input type="radio" name="kind" value="part" data-refund-kind><span><b>Часть</b><small>сумма или процент</small></span></label>` : ''}</div>
+  <div class="ad-refund-amt" data-refund-amt hidden><label class="sz-field"><span>Сумма, ₽</span><input name="amount" inputmode="decimal" data-ref-sum placeholder="от 1 до ${total}"></label><span class="ad-refund-or">или</span>
+    <label class="sz-field"><span>Процент</span><input inputmode="decimal" data-ref-pct placeholder="от 1 до 100"></label>
+    <div class="ad-chips">${[10, 25, 50, 75].map((p) => html`<button type="button" class="ad-chip-f" data-ref-quick="${p}">${p}%</button>`)}</div>
+    <small class="sz-muted ad-block">Можно от 1 ₽ до ${rub(total)}. У продавца в кабинете то же ограничение.</small></div>
+  <div class="ad-ref-sum" data-ref-out><div><span>Покупатель получит</span><b data-o="buyer">${rub(total)}</b></div><div><span>Спишется с продавца</span><b data-o="seller">${rub(Math.round(total * (100 - fpct)) / 100)}</b></div>
+    <div><span>Комиссия площадки ${fpct}% вернётся покупателю</span><b data-o="fee">${rub(Math.round(total * fpct) / 100)}</b></div>
+    <div><span>Платёжная система ${String(psp).replace(".", ",")}% ${tip('Сколько платёжка взяла при оплате. При возврате она обычно эту комиссию не отдаёт — это расход площадки. Ставка меняется в Настройки → Финансы.')}</span><b data-o="psp">≈ ${rub(Math.round(total * psp) / 100)}</b></div></div>
+  <label class="sz-field"><span>Комментарий</span><textarea name="reason" rows="2" maxlength="300" required placeholder="Например: ключ оказался активирован, замены нет"></textarea><small class="sz-muted">Уйдёт в чат заказа: его увидят покупатель и продавец. Ещё он сохранится в журнале действий.</small></label>
+  <p class="sz-muted ad-small">После этого отправьте деньги покупателю через платёжную систему и отметьте это в разделе <a href="/admin/refunds">«Возвраты»</a>.</p>
   <div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button class="sz-btn sz-btn-ink">Вернуть деньги</button></div></form></template>`;
+};
 export function doRefund(req, orderId) {
   const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
   if (!o) return { ok: false, error: 'Заказ не найден.' };

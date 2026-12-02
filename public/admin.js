@@ -30,11 +30,27 @@
     const el = e.target;
     if (el.closest?.('[data-pinned]')) pinLater(el);
     if (el.matches('[data-set]')) { clearTimeout(setTimers.get(el)); saveSet(el); }
+    if (el.matches('[data-refund-kind]')) setTimeout(() => refCalc(el.closest('[data-refund]')), 0);
     if (el.matches('[data-refund-kind]')) { const box = el.closest('form'); const amt = box && $('[data-refund-amt]', box); if (amt) { amt.hidden = el.value !== 'part'; const i = $('input', amt); if (i) { i.required = el.value === 'part'; if (!amt.hidden) i.focus(); } } }
     if (el.matches('[data-img-file]')) loadImg(el);
   });
+  // Возврат: сумма ↔ процент и расчёт «кто сколько» (разбор 11.31)
+  const rubF = (v) => `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(Math.round(v * 100) / 100)} ₽`;
+  function refCalc(f, from) {
+    if (!f) return; const T = Number(f.dataset.total); const fee = Number(f.dataset.fee) || 0; const psp = Number(f.dataset.psp) || 0;
+    const part = f.querySelector('[data-refund-kind][value="part"]')?.checked; const sum = f.querySelector('[data-ref-sum]'); const pct = f.querySelector('[data-ref-pct]');
+    const num = (x) => Number(String(x.value).replace(',', '.').replace(/\s/g, ''));
+    if (part && from === 'pct' && num(pct) > 0) sum.value = String(Math.min(T, Math.round(T * num(pct)) / 100)).replace('.', ',');
+    if (part && from === 'sum' && num(sum) > 0) pct.value = String(Math.round((num(sum) / T) * 1000) / 10).replace('.', ',');
+    const a = part ? Math.min(T, Math.max(0, num(sum) || 0)) : T;
+    const o = (k, v) => { const b = f.querySelector(`[data-o="${k}"]`); if (b) b.textContent = v; };
+    o('buyer', rubF(a)); o('seller', rubF(a * (100 - fee) / 100)); o('fee', rubF(a * fee / 100)); o('psp', `≈ ${rubF(a * psp / 100)}`);
+  }
+  document.addEventListener('click', (e) => { const q = e.target.closest?.('[data-ref-quick]'); if (!q) return; const f = q.closest('[data-refund]'); const pct = f.querySelector('[data-ref-pct]'); pct.value = q.dataset.refQuick; refCalc(f, 'pct'); });
   document.addEventListener('input', (e) => {
     const el = e.target;
+    if (el.matches('[data-ref-sum]')) refCalc(el.closest('[data-refund]'), 'sum');
+    if (el.matches('[data-ref-pct]')) refCalc(el.closest('[data-refund]'), 'pct');
     if (el.matches('[data-pin-l]')) pinLater(el);
     if (el.matches('[data-set]') && el.type !== 'checkbox' && el.tagName !== 'SELECT') { clearTimeout(setTimers.get(el)); setTimers.set(el, setTimeout(() => saveSet(el), 900)); }
     if (el.matches('[data-grow]')) grow(el);

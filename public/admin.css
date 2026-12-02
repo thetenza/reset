@@ -740,3 +740,35 @@ html.sz-themeanim body.ad-body *:not(.ec-track):not(.ec-sun):not(.ec-moon), html
 .ad-t-alerts .sz-tr { grid-template-columns: 150px 1.5fr 100px 100px 130px; }
 .ad-ch-r { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; }
 .ad-ch-per { min-width: 160px; }
+/* Разбор 11.31: окно возврата */
+.ad-refund-amt { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px 10px; align-items: end; }
+.ad-refund-amt .ad-chips, .ad-refund-amt > small { grid-column: 1 / -1; }
+.ad-refund-or { color: var(--muted); padding-bottom: 12px; }
+.ad-ref-sum { display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: var(--sz-soft); margin: 4px 0 8px; }
+.ad-ref-sum > div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.ad-ref-sum > div:first-child b { font-size: 16px; }
+/* Разбор 11.26–11.30: споры — рабочая область вровень с меню, читаемая типографика, крупнее чаты, «Что выдано» на виду */
+@media (min-width: 861px) { .ad-ws { height: calc(100dvh - 16px); margin: 0 8px 8px 0; } }
+.ad-claim { padding: 10px 18px; gap: 4px; }
+.ad-claim-r { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.ad-claim .ad-claim-l { color: var(--fg, inherit); font-size: 13.5px; font-weight: 600; min-width: 0; }
+.ad-claim .ad-claim-l::after { content: ':'; }
+.ad-claim-r small { font-size: 13px; }
+.ad-claim q { font-size: 14px; }
+.ad-todo li:not(.is-now) b { font-weight: 500; }
+.ad-todo li.is-done b { color: var(--muted); }
+.ad-given .ad-given-v { display: flex; gap: 8px; align-items: flex-start; }
+.ad-given .ad-pre { flex: 1; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--sz-soft); white-space: pre-wrap; word-break: break-all; font-size: 13.5px; }
+.ad-note-ed > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; list-style: none; margin-top: 4px; }
+.ad-note-ed > summary::-webkit-details-marker { display: none; }
+.ad-note-ed[open] > summary { display: none; }
+.ad-split .sz-chat, .ad-split [class*="chat-list"] { min-height: 260px; }
+@media (max-height: 760px) { .ad-claim small, .ad-quick { display: none; } }
+/* Разбор 11.36: шаблоны списком с тумблером */
+.ad-tlist { padding: 4px 16px; }
+.ad-trow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--sz-line); }
+.ad-trow:first-child { border-top: 0; }
+.ad-trow-t { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; min-width: 0; }
+.ad-trow-t small { grid-column: 1 / -1; color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ad-trow-t .ad-tag { justify-self: start; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--sz-soft); }
+.ad-trow.is-off .ad-trow-t { opacity: .5; }

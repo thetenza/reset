@@ -168,9 +168,11 @@ export function setCase(ref, patch) {
   db.prepare('INSERT INTO admin_cases (ref, done_at, assignee, outcome, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(ref) DO UPDATE SET done_at = excluded.done_at, assignee = excluded.assignee, outcome = excluded.outcome, updated_at = excluded.updated_at')
     .run(ref, n.done_at, n.assignee, n.outcome, now());
 }
+try { db.exec('ALTER TABLE admin_notes ADD COLUMN edited_at INTEGER'); } catch { /* уже есть */ }
 export const notes = (ref) => db.prepare('SELECT * FROM admin_notes WHERE ref = ? ORDER BY id').all(ref);
 export const addNote = (ref, actor, body) => db.prepare('INSERT INTO admin_notes (ref, actor, body, created_at) VALUES (?,?,?,?)').run(ref, actor, String(body).trim().slice(0, 2000), now());
-export const templates = () => db.prepare('SELECT * FROM reply_templates ORDER BY sort, id').all();
+try { db.exec('ALTER TABLE reply_templates ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1'); } catch { /* уже есть */ }
+export const templates = (all = false) => db.prepare(`SELECT * FROM reply_templates ${all ? '' : 'WHERE enabled = 1'} ORDER BY sort, id`).all();
 
 // ---------- Нагрузка сервера: запросы по минутам (в памяти) и по часам (в базе) ----------
 db.exec(`CREATE TABLE IF NOT EXISTS load_hours (hour INTEGER PRIMARY KEY, requests INTEGER NOT NULL, errors INTEGER NOT NULL, ms_sum INTEGER NOT NULL, ms_max INTEGER NOT NULL,
@@ -236,3 +238,5 @@ export function sideSay(orderId, side, sender, body, actor = null, at = now(), i
 // Непрочитанные ответы поддержки для покупателя или продавца по заказу
 export const sideUnread = (orderId, side) => db.prepare("SELECT COUNT(*) AS n FROM case_msgs WHERE order_id = ? AND side = ? AND sender = 'support' AND read_at IS NULL").get(orderId, side).n;
 export const sideRead = (orderId, side) => db.prepare("UPDATE case_msgs SET read_at = ? WHERE order_id = ? AND side = ? AND sender = 'support' AND read_at IS NULL").run(now(), orderId, side);
+// Владелец площадки (ADMIN_EMAILS) — может менять чужие заметки
+export const isOwner = (email) => config.adminEmails.includes(String(email || '').toLowerCase()) || demoAdmin();
