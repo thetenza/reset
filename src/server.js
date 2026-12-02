@@ -27,6 +27,7 @@ import * as seller from './seller.js';
 import * as ADS from './seller-ads.js';
 import { sellerRoutes } from './seller-routes.js';
 import { ensureDemoMarket } from './seller-demo.js';
+import { ensureAdminDemo } from './admin/demo.js';
 import { startScheduler } from './sync.js';
 import { formatPrice } from './html.js';
 import { limit, clientIp } from './ratelimit.js';
@@ -34,7 +35,7 @@ import { limit, clientIp } from './ratelimit.js';
 seedProducts();
 money.initFees(); // товары 3%, услуги 10% — до демо-магазинов
 catalog.setExtraProducts(seller.allPublicResolved);
-ensureDemoMarket(); // DEMO: магазины, товары, отзывы и переписка на предпросмотре // товары продавцов — в каталоге, поиске и подкатегориях
+ensureDemoMarket(); ensureAdminDemo(); // DEMO: магазины, товары, отзывы и переписка на предпросмотре // товары продавцов — в каталоге, поиске и подкатегориях
 try { money.sync(); } catch (e) { console.error('[money]', e.message); }
 
 const app = express();

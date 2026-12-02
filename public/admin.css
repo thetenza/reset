@@ -610,3 +610,39 @@ a.ad-kpi:hover { border-color: var(--ad-line2); }
 .ad-amt:hover i { color: var(--text); }
 .ad-amts .ad-amt-in { flex: 1; min-width: 90px; height: 30px; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 6px !important; }
 .ad-topup-ed .sz-form-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* ===== Разбор 11 ===== */
+/* Столбики: число по центру над столбиком, ось и подписи под графиком */
+.ad-bars { --bh: 170px; }
+.ad-bars-plot, .ad-bars-x { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.ad-bars-plot { height: var(--bh); align-items: end; border-bottom: 1px solid var(--sz-line); }
+.ad-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; border-radius: 8px 8px 0 0; cursor: default; }
+.ad-bar:hover { background: var(--sz-hover); }
+.ad-bar span { font-size: .72rem; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; min-height: 12px; margin-bottom: 5px; text-align: center; }
+.ad-bar i { display: block; width: 64%; max-width: 30px; border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--text) 18%, transparent); }
+.ad-bar:hover i { background: color-mix(in srgb, var(--text) 34%, transparent); }
+.ad-bar.is-hot i { background: #ff6a13; } .ad-bar.is-hot span { font-weight: 700; }
+.ad-bar i.h-0 { height: 0; }
+.ad-bars-x { padding-top: 6px; } .ad-bars-x small { text-align: center; font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ad-bars.n-24 .ad-bars-plot, .ad-bars.n-24 .ad-bars-x { gap: 4px; }
+.ad-bars.n-24 .ad-bar span { font-size: .66rem; }
+.ad-bar i.h-5 { height: calc((var(--bh) - 20px) * 0.05); }
+.ad-bar i.h-10 { height: calc((var(--bh) - 20px) * 0.10); }
+.ad-bar i.h-15 { height: calc((var(--bh) - 20px) * 0.15); }
+.ad-bar i.h-20 { height: calc((var(--bh) - 20px) * 0.20); }
+.ad-bar i.h-25 { height: calc((var(--bh) - 20px) * 0.25); }
+.ad-bar i.h-30 { height: calc((var(--bh) - 20px) * 0.30); }
+.ad-bar i.h-35 { height: calc((var(--bh) - 20px) * 0.35); }
+.ad-bar i.h-40 { height: calc((var(--bh) - 20px) * 0.40); }
+.ad-bar i.h-45 { height: calc((var(--bh) - 20px) * 0.45); }
+.ad-bar i.h-50 { height: calc((var(--bh) - 20px) * 0.50); }
+.ad-bar i.h-55 { height: calc((var(--bh) - 20px) * 0.55); }
+.ad-bar i.h-60 { height: calc((var(--bh) - 20px) * 0.60); }
+.ad-bar i.h-65 { height: calc((var(--bh) - 20px) * 0.65); }
+.ad-bar i.h-70 { height: calc((var(--bh) - 20px) * 0.70); }
+.ad-bar i.h-75 { height: calc((var(--bh) - 20px) * 0.75); }
+.ad-bar i.h-80 { height: calc((var(--bh) - 20px) * 0.80); }
+.ad-bar i.h-85 { height: calc((var(--bh) - 20px) * 0.85); }
+.ad-bar i.h-90 { height: calc((var(--bh) - 20px) * 0.90); }
+.ad-bar i.h-95 { height: calc((var(--bh) - 20px) * 0.95); }
+.ad-bar i.h-100 { height: calc((var(--bh) - 20px) * 1.00); }

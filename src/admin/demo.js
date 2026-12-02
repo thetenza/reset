@@ -1,0 +1,171 @@
+// DEMO для админки (разбор 11): большая история за 13 месяцев, чтобы графики, фильтры и журналы выглядели как на живой площадке.
+// Только при config.demo. Убрать перед запуском: docs/spec/LAUNCH-TODO.md.
+import { db, newId } from '../db.js';
+import { config } from '../config.js';
+
+const H = 3_600_000; const DAY = 24 * H; const MSK = 3 * H;
+let seed = 7;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+
+// Магазины-статисты по разделам каталога: имя, раздел, товары [название, цена, категория]
+const SHOPS = [
+  ['KeyForge', 'cat_games', [['Cyberpunk 2077 — ключ Steam', 1890, 'sub_games_steam'], ['Elden Ring — ключ Steam', 2390, 'sub_games_steam'], ['Baldur’s Gate 3 — ключ Steam', 2590, 'sub_games_steam']]],
+  ['PixelKeys', 'cat_games', [['Hogwarts Legacy — ключ Steam', 1490, 'sub_games_steam'], ['Red Dead Redemption 2 — ключ Steam', 1290, 'sub_games_steam']]],
+  ['SteamWay', 'cat_topup', [['Пополнение Steam, Россия', 1074, 'sub_topup_steam'], ['Пополнение Steam, Казахстан', 1150, 'sub_topup_steam']]],
+  ['FastTopUp', 'cat_topup', [['Пополнение Steam 500 ₽', 540, 'sub_topup_steam'], ['Карта PSN 250 TL (Турция)', 446, 'sub_topup_psn']]],
+  ['PSN Market', 'cat_topup', [['Карта PSN 500 TL (Турция)', 870, 'sub_topup_psn'], ['PS Plus Essential 12 мес. (Турция)', 3490, 'sub_topup_psn']]],
+  ['NeuroShop', 'sec_ai', [['ChatGPT Plus, 1 месяц', 1990, null], ['Claude Pro, 1 месяц', 2190, null], ['Midjourney Basic, 1 месяц', 990, null]]],
+  ['AI Access', 'sec_ai', [['ChatGPT Plus на ваш аккаунт', 2090, null], ['Perplexity Pro, 1 месяц', 1590, null]]],
+  ['SubsHub', 'cat_topup', [['Spotify Premium, 12 месяцев', 3990, 'cat_subs'], ['YouTube Premium, 1 месяц', 299, 'cat_subs'], ['Discord Nitro, 1 месяц', 790, 'cat_subs']]],
+  ['StarsTG', 'cat_topup', [['Telegram Stars, 100 ★', 189, null], ['Telegram Premium, 3 месяца', 1390, null]]],
+  ['GTA Money Pro', 'cat_games', [['GTA Online: 100 млн $', 1490, 'sub_gta_money'], ['GTA Online: 500 млн $', 5490, 'sub_gta_money']]],
+  ['LS Customs', 'cat_games', [['GTA Online: прокачка уровня до 120', 1990, 'sub_gta_boost'], ['GTA Online: все машины и бизнесы', 4490, 'sub_gta_boost']]],
+  ['Rockstar Keys', 'cat_games', [['GTA VI — ключ PS5, Турция', 6490, 'sub_gta_keys'], ['GTA V Premium — ключ Rockstar', 890, 'sub_gta_keys']]],
+  ['MobileGems', 'sec_mobile', [['Genshin Impact: 6480 кристаллов', 7490, null], ['PUBG Mobile: 660 UC', 890, null], ['Brawl Stars: 170 гемов', 990, null]]],
+  ['UC Store', 'sec_mobile', [['PUBG Mobile: 1800 UC', 2190, null], ['Free Fire: 1060 алмазов', 790, null]]],
+  ['ConsoleZone', 'sec_console', [['Xbox Game Pass Ultimate, 1 месяц', 1190, null], ['Nintendo eShop 20 $', 1990, null]]],
+  ['SoftKey', 'sec_soft', [['Windows 11 Pro — ключ', 990, null], ['Office 2021 — ключ', 1490, null]]],
+  ['VPN Lab', 'sec_soft', [['VPN на 12 месяцев', 1990, null], ['Антивирус на 1 год', 890, null]]],
+  ['SMM Boost', 'sec_social', [['1000 подписчиков Instagram', 590, null], ['10 000 просмотров TikTok', 290, null]]],
+  ['LikeFactory', 'sec_social', [['500 лайков ВКонтакте', 190, null], ['Подписчики Telegram, 1000', 690, null]]],
+  ['Valorant Shop', 'cat_games', [['Valorant: 1000 VP', 890, null], ['Valorant: аккаунт с редкими скинами', 3490, null]]],
+  ['CS Skins', 'cat_games', [['CS2: скин AK-47 Redline', 1890, null], ['CS2: Prime-статус', 1290, null]]],
+  ['Dota Market', 'cat_games', [['Dota 2: аркана на выбор', 2990, null], ['Dota 2: калибровка рейтинга', 1990, null]]],
+  ['WoW Gold', 'cat_games', [['World of Warcraft: 100 000 золота', 990, null]]],
+  ['Fortnite Hub', 'sec_console', [['Fortnite: 1000 В-баксов', 690, null], ['Fortnite: боевой пропуск', 790, null]]],
+  ['Apple Gift', 'cat_topup', [['Подарочная карта Apple 10 $', 1090, null], ['Apple ID: пополнение 2000 ₽', 2150, null]]],
+  ['Xbox Cards', 'sec_console', [['Карта Xbox 25 $ (США)', 2650, null]]],
+  ['Roblox Robux', 'sec_mobile', [['Roblox: 800 Robux', 890, null], ['Roblox Premium 1000', 1090, null]]],
+  ['EpicDeals', 'cat_games', [['Fortnite: набор «Легенды»', 1590, null], ['Rocket League: ключ', 590, null]]],
+  ['Minecraft Store', 'cat_games', [['Minecraft Java & Bedrock — ключ', 1990, null]]],
+  ['ChatBot Pro', 'sec_ai', [['ChatGPT Team на 1 место', 2990, null], ['Gemini Advanced, 1 месяц', 1790, null]]],
+  ['Netflix Club', 'cat_topup', [['Netflix Premium, 1 месяц', 690, 'cat_subs']]],
+  ['GameBoost', 'cat_games', [['Буст рейтинга CS2 до 15 000', 3990, null], ['Буст Valorant до Diamond', 4990, null]]],
+  ['TopKeys', 'cat_games', [['Starfield — ключ Steam', 2290, 'sub_games_steam'], ['Diablo IV — ключ Battle.net', 2790, null]]],
+  ['PlayStation Deals', 'sec_console', [['GTA VI — ключ PS5, Индия', 5890, 'sub_gta_keys'], ['EA Sports FC 25 — PS5', 3290, 'sub_games_ps']]],
+  ['TwitchUp', 'sec_social', [['Зрители на стрим, 100 на 2 часа', 990, null]]],
+  ['KeyMaster', 'cat_games', [['The Witcher 3 GOTY — ключ', 490, 'sub_games_steam'], ['Hades II — ключ Steam', 990, 'sub_games_steam']]],
+];
+const NICKS = ['Kirill', 'nastya', 'Den4ik', 'Marat', 'Olesya', 'Vlad', 'Sasha', 'Timur', 'Egor', 'Polina', 'Artyom', 'Lena', 'Max', 'Dima', 'Kate', 'Ilya', 'Roma', 'Alina', 'Nikita', 'Vika', 'Gleb', 'Sonya', 'Mark', 'Dasha', 'Oleg'];
+
+// Сезонность: вечерний пик, выходные выше, рост к концу года, всплеск на Новый год и в ноябре (распродажи)
+const HOUR_W = [3, 2, 1, 1, 1, 1, 2, 3, 5, 6, 7, 8, 9, 9, 10, 11, 12, 14, 17, 20, 22, 20, 14, 7];
+const HSUM = HOUR_W.reduce((a, b) => a + b, 0);
+const pickHour = () => { let x = rnd() * HSUM; for (let h = 0; h < 24; h += 1) { x -= HOUR_W[h]; if (x <= 0) return h; } return 20; };
+function dayWeight(t) {
+  const d = new Date(t + MSK); const m = d.getUTCMonth(); const day = d.getUTCDate(); const wd = d.getUTCDay();
+  let k = wd === 0 || wd === 6 ? 1.3 : wd === 5 ? 1.15 : 1;
+  if ((m === 11 && day >= 20) || (m === 0 && day <= 8)) k *= 2.4; // новогодние подарки
+  if (m === 10 && day >= 24) k *= 1.6; // ноябрьские распродажи
+  if (m >= 5 && m <= 7) k *= 0.85; // летом спокойнее
+  return k;
+}
+
+export function ensureAdminDemo() {
+  if (!config.demo) return;
+  if (db.prepare("SELECT 1 FROM site_content WHERE key = 'demo_admin_v1'").get()) return;
+  const t0 = Date.now(); const start = t0 - 400 * DAY;
+  const users = []; const insU = db.prepare('INSERT INTO users (id, email, email_verified_at, created_at, nickname) VALUES (?,?,?,?,?)');
+  db.exec('BEGIN');
+  try {
+    // 1. Покупатели: ~2600 за 13 месяцев, с ростом к концу года
+    for (let i = 0; i < 2600; i += 1) {
+      const x = Math.pow(rnd(), 0.7); const at = Math.round(start + x * (t0 - start - 2 * H));
+      const id = newId('usr'); const nick = `${pick(NICKS)}${int(1, 999)}`;
+      insU.run(id, `demo-u${i}@reset.local`, at, at, nick); users.push({ id, at });
+    }
+    users.sort((a, b) => a.at - b.at);
+    // 2. Магазины-статисты с владельцами
+    const insS = db.prepare('INSERT INTO stores (id, owner_user_id, name, slug, about, status, created_at, limited_at, limit_reason) VALUES (?,?,?,?,?,?,?,?,?)');
+    const shops = SHOPS.map(([name, sec, goods], i) => {
+      const owner = users[int(0, Math.floor(users.length * 0.8))];
+      const id = newId('str'); const at = owner.at + int(1, 30) * DAY;
+      const limited = i === 7 ? at + 90 * DAY : null;
+      insS.run(id, owner.id, name, name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + i, null, i === 19 ? 'blocked' : 'active', Math.min(at, t0 - DAY), limited, limited ? 'Много споров за неделю' : null);
+      return { id, name, sec, goods, at: Math.min(at, t0 - DAY), w: 0.4 + rnd() * 2.2 };
+    });
+    const catFee = Object.fromEntries(db.prepare('SELECT id, fee_pct FROM categories').all().map((c) => [c.id, c.fee_pct]));
+    const hasCat = (id) => id && catFee[id] !== undefined;
+    // Категория по названию товара: «ChatGPT Plus…» → категория «ChatGPT» внутри раздела
+    const allCats = db.prepare('SELECT id, name, parent_id FROM categories').all().filter((c) => c.parent_id && c.name.length >= 3).sort((a, b) => b.name.length - a.name.length);
+    const byTitle = new Map();
+    const catOf = (title, cat, sec) => { if (hasCat(cat)) return cat; if (!byTitle.has(title)) { const t = title.toLowerCase(); byTitle.set(title, allCats.find((c) => t.includes(c.name.toLowerCase()))?.id || sec); } return byTitle.get(title); };
+    // 3. Заказы: ~9000 за 13 месяцев (в среднем 20–25 в день, на Новый год — в 2–3 раза больше)
+    const insO = db.prepare(`INSERT INTO orders (id, source, external_id, external_product_id, variant, amount, currency, status, refunded, paid_at, user_id, linked_via, raw, created_at, updated_at, delivered_at, completed_at, store_id, refund_amount, refund_sent_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    const wsum = shops.reduce((a, s) => a + s.w, 0);
+    const pickShop = (at) => { for (let k = 0; k < 6; k += 1) { let x = rnd() * wsum; for (const s of shops) { x -= s.w; if (x <= 0) { if (s.at < at) return s; break; } } } return shops[0]; };
+    let ui = 0;
+    for (let d = start; d < t0 - DAY / 2; d += DAY) {
+      const growth = 0.45 + ((d - start) / (t0 - start)) * 0.9;
+      const n = Math.round(19 * growth * dayWeight(d) * (0.8 + rnd() * 0.4));
+      while (ui < users.length - 1 && users[ui].at < d) ui += 1;
+      for (let k = 0; k < n; k += 1) {
+        const dayStart = Math.floor((d + MSK) / DAY) * DAY - MSK;
+        const at = dayStart + pickHour() * H + int(0, 59) * 60_000 + int(0, 59) * 1000;
+        if (at >= t0) continue;
+        const s = pickShop(at); const [title, price, cat] = pick(s.goods);
+        const catId = catOf(title, cat, s.sec);
+        const fee = catId && catFee[catId] != null ? catFee[catId] : /буст|прокачк|подписчик|лайк|зрител|калибров|деньги|золот|млн \$/i.test(title) ? 10 : /аккаунт/i.test(title) ? 10 : 2;
+        const amount = Math.round(price * (0.9 + rnd() * 0.25) / 10) * 10;
+        const u = users[int(0, Math.max(1, ui))];
+        const r = rnd(); const refunded = r < 0.018; const partial = !refunded && r < 0.026;
+        const id = newId('ord'); const iso = new Date(at).toISOString();
+        const raw = JSON.stringify({ title, store: s.name, demo_hist: 1, delivery: { kind: 'key', value: `DEMO-${id.slice(-8).toUpperCase()}` }, snapshot: { title, price: amount, category_id: catId, fee_pct: fee, delivery_type: 'auto' } });
+        insO.run(id, 'store', id, `demo-${s.name}-${title}`.slice(0, 80), null, amount, 'RUB', refunded ? 'refunded' : 'completed', refunded ? 1 : 0, iso, u.id, 'checkout', raw,
+          at, at + H, new Date(at + 60_000).toISOString(), new Date(at + 2 * DAY).toISOString(), s.id,
+          refunded ? amount : partial ? Math.round(amount * 0.3) : null, refunded || partial ? at + 2 * DAY : null);
+      }
+    }
+    // 4. Заявки на вывод: несколько ждут выплаты, остальные выплачены
+    const insP = db.prepare('INSERT INTO store_payouts (id, store_id, amount, method, details, status, admin_note, created_at, processed_at) VALUES (?,?,?,?,?,?,?,?,?)');
+    const METH = [['card', 'Карта •• 4411, Т-Банк'], ['sbp', 'СБП +7 9** ***-12-40, Сбер'], ['usdt', 'USDT TRC-20 TTNm…YnSB'], ['card', 'Карта •• 0937, Альфа']];
+    shops.slice(0, 18).forEach((s, i) => {
+      for (let k = 0; k < 4; k += 1) {
+        const at = t0 - (k * 9 + int(1, 8)) * DAY; const [m, det] = pick(METH);
+        insP.run(newId('pay'), s.id, int(30, 400) * 100, m, det, k === 0 && i < 6 ? 'pending' : k === 3 && i === 4 ? 'rejected' : 'paid', k === 3 && i === 4 ? 'Реквизиты не совпадают с владельцем' : null, k === 0 && i < 6 ? t0 - int(1, 20) * H : at, k === 0 && i < 6 ? null : at + int(2, 20) * H);
+      }
+    });
+    // 5. Команда: ещё трое сотрудников
+    const insT = db.prepare('INSERT OR IGNORE INTO admin_staff (email, nick, color, added_by, created_at) VALUES (?,?,?,?,?)');
+    const TEAM = [['support1@reset.local', 'Марина', 'violet'], ['moder@reset.local', 'Игорь', 'teal'], ['finance@reset.local', 'Ольга', 'blue']];
+    TEAM.forEach(([e, n, c], i) => insT.run(e, n, c, 'demo', t0 - (60 - i * 15) * DAY));
+    // 6. Журнал действий с «было → стало»
+    const insA = db.prepare('INSERT INTO admin_audit (actor, action, area, target_type, target_id, target_label, reason, before, after, ip, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+    const prods = db.prepare("SELECT p.id, p.title FROM store_products p WHERE p.status = 'active' LIMIT 30").all();
+    const cats = db.prepare("SELECT id, name FROM categories WHERE parent_id IS NOT NULL LIMIT 40").all();
+    const staff = TEAM.map((x) => x[0]);
+    for (let i = 0; i < 90; i += 1) {
+      const at = t0 - i * int(2, 9) * H; const who = pick(staff); const kind = i % 6;
+      if (kind === 0 && prods.length) { const p = pick(prods); const [c1, c2] = [pick(cats), pick(cats)]; insA.run(who, 'Сменил категорию товара', 'products', 'product', p.id, p.title, 'Товар не в своей категории', JSON.stringify(c1?.name || ''), JSON.stringify(c2?.name || ''), '10.0.0.' + int(2, 40), at); }
+      else if (kind === 1 && prods.length) { const p = pick(prods); insA.run(who, 'Одобрил товар после проверки', 'moderation', 'product', p.id, p.title, null, JSON.stringify('На проверке'), JSON.stringify('В продаже'), '10.0.0.7', at); }
+      else if (kind === 2) { const s = pick(shops); insA.run('finance@reset.local', 'Отметил выплату продавцу', 'finance', 'store', s.id, s.name, null, JSON.stringify('Ждёт выплаты'), JSON.stringify('Выплачено'), '10.0.0.9', at); }
+      else if (kind === 3) { const s = pick(shops); insA.run(who, 'Ограничил продажи магазина', 'sellers', 'store', s.id, s.name, 'Три спора за неделю', JSON.stringify('Работает'), JSON.stringify('Продажи ограничены'), '10.0.0.3', at); }
+      else if (kind === 4) { insA.run(who, 'Изменил настройку', 'settings', 'setting', 'ads_min_bid', 'Минимальная ставка рекламы', null, JSON.stringify(10), JSON.stringify(15), '10.0.0.5', at); }
+      else { const s = pick(shops); insA.run(who, 'Ответил в споре', 'support', 'store', s.id, s.name, null, null, null, '10.0.0.4', at); }
+    }
+    db.prepare("INSERT INTO site_content (key, value, updated_at, actor) VALUES ('demo_admin_v1', '1', ?, 'demo')").run(t0);
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); console.error('[admin demo]', e.message); }
+  demoLoadYear();
+}
+
+// Нагрузка: почасовая история за 13 месяцев (для периодов «год» и прошлого Нового года)
+export function demoLoadYear() {
+  if (!config.demo) return;
+  const have = db.prepare('SELECT MIN(hour) AS m FROM load_hours').get()?.m;
+  const h0 = Math.floor(Date.now() / H) * H; const from = h0 - 400 * DAY;
+  if (have && have <= from + DAY) return;
+  const ins = db.prepare('INSERT OR IGNORE INTO load_hours (hour, requests, errors, ms_sum, ms_max, peak_rpm, mem_mb, users) VALUES (?,?,?,?,?,?,?,?)');
+  db.exec('BEGIN');
+  for (let h = from; h < h0 - 2 * H; h += H) {
+    const hr = new Date(h + MSK).getUTCHours(); const curve = HOUR_W[hr] * 2.1;
+    const k = dayWeight(h) * (0.5 + ((h - from) / (h0 - from)) * 0.8) * (0.9 + rnd() * 0.2);
+    const users = Math.round(curve * k); const req = users * 28 + int(0, 12);
+    const ms = 60 + curve * 2 + (k > 2 ? 90 : 0);
+    ins.run(h, req, rnd() < 0.01 ? int(1, 4) : 0, Math.round(req * ms), Math.round(300 + curve * 8 * k), Math.round(req / 38), Math.round(95 + curve * 2 * k), users);
+  }
+  db.exec('COMMIT');
+}

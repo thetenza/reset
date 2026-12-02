@@ -21,7 +21,10 @@
   function show(w) {
     const sel = w.querySelector('select'); if (sel.disabled) return;
     const pop = w.querySelector('.sz-sel-pop');
-    pop.innerHTML = [...sel.options].map((o, i) => `<button type="button" role="option" data-i="${i}" aria-selected="${o.selected}" ${o.disabled ? 'disabled' : ''}><span>${esc(o.text)}</span>${o.selected ? tick : ''}</button>`).join('');
+    // Длинный список (больше 12 пунктов или data-search) — с поиском сверху (разбор 11: «1000 магазинов листать»)
+    const many = sel.options.length > 12 || sel.hasAttribute('data-search');
+    pop.innerHTML = (many ? `<input type="search" class="sz-sel-q" placeholder="Поиск" aria-label="Поиск в списке" autocomplete="off">` : '') + [...sel.options].map((o, i) => `<button type="button" role="option" data-i="${i}" data-q="${esc((o.text + ' ' + (o.dataset.q || '')).toLowerCase())}" aria-selected="${o.selected}" ${o.disabled ? 'disabled' : ''}><span>${esc(o.text)}</span>${o.selected ? tick : ''}</button>`).join('');
+    if (many) { const q = pop.querySelector('.sz-sel-q'); q.addEventListener('input', () => { const v = q.value.trim().toLowerCase(); pop.querySelectorAll('[data-i]').forEach((b) => { b.hidden = Boolean(v) && !b.dataset.q.includes(v); }); }); setTimeout(() => q.focus(), 0); }
     close(); w.classList.add('is-open'); open = w; w.querySelector('.sz-sel-btn').setAttribute('aria-expanded', 'true');
     const r = w.getBoundingClientRect(); w.classList.toggle('is-up', innerHeight - r.bottom < 260 && r.top > 260);
     pop.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
@@ -37,6 +40,7 @@
       w.querySelector('.sz-sel-btn').focus(); return;
     }
     if (open && !e.target.closest('.sz-sel')) close();
+    if (e.target.closest('.sz-sel-q')) return;
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && open) { const w = open; close(); w.querySelector('.sz-sel-btn').focus(); }

@@ -2251,3 +2251,6 @@ tr.rk-tpl-p td { padding: 9px 12px !important; border-bottom: 1px solid var(--sz
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .sc-ord-top .st-red { color: #c4565e !important; background: #fdeeee !important; } }
 .sc-ava-disp { width: 22px !important; height: 22px !important; top: -7px !important; right: -8px !important; }
 .sc-ava-disp svg { width: 17px !important; height: 17px !important; }
+/* Поиск в длинном выпадающем списке (разбор 11) */
+.sz-sel-q { position: sticky; top: 0; z-index: 1; width: 100%; margin: 0 0 4px; padding: 8px 12px; border: 1px solid var(--sz-line); border-radius: 10px; background: var(--sz-panel); font: inherit; font-size: .88rem; color: var(--text); outline: none; }
+.sz-sel-q:focus { border-color: color-mix(in srgb, var(--text) 30%, transparent); }

@@ -7,7 +7,7 @@ import { lineChart as S_line, pieChart as S_pie } from '../seller-views.js';
 import { messagePage } from '../views.js';
 import { banEmail } from '../auth.js';
 import * as AC from './core.js';
-import { shell, pageHead, A, I, rub, fmtDT, fmtD, pill, copyId, empty, qs, pager, sortTh, tabs, kv, modalTpl, reasonField, staffChip, flash, tip, thumb } from './ui.js';
+import { shell, pageHead, A, I, rub, fmtDT, fmtD, pill, copyId, empty, qs, pager, sortTh, tabs, kv, modalTpl, reasonField, staffChip, flash, tip, thumb, bars, dropdownLinks } from './ui.js';
 
 export const adminV2 = express.Router();
 export const form = express.urlencoded({ extended: false, limit: '200kb' });
@@ -65,6 +65,7 @@ export const feeOf = (store, cat) => (store?.fee_pct != null ? store.fee_pct : c
 const MSK = 3 * 3_600_000;
 const dayStart = (t) => Math.floor((t + MSK) / 86_400_000) * 86_400_000 - MSK;
 const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+const DPER = { today: 'Сегодня', yday: 'Вчера', d7: '7 дней', d30: '30 дней', m3: '3 месяца', m6: '6 месяцев', y1: 'Год' };
 function dashRange(q) {
   const t = now(); const today = dayStart(t);
   if (/^\d{4}-\d{2}$/.test(q.month || '')) {
@@ -72,11 +73,18 @@ function dashRange(q) {
     const a = Date.UTC(y, m - 1, 1) - MSK; const b = Date.UTC(y, m, 1) - MSK;
     return { a, b, prevA: Date.UTC(y, m - 2, 1) - MSK, prevB: a, gran: 'day', month: q.month, label: `${MONTHS[m - 1]} ${y}` };
   }
-  const key = S.DPERIODS[q.period] ? q.period : 'd30';
+  // «По дате»: свой период с … по …
+  if (/^\d{4}-\d{2}-\d{2}$/.test(q.from || '')) {
+    const a = Date.parse(`${q.from}T00:00:00+03:00`);
+    const b = Math.min(t + 1, /^\d{4}-\d{2}-\d{2}$/.test(q.to || '') ? Date.parse(`${q.to}T23:59:59.999+03:00`) + 1 : t + 1);
+    if (b > a) { const days = (b - a) / 86_400_000; return { a, b, prevA: a - (b - a), prevB: a, gran: days <= 2 ? 'hour' : days <= 62 ? 'day' : days <= 200 ? 'week' : 'month', key: 'range', label: 'выбранный период' }; }
+  }
+  const key = DPER[q.period] ? q.period : 'd30';
   if (key === 'today') return { a: today, b: t + 1, prevA: today - 86_400_000, prevB: today, gran: 'hour', key, label: 'сегодня' };
+  if (key === 'yday') return { a: today - 86_400_000, b: today, prevA: today - 2 * 86_400_000, prevB: today - 86_400_000, gran: 'hour', key, label: 'вчера' };
   const days = { d7: 7, d30: 30, m3: 91, m6: 182, y1: 365 }[key];
   const a = today - (days - 1) * 86_400_000; const len = t + 1 - a;
-  return { a, b: t + 1, prevA: a - len, prevB: a, gran: days <= 31 ? 'day' : days <= 182 ? 'week' : 'month', key, label: S.DPERIODS[key].toLowerCase() };
+  return { a, b: t + 1, prevA: a - len, prevB: a, gran: days <= 31 ? 'day' : days <= 182 ? 'week' : 'month', key, label: DPER[key].toLowerCase() };
 }
 function buckets(r) {
   const out = []; const step = { hour: 3_600_000, day: 86_400_000, week: 7 * 86_400_000 }[r.gran];
@@ -86,8 +94,13 @@ function buckets(r) {
   return out;
 }
 const parseJ = (s) => { try { return JSON.parse(s) || {}; } catch { return {}; } };
-function periodData(a, b) {
-  const orders = db.prepare('SELECT * FROM orders WHERE created_at >= ? AND created_at < ? AND paid_at IS NOT NULL').all(a, b);
+let catMap = null; let catMapAt = 0;
+const cmap = () => { if (!catMap || Date.now() - catMapAt > 60_000) { catMap = Object.fromEntries(db.prepare('SELECT id, name, parent_id FROM categories').all().map((x) => [x.id, x])); catMapAt = Date.now(); } return catMap; };
+// Раздел 1-го уровня, к которому относится категория
+export const topSec = (id) => { const m = cmap(); let x = m[id]; while (x?.parent_id && m[x.parent_id]) x = m[x.parent_id]; return x?.id || ''; };
+function periodData(a, b, sec = '') {
+  let orders = db.prepare('SELECT * FROM orders WHERE created_at >= ? AND created_at < ? AND paid_at IS NOT NULL').all(a, b);
+  if (sec) orders = orders.filter((o) => o.store_id && topSec(parseJ(o.raw).snapshot?.category_id) === sec);
   const fee = (o) => (o.store_id && !['refunded', 'canceled'].includes(o.status) ? S.orderView(o).fee || 0 : 0);
   const gmv = orders.reduce((t, o) => t + (o.amount || 0), 0); const refunds = orders.reduce((t, o) => t + (o.refund_amount || 0), 0);
   return { orders, gmv, refunds, fee: orders.reduce((t, o) => t + fee(o), 0), feeOf: fee,
@@ -100,7 +113,11 @@ const pctCh = (x, y) => (y === 0 ? (x === 0 ? 0 : null) : r2(((x - y) / y) * 100
 const deltaEl = (v, inverse = false) => (v == null ? html`<span class="sz-delta">— к прошлому периоду</span>` : html`<span class="sz-delta ${v === 0 ? '' : (v > 0) !== inverse ? 'is-up' : 'is-down'}">${v > 0 ? '+' : ''}${v}% к прошлому периоду</span>`);
 adminV2.get('/', (req, res) => {
   const r = dashRange(req.query);
-  const cur = periodData(r.a, r.b); const prev = periodData(r.prevA, r.prevB);
+  const sec = typeof req.query.sec === 'string' && /^[\w-]{1,40}$/.test(req.query.sec) ? req.query.sec : '';
+  const cur = periodData(r.a, r.b, sec); const prev = periodData(r.prevA, r.prevB, sec);
+  const sections = db.prepare('SELECT id, name FROM categories WHERE parent_id IS NULL ORDER BY sort, name').all();
+  const keep = { period: r.key !== 'range' && !r.month ? r.key : '', month: r.month || '', from: r.key === 'range' ? req.query.from : '', to: r.key === 'range' ? req.query.to : '', sec, top: req.query.top || '' };
+  const link = (p) => qs('/admin', { ...keep, ...p });
   const c = menuCounts();
   const avg = (d) => (d.orders.length ? d.gmv / d.orders.length : 0);
   const kpis = [
@@ -120,8 +137,7 @@ adminV2.get('/', (req, res) => {
       stores: cur.stores.filter((x) => x.created_at >= a && x.created_at < b).length };
   });
   // Оборот по разделам каталога (по снимку товара в заказе)
-  const cats = Object.fromEntries(db.prepare('SELECT id, name, parent_id FROM categories').all().map((x) => [x.id, x]));
-  const top = (id) => { let x = cats[id]; while (x?.parent_id && cats[x.parent_id]) x = cats[x.parent_id]; return x?.name || 'Без раздела'; };
+  const top = (id) => cmap()[topSec(id)]?.name || 'Без раздела';
   const byCat = {}; cur.orders.forEach((o) => { const k = o.store_id ? top(parseJ(o.raw).snapshot?.category_id) : 'RESET (Digiseller)'; byCat[k] = (byCat[k] || 0) + o.amount; });
   const pieRows = Object.entries(byCat).sort((x, y) => y[1] - x[1]);
   const pie = pieRows.slice(0, 5).map(([label, value]) => ({ label, value: r2(value) }));
@@ -138,8 +154,14 @@ adminV2.get('/', (req, res) => {
     ['Заявки на вывод', c.finance, '/admin/finance?tab=payouts', I.wallet],
   ];
   const last = db.prepare('SELECT * FROM admin_audit ORDER BY id DESC LIMIT 10').all();
-  const topS = db.prepare('SELECT s.id, s.name, COUNT(o.id) AS n, COALESCE(SUM(o.amount),0) AS s FROM stores s JOIN orders o ON o.store_id = s.id AND o.created_at >= ? AND o.created_at < ? AND o.paid_at IS NOT NULL GROUP BY s.id ORDER BY s DESC LIMIT 5').all(r.a, r.b);
-  const topP = db.prepare('SELECT o.store_product_id AS id, p.title, COUNT(*) AS n, SUM(o.amount) AS s FROM orders o LEFT JOIN store_products p ON p.id = o.store_product_id WHERE o.created_at >= ? AND o.created_at < ? AND o.paid_at IS NOT NULL AND o.store_product_id IS NOT NULL GROUP BY o.store_product_id ORDER BY s DESC LIMIT 5').all(r.a, r.b);
+  const TOPS = { gmv: ['оборот', 'Сумма оплаченных заказов магазина за период'], fee: ['комиссия', 'Сколько заработала площадка на комиссии с этого магазина'], n: ['заказы', 'Число оплаченных заказов'] };
+  const topBy = TOPS[req.query.top] ? req.query.top : 'gmv';
+  const agg = (keyOf, labelOf) => { const m = new Map(); cur.orders.filter((o) => o.store_id).forEach((o) => { const k = keyOf(o); if (!k) return; const x = m.get(k) || { id: k, title: labelOf(o), n: 0, gmv: 0, fee: 0 }; x.n += 1; x.gmv += o.amount || 0; x.fee += cur.feeOf(o); m.set(k, x); }); return [...m.values()].sort((x, y) => y[topBy] - x[topBy]).slice(0, 5); };
+  const storeNames = Object.fromEntries(db.prepare('SELECT id, name FROM stores').all().map((x) => [x.id, x.name]));
+  const topS = agg((o) => o.store_id, (o) => storeNames[o.store_id] || 'Магазин');
+  const topP = agg((o) => o.store_product_id || parseJ(o.raw).snapshot?.title, (o) => parseJ(o.raw).snapshot?.title || 'Товар').map((x) => ({ ...x, href: /^sp_/.test(x.id) ? `/admin/products/s/${x.id}` : `/admin/orders?q=${encodeURIComponent(x.title)}` }));
+  const topVal = (x) => (topBy === 'n' ? `${x.n} зак.` : rub(r2(x[topBy])));
+  const topSub = (x) => (topBy === 'n' ? rub(r2(x.gmv)) : `${x.n} зак.`);
   const monthKey = r.month || (() => { const d = new Date(Date.now() + MSK); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`; })();
   const [my, mm] = monthKey.split('-').map(Number);
   const shift = (k) => { const d = new Date(Date.UTC(my, mm - 1 + k, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`; };
@@ -147,15 +169,18 @@ adminV2.get('/', (req, res) => {
   const chart = (key, title, body, foot) => html`<section class="sz-card ch-card" data-chart="${key}"><div class="ch-head"><b>${title}</b><button type="button" class="sz-ibtn" data-chart-expand aria-label="Развернуть">${I.expand || ''}${I.shrink || ''}</button></div><div class="ch-body">${body}</div>${foot ? html`<div class="ch-foot">${foot}</div>` : ''}</section>`;
   send(req, res, { title: 'Дашборд', active: 'dash', body: html`
     ${pageHead('Дашборд', '', `Сегодня, ${new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' })}`)}
-    <div class="sz-filters">
-      <div class="sz-seg">${Object.entries(S.DPERIODS).map(([k, t]) => html`<a href="/admin?period=${k}" class="${!r.month && r.key === k ? 'is-on' : ''}">${t}</a>`)}</div>
+    <form class="sz-filters ad-dash-f" method="get" action="/admin">
+      <div class="sz-seg">${Object.entries(DPER).map(([k, t]) => html`<a href="${link({ period: k, month: '', from: '', to: '' })}" class="${r.key === k ? 'is-on' : ''}">${t}</a>`)}</div>
+      <details class="ad-range ${r.key === 'range' ? 'is-on' : ''}"><summary>${I.cal || ''}${r.key === 'range' ? `${fmtD(r.a)} — ${fmtD(r.b - 1)}` : 'По дате'}${I.chevD}</summary>
+        <div class="ad-range-pop"><label>С <input type="date" name="from" value="${keep.from}" required></label><label>по <input type="date" name="to" value="${keep.to}"></label>
+          <input type="hidden" name="sec" value="${sec}"><button class="sz-btn sz-btn-ink">Показать</button></div></details>
       <div class="sz-month ${r.month ? 'is-on' : ''}" title="История по месяцам">
-        <a class="sz-ibtn" href="/admin?month=${shift(-1)}" aria-label="Предыдущий месяц">${I.chevL}</a>
-        <a class="sz-month-t" href="/admin?month=${monthKey}">${MONTHS[mm - 1]} ${my}</a>
-        <a class="sz-ibtn" href="/admin?month=${shift(1)}" aria-label="Следующий месяц">${I.chevR}</a>
+        <a class="sz-ibtn" href="${link({ month: shift(-1), period: '', from: '', to: '' })}" aria-label="Предыдущий месяц">${I.chevL}</a>
+        <a class="sz-month-t" href="${link({ month: monthKey, period: '', from: '', to: '' })}">${MONTHS[mm - 1]} ${my}</a>
+        <a class="sz-ibtn" href="${link({ month: shift(1), period: '', from: '', to: '' })}" aria-label="Следующий месяц">${I.chevR}</a>
       </div>
-      <a class="sz-btn sz-btn-ghost" href="/admin/load">${A.pulse || ''}Нагрузка сервера</a>
-    </div>
+      <div class="ad-dash-sec">${dropdownLinks('Все разделы', sections.map((x) => [x.id, x.name]), sec, (v) => link({ sec: v }))}</div>
+    </form>
     <div class="ad-stats ad-stats-4">${kpis.map(([t, v, d, hint, href, inv]) => html`<a class="sz-card ad-kpi" href="${href}"><small>${t}${tip(hint)}</small><b>${v}</b>${deltaEl(d, inv)}</a>`)}</div>
     <div class="ad-dash">
       <section class="sz-card ad-attn"><h2 class="sz-h2">Нужно внимание</h2>
@@ -168,12 +193,14 @@ adminV2.get('/', (req, res) => {
       ${chart('users', 'Новые пользователи и магазины', S_line(series, [{ key: 'users', label: 'Пользователи', color: 'c2', fill: true }, { key: 'stores', label: 'Магазины', color: 'c0' }], r.gran),
         html`<span class="ch-key"><i class="ch-b-c2"></i>Пользователи ${total('users')}</span><span class="ch-key"><i class="ch-b-c0"></i>Магазины ${total('stores')}</span>`)}
       ${chart('cats', 'Оборот по разделам', S_pie(pie), 'Доля каждого раздела каталога в обороте за период')}
-      <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Когда покупают</h2><span class="sz-muted">${cur.orders.length ? `пик ${String(peak).padStart(2, '0')}:00–${String((peak + 1) % 24).padStart(2, '0')}:00` : 'по Москве'}</span></div>
-        <div class="ad-chart ad-chart-24">${hours.map((v, h) => html`<div class="ad-chart-c ${h === peak && v ? 'is-today' : ''}" data-tip="${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00 — ${v} зак."><span class="ad-chart-v">${v || ''}</span><i class="h-${v ? Math.max(1, Math.round((v / hMax) * 20)) * 5 : 0}"></i><small>${h % 3 === 0 ? h : ''}</small></div>`)}</div></section>
-      <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Лучшие продавцы</h2><a class="sz-muted" href="/admin/sellers?sort=turnover&dir=desc">Все</a></div>
-        ${topS.length ? html`<ol class="ad-top">${topS.map((x) => html`<li><a href="/admin/sellers/${x.id}">${x.name}</a><span class="sz-muted">${x.n} зак.</span><b>${rub(x.s)}</b></li>`)}</ol>` : html`<p class="sz-muted">Продаж за период нет.</p>`}</section>
-      <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Лучшие товары</h2><a class="sz-muted" href="/admin/products">Все</a></div>
-        ${topP.length ? html`<ol class="ad-top">${topP.map((x) => html`<li><a class="ad-clip" href="/admin/products/s/${x.id}">${x.title || 'Товар'}</a><span class="sz-muted">${x.n} зак.</span><b>${rub(x.s)}</b></li>`)}</ol>` : html`<p class="sz-muted">Продаж за период нет.</p>`}</section>
+      <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Когда покупают</h2><span class="sz-muted">${cur.orders.length ? `${r.label}, пик ${String(peak).padStart(2, '0')}:00–${String((peak + 1) % 24).padStart(2, '0')}:00 по Москве` : 'по Москве'}</span></div>
+        ${bars(hours.map((v, h) => ({ v, label: String(h), hot: h === peak && v, tip: `${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00 — ${v} зак.` })))}
+        <p class="sz-muted ad-small">Сколько заказов оплатили в каждый час суток за ${r.label}. Число над столбиком — заказы, внизу — час.</p></section>
+      <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Лучшие продавцы ${tip(`Места по признаку «${TOPS[topBy][0]}»: ${TOPS[topBy][1].toLowerCase()}. Переключите, чтобы увидеть, кто больше продаёт или кто больше приносит площадке.`)}</h2>
+          <div class="sz-seg sz-seg-sm">${Object.entries(TOPS).map(([k, [t]]) => html`<a href="${link({ top: k })}" class="${topBy === k ? 'is-on' : ''}">${t[0].toUpperCase() + t.slice(1)}</a>`)}</div><a class="sz-muted" href="/admin/sellers?sort=turnover&dir=desc">Все</a></div>
+        ${topS.length ? html`<ol class="ad-rank">${topS.map((x, i) => html`<li><i>${i + 1}</i><a class="ad-clip" href="/admin/sellers/${x.id}">${x.title}</a><small>${topSub(x)}</small><b>${topVal(x)}</b></li>`)}</ol>` : html`<p class="sz-muted">Продаж за период нет.</p>`}</section>
+      <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Лучшие товары ${tip(`Тот же признак, что у продавцов: ${TOPS[topBy][0]}.`)}</h2><a class="sz-muted" href="/admin/products">Все</a></div>
+        ${topP.length ? html`<ol class="ad-rank">${topP.map((x, i) => html`<li><i>${i + 1}</i><a class="ad-clip" href="${x.href}" title="${x.title}">${x.title}</a><small>${topSub(x)}</small><b>${topVal(x)}</b></li>`)}</ol>` : html`<p class="sz-muted">Продаж за период нет.</p>`}</section>
       <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Последние действия команды</h2><a class="sz-muted" href="/admin/audit">Журнал</a></div>
         ${last.length ? html`<ul class="ad-feed">${last.map((a) => html`<li>${staffChip(a.actor)}<span class="ad-clip" title="${a.action}${a.target_label ? ` · ${a.target_label}` : ''}">${a.action}${a.target_label ? html` · <b>${a.target_label}</b>` : ''}</span><time>${fmtDT(a.created_at)}</time></li>`)}</ul>` : html`<p class="sz-muted">Пока пусто. Здесь появится, кто и что менял.</p>`}</section>
     </div>

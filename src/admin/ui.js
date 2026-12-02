@@ -82,10 +82,13 @@ export function shell(req, { title, active, body, counts = {}, bare = false, wid
         <button type="button" class="sz-acc-btn" data-pop-btn aria-label="Меню аккаунта" aria-expanded="false"><span class="sz-ava ad-ava c-${me.color}">${me.nick.slice(0, 1).toUpperCase()}</span><span class="sz-acc-t"><b>${me.nick}</b><small>${me.owner ? 'Владелец' : 'Сотрудник'}</small></span>${I.chevD}</button>
         <div class="sz-pop sz-acc-pop">
           <div class="sz-acc-head"><span class="sz-ava ad-ava c-${me.color}">${me.nick.slice(0, 1).toUpperCase()}</span><span><b>${me.nick}</b><small>${req.user.email}</small></span></div>
-          <a href="/admin/team">${A.team}Мой ник и цвет</a>
-          <a href="/" data-no-spa>${A.globe}На сайт</a>
-          ${req.user.store ? html`<a href="/seller" data-no-spa>${I.store}Кабинет продавца</a>` : ''}
+          <a href="/" data-no-spa>${A.globe}На площадку</a>
+          <a href="${req.user.store ? '/seller' : '/sell'}" data-no-spa>${I.store}${req.user.store ? 'Кабинет продавца' : 'Открыть магазин'}</a>
           <a href="/account/purchases" data-no-spa>${I.bag}Мои покупки</a>
+          <a href="/admin" class="is-here">${A.shield}Админка</a>
+          <hr>
+          <a href="/admin/team?me=1">${A.team}Мой ник и цвет</a>
+          <a href="/admin/settings?g=admin">${A.sliders}Настройки админки</a>
           <form method="post" action="/logout" data-no-spa><button type="submit">${I.out}Выйти</button></form>
         </div>
       </div>
@@ -119,3 +122,17 @@ export const modalTpl = (name, title, inner, action, btn = 'Подтвердит
   <h2 class="sz-h2">${title}</h2>${inner}<div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button class="sz-btn ${btnCls}">${btn}</button></div></form></template>`;
 export const kv = (rows) => html`<dl class="ad-kv">${rows.filter(Boolean).map(([k, v]) => html`<div><dt>${k}</dt><dd>${v ?? '—'}</dd></div>`)}</dl>`;
 export const toggle = (name, on, attrs = '') => html`<input type="checkbox" class="sz-tgl" name="${name}" value="1" ${on ? 'checked' : ''} ${raw(attrs)}>`;
+
+// Столбики (разбор 11): число над каждым столбиком по центру, ниже — линия оси и подписи времени под ней.
+// items: [{ v, label, tip, hot }]; fmt — как писать число. Высота — классы h-0…h-100 (CSP не пускает инлайн-стили).
+export const bars = (items, { fmt = (v) => v, cls = '' } = {}) => {
+  const max = Math.max(1, ...items.map((x) => x.v || 0));
+  const n = items.length;
+  return html`<div class="ad-bars ${cls} n-${n}">
+    <div class="ad-bars-plot">${items.map((x) => html`<div class="ad-bar ${x.hot ? 'is-hot' : ''}" data-tip="${x.tip || ''}"><span>${x.v ? fmt(x.v) : ''}</span><i class="h-${x.v ? Math.max(1, Math.round((x.v / max) * 20)) * 5 : 0}"></i></div>`)}</div>
+    <div class="ad-bars-x">${items.map((x) => html`<small>${x.label ?? ''}</small>`)}</div>
+  </div>`;
+};
+
+// Выпадающий список-переход: выбор пункта сразу открывает ссылку (фильтры без кнопки «Применить»)
+export const dropdownLinks = (all, items, cur, urlOf, label = all) => html`<select data-go data-search aria-label="${label}"><option value="${urlOf('')}">${all}</option>${items.map(([v, t, q]) => html`<option value="${urlOf(v)}" ${v === cur ? 'selected' : ''} ${q ? raw(`data-q="${String(q).replace(/"/g, '')}"`) : ''}>${t}</option>`)}</select>`;
