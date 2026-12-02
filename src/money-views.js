@@ -38,8 +38,10 @@ export function buyerPayments(user) {
   const note = (x) => (x.kind === 'payment' ? (x.frozen ? `${x.store} · идёт спор, деньги у площадки до решения` : x.store) : x.kind === 'refund' ? (x.sent ? 'Деньги отправлены' : 'Деньги придут тем же способом, которым вы платили, обычно за 1–5 дней') : 'Тем же способом, которым вы платили');
   return html`
     <div class="mn-pay-sum glass"><div><small>Оплачено</small><b>${rub(Math.round(paid * 100) / 100)}</b></div><div><small>Вернули</small><b>${rub(Math.round(back * 100) / 100)}</b></div></div>
-    <div class="mn-pay glass">${list.map((x) => html`<a class="mn-pay-row" href="/account/orders/${x.order_id}">
-      <span class="mn-pay-ico mn-pay-${x.kind}">${x.kind === 'payment' ? I.bag : I.refund}</span>
-      <span class="mn-pay-t"><b>${label(x)} № ${x.no}</b><small>${x.title}</small><small class="muted">${note(x)}</small></span>
-      <span class="mn-pay-r"><b class="${x.kind === 'payment' ? '' : 'is-plus'}">${x.kind === 'payment' ? '−' : '+'}${rub(Math.abs(x.sum))}</b><small class="muted">${fmtDT(x.created_at)}</small></span></a>`)}</div>`;
+    <div class="mn-pay mn-pt glass"><div class="mn-pt-h"><span>Дата</span><span>Операция</span><span>Заказ</span><span class="n">Сумма</span></div>
+    ${list.map((x) => html`<a class="mn-pt-r" href="/account/orders/${x.order_id}">
+      <span class="mn-pt-d">${fmtDT(x.created_at)}</span>
+      <span class="mn-pay-t"><b>${label(x)}</b><small>${x.title}</small><small class="muted">${note(x)}</small></span>
+      <span class="mn-pt-no">№ ${x.no}</span>
+      <span class="n"><b class="${x.kind === 'payment' ? '' : 'is-plus'}">${x.kind === 'payment' ? '−' : '+'}${rub(Math.abs(x.sum))}</b></span></a>`)}</div>`;
 }
