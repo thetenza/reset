@@ -370,50 +370,56 @@
       const fb = $('[data-fee-box]', form); if (fb) fb.hidden = !catSel.value;
       form.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    // Категория (02.12): ищем игру/сервис → все типы товара кнопками → комиссия типа
+    // Категория (02.12): кнопка → окно «разделы слева, игры и сервисы справа» + поиск → все типы товара кнопками → комиссия типа
     const c2 = $('[data-cat2]', form);
     if (c2 && catSel) {
       const tree = JSON.parse(c2.dataset.catTree || '[]');
-      const q = $('[data-cat2-q]', c2); const dd = $('[data-cat2-dd]', c2); const crumb = $('[data-cat2-crumb]', c2);
+      const btn = $('[data-cat2-open]', c2); const lbl = $('[data-cat2-label]', c2); const pop = $('[data-cat2-pop]', c2);
+      const q = $('[data-cat2-q]', c2); const secsEl = $('[data-cat2-secs]', c2); const list = $('[data-cat2-list]', c2);
       const wrap = $('[data-cat2-types-wrap]', form); const pills = $('[data-cat2-types]', form);
-      let game = tree.find((g) => g.t.some(([id]) => id === catSel.value)) || null; let act = -1; let hits = [];
-      const norm = (x) => x.toLowerCase().replace(/ё/g, 'е');
-      const showDd = (on) => { dd.hidden = !on; q.setAttribute('aria-expanded', String(on)); };
-      const drawCrumb = () => {
-        if (!game) { crumb.hidden = true; return; }
-        const t = game.t.find(([id]) => id === catSel.value);
-        crumb.innerHTML = `${game.s ? `${esc(game.s)} › ` : ''}<b>${esc(game.n)}</b>${t && game.t.length > 1 ? ` › <b>${esc(t[1])}</b>` : ''}`; crumb.hidden = false;
-      };
-      const setCat = (id) => { catSel.value = id; catSel.dispatchEvent(new Event('change', { bubbles: true })); $$('[data-cat2-id]', pills).forEach((b) => { const on = b.dataset.cat2Id === id; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); }); drawCrumb(); };
-      const choose = (g) => {
-        game = g; q.value = g.n; showDd(false);
-        pills.innerHTML = g.t.map(([id, n]) => `<button type="button" class="sz-cat2-pill" data-cat2-id="${id}" aria-pressed="false">${esc(n)}</button>`).join('');
-        wrap.hidden = false;
-        if (g.t.length === 1) setCat(g.t[0][0]); else { catSel.value = ''; catSel.dispatchEvent(new Event('change', { bubbles: true })); drawCrumb(); }
-      };
+      const secs = [...new Set(tree.map((g) => g.s || 'Другое'))];
+      let game = tree.find((g) => g.t.some(([id]) => id === catSel.value)) || null;
+      let sec = game ? (game.s || 'Другое') : secs[0];
+      const norm = (x) => String(x).toLowerCase().replace(/ё/g, 'е');
+      const gBtn = (g, i, withSec) => `<button type="button" data-cat2-g="${i}" class="${game === g ? 'is-on' : ''}"><span>${esc(g.n)}</span>${withSec ? `<small>${esc(g.s)}</small>` : ''}</button>`;
+      let shown = [];
       const render = () => {
         const term = norm(q.value.trim());
-        if (!term) { showDd(false); return; }
-        const starts = []; const has = [];
-        tree.forEach((g) => { const n = norm(g.n); if (n.startsWith(term)) starts.push(g); else if (n.includes(term) || norm(g.s).includes(term)) has.push(g); });
-        hits = starts.concat(has).slice(0, 8); act = hits.length ? 0 : -1;
-        dd.innerHTML = hits.length ? hits.map((g, i) => `<button type="button" role="option" data-cat2-g="${i}" class="${i === act ? 'is-act' : ''}"><span>${esc(g.n)}</span><small>${esc(g.s)}</small></button>`).join('') : '<p class="sz-cat-empty">Ничего не нашли. Напишите в поддержку, добавим</p>';
-        showDd(true);
-      };
-      q.addEventListener('input', render);
-      q.addEventListener('focus', () => { if (q.value && (!game || q.value !== game.n)) render(); });
-      q.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); if (hits[act]) choose(hits[act]); return; }
-        if (e.key === 'Escape') { showDd(false); return; }
-        if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hits.length && !dd.hidden) {
-          e.preventDefault(); act = (act + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length;
-          $$('[data-cat2-g]', dd).forEach((b, i) => b.classList.toggle('is-act', i === act));
+        secsEl.hidden = !!term;
+        secsEl.innerHTML = secs.map((s) => `<button type="button" data-cat2-sec="${esc(s)}" class="${s === sec ? 'is-on' : ''}">${esc(s)}<small>${tree.filter((g) => (g.s || 'Другое') === s).length}</small></button>`).join('');
+        if (term) {
+          const starts = []; const has = [];
+          tree.forEach((g) => { const n = norm(g.n); if (n.startsWith(term)) starts.push(g); else if (n.includes(term)) has.push(g); });
+          shown = starts.concat(has);
+          list.innerHTML = shown.map((g, i) => gBtn(g, i, true)).join('') || '<p class="sz-cat-empty">Ничего не нашли. Напишите в поддержку, добавим</p>';
+        } else {
+          shown = tree.filter((g) => (g.s || 'Другое') === sec);
+          list.innerHTML = shown.map((g, i) => gBtn(g, i, false)).join('');
         }
-      });
-      dd.addEventListener('mousedown', (e) => e.preventDefault());
-      dd.addEventListener('click', (e) => { const b = e.target.closest('[data-cat2-g]'); if (b) choose(hits[Number(b.dataset.cat2G)]); });
+        list.scrollTop = 0;
+      };
+      const open = (on) => {
+        pop.hidden = !on; c2.classList.toggle('is-open', on); btn.setAttribute('aria-expanded', String(on));
+        if (on) { q.value = ''; sec = game ? (game.s || 'Другое') : sec; render(); $('.is-on', list)?.scrollIntoView({ block: 'nearest' }); }
+      };
+      const setCat = (id) => {
+        catSel.value = id; catSel.dispatchEvent(new Event('change', { bubbles: true }));
+        $$('[data-cat2-id]', pills).forEach((b) => { const on = b.dataset.cat2Id === id; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
+      };
+      const choose = (g) => {
+        game = g; lbl.textContent = `${g.s ? `${g.s} › ` : ''}${g.n}`; lbl.classList.remove('is-ph'); open(false); btn.focus();
+        pills.innerHTML = g.t.map(([id, n]) => `<button type="button" class="sz-cat2-pill" data-cat2-id="${id}" aria-pressed="false">${esc(n)}</button>`).join('');
+        wrap.hidden = false;
+        if (g.t.length === 1) setCat(g.t[0][0]); else setCat('');
+      };
+      btn.addEventListener('click', () => open(pop.hidden));
+      q.addEventListener('input', render);
+      q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (q.value.trim() && shown[0]) choose(shown[0]); } });
+      secsEl.addEventListener('click', (e) => { const b = e.target.closest('[data-cat2-sec]'); if (b) { sec = b.dataset.cat2Sec; render(); } });
+      list.addEventListener('click', (e) => { const b = e.target.closest('[data-cat2-g]'); if (b) choose(shown[Number(b.dataset.cat2G)]); });
       pills.addEventListener('click', (e) => { const b = e.target.closest('[data-cat2-id]'); if (b) setCat(b.dataset.cat2Id); });
-      document.addEventListener('click', (e) => { if (!e.composedPath().includes(c2)) showDd(false); });
+      document.addEventListener('click', (e) => { if (!pop.hidden && !e.composedPath().includes(c2)) open(false); });
+      c2.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { open(false); btn.focus(); } });
     }
     // Цена: комиссия RESET + комиссия платёжной системы, которую продавец делит с покупателем (ползунок = доля продавца, 0–100%)
     const pay = $('[data-pay]', form); const range = $('[data-pay-range]', form); const inS = $('[data-pay-s]', form); const inB = $('[data-pay-b]', form);

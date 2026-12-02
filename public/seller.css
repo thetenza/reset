@@ -1660,7 +1660,7 @@ form.is-off .sz-nrest{opacity:.45;pointer-events:none}
 @media (max-width: 700px) { .sz-price-row { grid-template-columns: minmax(0, 1fr) !important; } }
 /* категория: выбор по шагам — категория, потом подкатегория */
 .sz-cat { position: relative; min-width: 0; }
-.sz-cat-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding: 0 14px; border: 0; border-radius: 12px; font: inherit; text-align: left; color: var(--text); background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--border); cursor: pointer; }
+.sz-cat-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding: 0 14px; border: 0; border-radius: 12px; font: inherit; text-align: left; color: var(--text); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); cursor: pointer; }
 .sz-cat-btn .is-ph { color: var(--muted); }
 .sz-cat.is-open .sz-cat-btn { box-shadow: inset 0 0 0 1.5px var(--text); }
 .sz-cat-btn svg { flex: none; color: var(--muted); }
@@ -2170,10 +2170,23 @@ td.is-paid .rk-cell:not(.is-changed):not(.is-del) { background: color-mix(in srg
 .sz-cat2 { position: relative; display: grid; gap: 8px; }
 .sz-cat2-in svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
 .sz-cat2-in input::-webkit-search-cancel-button { display: none; }
-.sz-cat2-dd { position: absolute; z-index: 40; left: 0; right: 0; top: 50px; padding: 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 12px 32px rgba(0, 0, 0, .12); display: grid; gap: 2px; max-height: 320px; overflow: auto; scrollbar-width: thin; }
-.sz-cat2-dd button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; font: inherit; font-size: 14px; text-align: left; color: var(--text); background: none; cursor: pointer; }
-.sz-cat2-dd button small { color: var(--muted); font-size: 12px; white-space: nowrap; }
-.sz-cat2-dd button:hover, .sz-cat2-dd button.is-act { background: var(--sz-soft); }
+.sz-cat2.is-open .sz-cat-btn { box-shadow: inset 0 0 0 1.5px var(--pay-s, #6d5bd0); }
+.sz-cat2-pop { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 6px); padding: 10px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 14px 40px rgba(0, 0, 0, .12); display: grid; gap: 8px; }
+.sz-cat2-pop .sz-cat2-in { height: 40px; border-radius: 10px; background: var(--sz-soft); box-shadow: none; }
+.sz-cat2-pop .sz-cat2-in:focus-within { box-shadow: inset 0 0 0 1px var(--border); }
+.sz-cat2-cols { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 8px; height: 340px; }
+.sz-cat2-cols:has(.sz-cat2-secs[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.sz-cat2-secs, .sz-cat2-list { display: flex; flex-direction: column; gap: 2px; overflow: auto; scrollbar-width: thin; min-height: 0; }
+.sz-cat2-secs { padding-right: 8px; border-right: 1px solid var(--border); }
+.sz-cat2-secs button, .sz-cat2-list button { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; font: inherit; font-size: 14px; text-align: left; color: var(--text); background: none; cursor: pointer; }
+.sz-cat2-secs button small, .sz-cat2-list button small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.sz-cat2-secs button:hover, .sz-cat2-list button:hover { background: var(--sz-soft); }
+.sz-cat2-secs button.is-on, .sz-cat2-list button.is-on { background: var(--sz-soft); font-weight: 600; }
+@media (max-width: 640px) {
+  .sz-cat2-cols { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 380px; }
+  .sz-cat2-secs { flex-direction: row; overflow-x: auto; padding: 0 0 6px; border-right: 0; border-bottom: 1px solid var(--border); }
+  .sz-cat2-secs button { width: auto; white-space: nowrap; }
+}
 .sz-cat2-crumb { font-size: 13px; color: var(--muted); }
 .sz-cat2-crumb b { font-weight: 600; color: var(--text); }
 .sz-cat2-pills { display: flex; flex-wrap: wrap; gap: 6px; }
