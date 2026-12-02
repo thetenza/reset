@@ -2348,3 +2348,10 @@ html:has(.sz-body)::-webkit-scrollbar { display: none; }
 .sz-body .sz-t-ord .sz-tr > :last-child::before { content: "" !important; display: block !important; position: absolute !important; left: -6px !important; top: -10px !important; bottom: -10px !important; width: 1px !important; background: var(--sz-line) !important; }
 @media (min-width: 861px) { .sz-main.is-bare { overflow: hidden; } } /* разбор 11: рабочие зоны чатов не прокручивают страницу */
 body.sz-body > svg:not([class]) { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* разбор 11.66: окно вывода — расчёт как у GGSEL */
+.sz-wd-calc { display: grid; gap: 8px; padding: 14px 16px; border-radius: 14px; background: var(--sz-soft); }
+.sz-wd-calc > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: .9rem; }
+.sz-wd-calc > div > span { color: var(--muted); }
+.sz-wd-calc .sz-wd-total { margin: 4px 0 0; padding: 10px 0 0; border-top: 1px solid var(--sz-line); background: none; font-size: 1rem; }
+.sz-wd-calc .sz-wd-total > span { color: var(--text); font-weight: 600; }

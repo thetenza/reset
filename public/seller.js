@@ -835,7 +835,8 @@
     if (e.target.matches('[data-wd-method], input[name="account"]')) { wdSync(f); if (e.target.name === 'account') $('[data-wd-dd]', f).open = false; }
   });
   // сумма: «Всё» подставляет доступное (не больше лимита заявки), итог считается сразу
-  const wdTotal = (f) => { const v = Number(String($('[data-wd-amount]', f).value).replace(/\s/g, '').replace(',', '.')) || 0; $('[data-wd-total]', f).textContent = `${v.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ₽`; };
+  // разбор 11.66: как у GGSEL — «Спишется с баланса», комиссия за вывод, «Зачислится на счёт»
+  const wdTotal = (f) => { const v = Number(String($('[data-wd-amount]', f).value).replace(/\s/g, '').replace(',', '.')) || 0; const box = $('[data-wd-fee]', f); const pct = Number(box?.dataset.wdFee) || 0; const fee = Math.round(v * pct) / 100; const r = (x) => `${x.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ₽`; const out = $('[data-wd-out]', f); if (out) out.textContent = r(v); if (pct && v) $('[data-wd-feev]', f).textContent = `${String(pct).replace('.', ',')}% · ${r(fee)}`; $('[data-wd-total]', f).textContent = r(Math.max(0, v - fee)); };
   document.addEventListener('input', (e) => { const f = e.target.closest?.('[data-wd]'); if (f && e.target.matches('[data-wd-amount]')) wdTotal(f); });
   document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-wd-all]'); if (!b) return; const f = b.closest('[data-wd]'); const i = $('[data-wd-amount]', f); i.value = i.dataset.max > 0 ? i.dataset.max : ''; wdTotal(f); i.focus(); });
   new MutationObserver(() => { $$('[data-wd]:not([data-wd-ok])').forEach((f) => { f.dataset.wdOk = '1'; wdSync(f); }); }).observe(document.body, { childList: true, subtree: true });

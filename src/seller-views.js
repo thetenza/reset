@@ -227,7 +227,11 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
             </details>
             <label class="sz-wd-new" data-wd-new ${accounts.length ? raw('hidden') : ''}><span class="visually-hidden">Реквизиты</span><input name="details" maxlength="60" placeholder="Номер карты" autocomplete="off" data-wd-details></label>
           </div>
-          <div class="sz-wd-total"><span>Итого к выводу</span><b data-wd-total>0 ₽</b></div>
+          <div class="sz-wd-calc" data-wd-fee="${Number(setting('finance_payout_fee_pct')) || 0}">
+            <div><span>Спишется с баланса</span><b data-wd-out>0 ₽</b></div>
+            <div><span>Комиссия за вывод</span><b data-wd-feev>${Number(setting('finance_payout_fee_pct')) ? `${String(setting('finance_payout_fee_pct')).replace('.', ',')}%` : 'Без комиссии'}</b></div>
+            <div class="sz-wd-total"><span>Зачислится на счёт</span><b data-wd-total>0 ₽</b></div>
+          </div>
           <p class="sz-muted sz-wd-note">Заявки проверяем вручную, обычно в течение суток. Новый счёт сохранится для следующих выводов.</p>
           <div class="sz-form-foot sz-foot-2"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отменить</button><button class="sz-btn sz-btn-main" type="submit">Вывести</button></div>
         </form>
