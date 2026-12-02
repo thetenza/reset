@@ -3233,3 +3233,27 @@ button.footer-chat { border: 0; padding: 0; cursor: pointer; font: inherit; bord
 .sup-send { min-height: 40px; border-radius: 11px; font-size: .9rem; background: var(--text); color: var(--surface); }
 
 .sup-field .sdd-btn { min-height: 36px; padding: 0 10px; border-radius: 10px; font-size: .88rem; }
+
+/* разбор 9, 07:05: «Все предложения» как у GGSEL — крупные строки без картинки, продавец и оценка в каждой строке */
+@media (min-width: 1101px) { .gp-offers { max-width: calc(100% - 328px) !important; } }
+.gp-offers .of-row.of-row2 { grid-template-columns: minmax(0, 1fr) auto auto; gap: 20px; padding: 18px 22px; border-radius: 18px; }
+.of-row2 .of-main { display: grid; gap: 6px; justify-items: start; }
+.of-row2 .of-title { font-size: 1.02rem; font-weight: 500; line-height: 1.35; }
+.of-row2 .of-meta { font-size: .86rem; color: var(--muted); }
+.of-store { color: var(--text); font-weight: 500; }
+.of-row2 .of-star { color: var(--text); }
+.of-prices { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.of-prices s { color: var(--muted); font-size: .95rem; }
+.of-row2 .of-price { font-size: 1.35rem; font-weight: 800; }
+.of-row2 .of-buy { min-width: 120px; min-height: 48px; border-radius: 12px !important; font-size: 1rem; }
+.gp-offers .of-row2:hover .of-buy { background: var(--text) !important; color: var(--surface) !important; }
+.of-row2 .of-kind { font-size: .76rem; padding: 2px 8px; border-radius: 8px; }
+@media (max-width: 640px) { .gp-offers .of-row.of-row2 { grid-template-columns: minmax(0, 1fr) auto; padding: 14px; } .of-row2 .of-buy { grid-column: 1 / -1; } }
+.gp-chips-h { margin: 2px 0 10px; font-size: 1.05rem; }
+.gp-best .of-meta { line-height: 1.5; }
+.gp-safe-card { display: flex; gap: 12px; margin-top: 12px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+.gp-safe-card svg { flex: none; width: 22px; height: 22px; margin-top: 2px; }
+.gp-safe-card b { display: block; font-size: .92rem; margin-bottom: 4px; }
+.gp-safe-card span { font-size: .84rem; color: var(--muted); line-height: 1.45; }
+.sr-chips { margin: 0 0 14px; }
+.sr-chips .gp-chip.is-on { cursor: default; }

@@ -465,13 +465,18 @@ export function categoryPage({ user, categories, cat, list, facets, filters, sor
 // Обложка и описание игры, «Тип товара» — подкатегории кнопками, подсказка «что ещё нужно», лидеры и «Все предложения» строками.
 const crossOf = (c) => { const [text, href, btn] = String(c?.cross_sell || '').split('|').map((x) => x.trim()); return text && /^(\/|https:\/\/)/.test(href || '') ? { text, href, btn: btn || 'Купить' } : null; };
 const priceOf = (p) => (p.live ? html`${p.live.discount ? html`<s class="pcard-old">${formatPrice(p.live.fullPrice, p.live.currency).replace(/,00(?=\s)/, '')}</s> ` : ''}${formatPrice(p.live.price, p.live.currency).replace(/,00(?=\s)/, '')}` : '');
+// Продавец и его оценка для строки/лидера: у товаров магазинов — из магазина, у демо-товаров каталога — демо-продавец
+const sellerOf = (p, st) => { const d = p.row?.demo_seller; return { name: p.store?.name || d?.name || 'RESET', rating: st?.rating || d?.rating || null, reviews: st?.reviews ?? d?.reviews ?? 0 }; };
+const sellerLine = (p, st) => {
+  const s = sellerOf(p, st); const num = (n) => new Intl.NumberFormat('ru-RU').format(n);
+  return html`${p.sales ? html`${salesShort(p.sales)} ` : ''}от <b class="of-store">${s.name}</b>${s.rating ? html` <span class="of-star">★ ${String(s.rating).replace('.', ',')}</span> <span class="muted">(${num(s.reviews)})</span>` : ''}`;
+};
 function offerRow(p, kind, st) {
-  const num = (n) => new Intl.NumberFormat('ru-RU').format(n);
-  return html`<li class="of-row"><a class="of-link" href="/p/${p.row.slug}" aria-label="${p.title}"></a>
-    ${p.images[0] ? html`<img class="of-img" src="${p.images[0]}" alt="" loading="lazy">` : html`<span class="of-img">${mark()}</span>`}
+  const old = p.live?.discount ? formatPrice(p.live.fullPrice, p.live.currency).replace(/,00(?=\s)/, '') : '';
+  return html`<li class="of-row of-row2"><a class="of-link" href="/p/${p.row.slug}" aria-label="${p.title}"></a>
     <span class="of-main">${kind ? html`<span class="of-kind">${kind}</span>` : ''}<b class="of-title">${p.title}</b>
-      <small class="of-meta">${p.sales ? html`${salesShort(p.sales)} · ` : ''}${p.store ? html`${p.store.name}${st?.rating ? html` <span class="of-star">★ ${String(st.rating).replace('.', ',')}</span> <span class="muted">(${num(st.reviews)})</span>` : ''}` : 'RESET'}</small></span>
-    <span class="of-price">${priceOf(p)}</span>
+      <small class="of-meta">${sellerLine(p, st)}</small></span>
+    <span class="of-prices">${old ? html`<s>${old}</s>` : ''}<b class="of-price">${p.live ? formatPrice(p.live.price, p.live.currency).replace(/,00(?=\s)/, '') : ''}</b></span>
     <a class="btn of-buy" href="/p/${p.row.slug}">${p.state === 'available' ? 'Купить' : 'Смотреть'}</a></li>`;
 }
 // Карточки «Тип товара» (разбор 8): название, цена «от», одна короткая подсказка и действие
@@ -515,16 +520,16 @@ export function gamePage({ user, categories, game, cat, subs, list, leaders = []
     <div class="gp-main">
       <h1>${title}</h1>
       ${cross ? html`<div class="gp-cross">${game.cover ? html`<img src="${game.cover}" alt="">` : ''}<span>${cross.text}</span><a class="btn gp-cross-btn" href="${cross.href}">${cross.btn}</a></div>` : ''}
-      ${subs.length ? html`<nav class="gp-chips" aria-label="Подкатегории"><a class="gp-chip ${cat.id === game.id ? 'is-on' : ''}" href="/c/${game.slug}">Все</a>${subs.map((c) => html`<a class="gp-chip ${c.id === cat.id ? 'is-on' : ''}" href="/c/${c.id === cat.id ? game.slug : c.slug}" ${c.id === cat.id ? raw('aria-current="page"') : ''}>${c.name}</a>`)}</nav>` : ''}
+      ${subs.length ? html`<h2 class="gp-chips-h">Тип товара</h2><nav class="gp-chips" aria-label="Тип товара"><a class="gp-chip ${cat.id === game.id ? 'is-on' : ''}" href="/c/${game.slug}">Все</a>${subs.map((c) => html`<a class="gp-chip ${c.id === cat.id ? 'is-on' : ''}" href="/c/${c.id === cat.id ? game.slug : c.slug}" ${c.id === cat.id ? raw('aria-current="page"') : ''}>${c.name}</a>`)}</nav>` : ''}
     </div>
     <aside class="gp-side">
       ${best ? html`<a class="gp-best" href="/p/${best.row.slug}">
         <span class="gp-best-price">${priceOf(best)}</span>
         ${kindOf(best) ? html`<span class="of-kind">${kindOf(best)}</span>` : ''}
         <span class="gp-best-title">${best.title}</span>
-        <small class="of-meta">${best.sales ? html`${salesShort(best.sales)} · ` : ''}${best.store?.name || 'RESET'}${statOf(best)?.rating ? html` <span class="of-star">★ ${String(statOf(best).rating).replace('.', ',')}</span>` : ''}</small>
+        <small class="of-meta">${sellerLine(best, statOf(best))}</small>
         <span class="btn btn-wide gp-best-btn">Купить</span></a>` : ''}
-      ${safeBox('gp-safe2')}
+      ${safeCard()}
     </aside>
   </div>
   <section class="gp-offers">
@@ -561,26 +566,16 @@ export function favoritesPage({ user, categories, list, loaded }) {
   });
 }
 
-export function searchPage({ user, categories, q, cats = [], fixed = null, list = [], sort = 'popular', statOf = () => null, kindOf = () => '' }) {
+export function searchPage({ user, categories, q, cats = [], fixed = null, list = [], sort = 'popular' }) {
   const word = (fixed || q).trim(); const head = word.slice(0, 1).toUpperCase() + word.slice(1);
-  const best = list.find((p) => p.state === 'available');
   return layout({
     user, categories, q, title: q ? head : 'Поиск', noindex: true,
-    body: html`<div class="wrap gp sr-hub">
-      ${cats.length ? html`<div class="sr-hub-top"><div>
-        <h1 class="sr-hub-h">${head}</h1>
+    body: html`<div class="wrap cat-page sr-hub">
+      ${cats.length ? html`<h1 class="cat-h1">${head} <span class="count">${list.length}</span></h1>
         ${fixed ? html`<p class="muted search-fix">По запросу «${q}» ничего нет, показываем «${fixed}».</p>` : ''}
-        <nav class="gp-chips" aria-label="Разделы">${cats.map((c) => html`<a class="gp-chip" href="/c/${c.slug}">${c.name}</a>`)}</nav></div>
-        ${best ? html`<aside class="gp-side"><a class="gp-best" href="/p/${best.row.slug}">
-          <span class="gp-best-price">${priceOf(best)}</span>${kindOf(best) ? html`<span class="of-kind">${kindOf(best)}</span>` : ''}
-          <span class="gp-best-title">${best.title}</span>
-          <small class="of-meta">${best.sales ? html`${salesShort(best.sales)} · ` : ''}${best.store?.name || 'RESET'}</small>
-          <span class="btn btn-wide gp-best-btn">Купить</span></a></aside>` : ''}</div>
-      <section class="gp-offers">
-        <div class="gp-offers-h"><h2>Все предложения <span class="muted">${list.length}</span></h2>
-          <form method="get"><input type="hidden" name="q" value="${q}"><input type="hidden" name="all" value="1"><label class="tool">${icon.sort}<select name="sort" data-autosubmit aria-label="Сортировка">${Object.entries(SORTS).map(([k, t]) => html`<option value="${k}" ${k === sort ? 'selected' : ''}>${t}</option>`)}</select></label></form></div>
-        ${list.length ? html`<ul class="of-list">${list.map((p) => offerRow(p, kindOf(p), statOf(p)))}</ul>` : html`<p class="muted">Предложений пока нет.</p>`}
-      </section>`
+        <nav class="gp-chips sr-chips" aria-label="Разделы"><span class="gp-chip is-on">Все</span>${cats.map((c) => html`<a class="gp-chip" href="/c/${c.slug}">${c.name}</a>`)}</nav>
+        <form class="toolbar" method="get"><input type="hidden" name="q" value="${q}"><input type="hidden" name="all" value="1"><label class="tool">${icon.sort}<select name="sort" data-autosubmit aria-label="Сортировка">${Object.entries(SORTS).map(([k, t]) => html`<option value="${k}" ${k === sort ? 'selected' : ''}>${t}</option>`)}</select></label></form>
+        ${grid(list, 'Предложений пока нет.')}`
         : html`<h1 class="cat-h1">Поиск</h1><p class="muted">${q && q.length >= 2 ? 'Ничего не нашлось. Попробуйте другое название — например, GTA или Steam.' : 'Введите название — от 2 символов.'}</p>`}
     </div>`,
   });
@@ -605,6 +600,8 @@ function sellerBlock(store, st = {}) {
 }
 // разбор 9: коротко и без «откройте спор» — не подталкиваем к спору, сначала покупатель пишет продавцу
 const SAFE_ITEMS = ['Деньги получит продавец, только когда товар у вас', 'Если что-то не так, продавец поможет в чате заказа'];
+// Карточка под лидером, как у GGSEL: коротко, без слова «спор»
+const safeCard = () => html`<div class="gp-safe-card">${icon.shield}<div><b>Все сделки на ${config.brand} защищены</b><span>Деньги хранятся у нас, пока вы не получите товар. Если он не соответствует описанию, деньги вернутся.</span></div></div>`;
 const safeBox = (cls) => html`<details class="pp-safe ${cls}">
   <summary>${icon.shield}<span>Защита покупателя</span>${raw('<svg class="pp-safe-arr" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>')}</summary>
   <ul>${SAFE_ITEMS.map((t) => html`<li>${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>')}<span>${t}</span></li>`)}</ul>

@@ -53,8 +53,10 @@ const demoDesc = (title, kind, attrs) => {
   const facts = Object.entries(attrs || {}).map(([k, v]) => `• ${k}: ${v}`).join('\n');
   return `${title}\n\n${get}${facts ? `\n\nЧто вы получаете\n${facts}` : ''}\n\nКак получить\n1. Выберите параметры и оплатите заказ.\n2. ${how}\n3. Если что-то пошло не так, напишите продавцу в чат заказа — ответим в течение часа.\n\nВажно\n${note}`;
 };
+const DEMO_SELLERS = [['PlayKeys', 4.9, 1240], ['GameHub', 4.8, 610], ['Pixel Store', 4.9, 2215], ['KeyMarket', 4.7, 388]];
 const demoItem = (n, title, price, available, attrs, kind, badge, sales, options = [], extra = {}) => ({
   row: {
+    demo_seller: (([name, rating, reviews]) => ({ name, rating, reviews }))(DEMO_SELLERS[n % DEMO_SELLERS.length]),
     id: `demo_${n}`, slug: `demo-${n}`, title, short: null, description: demoDesc(title, kind, attrs),
     limitations: null, delivery: null, instruction: null, images: [`/demo/cover/${n}.svg`], attrs, kind, badge,
     category_id: 'cat_gta', featured: n >= 9, visibility: 'visible', digiseller_id: null, ...extra,
