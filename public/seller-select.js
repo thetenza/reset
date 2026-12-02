@@ -82,10 +82,13 @@
   const root = document.documentElement;
   const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  // заказ в споре (разбор 8): ширина деталей заказа своя, остальные заказы не трогает
+  KEYS.sided = ['--sc-side-w-d', 260, 720, 'reset:w-side-d'];
+  const which = (h) => (h.dataset.rz === 'side' && h.closest('.sc.is-disp') ? 'sided' : h.dataset.rz);
   Object.values(KEYS).forEach(([v, , , k]) => { const x = get(k); if (x) root.style.setProperty(v, `${x}px`); });
   document.addEventListener('pointerdown', (e) => {
     const h = e.target.closest?.('[data-rz]'); if (!h) return;
-    const [v, min, max, k] = KEYS[h.dataset.rz];
+    const [v, min, max, k] = KEYS[which(h)];
     const box = h.dataset.rz === 'menu' ? null : h.closest('.sc').getBoundingClientRect();
     e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('is-drag'); document.body.classList.add('sz-resizing');
     let w = 0;
@@ -96,7 +99,7 @@
     const up = () => { h.classList.remove('is-drag'); document.body.classList.remove('sz-resizing'); h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); if (w) set(k, w); };
     h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
   });
-  document.addEventListener('dblclick', (e) => { const h = e.target.closest?.('[data-rz]'); if (!h) return; const [v, , , k] = KEYS[h.dataset.rz]; root.style.removeProperty(v); set(k, ''); });
+  document.addEventListener('dblclick', (e) => { const h = e.target.closest?.('[data-rz]'); if (!h) return; const [v, , , k] = KEYS[which(h)]; root.style.removeProperty(v); set(k, ''); });
 })();
 
 

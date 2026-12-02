@@ -229,11 +229,30 @@ app.get('/c/:slug', async (req, res) => {
   res.send(String(views.categoryPage({ user: req.user, categories: req.cats, cat, list, facets, filters, sort, quick, subs, parent, pick, all: pickAll, tiles, leaders, demo: catalog.isDemoStorefront() })));
 });
 
+// Поиск (разбор 8, решение Arthur): ведёт только в раздел или узкую подкатегорию, не на конкретный товар —
+// покупатель выбирает среди всех продавцов раздела. Один подходящий раздел — сразу открываем его.
+async function searchCats(q, cats) {
+  const low = q.toLowerCase().trim(); if (low.length < 2) return [];
+  const flat = cats.flatMap((c) => [{ ...c, parent: null }, ...(c.subs || []).map((x) => ({ ...x, parent: c }))]);
+  const byId = new Map(flat.map((c) => [c.id, c]));
+  const hits = new Map();
+  for (const p of await catalog.search(q)) { const c = byId.get(p.row.category_id); if (c) hits.set(c.id, (hits.get(c.id) || 0) + 1); }
+  const named = flat.filter((c) => `${c.name} ${c.aliases || ''}`.toLowerCase().includes(low));
+  const out = new Map();
+  for (const c of named) out.set(c.id, { ...c, count: hits.get(c.id) || 0, named: true });
+  [...hits.entries()].sort((a, b) => b[1] - a[1]).forEach(([id, n]) => { if (!out.has(id)) out.set(id, { ...byId.get(id), count: n }); });
+  // раздел-родитель и его подкатегория совпали по названию — оставляем узкую подкатегорию, если она одна
+  const list = [...out.values()];
+  const subsHit = list.filter((c) => c.parent);
+  return subsHit.length === 1 && list.every((c) => c === subsHit[0] || c.id === subsHit[0].parent.id) ? subsHit : list;
+}
+app.get('/2fa', (req, res) => res.send(String(views.twofaPage({ user: req.user, categories: req.cats }))));
 app.get('/search', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 80) : '';
-  let list = await catalog.search(q); let fixed = null;
-  if (!list.length && q.trim().length >= 3) { fixed = await fixQuery(q.trim(), req.cats); if (fixed) list = await catalog.search(fixed); }
-  res.send(String(views.searchPage({ user: req.user, categories: req.cats, q, list, fixed })));
+  let cats = await searchCats(q, req.cats); let fixed = null;
+  if (!cats.length && q.trim().length >= 3) { fixed = await fixQuery(q.trim(), req.cats); if (fixed) cats = await searchCats(fixed, req.cats); }
+  if (cats.length === 1 && req.query.all !== '1') return res.redirect(302, `/c/${cats[0].slug}`);
+  res.send(String(views.searchPage({ user: req.user, categories: req.cats, q, cats, fixed })));
 });
 
 // Опечатки в поиске («clayde» → «claude»): ищем ближайшее слово из названий разделов и товаров (расстояние Левенштейна)
@@ -257,12 +276,10 @@ async function fixQuery(q, cats) {
 app.get('/api/suggest', async (req, res) => {
   let q = String(req.query.q || '').trim().slice(0, 80);
   if (q.length < 2) return res.json({ categories: [], products: [] });
-  let fixed = null;
-  if (!(await catalog.search(q)).length && !req.cats.some((c) => c.name.toLowerCase().includes(q.toLowerCase()))) { fixed = await fixQuery(q, req.cats); if (fixed) q = fixed; }
-  const low = q.toLowerCase();
-  const categories = req.cats.filter((c) => c.name.toLowerCase().includes(low)).slice(0, 4).map((c) => ({ name: c.name, slug: c.slug, theme: c.theme }));
-  const products = (await catalog.search(q)).slice(0, 6).map((p) => ({ title: p.title, slug: p.row.slug, image: p.images[0] || null, price: p.live ? p.live.price : null, currency: p.live?.currency || 'RUB' }));
-  res.set('Cache-Control', 'no-store').json({ categories, products, fixed });
+  let cats = await searchCats(q, req.cats); let fixed = null;
+  if (!cats.length) { fixed = await fixQuery(q, req.cats); if (fixed) cats = await searchCats(fixed, req.cats); }
+  const categories = cats.slice(0, 6).map((c) => ({ name: c.name, slug: c.slug, theme: c.theme || c.parent?.theme, parent: c.parent?.name || null, count: c.count }));
+  res.set('Cache-Control', 'no-store').json({ categories, products: [], fixed });
 });
 
 app.get('/demo/cover/:n.svg', (req, res) => {
@@ -271,6 +288,8 @@ app.get('/demo/cover/:n.svg', (req, res) => {
   res.type('image/svg+xml').set('Cache-Control', 'public, max-age=3600').send(views.demoCover(n));
 });
 
+// демо (разбор 8): у товара продавца меньше 20 отзывов — добавляем демо-отзывы, чтобы страница выглядела рабочей
+const withDemoReviews = (list, slug, kind) => (config.demo && list.length < 20 ? [...list, ...catalog.demoReviews(slug, kind, list.length)] : list);
 app.get('/p/:slug', async (req, res) => {
   const found = catalog.getRowBySlug(req.params.slug);
   if (found.redirectTo) return res.redirect(301, `/p/${found.redirectTo}`);
@@ -284,13 +303,13 @@ app.get('/p/:slug', async (req, res) => {
     p.storeStats = seller.storeStats(sp.store_id);
     const cat = sp.category_id ? catalog.getCategoryById(sp.category_id) : null;
     if (cat?.parent_id) cat.parent = catalog.getCategoryById(cat.parent_id);
-    return res.send(String(views.productPage({ p, cat, categories: req.cats, reviews: seller.productReviews(sp.id, 300), user: req.user, preview: req.query.preview === '1' && sp.store.owner_user_id === req.user?.id ? sp.id : null })));
+    return res.send(String(views.productPage({ p, cat, categories: req.cats, reviews: withDemoReviews(seller.productReviews(sp.id, 300), sp.slug, sp.type === 'manual' ? 'Активация' : 'Ключ'), user: req.user, preview: req.query.preview === '1' && sp.store.owner_user_id === req.user?.id ? sp.id : null })));
   }
   const p = await catalog.resolveProduct(found.row);
   if (p.state === 'hidden') return notFound(req, res, 'Товар недоступен', 'Этот товар сейчас скрыт владельцем магазина.');
   const cat = found.row.category_id ? catalog.getCategoryById(found.row.category_id) : null;
   if (cat?.parent_id) cat.parent = catalog.getCategoryById(cat.parent_id);
-  res.send(String(views.productPage({ p, cat, categories: req.cats, reviews: found.demo ? [] : catalog.productReviews(found.row.id), user: req.user })));
+  res.send(String(views.productPage({ p, cat, categories: req.cats, reviews: found.demo ? catalog.demoReviews(found.row.slug, found.row.kind) : catalog.productReviews(found.row.id), user: req.user })));
 });
 
 // ---------- Переход к оплате (S.4.2) ----------

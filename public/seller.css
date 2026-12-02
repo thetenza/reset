@@ -1960,3 +1960,60 @@ details.sc-dispute > small { display: block; margin: 6px 0 0 24px; }
 .case-grip::before { width: 56px !important; height: 5px !important; background: color-mix(in srgb, var(--text) 22%, transparent) !important; }
 .case-grip:hover { background: var(--sz-hover); }
 .case-grip:hover::before, .case-grip.is-drag::before { background: color-mix(in srgb, var(--text) 55%, transparent) !important; }
+
+/* разбор 8: весы у времени или в углу аватарки */
+.sc-dlg-top .sz-disp-near { margin: 0 4px 0 auto; width: 18px; height: 18px; }
+.sc-dlg-top .sz-disp-near svg { width: 16px; height: 16px; }
+.sc-ava-box { position: relative; flex: none; display: inline-grid; }
+.sc-ava-disp { position: absolute; top: -5px; right: -6px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; color: var(--text); background: var(--sz-panel, var(--bg)); box-shadow: 0 0 0 2px var(--sz-panel, var(--bg)); }
+.sc-ava-disp svg { width: 13px; height: 13px; }
+.sc-dlg.is-on .sc-ava-disp, .sc-dlg:hover .sc-ava-disp { background: var(--sz-hover); box-shadow: 0 0 0 2px var(--sz-hover); }
+
+/* разбор 8: окно поддержки по спору — сворачивается, тянется за нижнюю границу, кнопка «Выровнять» */
+.case-grip { display: none !important; }
+details.case-fold { position: relative; display: block; }
+details.case-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: flex-start; gap: 6px; }
+details.case-fold > summary::-webkit-details-marker { display: none; }
+details.case-fold .case-h-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+details.case-fold[open] > summary { margin-bottom: 10px; }
+details.case-fold > .case-list { margin-bottom: 10px; }
+details.case-fold > .case-pics:not([hidden]) { margin-bottom: 8px; }
+.case-align, .case-chev { flex: none; width: 28px; height: 28px; border: 0; border-radius: 8px; display: grid; place-items: center; color: var(--muted); background: transparent; cursor: pointer; transition: background-color .15s, color .15s; }
+.case-align:hover { color: var(--text); background: var(--sz-hover); }
+.case-chev svg { transition: transform .2s; }
+details.case-fold[open] .case-chev svg { transform: rotate(180deg); }
+details.case-fold:not([open]) .case-align { display: none; }
+.case-edge { position: absolute; left: 14px; right: 14px; bottom: -5px; height: 10px; cursor: ns-resize; touch-action: none; z-index: 3; }
+.case-edge::after { content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 2px; border-radius: 2px; background: transparent; transition: background .15s; }
+.case-edge:hover::after, .case-edge.is-drag::after { background: color-mix(in srgb, var(--accent) 70%, transparent); }
+details.case-fold:not([open]) .case-edge { display: none; }
+body.sz-resizing-y { cursor: ns-resize; user-select: none; }
+.sc.is-disp { --sc-side-w: var(--sc-side-w-d, 300px); }
+
+/* разбор 8: отзыв покупателя компактно — звёзды крупнее, 1–2 строки, маленькая «Ответить» (ответ в окне) */
+.sc-rev-top { gap: 6px !important; padding: 12px 14px !important; }
+.sc-rev-top .sc-rev-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sc-rev-top .sc-stars { display: inline-flex; gap: 1px; }
+.sc-rev-top .sc-stars i { font-size: 1.3rem !important; line-height: 1; }
+.sc-rev-top .sc-rev-t { padding: 0 !important; background: none !important; font-size: .88rem; line-height: 1.45; }
+.sc-rev-txt.is-long .sc-rev-t { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.sc-rev-more { border: 0; padding: 0; background: none; color: var(--accent); font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; }
+.sc-rev-more:hover { text-decoration: underline; }
+.sc-rev-f { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sc-rev-f time { font-size: .74rem; color: var(--muted); }
+.sc-rev-btn { height: 28px; padding: 0 12px; border: 0; border-radius: 8px; font: inherit; font-size: .78rem; font-weight: 600; color: var(--text); background: var(--sz-hover); cursor: pointer; transition: background-color .15s; }
+.sc-rev-btn:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
+.sc-rev-top .sc-reply { margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--sz-soft); }
+.sc-reply-form .sz-count { display: block; text-align: right; font-size: .74rem; color: var(--muted); margin-top: 4px; }
+.sc-rev-top .sc-rev-cap { white-space: nowrap; }
+.sc-rev-top .sc-stars i { font-size: 1.15rem !important; }
+.sc-side .case-form textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+details.case-fold .case-h-t b { font-size: .9rem; }
+
+/* разбор 8: реклама — крестик у окна «Заполнить», названия товаров в 2 строки */
+.rk-rfill-x { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border: 0; border-radius: 8px; display: grid; place-items: center; color: var(--muted); background: transparent; cursor: pointer; }
+.rk-rfill-x:hover { color: var(--text); background: var(--sz-hover); }
+.rk-rfill-x svg { width: 16px; height: 16px; }
+.rk-rfill-pop > .sz-field:first-of-type { margin-right: 30px; }
+.rk-prod b { white-space: normal !important; display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: clip !important; line-height: 1.3; }
+.rk-rfill-pop[hidden] { display: none !important; }

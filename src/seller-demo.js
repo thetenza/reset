@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { demoMoney } from './money-demo.js';
+import * as ADS from './seller-ads.js';
 
 const demoUser = (email, nickname) => {
   let u = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
@@ -92,6 +93,7 @@ export function ensureDemoStore(user) {
       S.onBuyerMessage(o3);
     }
     try { demoMoney(store, { b1, b2, P1, P3: S.publicProduct(S.productFor(store, p3.id).product.slug), id, o2 }); } catch (e) { console.error('[demo] деньги:', e.message); }
+    try { demoAds(store, [p1.id, p2.id, p3.id]); } catch (e) { console.error('[demo] реклама:', e.message); }
     // Просмотры и переходы к оплате за 90 дней: просмотров всегда больше, чем переходов, переходов больше, чем заказов
     try {
       const up = db.prepare('INSERT INTO store_product_stats (product_id, day, views, checkouts) VALUES (?, ?, ?, ?) ON CONFLICT(product_id, day) DO UPDATE SET views = views + excluded.views, checkouts = checkouts + excluded.checkouts');
@@ -367,4 +369,27 @@ export function ensureDemoMarket() {
     db.prepare(`UPDATE order_messages SET created_at = (SELECT CAST(strftime('%s', o.delivered_at) AS INTEGER) * 1000 + ? FROM orders o WHERE o.id = order_messages.order_id)
       WHERE sender = 'system' AND body = 'Заказ завершён' AND order_id IN (SELECT o.id FROM orders o JOIN stores s ON s.id = o.store_id WHERE s.name IN ('ViceKeys', 'LS Boost', 'GiftHub'))`).run(S.HOLD_MS);
   } catch (e) { console.error('[demo] площадка создана не полностью:', e.stack); }
+}
+
+// DEMO (разбор 8): реклама выглядит рабочей — баланс побольше, 2 шаблона, ставки на сегодня у вас и у других
+// продавцов («Места в категориях») и план на неделю вперёд. Убрать перед запуском вместе с остальным демо.
+function demoAds(store, [p1, p2, p3]) {
+  ADS.topup(store, 9200, true);
+  ADS.saveTemplate(store, { name: 'Главный товар', bid_l3: '150', days: '7' });
+  ADS.saveTemplate(store, { name: 'Второстепенные товары', bid_l3: '30', days: '7' });
+  const today = ADS.dayKey();
+  const run = db.prepare("INSERT INTO ad_days (campaign_id, store_id, product_id, category_id, ctx, day, bid, status, k) VALUES ('',?,?,?,'l3',?,?,'running',?)");
+  const pay = db.prepare('INSERT INTO store_ad_money (store_id, campaign_id, amount, kind, note, created_at) VALUES (?,?,?,?,?,?)');
+  const cat = (pid) => db.prepare('SELECT category_id FROM store_products WHERE id = ?').get(pid)?.category_id;
+  // сегодня: ваши два товара
+  [[p1, 120], [p3, 40]].forEach(([pid, bid]) => { if (cat(pid)) { run.run(store.id, pid, cat(pid), today, bid, ADS.AD.k); pay.run(store.id, null, -bid, 'ad', 'Реклама на сегодня (демо)', now() - 6 * 3_600_000); } });
+  // сегодня: товары других продавцов в тех же подкатегориях — без имён, только места и суммы
+  const others = db.prepare("SELECT id, store_id, category_id FROM store_products WHERE store_id != ? AND status = 'active' AND category_id IN (?, ?, ?)").all(store.id, cat(p1), cat(p2), cat(p3));
+  const bids = [260, 90, 75, 55, 35, 25, 15];
+  others.forEach((o, i) => run.run(o.store_id, o.id, o.category_id, today, bids[i % bids.length], ADS.AD.k));
+  // план вперёд: главный товар — 150 ₽ на 7 дней, второстепенные — 30 ₽ на 3 дня
+  const ch = [];
+  for (let d = 1; d <= 7; d += 1) ch.push({ product: p1, ctx: 'l3', day: ADS.addDays(today, d), bid: 150 });
+  for (let d = 1; d <= 3; d += 1) { ch.push({ product: p3, ctx: 'l3', day: ADS.addDays(today, d), bid: 30 }); ch.push({ product: p2, ctx: 'l3', day: ADS.addDays(today, d), bid: 30 }); }
+  ADS.savePlan(store, ch, 1e9);
 }

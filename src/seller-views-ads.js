@@ -34,6 +34,7 @@ function planTab({ plan, templates, balance, nav = '' }) {
   // Таблица по дням (решение Arthur 01.12, 6-й разбор): строка — товар, столбец — день, в клетку вписываешь ставку. Работает со следующих суток.
   const fill = (r) => html`<details class="rk-rfill" data-rfill><summary class="sz-btn sz-btn-ghost rk-rfill-btn">Заполнить ${I.chevD}</summary>
     <div class="rk-rfill-pop">
+      <button type="button" class="rk-rfill-x" data-rfill-x aria-label="Закрыть" data-tip="Закрыть">${I.x}</button>
       <label class="sz-field"><span>Ставка за день</span><span class="sz-money"><input inputmode="numeric" placeholder="от ${AD.minBid}" data-rfill-bid aria-label="Ставка за день"><i>₽</i></span></label>
       <div class="sz-field"><span>Сколько дней, с завтра</span><span class="sz-seg rk-rfill-days">${[1, 3, 7, 14].map((n, k) => html`<label><input type="radio" name="rd-${r.product}-${r.ctx}" value="${n}" ${k === 2 ? 'checked' : ''}><span>${n}</span></label>`)}</span></div>
       ${templates.length ? html`<label class="sz-field"><span>Или шаблон</span><select data-rfill-tpl data-native><option value="">Без шаблона</option>${templates.map((t) => html`<option value="${t.id}" data-bid="${t.bid_l3 || t.bid_l2}" data-days="${t.days}">${t.name} · ${t.bid_l3 || t.bid_l2} ₽ × ${t.days} дн.</option>`)}</select></label>` : ''}
@@ -57,7 +58,7 @@ function planTab({ plan, templates, balance, nav = '' }) {
           ${dates.map((d) => html`<th class="${d === today ? 'is-today' : ''}"><b>${d === today ? 'Сегодня' : dd(d)}</b><small>${d === today ? 'уже идёт' : wd(d)}</small></th>`)}
         </tr></thead>
         <tbody>${rows.map((r) => html`<tr data-row data-p="${r.product}" data-ctx="${r.ctx}" data-title="${r.title.toLowerCase()}" id="p-${r.product}">
-          <td class="rk-c-prod"><div class="rk-pcell"><div class="rk-prod">${thumb(r.image)}<span><b>${r.title}</b><small>${r.where}</small>${r.parent ? html`<small class="rk-casc" data-tip="Ставка в подкатегории добавляет товару вес и в категории «${r.parent}»: ${Math.round(AD.k * 100)}% от ставки">+ вес в «${r.parent}»</small>` : ''}${r.issue ? html`<small class="rk-issue">${r.issue}</small>` : ''}</span></div>${r.issue ? '' : fill(r)}</div></td>
+          <td class="rk-c-prod"><div class="rk-pcell"><div class="rk-prod">${thumb(r.image)}<span><b>${r.title}</b><small>${r.where}</small>${r.issue ? html`<small class="rk-issue">${r.issue}</small>` : ''}</span></div>${r.issue ? '' : fill(r)}</div></td>
           ${dates.map((d) => {
             const c = r.cells[d];
             if (d === today) return html`<td class="is-today ${c ? `is-${c.status}` : ''}">${c ? html`<span class="rk-today" data-tip="${DAY_STATUS[c.status] || ''}">${rub(c.bid)}</span>` : html`<span class="rk-none">—</span>`}</td>`;
@@ -78,7 +79,7 @@ function planTab({ plan, templates, balance, nav = '' }) {
       <span><i>1</i>Найдите товар</span><span><i>2</i>Впишите ставку в клетку нужного дня</span><span><i>3</i>Нажмите «Сохранить и оплатить»</span>
       <small class="sz-muted">Реклама начнётся со следующих суток, в 00:00 МСК.</small>
     </div>
-    <p class="sz-muted rk-help">Если товар закончится к 00:00, день не начнётся и деньги вернутся. Если закончится днём, вернём за часы без показа. Снизить или убрать ставку можно до начала дня, разница вернётся на баланс.</p>
+    <p class="sz-muted rk-help">Если товар закончится к 00:00, день не начнётся и деньги вернутся. Если закончится днём, вернём за часы без показа. Снизить или убрать ставку можно до начала дня, разница вернётся на баланс. Ставка в подкатегории даёт товару ещё и вес в категории выше: ${Math.round(AD.k * 100)}% от ставки.</p>
   </div>`;
 }
 
@@ -152,11 +153,7 @@ export function adsPage({ user, store, counts, tab, plan, list, summary, daily, 
         ${card(html`Статус запуска на завтра${tip('Сможет ли реклама на завтра запуститься без ваших действий')}`, status.t, status.s, '', `rk-st-${status.tone}`)}
       </div>
       ${tab === 'plan' ? '' : adNav}
-      ${tab === 'plan' ? planTab({ plan, templates, balance, nav: adNav }) : tab === 'list' ? html`${listTab({ list })}
-        <div class="ch-grid2">
-          ${chart('Расход на рекламу', lineChart(daily.map((x) => ({ ...x, spent: toCur(x.spent) })), [{ key: 'spent', label: 'Расход', color: 'c0', fill: true, unit: ` ${curSym()}` }], 'day'), html`За 14 дней: <b>${rub(spent14)}</b>`)}
-          ${chart('Просмотры товаров в рекламе', lineChart(daily, [{ key: 'views', label: 'Просмотры', color: 'c2', fill: true }], 'day'), html`За 14 дней: <b>${views14}</b>`)}
-        </div>` : tab === 'market' ? marketTab({ tree, mcat, market }) : templatesTab({ templates })}
+      ${tab === 'plan' ? planTab({ plan, templates, balance, nav: adNav }) : tab === 'list' ? listTab({ list }) : tab === 'market' ? marketTab({ tree, mcat, market }) : templatesTab({ templates })}
       ${topupModal('/seller/ads', canTopup)}`,
   });
 }

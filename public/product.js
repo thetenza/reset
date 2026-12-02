@@ -172,7 +172,8 @@
   const about = document.querySelector('[data-about]');
   const body = about?.querySelector('[data-about-body]');
   const more = about?.querySelector('[data-about-more]');
-  if (body && more && body.scrollHeight > 640) {
+  // разбор 8: описание длиннее ~10 строк сворачивается, «Читать полностью» раскрывает и сворачивает
+  if (body && more && body.scrollHeight > 300) {
     about.classList.add('is-clamped'); more.hidden = false;
     more.addEventListener('click', () => {
       const open = about.classList.toggle('is-open');

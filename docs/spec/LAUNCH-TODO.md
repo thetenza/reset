@@ -16,5 +16,8 @@
 | Демо-деньги: спор с перепиской, спор в пользу продавца, частичный возврат, вывод в демо-магазине | `src/money-demo.js`, вызов `demoMoney` в `src/seller-demo.js` | Удалить файл и строку вызова. Журнал (`src/money.js`) оставить: со шлюзом проводки те же |
 | Демо-площадка (ViceKeys, LS Boost, GiftHub) и демо-скриншот в архиве чата создаются при старте предпросмотра | `src/seller-demo.js` → `ensureDemoMarket` (только `config.demo`) | Ничего: в бою не запускается |
 
+- Демо-отзывы на товарах (`catalog.demoReviews`, `withDemoReviews` в `server.js`) и демо-реклама (`demoAds` в `seller-demo.js`: пополнение 9 200 ₽, шаблоны, ставки) — разбор 8.
+- После запуска: API-ключи для продавцов (выдача через свой сервис продавца, например 2FA, аккаунты). Сейчас есть бесплатная страница `/2fa`.
+
 ## Задать перед запуском
 - Архив фото чатов (`src/chat-archive.js`): `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` — Cloudflare R2. Без них архив лежит в `uploads/archive` на том же диске. Сроки: `CHAT_ARCHIVE_DAYS` (30), `CHAT_DELETE_DAYS` (365, 0 — не удалять).

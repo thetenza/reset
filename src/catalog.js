@@ -77,7 +77,7 @@ const DEMO = [
   // Витрина главной: разные разделы (картинки — ваши мини-баннеры или нейтральные заглушки)
   demoItem(9, 'ChatGPT Plus подписка на месяц', 2390, true, { Срок: '1 месяц' }, 'Подписка', null, 64, [], { short: 'Подписка на 1 месяц', category_id: 'cat_subs', images: ['/static/img/tiles/gpt.webp'], featured: true }),
   demoItem(10, 'Spotify Premium подписка на месяц', 490, true, { Срок: '1 месяц' }, 'Подписка', null, 380, [], { short: 'Подписка на 1 месяц', category_id: 'cat_subs', images: ['/static/img/tiles/spotify.webp'], featured: true }),
-  demoItem(11, 'Пополнение Steam на любую сумму', 100, true, { Платформа: 'Steam' }, 'Пополнение', null, 1240, [], { short: 'Ключ пополнения баланса', category_id: 'cat_topup', images: ['/static/img/tiles/steam.webp'], featured: true }),
+  demoItem(11, 'Пополнение Steam на любую сумму', 100, true, { Платформа: 'Steam' }, 'Пополнение', null, 1240, [], { short: 'Ключ пополнения баланса', category_id: 'sub_topup_steam', images: ['/static/img/tiles/steam.webp'], featured: true }),
   demoItem(12, 'Robux для Roblox подарочная карта', 390, true, {}, 'Валюта', null, 2100, [], { short: 'Подарочная карта', category_id: 'cat_games', images: ['/static/img/tiles/roblox.webp'], featured: true }),
   demoItem(13, 'Apple Gift Card подарочная карта', 990, true, {}, 'Карта', null, 40, [], { short: 'Подарочная карта', category_id: 'cat_topup', images: ['/demo/tile/apple.svg'], featured: true }),
   demoItem(14, 'Xbox Game Pass Ultimate 1 месяц', 890, true, { Срок: '1 месяц' }, 'Подписка', null, 240, [], { short: 'Подписка на 1 месяц', category_id: 'cat_subs', images: ['/static/img/tiles/xbox.webp'], featured: true }),
@@ -86,8 +86,34 @@ const DEMO = [
   demoItem(17, 'Minecraft Java & Bedrock для ПК', 1590, true, { Платформа: 'PC' }, 'Ключ', null, 680, [], { short: 'Java & Bedrock Edition', category_id: 'cat_games', images: ['/demo/tile/minecraft.svg'], featured: true }),
   demoItem(18, 'Алмазы Brawl Stars на аккаунт', 290, true, {}, 'Валюта', null, 420, [], { short: 'Пополнение аккаунта', category_id: 'cat_games', images: ['/demo/tile/brawl.svg'], featured: true }),
   demoItem(19, 'Гемы Clash Royale на аккаунт', 390, true, {}, 'Валюта', null, 310, [], { short: 'Пополнение аккаунта', category_id: 'cat_games', images: ['/demo/tile/clash.svg'], featured: true }),
-  demoItem(20, 'Карта пополнения PlayStation', 990, true, { Платформа: 'PlayStation' }, 'Пополнение', null, 90, [], { short: 'Подарочная карта PSN', category_id: 'cat_topup', images: ['/static/img/tiles/ps.webp'], featured: true }),
+  demoItem(20, 'Карта пополнения PlayStation', 990, true, { Платформа: 'PlayStation' }, 'Пополнение', null, 90, [], { short: 'Подарочная карта PSN', category_id: 'sub_topup_psn', images: ['/static/img/tiles/ps.webp'], featured: true }),
 ];
+// Демо-отзывы (разбор 8): 20–30 на товар, чтобы страница выглядела рабочей. Одинаковые при каждом открытии.
+const REV_NAMES = ['Артём', 'Дмитрий К.', 'nikita_ps', 'Ольга', 'Максим', 'Vlad', 'Егор Л.', 'Ирина', 'kirill2008', 'Сергей', 'Аня', 'Тимур', 'Roman_G', 'Павел', 'Денис', 'Lena', 'Илья', 'Мария С.', 'Алексей', 'zhenya', 'Глеб', 'Катя', 'Rustam', 'Вадим', 'Олег', 'Даня', 'Света', 'Mike', 'Андрей', 'Юля'];
+const REV_TEXT = {
+  Ключ: ['Ключ пришёл сразу после оплаты, активировал без проблем', 'Всё честно, регион совпал, игра уже качается', 'Быстро и дешевле, чем в магазине. Спасибо!', 'Сначала не понял, куда вводить, продавец подсказал за пару минут', 'Ключ рабочий, беру тут уже второй раз', 'Активировал через сайт, всё ок', 'Норм, но пришлось подождать минут 10', 'Брал на подарок брату, всё пришло', 'Отличный продавец, рекомендую', 'Цена супер, ключ живой'],
+  Код: ['Код пришёл моментально, всё работает', 'Ввёл код, баланс пополнился', 'Без проблем, спасибо', 'Код одноразовый, сработал с первого раза'],
+  Подписка: ['Подключили минут за 15, всё работает', 'Продавец на связи, помог с входом', 'Уже второй месяц беру здесь, всё стабильно', 'Подписка активна, спасибо!', 'Сделали быстро, даже не пришлось ждать', 'Норм, но ответили не сразу, через полчаса', 'Всё как в описании'],
+  Пополнение: ['Деньги пришли на аккаунт за пару минут', 'Указал логин, зачислили быстро', 'Пополняю тут каждый месяц, ни разу не подвели', 'Курс хороший, зачисление быстрое', 'Всё пришло, спасибо', 'Сначала перепутал логин, продавец помог исправить', 'Быстро и без лишних вопросов'],
+  Валюта: ['Зачислили быстро, аккаунт в порядке', 'Всё пришло, бана нет', 'Продавец вежливый, всё сделал за 20 минут', 'Беру уже не первый раз', 'Норм, рекомендую'],
+  Карта: ['Карта активировалась сразу', 'Код рабочий, баланс пополнен', 'Всё быстро, спасибо', 'Брал для другого региона, всё подошло'],
+  Активация: ['Активировали на мой аккаунт за 20 минут, всё работает', 'Продавец всё объяснил, игра в библиотеке', 'Немного переживал за аккаунт, но всё ок', 'Быстро, чётко, рекомендую', 'Сделали даже раньше, чем обещали'],
+};
+const REV_BAD = ['Ждал дольше, чем написано, но в итоге всё пришло', 'Первый ключ не подошёл, заменили без вопросов'];
+const REV_REPLY = ['Спасибо за отзыв! Заходите ещё', 'Рады, что всё получилось 🙌', 'Спасибо! Извините за ожидание, был большой поток заказов'];
+export function demoReviews(slug, kind = 'Ключ', from = 0) {
+  let h = 0; for (const ch of String(slug)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => { h = (h * 1103515245 + 12345) >>> 0; return h / 4294967296; };
+  const pool = REV_TEXT[kind] || REV_TEXT.Ключ;
+  const n = 20 + Math.floor(rnd() * 11) - from; const out = []; let t = Date.now() - 3600e3 * 5;
+  for (let i = 0; i < n; i += 1) {
+    t -= Math.floor(3600e3 * (6 + rnd() * 40));
+    const bad = rnd() < 0.08; const rating = bad ? 3 + Math.floor(rnd() * 2) : rnd() < 0.85 ? 5 : 4;
+    const empty = !bad && rnd() < 0.15;
+    out.push({ rating, author: REV_NAMES[Math.floor(rnd() * REV_NAMES.length)], review_date: t, text: empty ? '' : bad ? REV_BAD[Math.floor(rnd() * REV_BAD.length)] : pool[Math.floor(rnd() * pool.length)], reply: bad || rnd() < 0.2 ? REV_REPLY[bad ? 2 : Math.floor(rnd() * 2)] : null });
+  }
+  return out;
+}
 // Три главных товара для блока на главной (в демо). Реальные задаются в config/spotlight.json по адресам товаров.
 export const DEMO_SPOTLIGHT = ['demo-1', 'demo-9', 'demo-10'];
 const demoActive = () => config.demo && !db.prepare("SELECT 1 FROM products WHERE visibility = 'visible' LIMIT 1").get();

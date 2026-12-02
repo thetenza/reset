@@ -290,6 +290,8 @@
       if (!r.ok) throw new Error();
       const box = document.querySelector(`[data-quick-review][data-order="${id}"]`);
       if (box) { delete box.dataset.init; delete box.dataset.sel; delete box.dataset.text; delete box.dataset.min; paintQuick(box, 0); }
+      // разбор 8: звёзды выходят из строки с «Удалить», иначе новая форма отзыва сжималась внутри этой строки
+      const row = box?.closest('.rv-stars-row'); if (row) row.replaceWith(box);
       document.querySelector(`[data-rv-inline][data-for="${id}"]`)?.remove(); document.querySelector(`[data-rv-text="${id}"]`)?.remove(); d.remove();
       const h = document.querySelector('.od-rate .rate-box-h b'); if (h) h.textContent = 'Как вам заказ?';
       window.resetToast('Отзыв удалён');

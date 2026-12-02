@@ -191,7 +191,7 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
       <a href="/docs/rules">Правила</a>
       <a href="/support#contacts">Контакты</a>
     </nav>
-    <a class="footer-chat" href="/support" aria-label="Написать в поддержку">${icon.chat}</a>
+    ${support ? html`<button type="button" class="footer-chat" data-sup-open aria-label="Написать в поддержку">${icon.chat}</button>` : html`<a class="footer-chat" href="/support" aria-label="Написать в поддержку">${icon.chat}</a>`}
   </div>
   <div class="wrap footer-bottom muted small">
     <span>© ${new Date().getFullYear()} ${config.brand}. Оплата и выдача товаров — через Digiseller.</span>
@@ -200,7 +200,7 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
 </footer>
 ${user ? '' : authModal()}
 ${reviewModal()}
-${support ? supportWidget(user) : ''}
+${support ? supportWidget(user, support !== 'menu') : ''}
 ${['/static/copytip.js', '/static/site.js', '/static/buyer.js', '/static/tips.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
 </body>
 </html>`;
@@ -319,7 +319,7 @@ export const topupBlock = (topup) => (topup.length ? html`<div class="glass topu
 
 export function homePage({ user, categories, featured, feedMore = false, demo, banners = [], tiles = [], topup = [], spot = [], catFilter = '', sort = 'popular' }) {
   return layout({
-    user, categories, home: true, support: false, // на главной кнопка поддержки закрывала пополнение; поддержка — в меню профиля
+    user, categories, home: true, support: 'menu', // на главной кнопка поддержки закрывала пополнение; поддержка — в меню профиля
     description: `${config.brand} — игры, подписки и пополнение сервисов. Оплата и получение через Digiseller.`,
     scripts: ['/static/hero.js', '/static/topup.js'],
     body: html`
@@ -474,6 +474,21 @@ function offerRow(p, kind, st) {
     <span class="of-price">${priceOf(p)}</span>
     <a class="btn of-buy" href="/p/${p.row.slug}">${p.state === 'available' ? 'Купить' : 'Смотреть'}</a></li>`;
 }
+// Карточки «Тип товара» (разбор 8): название, цена «от», одна короткая подсказка и действие
+function typeNote(name) {
+  const n = name.toLowerCase();
+  if (/ключ/.test(n)) return { note: 'Активация в магазине платформы', btn: 'Купить ключ' };
+  if (/деньг|валют|shark/.test(n)) return { note: 'Без игры деньги не зачислить', btn: 'Купить' };
+  if (/прокач|буст|уров/.test(n)) return { note: 'Аккаунт сразу с прогрессом', btn: 'Смотреть' };
+  if (/аккаунт/.test(n)) return { note: 'Готовый аккаунт с доступом', btn: 'Смотреть' };
+  if (/пополн/.test(n)) return { note: 'Зачисление по логину', btn: 'Пополнить' };
+  if (/подпис/.test(n)) return { note: 'На ваш аккаунт', btn: 'Подключить' };
+  return { note: '', btn: 'Смотреть' };
+}
+function minPrice(list, catId) {
+  const ps = list.filter((p) => p.row.category_id === catId && p.live).map((p) => p.live.price);
+  return ps.length ? formatPrice(Math.min(...ps), list.find((p) => p.live)?.live.currency || 'RUB').replace(/,00(?=\s)/, '') : '';
+}
 function leaderBlock(leaders, kindOf, statOf) {
   if (!leaders.length) return '';
   return html`<section class="ld" aria-label="Лидеры раздела">${leaders.map((p) => html`<a class="ld-card" href="/p/${p.row.slug}">
@@ -500,7 +515,7 @@ export function gamePage({ user, categories, game, cat, subs, list, leaders = []
     <div class="gp-main">
       <h1>${title}</h1>
       ${cross ? html`<div class="gp-cross">${game.cover ? html`<img src="${game.cover}" alt="">` : ''}<span>${cross.text}</span><a class="btn gp-cross-btn" href="${cross.href}">${cross.btn}</a></div>` : ''}
-      ${subs.length ? html`<div class="gp-types"><h2>Тип товара</h2><nav class="gp-chips" aria-label="Тип товара">${subs.map((c) => html`<a class="gp-chip ${c.id === cat.id ? 'is-on' : ''}" href="/c/${c.id === cat.id ? game.slug : c.slug}" ${c.id === cat.id ? raw('aria-current="page"') : ''}>${c.name}</a>`)}</nav></div>` : ''}
+      ${subs.length ? html`<div class="gp-types"><h2>Тип товара</h2><nav class="gp-tcards" aria-label="Тип товара">${subs.map((c) => { const t = typeNote(c.name); const from = minPrice(list, c.id); return html`<a class="gp-tcard ${c.id === cat.id ? 'is-on' : ''}" href="/c/${c.id === cat.id ? game.slug : c.slug}" ${c.id === cat.id ? raw('aria-current="page"') : ''}><b>${c.name}</b>${from ? html`<span class="gp-tc-from">от ${from}</span>` : ''}${t.note ? html`<small>${t.note}</small>` : ''}<span class="gp-tc-go">${c.id === cat.id ? 'Все типы' : t.btn}</span></a>`; })}</nav></div>` : ''}
     </div>
     <aside class="gp-side">
       ${best ? html`<a class="gp-best" href="/p/${best.row.slug}">
@@ -509,7 +524,7 @@ export function gamePage({ user, categories, game, cat, subs, list, leaders = []
         <span class="gp-best-title">${best.title}</span>
         <small class="of-meta">${best.sales ? html`${salesShort(best.sales)} · ` : ''}${best.store?.name || 'RESET'}${statOf(best)?.rating ? html` <span class="of-star">★ ${String(statOf(best).rating).replace('.', ',')}</span>` : ''}</small>
         <span class="btn btn-wide gp-best-btn">Купить</span></a>` : ''}
-      <div class="gp-safe">${icon.shield}<span><b>Все сделки на RESET безопасны</b>Деньги резервируются. Если товар не получен или не соответствует описанию, вернём оплату полностью.</span></div>
+      ${safeBox('gp-safe2')}
     </aside>
   </div>
   ${leaderBlock(leaders, kindOf, statOf)}
@@ -547,13 +562,16 @@ export function favoritesPage({ user, categories, list, loaded }) {
   });
 }
 
-export function searchPage({ user, categories, q, list, fixed = null }) {
+export function searchPage({ user, categories, q, cats = [], fixed = null }) {
+  const n = (k) => `${k} ${plural(k, 'предложение', 'предложения', 'предложений')}`;
   return layout({
     user, categories, q, title: q ? `Поиск: ${q}` : 'Поиск', noindex: true,
     body: html`<div class="wrap cat-page">
-      <h1 class="cat-h1">${q ? html`Результаты: «${fixed || q}» <span class="count">${list.length}</span>` : 'Поиск'}</h1>
+      <h1 class="cat-h1">${q ? html`Разделы по запросу «${fixed || q}»` : 'Поиск'}</h1>
       ${fixed ? html`<p class="muted search-fix">По запросу «${q}» ничего нет, показываем «${fixed}».</p>` : ''}
-      ${grid(list, q && q.length >= 2 ? 'Ничего не нашлось. Попробуйте другой запрос.' : 'Введите название товара — от 2 символов.')}
+      ${cats.length ? html`<ul class="sr-cats">${cats.map((c) => html`<li><a class="sr-cat" href="/c/${c.slug}"><span class="cat-ico cat-ico-${c.theme || c.parent?.theme || ''}">${c.name.slice(0, 1)}</span><span class="sr-cat-t"><b>${c.name}</b><small>${c.parent ? html`${c.parent.name} · ` : ''}${c.count ? n(c.count) : 'Раздел'}</small></span>${icon.chevR}</a></li>`)}</ul>
+        <p class="muted small sr-note">Поиск открывает раздел: в нём видны предложения всех продавцов, выберите удобное.</p>`
+        : html`<p class="muted">${q && q.length >= 2 ? 'Ничего не нашлось. Попробуйте другое название — например, GTA или Steam.' : 'Введите название — от 2 символов.'}</p>`}
     </div>`,
   });
 }
@@ -575,6 +593,11 @@ function sellerBlock(store, st = {}) {
   </a>
   <div class="pp-seller-facts">${st.sales ? html`<span>${num(st.sales)} ${plural(st.sales, 'продажа', 'продажи', 'продаж')}</span>` : ''}${st.since ? html`<span>${onSite(st.since)}</span>` : ''}</div>`;
 }
+const SAFE_ITEMS = ['Оплата хранится у RESET и уходит продавцу, только когда товар у вас', 'После выдачи есть 48 часов, чтобы всё проверить', 'Не пришло или не работает — откройте спор, и мы вернём деньги', 'Спор разбирает живой сотрудник поддержки, а не бот'];
+const safeBox = (cls) => html`<details class="pp-safe ${cls}">
+  <summary>${icon.shield}<span>Защита покупателя</span>${raw('<svg class="pp-safe-arr" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>')}</summary>
+  <ul>${SAFE_ITEMS.map((t) => html`<li>${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>')}<span>${t}</span></li>`)}</ul>
+</details>`;
 // Отзыв о товаре продавца: звёзды, автор, дата, текст и ответ продавца
 const starReview = (r) => html`<li class="review review-stars">
     <div class="review-head"><span class="pp-stars" aria-label="${r.rating} из 5">${[1, 2, 3, 4, 5].map((i) => html`<span class="${i <= r.rating ? 'on' : ''}">★</span>`)}</span>
@@ -692,18 +715,14 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
         ${own ? sellerBlock(p.store, p.storeStats) : ''}
         ${live ? html`<div id="buy-message" class="buy-message" role="status" aria-live="polite" hidden></div>
         <button type="submit" form="buy-form" class="btn btn-wide pp-buy-btn" id="buy-btn" data-short ${canBuy ? '' : 'disabled'}>${canBuy ? 'Купить' : p.state === 'unavailable' ? 'Нет в наличии' : 'Недоступно'}</button>` : ''}
-      <details class="pp-safe">
-        <summary>${icon.shield}<span>Все сделки на RESET безопасны</span>${raw('<svg class="pp-safe-arr" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>')}</summary>
-        <ul>${(own ? ['Деньги резервируются, пока вы не получите товар', 'Вернём оплату, если товар не получен или не соответствует описанию']
-          : ['Цену и наличие проверяем перед оплатой', 'Вернём оплату, если товар не получен или не соответствует описанию']).map((t) => html`<li>${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>')}<span>${t}</span></li>`)}</ul>
-      </details>
+      ${safeBox('')}
       </div>
     </aside>
   </div>
 
   <section class="pblock" id="reviews">
     <h2 class="pp-h2">Отзывы${reviews.length ? html` <span class="muted">${reviews.length}</span>` : ''}</h2>
-    ${reviews.length ? html`<ul class="reviews" data-reviews data-page="${REV_PAGE}">${reviews.map((r, i) => html`${raw(String(own ? starReview(r) : reviewItem(r)).replace(/^<li class="/, i >= REV_PAGE ? '<li hidden class="' : '<li class="'))}`)}</ul>
+    ${reviews.length ? html`<ul class="reviews" data-reviews data-page="${REV_PAGE}">${reviews.map((r, i) => html`${raw(String(own || r.rating ? starReview(r) : reviewItem(r)).replace(/^<li class="/, i >= REV_PAGE ? '<li hidden class="' : '<li class="'))}`)}</ul>
       ${reviews.length > REV_PAGE ? html`<button type="button" class="btn btn-ghost pp-rev-more" data-reviews-more>Показать ещё</button>` : ''}` : html`<p class="muted">Отзывов пока нет.</p>`}
   </section>
 </div>`,
@@ -711,6 +730,29 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
 }
 
 // Вход и кабинет покупателя — ниже, в разделе «Кабинет покупателя».
+
+// Код 2FA из секретного ключа (разбор 8): считается в браузере, ключ не уходит на сервер и нигде не хранится
+export function twofaPage({ user, categories }) {
+  return layout({
+    title: 'Код 2FA из ключа', description: 'Получите 6-значный код двухфакторной защиты из секретного ключа. Код считается в браузере, ключ не уходит на сервер.', user, categories, noindex: true,
+    scripts: ['/static/twofa.js'],
+    body: html`<div class="wrap tf-wrap">
+  <section class="tf" data-2fa>
+    <h1 class="tf-h">Код 2FA</h1>
+    <p class="tf-sub">Вставьте секретный ключ из заказа — здесь появится код, как в Google Authenticator.</p>
+    <label class="tf-key"><span class="sr-only">Секретный ключ</span><input data-2fa-key autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Например, JBSWY3DPEHPK3PXP"></label>
+    <button type="button" class="tf-code" data-2fa-code aria-live="polite" title="Нажмите, чтобы скопировать">— — —  — — —</button>
+    <div class="tf-time"><span class="tf-bar"><i data-2fa-bar></i></span><b data-2fa-left>30</b><small>сек.</small></div>
+    <p class="tf-msg" data-2fa-msg role="status"></p>
+    <ul class="tf-notes">
+      <li>Нажмите на код, чтобы скопировать. Новый код каждые 30 секунд.</li>
+      <li>Ключ остаётся в вашем браузере: мы его не получаем и не сохраняем.</li>
+      <li>Не показывайте ключ другим: по нему можно войти в аккаунт.</li>
+    </ul>
+  </section>
+</div>`,
+  });
+}
 
 export function returnPage({ user, categories }) {
   return layout({
@@ -753,8 +795,8 @@ function supportForm({ user, form = {}, topic = 'order', orderId = '', inline = 
     <button class="sup-send" type="submit">Отправить</button>
   </form>`;
 }
-function supportWidget(user) {
-  return html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${raw('<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M12 2.5c5.3 0 9.5 3.9 9.5 8.8s-4.2 8.8-9.5 8.8c-1.2 0-2.4-.2-3.5-.6L4 21.3l1.2-4A8.4 8.4 0 0 1 2.5 11.3C2.5 6.4 6.7 2.5 12 2.5Z"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.8.9c0 1.6-2.4 2-2.4 3.4" fill="none" stroke="var(--fab-q, #16171b)" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16.2" r="1.15" fill="var(--fab-q, #16171b)"/></svg>')}</button>
+function supportWidget(user, fab = true) {
+  return html`${fab ? html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${icon.chat}</button>` : ''}
   <div class="sup" data-sup hidden>
     <div class="sup-box" role="dialog" aria-modal="false" aria-labelledby="sup-t">
       <div class="sup-head"><span class="sup-ava">${mark()}</span><div><b id="sup-t">Поддержка ${config.brand}</b><small>Отвечает человек${S.hours ? html`, ${S.hours}` : ''}. Ответ придёт на почту</small></div>
@@ -1091,6 +1133,8 @@ const instrModal = () => '';
 // Текст при ручной выдаче — нейтральный: не обещаем, что продавец уже выполняет заказ (решение 30.11)
 const WAIT_TEXT = 'Когда продавец выполнит заказ, он напишет вам в чате.';
 // «Ваш товар»: заголовок и кнопки «Показать/Скрыть», «Всё» в одной строке; каждая строка данных — с копированием
+// Строка выдачи похожа на ключ двухфакторки — рядом кнопка «Код 2FA» (страница /2fa с подставленным ключом)
+const is2fa = (r) => /2fa|двухфактор|totp|authenticator|секрет/i.test(r.label) || (!r.label && /^[A-Z2-7]{16,64}=*$/.test(r.value.replace(/[\s-]/g, '')) && /[2-7]/.test(r.value));
 function goods(o) {
   const delivered = ['delivered', 'completed', 'dispute'].includes(o.status);
   const cap = html`<span class="cp-cap">${icon.key} Ваш товар</span>`;
@@ -1108,6 +1152,7 @@ function goods(o) {
       </span></div>
       ${rows.map((r) => html`<div class="goods-row">
         <span class="goods-val">${r.label ? html`<small>${r.label}</small>` : ''}<code>${r.value}</code></span>
+        ${is2fa(r) ? html`<a class="goods-2fa" href="/2fa#${r.value.replace(/[\s-]/g, '').toUpperCase()}" target="_blank" rel="noopener" data-tip="Откроется страница с 6-значным кодом">Код 2FA</a>` : ''}
         <button type="button" class="sec-btn" data-copy="${r.value}" aria-label="Скопировать${r.label ? ` ${r.label.toLowerCase()}` : ''}" title="Скопировать">${icon.copy}</button>
       </div>`)}
       <p class="small muted goods-warn">Не передавайте данные третьим лицам.</p>
@@ -1148,14 +1193,25 @@ function dealBlock(o) {
 // Используется и на странице заказа, и в «Сообщениях» под перепиской (решение Arthur 30.11).
 // Спор: личная переписка стороны с поддержкой (решение Arthur 01.12) — у покупателя и у продавца одинаковый блок
 const caseImgs = (m) => { try { const a = m.images ? JSON.parse(m.images) : []; return a.length ? html`<span class="msg-imgs case-imgs n${Math.min(a.length, 4)}">${a.map((u) => chatPhoto(u, html`<a href="${u}" target="_blank" rel="noopener" data-img-open><img src="${u}" alt="Фото" loading="lazy"></a>`))}</span>` : ''; } catch { return ''; } };
-export function caseBox(action, msgs, me, note, { attach = false } = {}) {
+export function caseBox(action, msgs, me, note, { attach = false, fold = false } = {}) {
+  const head = html`<b>Поддержка по спору</b><small>${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 13)} ${note}</small>`;
+  // кабинет продавца (разбор 8): окно сворачивается как блок спора, «Выровнять» ставит его вровень с чатом покупателя
+  if (fold) return html`<details class="case-box case-fold" data-case open>
+    <summary class="case-h"><span class="case-h-t">${head}</span><button type="button" class="case-align" data-case-align data-tip="Выровнять с чатом покупателя" aria-label="Выровнять с чатом покупателя">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v6M9 6l3 3 3-3M12 21v-6M9 18l3-3 3 3M4 12h16"/></svg>')}</button><span class="case-chev" aria-hidden="true">${raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>')}</span></summary>
+    ${caseBody(action, msgs, me, attach)}
+    <span class="case-edge" data-case-edge data-tip="Потяните, чтобы изменить высоту" aria-hidden="true"></span>
+  </details>`;
   return html`<section class="case-box" data-case>
-    <div class="case-h"><b>Поддержка по спору</b><small>${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 13)} ${note}</small></div>
+    <div class="case-h">${head}</div>
+    ${caseBody(action, msgs, me, attach)}
+  </section>`;
+}
+function caseBody(action, msgs, me, attach) {
+  return html`
     <div class="case-list" data-case-list>${msgs.length ? [...msgs].reverse().map((m) => html`<div class="case-m ${m.sender === me ? 'is-me' : ''}">${m.sender === me ? '' : html`<i>Поддержка RESET</i>`}${caseImgs(m)}${m.body}<time>${timeShort(m.created_at)}</time></div>`)
       : html`<p class="case-empty">Поддержка напишет сюда, если понадобятся подробности. Можете сами объяснить, что случилось.</p>`}</div>
     <div class="case-pics" data-case-pics hidden></div>
-    <form class="case-form" method="post" action="${action}" data-case-form>${attach ? html`<label class="case-clip" data-tip="Прикрепить фото" aria-label="Прикрепить фото">${raw('<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>')}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden data-case-file></label>` : ''}<textarea name="body" rows="1" maxlength="2000" required placeholder="Написать поддержке" aria-label="Сообщение поддержке"></textarea><button type="submit" class="case-send" aria-label="Отправить">${raw('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M3.5 20.2 21 12 3.5 3.8l.02 6.38L15 12 3.52 13.82z"/></svg>')}</button></form>
-  </section>`;
+    <form class="case-form" method="post" action="${action}" data-case-form>${attach ? html`<label class="case-clip" data-tip="Прикрепить фото" aria-label="Прикрепить фото">${raw('<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>')}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden data-case-file></label>` : ''}<textarea name="body" rows="1" maxlength="2000" required placeholder="Написать поддержке" aria-label="Сообщение поддержке"></textarea><button type="submit" class="case-send" aria-label="Отправить">${raw('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M3.5 20.2 21 12 3.5 3.8l.02 6.38L15 12 3.52 13.82z"/></svg>')}</button></form>`;
 }
 // Статус заказа одной строкой (вместо блока «Безопасная сделка», решение Arthur 01.12): коротко и без цветных рамок
 function statusLine(o) {
