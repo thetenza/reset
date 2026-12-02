@@ -9,7 +9,7 @@ import { db, now, newId, tx, orderNo } from './db.js';
 import { config } from './config.js';
 import { setting } from './settings.js';
 import { clientIp } from './ratelimit.js';
-import { moneySum as adMoney, moneyRows as adRows } from './seller-ads.js';
+import { moneySum as adMoney, moneyRows as adRows, setBalanceFn } from './seller-ads.js';
 
 export const FEE_PCT = Number(process.env.SELLER_FEE_PCT ?? 3);  // комиссия по умолчанию, % (товары 3%, услуги 10% — у категории)
 export const HOLD_MS = 48 * 3_600_000;                             // удержание после доставки
@@ -1473,3 +1473,5 @@ export function markOrdersSeen(store, orderId = null) {
   if (orderId) db.prepare('UPDATE orders SET seller_seen_at = COALESCE(seller_seen_at, ?), seller_opened_at = COALESCE(seller_opened_at, ?) WHERE id = ? AND store_id = ?').run(Date.now(), Date.now(), orderId, store.id);
   else db.prepare(`UPDATE orders SET seller_seen_at = ? WHERE store_id = ? AND seller_seen_at IS NULL AND status IN ${SEEN_ST}`).run(Date.now(), store.id);
 }
+// Реклама списывает ставку в 00:00 только если хватает баланса (разбор 9)
+setBalanceFn((storeId) => balance({ id: storeId }).available);

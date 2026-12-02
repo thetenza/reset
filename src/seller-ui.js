@@ -153,7 +153,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
       <a class="sz-logo" href="/seller" aria-label="Кабинет продавца">${logo('sz-logo-svg')}${raw(`<svg class="sz-mark" viewBox="0 0 1111 1282" aria-hidden="true"><path fill="currentColor" d="${RESET_PATH}"/></svg>`)}<span class="sz-logo-tag">Seller</span></a>
       <button type="button" class="sz-ibtn sz-collapse" data-side-toggle aria-label="Свернуть меню" title="Свернуть меню">${I.side}</button>
     </div>
-    ${setting('cab_seller_finance') ? html`<a class="sz-bal" href="/seller/finance" title="Доступно к выводу">${I.wallet}<span class="sz-bal-t"><small>Доступно к выводу</small><b>${rubB(counts.available || 0)}</b></span></a>` : ''}
+    ${setting('cab_seller_finance') ? html`<a class="sz-bal" href="/seller/finance" title="Баланс">${I.wallet}<span class="sz-bal-t"><small>Баланс</small><b>${rubB(counts.available || 0)}</b></span></a>` : ''}
     <nav class="sz-nav">
       ${NAV.filter(([key]) => !NAV_OFF[key] || setting(NAV_OFF[key])).map(([key, href, icon, label]) => html`<a href="${href}" class="sz-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''} title="${label}">
         ${I[icon]}<span class="sz-link-t">${label}</span>${n[key] ? html`<span class="sz-n">${n[key]}</span>` : ''}</a>`)}

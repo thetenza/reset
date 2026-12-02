@@ -816,14 +816,13 @@
       if (v !== o) { n++; if (del) nDel++; else nNew++; if (v > o) pay += v - o; else back += o - v; }
     });
     const sum = pay - back; const bal = +R.dataset.balance;
-    const parts = []; if (nNew) parts.push(`новых или изменённых дней: ${nNew}${pay ? ` (+${rub(pay)})` : ''}`); if (nDel) parts.push(`снимется оплаченных дней: ${nDel}`);
-    if (back) parts.push(`вернётся ${rub(back)}`);
-    $('[data-ad-changed]', R).textContent = n ? parts.join(' · ').replace(/^./, (x) => x.toUpperCase()) : 'Изменений нет';
-    $('[data-ad-sumlabel]', R).textContent = sum < 0 ? 'Вернётся на баланс' : 'К оплате';
+    const parts = []; if (nNew) parts.push(`Новых ставок: ${nNew}`); if (nDel) parts.push(`снимется бронь: ${nDel} дн.`);
+    $('[data-ad-changed]', R).textContent = n ? `${parts.join(' · ')} · спишется по дням в 00:00` : 'Изменений нет';
+    $('[data-ad-sumlabel]', R).textContent = sum < 0 ? 'Бронь станет меньше на' : 'Бронь станет больше на';
     $('[data-ad-sum]', R).textContent = rub(Math.abs(sum));
-    const err = $('[data-ad-err]', R); const low = sum > bal + 0.001;
+    const err = $('[data-ad-err]', R); const low = false;
     err.hidden = !(bad || low); err.textContent = bad ? `Ставка — от ${rub(min)} за день. Исправьте ячейки, выделенные красным.` : low ? `Не хватает ${rub(sum - bal)}. Пополните баланс.` : '';
-    $('[data-ad-topup]', R).hidden = !low;
+    
     $('[data-ad-save]', R).disabled = !n || bad > 0 || low; $('[data-ad-reset]', R).disabled = !n && !bad;
     $('[data-ad-foot]', R).classList.toggle('is-dirty', n > 0);
   }
@@ -892,13 +891,13 @@
       const days = +(box.dataset.days || $('input[type=radio]:checked', pop)?.value || 7);
       const paid = clear ? $$('.rk-cell', tr).filter((c) => +c.dataset.orig > 0 && !c.disabled) : [];
       adFillRow(tr, b, days); box.open = false;
-      if (clear) toast(paid.length ? `Строка очищена: снимется оплаченных дней — ${paid.length}, вернётся ${rub(paid.reduce((s, c) => s + +c.dataset.orig, 0))}. Нажмите «Сохранить», чтобы применить` : 'Строка очищена', true);
+      if (clear) toast(paid.length ? `Строка очищена. После «Сохранить» снимется бронь с ${paid.length} дн.` : 'Строка очищена', true);
       return;
     }
     if (t.matches('[data-tpl-apply]')) {
       const ids = new Set(t.dataset.products.split(',')); let n = 0;
       $$('tr[data-p]', R).forEach((tr) => { if (ids.has(tr.dataset.p) && $('.rk-cell:not([disabled])', tr)) { adFillRow(tr, +t.dataset.bid, +t.dataset.days); n += 1; } });
-      toast(n ? `Вписано товарам: ${n}. Проверьте и нажмите «Сохранить и оплатить»` : 'Товары шаблона сейчас нельзя рекламировать', Boolean(n)); return;
+      toast(n ? `Вписано товарам: ${n}. Проверьте и нажмите «Сохранить»` : 'Товары шаблона сейчас нельзя рекламировать', Boolean(n)); return;
     }
     if (t.matches('[data-ad-reset]')) { $$('.rk-cell', R).forEach((c) => { c.value = c.dataset.orig; }); adRecalc(); return; }
     if (t.matches('[data-ad-save]')) {
@@ -907,7 +906,7 @@
       if (!changes.length) return;
       // разбор 8: списание денег — только после подтверждения
       const sum = $('[data-ad-sum]', R)?.textContent || ''; const lbl = $('[data-ad-sumlabel]', R)?.textContent || 'К оплате';
-      if (!(await confirmBox(`Сохранить ставки? ${lbl}: ${sum}. ${/верн/i.test(lbl) ? 'Деньги вернутся на баланс.' : 'Сумма спишется с баланса рекламы.'}`))) return;
+      if (!(await confirmBox('Сохранить ставки? Сейчас ничего не спишется: каждый день в 00:00 МСК с баланса спишется ставка за этот день.'))) return;
       t.disabled = true; t.textContent = 'Сохраняем…';
       try {
         const r = await fetch('/seller/ads/plan', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ changes }) });
@@ -915,7 +914,7 @@
         if (j.ok) { const u = new URL(location.href); u.searchParams.delete('tpl'); u.searchParams.set('ok', 'adplan'); u.hash = ''; location.href = u.toString(); return; }
         toast(j.error || 'Не получилось сохранить', false); if (j.need) $('[data-ad-topup]', R).hidden = false;
       } catch { toast('Нет связи с сервером. Ставки не сохранены.', false); }
-      t.disabled = false; t.textContent = 'Сохранить и оплатить';
+      t.disabled = false; t.textContent = 'Сохранить';
     }
   });
   function adInit() {

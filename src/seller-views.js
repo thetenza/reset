@@ -276,7 +276,7 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
         <div class="sz-card sz-cab-theme">
           <div class="sz-card-h">Тема</div>
           <div class="sz-seg" data-theme-seg>${[['system', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, l]) => html`<button type="button" data-theme-set="${k}">${l}</button>`)}</div>
-          <div class="sz-card-h sz-cur-h">Валюта баланса <small class="sz-muted">«Доступно к выводу» и «Финансы»</small></div>
+          <div class="sz-card-h sz-cur-h">Валюта баланса <small class="sz-muted">«Баланс» в меню и «Финансы»</small></div>
           <div class="sz-seg sz-cur-seg">${[['RUB', '₽ Рубли'], ['USD', '$ Доллары'], ['EUR', '€ Евро']].map(([k, l]) => html`<a href="/seller/currency?k=bal&c=${k}" class="${balNow() === k ? 'is-on' : ''}" data-no-spa>${l}</a>`)}</div>
           <div class="sz-card-h sz-cur-h">Валюта цен <small class="sz-muted">товары, заказы и суммы в чатах</small></div>
           <div class="sz-seg sz-cur-seg">${[['RUB', '₽ Рубли'], ['USD', '$ Доллары'], ['EUR', '€ Евро']].map(([k, l]) => html`<a href="/seller/currency?c=${k}" class="${curNow() === k ? 'is-on' : ''}" data-no-spa>${l}</a>`)}</div>

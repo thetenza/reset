@@ -59,7 +59,10 @@ export const msToNextDay = (t = Date.now()) => Date.parse(`${addDays(dayKey(t), 
 const round2 = (n) => Math.round(n * 100) / 100;
 const ddmm = (k) => k.split('-').reverse().slice(0, 2).join('.');
 
-export const DAY_STATUS = { paid: 'Оплачен', running: 'Идёт', done: 'Завершён', refunded: 'Не запущен, деньги возвращены', cancelled: 'Отменён, деньги возвращены' };
+// Разбор 9 (Arthur 02.12): ставка — бронь. Деньги списываются каждый день в 00:00 МСК перед стартом дня; отмена брони — без возвратов.
+export const DAY_STATUS = { paid: 'Забронирован', running: 'Идёт', done: 'Завершён', refunded: 'Не запущен', cancelled: 'Отменён' };
+let balanceOf = () => Infinity;
+export const setBalanceFn = (f) => { balanceOf = f; };
 
 // ---------- Категории: подкатегория (L3) → категория (L2) ----------
 const catRow = (id) => (id ? db.prepare('SELECT id, name, parent_id FROM categories WHERE id = ?').get(id) : null);
@@ -161,13 +164,13 @@ export function tick() {
       db.prepare("UPDATE ad_days SET status = 'done', refunded = ? WHERE id = ?").run(back || null, d.id);
       if (back) money(d.store_id, back, 'ad_refund', `Перерасчёт за ${ddmm(d.day)}: товар не показывался ${off} ч`);
     }
-    // Запускаем сегодняшние оплаченные дни; недоступные — не стартуют, полный возврат
-    for (const d of db.prepare("SELECT * FROM ad_days WHERE day <= ? AND status = 'paid'").all(today)) {
-      const why = d.day < today ? 'День прошёл без запуска' : productIssue(d.product_id);
-      if (why) {
-        db.prepare("UPDATE ad_days SET status = 'refunded', reason = ? WHERE id = ?").run(why, d.id);
-        money(d.store_id, d.bid, 'ad_refund', `Возврат за ${ddmm(d.day)}: ${why.toLowerCase()}`);
-      } else db.prepare("UPDATE ad_days SET status = 'running', k = ? WHERE id = ?").run(AD.k, d.id);
+    // Старт дня: списываем ставку за сегодня с баланса. Товар недоступен или денег не хватает — день не начинается, ничего не списано.
+    for (const d of db.prepare("SELECT * FROM ad_days WHERE day <= ? AND status = 'paid' ORDER BY store_id, bid DESC").all(today)) {
+      const why = d.day < today ? 'День прошёл без запуска' : productIssue(d.product_id) || (balanceOf(d.store_id) + 0.001 < d.bid ? 'Не хватило денег на балансе' : null);
+      if (why) { db.prepare("UPDATE ad_days SET status = 'refunded', reason = ? WHERE id = ?").run(why, d.id); continue; }
+      const t = db.prepare('SELECT title FROM store_products WHERE id = ?').get(d.product_id)?.title || 'товар';
+      money(d.store_id, -d.bid, 'ad', `Реклама за ${ddmm(d.day)}: ${t}`);
+      db.prepare("UPDATE ad_days SET status = 'running', k = ? WHERE id = ?").run(AD.k, d.id);
     }
     // Снимок мест на старте дня
     if (lastTick !== today) {
@@ -207,7 +210,7 @@ export function plan(store, days = 14, from = null) {
   return { today, start, dates, rows, noCat: prods.filter((p) => !contexts(p.category_id).length).length };
 }
 
-// Сохранить изменения таблицы: [{ product, ctx, day, bid }]. bid=0 — убрать день. Доплата или возврат разницы сразу.
+// Сохранить изменения таблицы: [{ product, ctx, day, bid }]. bid=0 — снять бронь. Деньги не двигаются: списание — в 00:00 каждого дня.
 export function savePlan(store, changes, available) {
   ensureTick();
   if (!AD.enabled) return { ok: false, error: 'Реклама временно выключена.' };
@@ -233,26 +236,20 @@ export function savePlan(store, changes, available) {
   if (errors.length) return { ok: false, error: [...new Set(errors)].slice(0, 3).join(' ') };
   if (!ops.length) return { ok: false, error: 'Нет изменений.' };
   const extra = round2(ops.reduce((n, o) => n + o.diff, 0));
-  if (extra > available + 0.001) return { ok: false, error: `Нужно ${extra} ₽, а на балансе ${available} ₽. Пополните баланс или уменьшите ставки.`, need: round2(extra - available) };
   tx(() => {
     for (const o of ops) {
       if (!o.cur) db.prepare("INSERT INTO ad_days (campaign_id, store_id, product_id, category_id, ctx, day, bid) VALUES ('',?,?,?,?,?,?)").run(store.id, o.p.id, o.ctx.cat, o.ctx.ctx, o.day, o.bid);
       else if (!o.bid) db.prepare("UPDATE ad_days SET status = 'cancelled', reason = 'Отменён продавцом' WHERE id = ?").run(o.cur.id);
       else db.prepare('UPDATE ad_days SET bid = ?, category_id = ? WHERE id = ?').run(o.bid, o.ctx.cat, o.cur.id);
     }
-    const pay = round2(ops.filter((o) => o.diff > 0).reduce((n, o) => n + o.diff, 0));
-    const back = round2(-ops.filter((o) => o.diff < 0).reduce((n, o) => n + o.diff, 0));
-    const n = new Set(ops.map((o) => o.p.id)).size;
-    if (pay) money(store.id, -pay, 'ad', `Реклама: ${n} ${n === 1 ? 'товар' : 'тов.'}, ${ops.filter((o) => o.diff > 0).length} дн.-ставок`);
-    if (back) money(store.id, back, 'ad_refund', `Возврат: ставки на будущие дни снижены или отменены`);
   });
   return { ok: true, extra, count: ops.length };
 }
 
-// Отменить все будущие дни строки (товар × контекст) — полный возврат
+// Снять бронь со всех будущих дней строки (товар × контекст)
 export function cancelFuture(store, productId, ctx) {
   const days = db.prepare("SELECT * FROM ad_days WHERE store_id = ? AND product_id = ? AND ctx = ? AND status = 'paid' AND day > ?").all(store.id, String(productId), String(ctx), dayKey());
-  if (!days.length) return { ok: false, error: 'Будущих оплаченных дней нет.' };
+  if (!days.length) return { ok: false, error: 'Будущих забронированных дней нет.' };
   return savePlan(store, days.map((d) => ({ product: d.product_id, ctx: d.ctx, day: d.day, bid: 0 })), Infinity);
 }
 
