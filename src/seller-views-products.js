@@ -192,12 +192,6 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
               </div></div>`;
             })()}
             <input type="hidden" name="discount_pct" value="${p.discount_pct > 0 && p.discount_until > Date.now() ? p.discount_pct : ''}"><input type="hidden" name="discount_until" value="${p.discount_until > Date.now() ? new Date(p.discount_until + 3 * 3600000).toISOString().slice(0, 16) : ''}">
-            <div class="sz-field" data-only="manual link" ${type === 'manual' || type === 'link' ? '' : 'hidden'}><span>Количество</span>
-              <div class="sz-seg"><label><input type="radio" name="stock_mode" value="unlimited" ${p.stock_mode !== 'limited' ? 'checked' : ''}><span>Без ограничений ∞</span></label><label><input type="radio" name="stock_mode" value="limited" ${p.stock_mode === 'limited' ? 'checked' : ''}><span>Ограничено</span></label></div>
-              <input name="stock_limit" value="${p.stock_limit ?? ''}" inputmode="numeric" placeholder="Сколько штук можно продать" class="sz-w200"></div>
-            <div class="sz-field" data-only="auto" ${type === 'auto' ? '' : 'hidden'}><span>Количество</span>
-              <div class="sz-ro">Сколько строк (ключей, кодов) загрузите на шаге «Выдача», столько и продадим. Сейчас доступно <b>${p.stock?.free || 0}</b>, продано ${p.stock?.sold || 0}.</div></div>
-            <label class="sz-chk" data-low-stock ${type === 'auto' || p.stock_mode === 'limited' ? '' : 'hidden'}><input type="checkbox" name="low_stock_on" value="1" ${p.low_stock_on !== 0 ? 'checked' : ''}><span>Уведомить, когда останется меньше</span><input name="low_stock_n" value="${p.low_stock_n || 10}" inputmode="numeric" class="sz-w80" aria-label="Порог"><span>шт.</span></label>
 
             <div class="sz-field"><span>Параметры ${tip('Варианты товара (издание, срок, регион) и поля, которые заполняет покупатель. Порядок здесь = порядок на странице товара.')}</span>
               <div class="sz-params" data-params-list></div>
@@ -225,6 +219,11 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
                 <ul>${p.freeKeys.map((k) => html`<li data-key-row><code>${k.value.length > 8 ? `${k.value.slice(0, 4)}••••${k.value.slice(-4)}` : '••••'}</code>${k.variant ? html`<small>${variantKeys.find(([x]) => x === k.variant)?.[1] || ''}</small>` : ''}
                   <button type="button" class="sz-ibtn" data-key-del="/seller/products/${p.id}/stock/${k.id}/delete" aria-label="Удалить строку">${I.x}</button></li>`)}</ul></details>` : ''}
             </div>
+
+            <div class="sz-field" data-only="manual link" ${type === 'manual' || type === 'link' ? '' : 'hidden'}><span>Количество</span>
+              <div class="sz-seg"><label><input type="radio" name="stock_mode" value="unlimited" ${p.stock_mode !== 'limited' ? 'checked' : ''}><span>Без ограничений ∞</span></label><label><input type="radio" name="stock_mode" value="limited" ${p.stock_mode === 'limited' ? 'checked' : ''}><span>Ограничено</span></label></div>
+              <input name="stock_limit" value="${p.stock_limit ?? ''}" inputmode="numeric" placeholder="Сколько штук можно продать" class="sz-w200"></div>
+            <label class="sz-chk" data-low-stock ${type === 'auto' || p.stock_mode === 'limited' ? '' : 'hidden'}><input type="checkbox" name="low_stock_on" value="1" ${p.low_stock_on !== 0 ? 'checked' : ''}><span>Уведомить, когда останется меньше</span><input name="low_stock_n" value="${p.low_stock_n || 10}" inputmode="numeric" class="sz-w80" aria-label="Порог"><span>шт.</span></label>
 
             <div class="sz-field" data-only="manual" ${type === 'manual' ? '' : 'hidden'}><span>Режим подтверждения доставки</span>
               <div class="sz-choice">

@@ -14,6 +14,8 @@ export const I = {
   ads: ico('<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>'),
   bag: ico('<path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
   chat: ico('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'),
+  flag: ico('<path d="M4 21V4.5c4-2 8 2 12 0v10c-4 2-8-2-12 0"/><path d="M10 7.5v3.5M10 13.6v.01"/>'),
+  shield: ico('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'),
   wallet: ico('<path d="M3 7a2 2 0 0 1 2-2h13v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M16 13.5h2"/>'),
   store: ico('<path d="M4 9l1.5-5h13L20 9M4 9h16M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5 11v9h14v-9M10 20v-5h4v5"/>'),
   plus: ico('<path d="M12 5v14M5 12h14"/>'),
@@ -157,6 +159,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
     <nav class="sz-nav">
       ${NAV.filter(([key]) => !NAV_OFF[key] || setting(NAV_OFF[key])).map(([key, href, icon, label]) => html`<a href="${href}" class="sz-link ${active === key ? 'is-on' : ''}" ${active === key ? raw('aria-current="page"') : ''} title="${label}">
         ${I[icon]}<span class="sz-link-t">${label}</span>${n[key] ? html`<span class="sz-n">${n[key]}</span>` : ''}</a>`)}
+      <button type="button" class="sz-link sz-link-bug" data-bug-open title="Сообщить об ошибке">${I.flag}<span class="sz-link-t">Сообщить об ошибке</span></button>
     </nav>
     <div class="sz-side-foot">
       <div class="sz-foot-row">
@@ -164,21 +167,19 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
           <button type="button" class="sz-ibtn" data-pop-btn data-bell aria-label="Уведомления" title="Уведомления" aria-expanded="false">${I.bell}${counts.events ? html`<span class="sz-dot" data-bell-dot>${counts.events > 99 ? '99+' : counts.events}</span>` : ''}</button>
           <div class="sz-pop sz-bell" data-bell-list><div class="sz-pop-h">Уведомления <a href="/seller/chats/notifications">Все</a></div><div data-bell-items><p class="sz-muted sz-pad">Загружаем…</p></div></div>
         </div>
-        <button type="button" class="sz-ibtn sz-bug-btn" data-bug-open aria-label="Сообщить об ошибке" data-tip="Сообщить об ошибке"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7.5V6a3 3 0 0 1 6 0v1.5"/><rect x="7" y="7.5" width="10" height="12" rx="5"/><path d="M12 11v8.5M7 12H4M20 12h-3M7.5 16.5 5 18.5M16.5 16.5l2.5 2M7.5 9.5 5 7.5M16.5 9.5 19 7.5"/></svg></button>
         <button type="button" class="eclipse" data-sz-theme role="switch" aria-label="Тёмная тема" title="Светлая / тёмная тема"><span class="ec-track"><span class="ec-sun"></span><span class="ec-moon"></span></span></button>
       </div>
       <div class="sz-pop-wrap sz-acc" data-pop>
         <button type="button" class="sz-acc-btn" data-pop-btn aria-label="Меню аккаунта" aria-expanded="false"><span class="sz-ava">${store.logo ? html`<img src="${store.logo}" alt="">` : store.name.slice(0, 1).toUpperCase()}</span><span class="sz-acc-t"><b>${store.name}</b><small>${nick}</small></span>${I.chevD}</button>
         <div class="sz-pop sz-acc-pop">
           <div class="sz-acc-head"><span class="sz-ava">${store.logo ? html`<img src="${store.logo}" alt="">` : store.name.slice(0, 1).toUpperCase()}</span><span><b>${store.name}</b><small>Магазин (Владелец)</small></span></div>
-          <a href="/seller/settings">${I.gear}Настройки</a>
+          <a href="/seller/settings">${I.gear}Настройки кабинета</a>
           <a href="/seller/settings?tab=store">${I.store}Настройки магазина</a>
-          <a href="/store/${store.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext}Магазин на сайте</a>
           <i class="sz-acc-sep"></i>
+          <a href="/store/${store.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext}Магазин на сайте</a>
           <a href="/" data-no-spa>${I.ext}На площадку</a>
           <a href="/account/purchases" data-no-spa>${I.bag}Мои покупки</a>
-          ${user?.isAdmin ? html`<a href="/admin" data-no-spa>${I.gear}Админка</a>` : ''}
-          <i class="sz-acc-sep"></i>
+          ${user?.isAdmin ? html`<a href="/admin" data-no-spa>${I.shield}Админка</a>` : ''}
           <form method="post" action="/logout" data-no-spa><button type="submit">${I.out}Выйти</button></form>
         </div>
       </div>
@@ -195,7 +196,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
   <div class="sz-toast" data-toast role="status" aria-live="polite" hidden></div>
 </div>
 <div class="sz-modal" data-modal hidden><div class="sz-modal-card" role="dialog" aria-modal="true"><button type="button" class="sz-ibtn sz-modal-x" data-modal-close aria-label="Закрыть">${I.x}</button><div data-modal-body></div></div></div>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="szPanGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa24c"/><stop offset=".55" stop-color="#ff6a13"/><stop offset="1" stop-color="#e5484d"/></linearGradient></defs></svg>
+<svg class="sz-defs" width="0" height="0" aria-hidden="true"><defs><linearGradient id="szPanGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa24c"/><stop offset=".55" stop-color="#ff6a13"/><stop offset="1" stop-color="#e5484d"/></linearGradient></defs></svg>
 <script src="/static/copytip.js" defer></script>
 <script src="/static/seller.js" defer></script>
 <script src="/static/seller-select.js" defer></script>

@@ -57,6 +57,14 @@ if (!db.prepare('SELECT 1 FROM forbidden_words LIMIT 1').get()) {
   const ins = db.prepare('INSERT OR IGNORE INTO forbidden_words (word, action, created_at) VALUES (?,?,?)');
   [['telegram', 'review'], ['t.me', 'review'], ['whatsapp', 'review'], ['discord.gg', 'review'], ['вне площадки', 'review'], ['кардинг', 'block'], ['взлом', 'review']].forEach(([w, a]) => ins.run(w, a, now()));
 }
+// Разбор 11.43: расширенный список — наркотики, документы, обнал, вредоносные программы (добавляется один раз).
+// Слова из игр («оружие», «казино», «патроны» — скины и GTA) не берём, иначе будут ложные снятия.
+if (!db.prepare("SELECT 1 FROM forbidden_words WHERE word = 'наркотик'").get()) {
+  const ins = db.prepare('INSERT OR IGNORE INTO forbidden_words (word, action, created_at) VALUES (?,?,?)');
+  const BLOCK = ['наркотик', 'закладк', 'мефедрон', 'амфетамин', 'кокаин', 'героин', 'марихуан', 'гашиш', 'экстази', 'спайс', 'альфа-pvp', 'психотроп', 'взрывчат', 'водительские права', 'обнал', 'дропы', 'отмыв', 'стиллер', 'стилер', 'малварь', 'троян', 'фишинг', 'ддос', 'ddos', 'ботнет', 'база данных клиентов', 'слив базы', 'детск порн'];
+  const REVIEW = ['instagram.com', 'vk.com', 'vk.me', 'wa.me', '@gmail', '@mail.ru', 'перевод на карту', 'оплата напрямую', 'пишите в лс', 'краден', 'поддельн', 'фальшив', 'паспорт', 'боевое оружие', 'aimbot', 'wallhack', 'бан не будет', 'гарантия от бана'];
+  BLOCK.forEach((w) => ins.run(w, 'block', now())); REVIEW.forEach((w) => ins.run(w, 'review', now()));
+}
 
 // ---------- Сотрудники ----------
 export const COLORS = { orange: 'Оранжевый', violet: 'Фиолетовый', blue: 'Синий', sky: 'Голубой', teal: 'Бирюзовый', green: 'Зелёный', lime: 'Салатовый', yellow: 'Жёлтый', amber: 'Янтарный', pink: 'Розовый', magenta: 'Пурпурный', red: 'Красный', brown: 'Коричневый', indigo: 'Индиго', mint: 'Мятный', graphite: 'Графит' };
@@ -168,9 +176,11 @@ export function setCase(ref, patch) {
   db.prepare('INSERT INTO admin_cases (ref, done_at, assignee, outcome, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(ref) DO UPDATE SET done_at = excluded.done_at, assignee = excluded.assignee, outcome = excluded.outcome, updated_at = excluded.updated_at')
     .run(ref, n.done_at, n.assignee, n.outcome, now());
 }
+try { db.exec('ALTER TABLE admin_notes ADD COLUMN edited_at INTEGER'); } catch { /* уже есть */ }
 export const notes = (ref) => db.prepare('SELECT * FROM admin_notes WHERE ref = ? ORDER BY id').all(ref);
 export const addNote = (ref, actor, body) => db.prepare('INSERT INTO admin_notes (ref, actor, body, created_at) VALUES (?,?,?,?)').run(ref, actor, String(body).trim().slice(0, 2000), now());
-export const templates = () => db.prepare('SELECT * FROM reply_templates ORDER BY sort, id').all();
+try { db.exec('ALTER TABLE reply_templates ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1'); } catch { /* уже есть */ }
+export const templates = (all = false) => db.prepare(`SELECT * FROM reply_templates ${all ? '' : 'WHERE enabled = 1'} ORDER BY sort, id`).all();
 
 // ---------- Нагрузка сервера: запросы по минутам (в памяти) и по часам (в базе) ----------
 db.exec(`CREATE TABLE IF NOT EXISTS load_hours (hour INTEGER PRIMARY KEY, requests INTEGER NOT NULL, errors INTEGER NOT NULL, ms_sum INTEGER NOT NULL, ms_max INTEGER NOT NULL,
@@ -236,3 +246,5 @@ export function sideSay(orderId, side, sender, body, actor = null, at = now(), i
 // Непрочитанные ответы поддержки для покупателя или продавца по заказу
 export const sideUnread = (orderId, side) => db.prepare("SELECT COUNT(*) AS n FROM case_msgs WHERE order_id = ? AND side = ? AND sender = 'support' AND read_at IS NULL").get(orderId, side).n;
 export const sideRead = (orderId, side) => db.prepare("UPDATE case_msgs SET read_at = ? WHERE order_id = ? AND side = ? AND sender = 'support' AND read_at IS NULL").run(now(), orderId, side);
+// Владелец площадки (ADMIN_EMAILS) — может менять чужие заметки
+export const isOwner = (email) => config.adminEmails.includes(String(email || '').toLowerCase()) || demoAdmin();

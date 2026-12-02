@@ -54,14 +54,14 @@ const niceMax = (v) => { if (v <= 0) return 4; const p = 10 ** Math.floor(Math.l
 
 // Линейный график с осями, сеткой и подсказкой (данные — в data-атрибутах, подсказку рисует seller.js)
 export function lineChart(series, lines, gran, unit = '') {
-  const W = 640; const H = 240; const L = 48; const R = 12; const T = 12; const B = 28;
+  const W = 640; const H = 240; const L = 48; const R = 14; const T = 12; const B = 40; // разбор 10: даты ниже нулевой линии, не налезают на ось
   const max = niceMax(Math.max(0, ...series.flatMap((s) => lines.map((l) => s[l.key] ?? 0))));
   const n = series.length; const step = n > 1 ? (W - L - R) / (n - 1) : 0;
   const x = (i) => L + (n > 1 ? i * step : (W - L - R) / 2);
   const y = (v) => T + (H - T - B) * (1 - (v ?? 0) / max);
   const every = Math.max(1, Math.ceil(n / 7));
   const grid = [0, 1, 2, 3, 4].map((k) => { const v = (max / 4) * k; return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="ch-grid"/><text x="${L - 8}" y="${y(v) + 4}" class="ch-ax" text-anchor="end">${short(v)}</text>`; }).join('');
-  const xs = series.map((s, i) => (i % every === 0 || i === n - 1 ? `<text x="${x(i)}" y="${H - 8}" class="ch-ax" text-anchor="middle">${xLabel(s.t, gran)}</text>` : '')).join('');
+  const xs = series.map((s, i) => (i % every === 0 || i === n - 1 ? `<text x="${x(i)}" y="${H - 6}" class="ch-ax" text-anchor="${n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle'}">${xLabel(s.t, gran)}</text>` : '')).join('');
   const paths = lines.map((l) => {
     const pts = series.map((s, i) => `${x(i).toFixed(1)},${y(s[l.key]).toFixed(1)}`).join(' ');
     return `${l.fill ? `<polygon points="${x(0)},${y(0)} ${pts} ${x(n - 1)},${y(0)}" class="ch-fill ch-f-${l.color}"/>` : ''}<polyline points="${pts}" class="ch-line ch-s-${l.color}"/>`;

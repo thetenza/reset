@@ -10,7 +10,7 @@ import { config } from '../config.js';
 import * as AC from './core.js';
 import { adminV2, form, send, back, str, params, paginate, dateRange, dateInputs, resetLink, device } from './index.js';
 import { chatHtml, orderMoney, refundModal, doRefund, supportSay, OST } from './ops.js';
-import { pageHead, A, I, rub, fmtDT, pill, copyId, empty, pager, qs, tabs, kv, modalTpl, reasonField, staffChip, tip, thumb, timeShort } from './ui.js';
+import { pageHead, A, I, rub, fmtDT, pill, copyId, empty, pager, qs, tabs, kv, modalTpl, reasonField, staffChip, tip, thumb, timeShort, toggle } from './ui.js';
 
 const TYPE = { buyer: { label: 'Покупатель', tone: 'blue' }, seller: { label: 'Продавец', tone: 'orange' }, dispute: { label: 'Спор', tone: 'red' }, refund: { label: 'Возврат', tone: 'red' } };
 const KIND_TPL = { buyer: ['all', 'buyer'], seller: ['all', 'seller'], dispute: ['all', 'dispute', 'buyer'], refund: ['all', 'dispute', 'buyer'] };
@@ -186,16 +186,18 @@ function caseView(req, x, base, L) {
     const sLost = o.store_id ? db.prepare("SELECT COUNT(*) AS n FROM order_disputes d JOIN orders o ON o.id = d.order_id WHERE o.store_id = ? AND d.status = 'buyer'").get(o.store_id).n : 0;
     const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
     const hist = db.prepare("SELECT * FROM admin_audit WHERE target_id = ? ORDER BY created_at DESC, id DESC LIMIT 8").all(o.id);
-    ctx = html`<section class="ad-ws-box"><h3>Стороны ${tip('Помогает решить быстрее: часто ли покупатель спорит и часто ли у продавца проблемы.')}</h3>
+    const given = html`<section class="ad-ws-box ad-given"><h3>Что выдано покупателю</h3>${v.delivery ? html`<div class="ad-given-v"><pre class="ad-pre">${v.delivery.value}</pre><button type="button" class="sz-btn sz-btn-line ad-btn-xs" data-copy="${v.delivery.value}">Копировать</button></div>
+      <small class="sz-muted">${o.delivered_at ? `Выдано ${fmtDT(o.delivered_at)}` : ''}${v.deliveryType ? ` · ${{ auto: 'автовыдача', manual: 'вручную', link: 'по ссылке' }[v.deliveryType] || ''}` : ''}</small>` : html`<p class="sz-muted">Товар ещё не выдан.</p>`}</section>`;
+    ctx = html`${given}<section class="ad-ws-box"><h3>Стороны ${tip('Помогает решить быстрее: часто ли покупатель спорит и часто ли у продавца проблемы.')}</h3>
         <div class="ad-sides2"><a href="/admin/users/${o.user_id}"><small>Покупатель</small><b>${bs.orders || 0} заказов</b><span>споров ${bs.disp || 0} (${pct(bs.disp || 0, bs.orders)}), выиграл ${bWon}</span></a>
           ${o.store_id ? html`<a href="/admin/sellers/${o.store_id}"><small>Продавец</small><b>${ss.orders || 0} продаж</b><span>споров ${ss.disp || 0} (${pct(ss.disp || 0, ss.orders)}), проиграл ${sLost}</span></a>` : ''}</div></section>
       <section class="ad-ws-box"><h3>Заказ</h3><div class="ad-ws-prod">${thumb(v.image)}<span><b>${v.title}</b><small>${v.variant || ''}</small></span></div>${orderMoney(o)}
         ${kv([['Покупатель', html`<a href="/admin/users/${o.user_id}">${x.dispute.email || '—'}</a>`], ['Магазин', html`<a href="/admin/sellers/${o.store_id}">${x.dispute.store_name}</a>`], ['Доставлен', o.delivered_at ? fmtDT(o.delivered_at) : 'нет']])}
-        ${v.delivery ? html`<details class="cp-help"><summary>Что выдано покупателю</summary><pre class="ad-pre">${v.delivery.value}</pre></details>` : ''}</section>
+</section>
       ${hist.length ? html`<section class="ad-ws-box"><h3>Действия команды по заказу</h3><ul class="ad-feed ad-feed-s">${hist.map((h) => html`<li>${staffChip(h.actor)}<span class="ad-clip">${h.action}</span><time>${fmtDT(h.created_at)}</time></li>`)}</ul></section>` : ''}`;
-    steps = [['Спросите продавца', 'В колонке «Продавец». Покупатель этого не видит.', asked('seller')],
-      ['Ответьте покупателю', 'В колонке «Покупатель». Продавец этого не видит.', asked('buyer')],
-      ['Проверьте выдачу и общий чат', 'Что выдано — ниже. Переписку сторон — во вкладке «Общий чат заказа».', asked('seller') && asked('buyer')],
+    steps = [['Прочитайте и ответьте покупателю', 'Левая колонка. Продавец этого не видит.', asked('buyer')],
+      ['Спросите продавца', 'Правая колонка. Покупатель этого не видит.', asked('seller')],
+      ['Проверьте, что выдано', 'Блок «Что выдано» справа и вкладка «Общий чат заказа».', asked('seller') && asked('buyer')],
       ['Примите решение', outcome || 'Кнопки ниже.', d.status !== 'open']];
   }
   const done = x.state === 'done'; const isDispute = ['dispute', 'refund'].includes(x.type);
@@ -220,7 +222,8 @@ function caseView(req, x, base, L) {
           ${modalTpl('win-seller', 'Закрыть спор в пользу продавца', html`<p class="sz-muted">Деньги продавца разморозятся, заказ вернётся в прежний статус. Покупатель и продавец увидят решение в чате.</p>${reasonField('Почему (увидят обе стороны)')}`, `/admin/support/dispute/${x.orderId}/seller`, 'Закрыть спор')}` : ''}</section>
       ${ctx}
       <section class="ad-ws-box"><h3>Заметки команды ${tip('Видят только сотрудники.')}</h3>
-        ${nts.map((nn) => html`<div class="ad-note">${staffChip(nn.actor)}<time>${fmtDT(nn.created_at)}</time><p>${nn.body}</p></div>`)}
+        ${nts.map((nn) => html`<div class="ad-note">${staffChip(nn.actor)}<time>${fmtDT(nn.created_at)}${nn.edited_at ? ' · изменено' : ''}</time><p>${nn.body}</p>
+          ${nn.actor === me || AC.isOwner?.(me) ? html`<details class="ad-note-ed"><summary>Изменить</summary><form method="post" action="/admin/support/note/${nn.id}" class="ad-say"><input type="hidden" name="ret" value="${qs(base, { ...L, open: ref })}"><textarea name="body" rows="2" maxlength="2000" required data-grow>${nn.body}</textarea><button class="sz-btn sz-btn-line" name="act" value="save">Сохранить</button><button class="sz-btn sz-btn-ghost ad-danger" name="act" value="del" formnovalidate data-confirm="Удалить заметку?">Удалить</button></form></details>` : ''}</div>`)}
         <form method="post" action="/admin/support/note" class="ad-say"><input type="hidden" name="ref" value="${ref}"><input type="hidden" name="ret" value="${qs(base, { ...L, open: ref })}"><textarea name="body" rows="1" maxlength="2000" required data-grow placeholder="Заметка для коллег"></textarea><button class="sz-btn sz-btn-line">${I.plus}</button></form></section>
     </aside>`;
 }
@@ -258,6 +261,15 @@ adminV2.post('/support/assign', form, (req, res) => {
   AC.setCase(ref, { assignee: to && AC.isAdminEmail(to) ? to : null });
   res.redirect(retOf(req));
 });
+adminV2.post('/support/note/:id', form, (req, res) => {
+  const n = db.prepare('SELECT * FROM admin_notes WHERE id = ?').get(Number(req.params.id)); const ret = retOf(req);
+  if (!n) return back(res, ret, null, 'Заметка не найдена.');
+  if (n.actor !== req.user.email && !(AC.isOwner?.(req.user.email))) return back(res, ret, null, 'Менять можно только свои заметки.');
+  if (req.body.act === 'del') { db.prepare('DELETE FROM admin_notes WHERE id = ?').run(n.id); return back(res, ret, 'deleted'); }
+  const body = str(req.body.body, 2000); if (!body) return back(res, ret, null, 'Пустая заметка.');
+  db.prepare('UPDATE admin_notes SET body = ?, edited_at = ? WHERE id = ?').run(body, Date.now(), n.id);
+  back(res, ret, 'saved');
+});
 adminV2.post('/support/note', form, (req, res) => { if (str(req.body.body)) AC.addNote(str(req.body.ref, 80), req.user.email, req.body.body); back(res, retOf(req), 'note'); });
 
 // Решение спора (12.15): в пользу покупателя — возврат (полный или частичный), в пользу продавца — закрыть и разморозить
@@ -288,12 +300,19 @@ adminV2.post('/support/dispute/:id/seller', form, (req, res) => {
 
 // ---------- Возвраты: кому и сколько вернули, отправлены ли деньги ----------
 adminV2.get('/refunds', (req, res) => {
-  const P = params(req.query, ['tab', 'q', 'from', 'to', 'page', 'size']); const base = '/admin/refunds'; const [a, b] = dateRange(P);
+  const P = params(req.query, ['tab', 'q', 'from', 'to', 'store', 'kind', 'who', 'amin', 'amax', 'page', 'size']); const base = '/admin/refunds'; const [a, b] = dateRange(P);
   const tab = P.tab === 'sent' ? 'sent' : 'todo';
   let list = db.prepare(`SELECT o.*, s.name AS store_name, u.email, (SELECT note FROM store_refunds r WHERE r.order_id = o.id ORDER BY id DESC LIMIT 1) AS note,
       (SELECT created_at FROM store_refunds r WHERE r.order_id = o.id ORDER BY id DESC LIMIT 1) AS refunded_at
     FROM orders o LEFT JOIN stores s ON s.id = o.store_id LEFT JOIN users u ON u.id = o.user_id WHERE o.refund_amount IS NOT NULL ORDER BY refunded_at DESC`).all()
     .filter((o) => (o.refunded_at || o.updated_at) >= a && (o.refunded_at || o.updated_at) <= b);
+  // Разбор 11.35: фильтры — магазин, полный/частичный, кто оформил, сумма
+  const whoOf = (o) => (/^Решение поддержки/.test(o.note || '') || !o.store_id ? 'support' : 'seller');
+  if (P.store) list = list.filter((o) => o.store_id === P.store);
+  if (P.kind === 'full') list = list.filter((o) => o.refund_amount >= o.amount); if (P.kind === 'part') list = list.filter((o) => o.refund_amount < o.amount);
+  if (P.who) list = list.filter((o) => whoOf(o) === P.who);
+  if (P.amin) list = list.filter((o) => o.refund_amount >= Number(P.amin)); if (P.amax) list = list.filter((o) => o.refund_amount <= Number(P.amax));
+  const rstores = db.prepare('SELECT DISTINCT s.id, s.name FROM orders o JOIN stores s ON s.id = o.store_id WHERE o.refund_amount IS NOT NULL ORDER BY s.name').all();
   const n = { todo: list.filter((o) => !o.refund_sent_at).length, sent: list.filter((o) => o.refund_sent_at).length };
   list = list.filter((o) => (tab === 'sent' ? o.refund_sent_at : !o.refund_sent_at));
   const q = P.q.toLowerCase().replace(/^№\s*/, '');
@@ -301,11 +320,16 @@ adminV2.get('/refunds', (req, res) => {
   const d = paginate(list, P); const Q = { ...P, page: '' };
   send(req, res, { title: 'Возвраты', active: 'refunds', body: html`${pageHead('Возвраты', '', 'Здесь все заказы, по которым покупателю вернули деньги. Сумма уже списана с продавца. Переведите деньги покупателю через платёжную систему и нажмите «Отправил».')}
     ${tabs(base, [['', 'Нужно отправить покупателю', n.todo], ['sent', 'Отправлены', n.sent]], tab === 'sent' ? 'sent' : '')}
-    <form class="sz-filters" method="get" action="${base}"><input type="hidden" name="tab" value="${P.tab}"><label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Номер заказа, почта покупателя, магазин" data-debounce aria-label="Поиск"></label>${dateInputs(P)}${resetLink(`${base}${P.tab ? `?tab=${P.tab}` : ''}`, Boolean(P.q || P.from || P.to))}</form>
+    <form class="sz-filters" method="get" action="${base}"><input type="hidden" name="tab" value="${P.tab}"><label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Номер заказа, почта покупателя, магазин" data-debounce aria-label="Поиск"></label>
+      <select name="store" data-autosubmit data-search aria-label="Магазин"><option value="">Все магазины (${rstores.length})</option>${rstores.map((x) => html`<option value="${x.id}" ${P.store === x.id ? 'selected' : ''}>${x.name}</option>`)}</select>
+      <select name="kind" data-autosubmit aria-label="Какой возврат"><option value="">Полный и частичный</option><option value="full" ${P.kind === 'full' ? 'selected' : ''}>Только полный</option><option value="part" ${P.kind === 'part' ? 'selected' : ''}>Только частичный</option></select>
+      <select name="who" data-autosubmit aria-label="Кто оформил"><option value="">Кто оформил: все</option><option value="seller" ${P.who === 'seller' ? 'selected' : ''}>Продавец сам</option><option value="support" ${P.who === 'support' ? 'selected' : ''}>Поддержка (спор)</option></select>
+      <span class="ad-range" data-tip="Сумма от и до"><input name="amin" value="${P.amin}" inputmode="decimal" placeholder="Сумма от" data-debounce aria-label="Сумма от"><span>—</span><input name="amax" value="${P.amax}" inputmode="decimal" placeholder="до" data-debounce aria-label="Сумма до"></span>
+      ${dateInputs(P)}${resetLink(`${base}${P.tab ? `?tab=${P.tab}` : ''}`, Boolean(P.q || P.from || P.to || P.store || P.kind || P.who || P.amin || P.amax))}</form>
     ${d.list.length ? html`<div class="sz-card sz-table ad-t-refunds"><div class="sz-tr sz-th"><span>Заказ</span><span>Кому вернуть</span><span class="sz-num">Сумма</span><span>С кого списано</span><span>Почему</span><span></span></div>
       ${d.list.map((o) => html`<div class="sz-tr"><span class="sz-ord-n"><a href="/admin/orders/${o.id}"><b>№ ${orderNo(o.id)}</b></a><small>${fmtDT(o.refunded_at || o.updated_at)}</small></span>
         <a href="/admin/users/${o.user_id}">${o.email || '—'}</a><span class="sz-num"><b>${rub(o.refund_amount)}</b>${o.refund_amount < o.amount ? html`<small class="sz-muted">из ${rub(o.amount)}</small>` : ''}</span>
-        ${o.store_id ? html`<a href="/admin/sellers/${o.store_id}">${o.store_name}</a>` : html`<span>RESET <small class="sz-muted">через Digiseller</small></span>`}<span class="sz-muted ad-clip">${o.note || '—'}</span>
+        ${o.store_id ? html`<a href="/admin/sellers/${o.store_id}">${o.store_name}</a>` : html`<span>RESET <small class="sz-muted">через Digiseller</small></span>`}<span class="ad-clip"><small class="ad-block sz-muted">${whoOf(o) === 'support' ? 'Поддержка' : 'Продавец'}</small>${(o.note || '—').replace(/^Решение поддержки:\s*/, '')}</span>
         <span class="sz-acts">${o.refund_sent_at ? html`<span class="sz-muted">отправлено ${fmtDT(o.refund_sent_at)}</span>` : html`<form method="post" action="/admin/refunds/${o.id}/sent" data-confirm="Деньги ${rub(o.refund_amount)} отправлены покупателю ${o.email || ''}?"><button class="sz-btn sz-btn-ink">${I.check} Отправил</button></form>`}</span></div>`)}</div>${pager(base, Q, d)}`
       : empty(I.refund, tab === 'sent' ? 'Пока ничего не отправляли' : 'Все возвраты отправлены', tab === 'sent' ? '' : 'Новые появятся, когда вы или продавец вернёте деньги по заказу.')}` });
 });
@@ -317,17 +341,30 @@ adminV2.post('/refunds/:id/sent', form, (req, res) => {
 
 // ---------- Шаблоны ответов ----------
 const TKIND = { all: 'Всем', buyer: 'Покупателю', seller: 'Продавцу', dispute: 'Спор' };
+// Разбор 11.36: как у продавца — тумблер вкл/выкл, разделы (кому), поиск, редактирование в окне
 adminV2.get('/templates', (req, res) => {
-  const list = AC.templates();
-  const row = (t) => html`<form class="sz-card ad-tcard" method="post" action="/admin/templates/${t ? t.id : 'new'}">
-    <div class="ad-tpl-h"><input name="title" value="${t?.title || ''}" placeholder="Название, например «Нужен номер заказа»" required maxlength="60" aria-label="Название">
-      <select name="kind" aria-label="Кому">${Object.entries(TKIND).map(([k, v]) => html`<option value="${k}" ${(t?.kind || 'all') === k ? 'selected' : ''}>${v}</option>`)}</select></div>
-    <textarea name="body" rows="3" maxlength="2000" required placeholder="Текст ответа">${t?.body || ''}</textarea>
-    <div class="sz-form-foot">${t ? html`<button class="sz-btn sz-btn-ghost ad-danger" formaction="/admin/templates/${t.id}/delete" data-confirm="Удалить шаблон «${t.title}»?">${I.trash} Удалить</button>` : ''}<button class="sz-btn ${t ? 'sz-btn-line' : 'sz-btn-main'}">${t ? 'Сохранить' : 'Добавить шаблон'}</button></div></form>`;
-  send(req, res, { title: 'Шаблоны ответов', active: 'templates', body: html`${pageHead('Шаблоны ответов', '', 'В поле ответа наберите «/» и начните писать название — шаблон подставится.')}
-    <section class="ad-tpl-new"><h2 class="sz-h2">${I.plus} Новый шаблон</h2>${row(null)}</section>
-    <h2 class="sz-h2 ad-h2">Готовые шаблоны <span class="sz-muted">${list.length}</span></h2>
-    <div class="ad-tpls">${list.map(row)}</div>` });
+  const P = params(req.query, ['k', 'q']); const base = '/admin/templates';
+  const all = AC.templates(true); const cnt = (k) => all.filter((t) => !k || t.kind === k).length;
+  let list = P.k ? all.filter((t) => t.kind === P.k) : all;
+  const q = P.q.toLowerCase(); if (q) list = list.filter((t) => `${t.title} ${t.body}`.toLowerCase().includes(q));
+  const formBody = (t) => html`<label class="sz-field"><span>Название</span><input name="title" value="${t?.title || ''}" placeholder="Например: Нужен номер заказа" required maxlength="60"></label>
+    <label class="sz-field"><span>Кому</span><select name="kind">${Object.entries(TKIND).map(([k, v]) => html`<option value="${k}" ${(t?.kind || 'all') === k ? 'selected' : ''}>${v}</option>`)}</select></label>
+    <label class="sz-field"><span>Текст ответа</span><textarea name="body" rows="5" maxlength="2000" required>${t?.body || ''}</textarea></label>`;
+  send(req, res, { title: 'Шаблоны ответов', active: 'templates', body: html`${pageHead('Шаблоны ответов', html`<button type="button" class="sz-btn sz-btn-main" data-modal-open="tpl-new">${I.plus} Новый шаблон</button>`, 'В поле ответа наберите «/» и начните писать название — шаблон подставится. Выключенные шаблоны в «/» не показываются.')}
+    ${modalTpl('tpl-new', 'Новый шаблон', formBody(null), '/admin/templates/new', 'Добавить')}
+    <div class="sz-filters"><nav class="sz-seg">${[['', 'Все'], ...Object.entries(TKIND)].map(([k, t]) => html`<a href="${qs(base, { ...P, k })}" class="${P.k === k ? 'is-on' : ''}">${t} ${cnt(k)}</a>`)}</nav>
+      <form method="get" action="${base}" class="sz-grow"><input type="hidden" name="k" value="${P.k}"><label class="sz-search-in">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Поиск по названию и тексту" data-debounce aria-label="Поиск"></label></form></div>
+    ${list.length ? html`<div class="sz-card ad-tlist">${list.map((t) => html`<div class="ad-trow ${t.enabled ? '' : 'is-off'}">
+        <form method="post" action="/admin/templates/${t.id}/on"><input type="hidden" name="on" value="0">${toggle('on', t.enabled, `data-autosubmit aria-label="Включить шаблон «${t.title}»"`)}</form>
+        <span class="ad-trow-t"><b>/${t.title}</b><span class="ad-tag">${TKIND[t.kind] || 'Всем'}</span><small>${t.body}</small></span>
+        <span class="sz-acts"><button type="button" class="sz-btn sz-btn-line" data-modal-open="tpl-${t.id}">Изменить</button></span>
+        ${modalTpl(`tpl-${t.id}`, 'Шаблон ответа', html`${formBody(t)}<button class="sz-btn sz-btn-ghost ad-danger" formaction="/admin/templates/${t.id}/delete" formnovalidate data-confirm="Удалить шаблон «${t.title}»?">${I.trash} Удалить шаблон</button>`, `/admin/templates/${t.id}`, 'Сохранить')}</div>`)}</div>`
+      : empty(A.tpl, q ? 'Ничего не нашли' : 'Шаблонов нет', 'Нажмите «Новый шаблон».')}` });
+});
+adminV2.post('/templates/:id/on', form, (req, res) => {
+  const on = [].concat(req.body.on || []).includes('1');
+  db.prepare('UPDATE reply_templates SET enabled = ? WHERE id = ?').run(on ? 1 : 0, Number(req.params.id));
+  back(res, '/admin/templates', 'saved');
 });
 adminV2.post('/templates/:id', form, (req, res) => {
   const v = { title: str(req.body.title, 60), body: str(req.body.body, 2000), kind: TKIND[req.body.kind] ? req.body.kind : 'all' };

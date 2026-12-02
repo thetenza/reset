@@ -26,6 +26,7 @@ export const A = {
   edit: ico('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', 16),
   globe: ico('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>', 16),
   pulse: ico('<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>'),
+  bug: ico('<rect x="7" y="8" width="10" height="12" rx="5"/><path d="M9 8a3 3 0 0 1 6 0M12 12v8M3 13h4M17 13h4M4 7l3 2M20 7l-3 2M4 19l3-2M20 19l-3-2"/>'),
   flag: ico('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', 16),
 };
 
@@ -34,7 +35,7 @@ const NAV = [
   [null, [['dash', '/admin', 'dash', 'Дашборд']]],
   ['Операции', [['users', '/admin/users', 'users', 'Пользователи'], ['sellers', '/admin/sellers', 'store', 'Продавцы'], ['products', '/admin/products', 'box', 'Товары'],
     ['categories', '/admin/categories', 'tree', 'Категории'], ['orders', '/admin/orders', 'bag', 'Заказы'], ['finance', '/admin/finance', 'wallet', 'Финансы'], ['ledger', '/admin/ledger', 'log', 'Журнал операций'], ['ads', '/admin/ads', 'ads', 'Реклама']]],
-  ['Поддержка', [['support', '/admin/support', 'head', 'Обращения'], ['disputes', '/admin/support?type=dispute', 'scale', 'Споры'], ['refunds', '/admin/refunds', 'refund', 'Возвраты'], ['templates', '/admin/templates', 'tpl', 'Шаблоны ответов']]],
+  ['Поддержка', [['support', '/admin/support', 'head', 'Обращения'], ['disputes', '/admin/support?type=dispute', 'scale', 'Споры'], ['refunds', '/admin/refunds', 'refund', 'Возвраты'], ['templates', '/admin/templates', 'tpl', 'Шаблоны ответов'], ['bugs', '/admin/bugs', 'bug', 'Ошибки на сайте']]],
   ['Проверка', [['moderation', '/admin/moderation', 'shield', 'Модерация']]],
   ['Площадка', [['content', '/admin/content', 'home', 'Главная страница'], ['settings', '/admin/settings', 'sliders', 'Настройки и флаги'], ['audit', '/admin/audit', 'log', 'Журнал действий'], ['team', '/admin/team', 'team', 'Команда'], ['load', '/admin/load', 'pulse', 'Нагрузка сервера']]],
 ];
@@ -89,6 +90,7 @@ export function shell(req, { title, active, body, counts = {}, bare = false, wid
           <hr>
           <a href="/admin/team?me=1">${A.team}Мой ник и цвет</a>
           <a href="/admin/settings?area=admin">${A.sliders}Настройки админки</a>
+          <button type="button" data-bug-open>${A.bug}Сообщить об ошибке</button>
           <form method="post" action="/logout" data-no-spa><button type="submit">${I.out}Выйти</button></form>
         </div>
       </div>

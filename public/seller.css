@@ -1073,7 +1073,7 @@ body.sz-body { zoom: 1; }
   :root:not([data-side="mini"]) .sz-body { --sz-side: var(--sz-side-user, 236px); }
 }
 @media (min-width: 1101px) {
-  .sc { position: relative; grid-template-columns: var(--sc-list-w, 290px) minmax(0, 1fr) var(--sc-side-w, 360px); }
+  .sc { position: relative; grid-template-columns: var(--sc-list-w, 290px) minmax(0, 1fr) var(--sc-side-w, 420px); }
   .sc:not(.has-side) { grid-template-columns: var(--sc-list-w, 290px) minmax(0, 1fr); }
   .sc.side-off { grid-template-columns: var(--sc-list-w, 290px) minmax(0, 1fr) 0; }
 }
@@ -1081,7 +1081,7 @@ body.sz-body { zoom: 1; }
 .sz-rz::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; border-radius: 2px; background: transparent; transition: background .15s; }
 .sz-rz:hover::after, .sz-rz.is-drag::after { background: color-mix(in srgb, var(--accent) 70%, transparent); }
 .sz-rz[data-rz="list"] { left: calc(var(--sc-list-w, 290px) - 5px); }
-.sz-rz[data-rz="side"] { right: calc(var(--sc-side-w, 360px) - 5px); }
+.sz-rz[data-rz="side"] { right: calc(var(--sc-side-w, 420px) - 5px); }
 .sz-rz[data-rz="menu"] { right: -9px; }
 .sc:not(.has-side) .sz-rz[data-rz="side"], .sc.side-off .sz-rz[data-rz="side"] { display: none; }
 :root[data-side="mini"] .sz-rz[data-rz="menu"] { display: none; }
@@ -1988,7 +1988,7 @@ details.case-fold:not([open]) .case-align { display: none; }
 .case-edge:hover::after, .case-edge.is-drag::after { background: color-mix(in srgb, var(--accent) 70%, transparent); }
 details.case-fold:not([open]) .case-edge { display: none; }
 body.sz-resizing-y { cursor: ns-resize; user-select: none; }
-.sc.is-disp { --sc-side-w: var(--sc-side-w-d, 360px); }
+.sc.is-disp { --sc-side-w: var(--sc-side-w-d, 420px); }
 
 /* разбор 8: отзыв покупателя компактно — звёзды крупнее, 1–2 строки, маленькая «Ответить» (ответ в окне) */
 .sc-rev-top { gap: 6px !important; padding: 12px 14px !important; }
@@ -2307,3 +2307,44 @@ tr.rk-tpl-p td { padding: 9px 12px !important; border-bottom: 1px solid var(--sz
 /* разбор 10: меню профиля — переходы между кабинетами */
 .sz-acc-pop .sz-acc-sep { display: block; height: 1px; margin: 4px 8px; background: var(--sz-line); }
 .sz-bug-btn { color: var(--muted); } .sz-bug-btn:hover { color: var(--text); }
+
+/* разбор 10 (14:44): «Сообщить об ошибке» — обычный пункт меню после «Финансов» */
+button.sz-link { width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+
+/* разбор 10 (14:44): дашборд — графики на одном уровне, подписи ниже графика */
+.ch-card .ch-foot { margin-top: 16px !important; }
+.ch-card .ch { margin-top: 6px; }
+
+/* разбор 10 (14:44): «Заказы» — номер, товар и покупатель слева, остальные колонки по центру; линия и перед «Отзывом» */
+@media (min-width: 1101px) {
+  .sz-t-ord .sz-tr > :nth-child(n+4) { justify-self: stretch !important; text-align: center !important; align-items: center !important; justify-content: center !important; padding-left: 0 !important; }
+  .sz-t-ord .sz-th > :nth-child(n+4) { justify-content: center !important; text-align: center !important; }
+  .sz-t-ord .sz-tr > :last-child { position: relative; }
+  .sz-t-ord .sz-tr > :last-child::before { content: ""; position: absolute; left: -6px; top: -10px; bottom: -10px; width: 1px; background: var(--sz-line); }
+}
+/* маячок непрочитанных — белая цифра */
+.sz-unr, a.sz-unr, .sz-unr:visited { color: #fff !important; }
+
+/* разбор 10 (15:06): ширина «Деталей заказа» по умолчанию — как на скриншоте Arthur (и в споре тоже) */
+.case-align.is-on { color: var(--text); background: var(--sz-hover); }
+
+/* разбор 10 (15:06): «Шаблоны» — заголовок и строки на одной сетке (раньше у шапки пустая колонка действий была 0 px) */
+.sz-t-tpl .sz-tr { grid-template-columns: minmax(200px, 1fr) 160px 110px 380px !important; }
+.sz-t-tpl .sz-tr > :last-child { justify-content: flex-end; }
+/* разбор 10 (15:25): svg с градиентами не должен занимать место — из-за него страница кабинета прокручивалась на 23 px */
+.sz-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+/* разбор 10 (15:25): в кабинетах и админке нет правой полосы прокрутки страницы; колесо мыши листает как раньше */
+html:has(.sz-body) { scrollbar-width: none; }
+html:has(.sz-body)::-webkit-scrollbar { display: none; }
+
+/* разбор 10 (15:06): тёмная тема «поживее» — графит с лёгким лавандовым оттенком, карточки заметно светлее фона, мягкая тень.
+   Одна попытка: если не понравится, удалить этот блок целиком — вернётся прежняя серая тема. */
+:root[data-theme="dark"] .sz-body { --sz-bg: #16161c; --sz-panel: #22222b; --sz-line: rgba(200, 195, 255, .085); --sz-hover: rgba(170, 160, 255, .09); --sz-soft: rgba(170, 160, 255, .045); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sz-body { --sz-bg: #16161c; --sz-panel: #22222b; --sz-line: rgba(200, 195, 255, .085); --sz-hover: rgba(170, 160, 255, .09); --sz-soft: rgba(170, 160, 255, .045); } }
+:root[data-theme="dark"] .sz-body .sz-card, :root[data-theme="dark"] .sz-body .sz-table { box-shadow: 0 1px 0 rgba(255, 255, 255, .035) inset, 0 8px 24px -12px rgba(0, 0, 0, .55); }
+:root[data-theme="dark"] .sz-body .sz-side { background: #1c1c24; }
+/* разбор 10 (14:44): линия между «Статус» и «Отзыв» — как между остальными колонками */
+.sz-body .sz-t-ord .sz-tr > :last-child { position: relative !important; }
+.sz-body .sz-t-ord .sz-tr > :last-child::before { content: "" !important; display: block !important; position: absolute !important; left: -6px !important; top: -10px !important; bottom: -10px !important; width: 1px !important; background: var(--sz-line) !important; }
+@media (min-width: 861px) { .sz-main.is-bare { overflow: hidden; } } /* разбор 11: рабочие зоны чатов не прокручивают страницу */
+body.sz-body > svg:not([class]) { position: absolute; width: 0; height: 0; overflow: hidden; }

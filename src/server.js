@@ -16,6 +16,7 @@ import './admin/support.js';
 import './admin/platform.js';
 import './admin/load.js';
 import './admin/alerts.js';
+import './admin/bugs.js';
 import { caseChat } from './case-chat.js';
 import './admin/ledger.js';
 import * as money from './money.js';
@@ -399,7 +400,7 @@ app.get('/login', (req, res) => {
 });
 
 // Разбор 10: «Сообщить об ошибке» — из любого кабинета и с сайта (заявки смотрит админка)
-app.post('/api/bug', limit('bug', 10 * 60_000, 10), express.json({ limit: '4mb' }), (req, res) => res.json(saveBug(req.user, req.body || {}, req.get('user-agent'))));
+app.post('/api/bug', limit('bug', 10 * 60_000, 10), express.json({ limit: '12mb' }), (req, res) => res.json(saveBug(req.user, req.body || {}, req.get('user-agent'))));
 
 app.post('/api/auth/request', limit('auth-req', 10 * 60_000, 10), express.json({ limit: '2kb' }), async (req, res) => {
   res.json(await auth.requestCode(req.body?.email));
