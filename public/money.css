@@ -97,3 +97,8 @@
   .mn-pt-r .mn-pay-t { grid-area: t; } .mn-pt-r .n { grid-area: s; } .mn-pt-d { grid-area: d; color: var(--muted); font-size: .8rem; } .mn-pt-no { grid-area: no; justify-self: end; font-size: .8rem; }
   .mn-pt-r > :not(:first-child)::before { display: none; }
 }
+@media (min-width: 701px) {
+  .mn-pt-r > * { align-self: stretch; display: grid; align-content: center; }
+  .mn-pt-r > .n { justify-items: end; }
+  .mn-pt-h > :not(:first-child)::before, .mn-pt-r > :not(:first-child)::before { top: -10px; bottom: -10px; }
+}
