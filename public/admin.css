@@ -694,3 +694,18 @@ html.sz-themeanim body.ad-body *:not(.ec-track):not(.ec-sun):not(.ec-moon), html
 /* Категории: обложка файлом */
 .ad-img.is-cover { width: 220px; aspect-ratio: 1; }
 .ad-img.is-cover:not(:has(img:not([hidden]))) .ad-img-up { inset: 0; justify-content: center; width: auto; height: auto; color: var(--muted); background: none; border: 1.5px dashed var(--sz-line); border-radius: 14px; }
+/* Разбор 11: выплаты */
+.ad-stats-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ad-t-pay .sz-tr { grid-template-columns: 120px 1fr 110px 1.5fr 130px 236px; }
+.ad-paysteps { display: grid; gap: 10px; }
+.ad-payreq { display: grid; grid-template-columns: 150px 1fr; gap: 8px 12px; align-items: center; padding: 12px; border-radius: 12px; background: var(--sz-soft, rgba(127,127,127,.08)); }
+.ad-payreq > span { color: var(--muted); font-size: 13px; }
+.ad-payreq > b { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; }
+.ad-howto > summary { cursor: pointer; list-style: none; }
+.ad-howto > summary::-webkit-details-marker { display: none; }
+@media (max-width: 640px) { .ad-payreq { grid-template-columns: 1fr; } .ad-stats-3 { grid-template-columns: 1fr; } }
+.ad-btn-xs { min-height: 28px; padding: 0 10px; font-size: 12.5px; }
+.ad-rowlink { color: inherit; text-decoration: none; cursor: pointer; }
+.ad-rowlink:hover { background: var(--sz-hover); }
+.mn-hc > span.sz-muted { font-size: 12px; line-height: 1.35; }
+@media (min-width: 900px) { .ad-body .mn-t-acc .sz-tr { grid-template-columns: minmax(180px, 1fr) minmax(200px, 1.4fr) 150px 150px 150px; } .ad-body .mn-t-acc .sz-num { white-space: nowrap; } }

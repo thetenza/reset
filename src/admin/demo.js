@@ -98,6 +98,8 @@ export function ensureAdminDemo() {
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     const wsum = shops.reduce((a, s) => a + s.w, 0);
     const pickShop = (at) => { for (let k = 0; k < 6; k += 1) { let x = rnd() * wsum; for (const s of shops) { x -= s.w; if (x <= 0) { if (s.at < at) return s; break; } } } return shops[0]; };
+    const insL = db.prepare("INSERT INTO store_ledger (store_id, kind, amount, order_id, payout_id, note, available_at, created_at) VALUES (?,?,?,?,?,?,?,?)");
+    const insR = db.prepare('INSERT INTO store_refunds (store_id, order_id, amount, note, created_at, from_pending) VALUES (?,?,?,?,?,1)');
     let ui = 0;
     for (let d = start; d < t0 - DAY / 2; d += DAY) {
       const growth = 0.45 + ((d - start) / (t0 - start)) * 0.9;
@@ -118,15 +120,22 @@ export function ensureAdminDemo() {
         insO.run(id, 'store', id, `demo-${s.name}-${title}`.slice(0, 80), null, amount, 'RUB', refunded ? 'refunded' : 'completed', refunded ? 1 : 0, iso, u.id, 'checkout', raw,
           at, at + H, new Date(at + 60_000).toISOString(), new Date(at + 2 * DAY).toISOString(), s.id,
           refunded ? amount : partial ? Math.round(amount * 0.3) : null, refunded || partial ? at + 2 * DAY : null);
+        // Деньги продавцу: та же запись, что при настоящей продаже (холд 48 ч), чтобы журнал и балансы сходились
+        insL.run(s.id, 'sale', Math.round(amount * (100 - fee)) / 100, id, null, `Продажа № ${id.slice(-6)}`, at + 2 * DAY + H, at);
+        if (refunded || partial) { const ra = refunded ? amount : Math.round(amount * 0.3); insR.run(s.id, id, -Math.round(ra * (100 - fee)) / 100, refunded ? 'Полный возврат покупателю' : `Частичный возврат ${ra} ₽ покупателю`, at + 2 * DAY - H); }
       }
     }
     // 4. Заявки на вывод: несколько ждут выплаты, остальные выплачены
     const insP = db.prepare('INSERT INTO store_payouts (id, store_id, amount, method, details, status, admin_note, created_at, processed_at) VALUES (?,?,?,?,?,?,?,?,?)');
-    const METH = [['card', 'Карта •• 4411, Т-Банк'], ['sbp', 'СБП +7 9** ***-12-40, Сбер'], ['usdt', 'USDT TRC-20 TTNm…YnSB'], ['card', 'Карта •• 0937, Альфа']];
+    const METH = [['card', '2200 7004 1234 4411 (Т-Банк)'], ['sbp', '+7 916 482-12-40 (Сбер)'], ['usdt', 'TTNmQ7b9xKp2VhR4sLc8WzYnSB'], ['card', '2200 1529 8812 0937 (Альфа)']];
     shops.slice(0, 18).forEach((s, i) => {
       for (let k = 0; k < 4; k += 1) {
         const at = t0 - (k * 9 + int(1, 8)) * DAY; const [m, det] = pick(METH);
-        insP.run(newId('pay'), s.id, int(30, 400) * 100, m, det, k === 0 && i < 6 ? 'pending' : k === 3 && i === 4 ? 'rejected' : 'paid', k === 3 && i === 4 ? 'Реквизиты не совпадают с владельцем' : null, k === 0 && i < 6 ? t0 - int(1, 20) * H : at, k === 0 && i < 6 ? null : at + int(2, 20) * H);
+        const pid = newId('pay'); const sum = int(30, 400) * 100; const st = k === 0 && i < 6 ? 'pending' : k === 3 && i === 4 ? 'rejected' : 'paid';
+        const cAt = st === 'pending' ? t0 - int(1, 20) * H : at; const pAt = st === 'pending' ? null : at + int(2, 20) * H;
+        insP.run(pid, s.id, sum, m, det, st, st === 'rejected' ? 'Реквизиты не совпадают с владельцем' : null, cAt, pAt);
+        insL.run(s.id, 'payout', -sum, null, pid, 'Вывод средств', cAt, cAt);
+        if (st === 'rejected') insL.run(s.id, 'payout_return', sum, null, pid, 'Заявка отклонена', pAt, pAt);
       }
     });
     // 5. Команда: ещё трое сотрудников

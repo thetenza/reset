@@ -427,20 +427,38 @@ function payChecks(p) {
 adminV2.get('/finance', (req, res) => {
   const P = params(req.query, FIN_P); const base = '/admin/finance';
   if (P.tab === 'payouts') {
-    const pays = S.allPayouts();
+    const all = S.allPayouts(); const ST = { pending: 'Ждут выплаты', paid: 'Выплачены', rejected: 'Отклонены', all: 'Все' };
+    const st = ST[P.type] ? P.type : 'pending'; const cnt = (k) => (k === 'all' ? all.length : all.filter((p) => p.status === k).length);
+    const q = P.q.toLowerCase(); let pays = st === 'all' ? all : all.filter((p) => p.status === st);
+    if (q) pays = pays.filter((p) => `${p.store_name} ${p.details} ${orderNo(p.id)}`.toLowerCase().includes(q));
+    const feePct = Number(setting('finance_payout_fee_pct')) || 0; const net = (p) => Math.round(p.amount * (100 - feePct)) / 100;
+    const waitSum = all.filter((p) => p.status === 'pending').reduce((s, p) => s + p.amount, 0);
+    const payModal = (p) => modalTpl(`paid-${p.id}`, `Выплатить ${p.store_name}`, html`<div class="ad-paysteps">
+        <p class="ad-h3">1. Переведите деньги</p>
+        <div class="ad-payreq"><span>Способ</span><b>${S.PAYOUT_METHODS[p.method]}</b>
+          <span>Реквизиты</span><b class="sz-mono">${p.details} <button type="button" class="sz-btn sz-btn-line ad-btn-xs" data-copy="${p.details}">Копировать</button></b>
+          <span>Сумма к переводу</span><b>${rub(net(p))} <button type="button" class="sz-btn sz-btn-line ad-btn-xs" data-copy="${String(net(p))}">Копировать</button></b>
+          ${feePct ? html`<span>Комиссия за вывод</span><b>${feePct}% · ${rub(p.amount - net(p))} (заявка ${rub(p.amount)})</b>` : ''}</div>
+        ${payChecks(p)}
+        <p class="ad-h3">2. Отметьте, что перевели</p>
+        <label class="sz-field"><span>Комментарий для продавца (необязательно)</span><input name="note" maxlength="200" placeholder="Например: перевод № 4821, Тинькофф"></label>
+        <input type="hidden" name="action" value="paid"></div>`, `/admin/finance/payouts/${p.id}`, 'Я перевёл, отметить выплаченной');
     return send(req, res, { title: 'Финансы', active: 'finance', body: html`${pageHead('Финансы')}
-      ${tabs(base, [['', 'Операции'], ['payouts', 'Заявки на вывод', pays.filter((p) => p.status === 'pending').length]], 'payouts')}
-      <section class="sz-card ad-howto"><h2 class="sz-h2">Что значит «выплата вручную»</h2>
-        <p class="ad-p">Сайт сам деньги не переводит. Он только копит заявки продавцов и списывает сумму с их баланса. Перевод делаете вы: со своей карты или из кабинета платёжки, по реквизитам из заявки. Потом отмечаете здесь, что перевели.</p>
-        <div class="ad-flow"><span><b>1</b>Продавец просит вывод<small>сумма уже снята с его баланса</small></span><i>${I.chevR}</i><span><b>2</b>Вы проверяете заявку<small>подсказки в строке: споры, новый счёт</small></span><i>${I.chevR}</i>
-          <span><b>3</b>Переводите деньги сами<small>карта, СБП или платёжка</small></span><i>${I.chevR}</i><span><b>4</b>Жмёте «Выплачено»<small>продавец видит, что деньги ушли</small></span></div>
-        <p class="sz-muted ad-small">Если что-то подозрительно, нажмите «Отклонить» и напишите причину. Сумма вернётся на баланс продавца. Позже выплаты можно подключить через платёжку, и шаг 3 будет делаться сам.</p></section>
-      ${pays.length ? html`<div class="sz-card sz-table ad-t-pay">${pays.map((p) => html`<div class="sz-tr"><span>${fmtDT(p.created_at)}</span><a href="/admin/sellers/${p.store_id}">${p.store_name}</a><b class="sz-num">${rub(p.amount)}</b>
-        <span>${S.PAYOUT_METHODS[p.method]}<br><span class="sz-mono">${p.details}</span>${p.status === 'pending' ? payChecks(p) : ''}</span><span>${pill(S.PAYOUT_STATUS[p.status])}${p.admin_note ? html`<small class="sz-muted"> ${p.admin_note}</small>` : ''}</span>
-        <span class="sz-acts">${p.status === 'pending' ? html`<button type="button" class="sz-btn sz-btn-ink" data-modal-open="paid-${p.id}">Выплачено</button><button type="button" class="sz-btn sz-btn-ghost" data-modal-open="rej-${p.id}">Отклонить</button>
-          ${modalTpl(`paid-${p.id}`, `Выплачено ${rub(p.amount)}?`, html`<p class="sz-muted">${p.store_name} · ${S.PAYOUT_METHODS[p.method]} ${p.details}</p><label class="sz-field"><span>Комментарий</span><input name="note" maxlength="200"></label><input type="hidden" name="action" value="paid">`, `/admin/finance/payouts/${p.id}`, 'Да, выплачено')}
-          ${modalTpl(`rej-${p.id}`, 'Отклонить заявку', html`<label class="sz-field"><span>Причина для продавца</span><input name="note" maxlength="200" required></label><input type="hidden" name="action" value="reject">`, `/admin/finance/payouts/${p.id}`, 'Отклонить')}` : ''}</span></div>`)}</div>`
-        : empty(I.wallet, 'Заявок нет', '')}` });
+      ${tabs(base, [['', 'Операции'], ['payouts', 'Заявки на вывод', cnt('pending')]], 'payouts')}
+      <div class="ad-stats ad-stats-3">${[['Ждут выплаты', rub(waitSum), `${cnt('pending')} заявок`], ['Выплачено за 30 дней', rub(all.filter((p) => p.status === 'paid' && p.processed_at > Date.now() - 30 * 86_400_000).reduce((s, p) => s + p.amount, 0)), ''], ['Комиссия за вывод', `${feePct}%`, feePct ? 'удерживается из суммы' : 'перевод за счёт площадки']].map(([t, v, s2]) => html`<div class="sz-card ad-kpi"><small>${t}</small><b>${v}</b>${s2 ? html`<span>${s2}</span>` : ''}</div>`)}</div>
+      <form class="sz-filters" method="get" action="${base}"><input type="hidden" name="tab" value="payouts">
+        <div class="sz-seg">${Object.entries(ST).map(([k, t]) => html`<a class="${st === k ? 'is-on' : ''}" href="${base}?tab=payouts&type=${k}">${t} ${cnt(k)}</a>`)}</div><input type="hidden" name="type" value="${st}">
+        <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Магазин, реквизиты или № заявки" data-debounce aria-label="Поиск"></label></form>
+      ${pays.length ? html`<div class="sz-card sz-table ad-t-pay"><div class="sz-tr sz-th"><span>Заявка</span><span>Магазин</span><span class="sz-num">Сумма</span><span>Куда перевести</span><span>Статус</span><span></span></div>
+        ${pays.map((p) => html`<div class="sz-tr"><span>${fmtDT(p.created_at)}<small class="sz-muted ad-block">№ ${orderNo(p.id)}</small></span><a href="/admin/sellers/${p.store_id}">${p.store_name}</a><b class="sz-num">${rub(p.amount)}</b>
+        <span>${S.PAYOUT_METHODS[p.method]}<br><span class="sz-mono">${p.details}</span>${p.status === 'pending' ? payChecks(p) : ''}</span><span>${pill(S.PAYOUT_STATUS[p.status])}${p.processed_at ? html`<small class="sz-muted ad-block">${fmtDT(p.processed_at)}</small>` : ''}${p.admin_note ? html`<small class="sz-muted ad-block">${p.admin_note}</small>` : ''}</span>
+        <span class="sz-acts">${p.status === 'pending' ? html`<button type="button" class="sz-btn sz-btn-main" data-modal-open="paid-${p.id}">Выплатить</button><button type="button" class="sz-btn sz-btn-ghost" data-modal-open="rej-${p.id}">Отклонить</button>
+          ${payModal(p)}
+          ${modalTpl(`rej-${p.id}`, 'Отклонить заявку', html`<p class="sz-muted">${rub(p.amount)} вернутся на баланс продавца.</p><label class="sz-field"><span>Причина для продавца</span><input name="note" maxlength="200" required></label><input type="hidden" name="action" value="reject">`, `/admin/finance/payouts/${p.id}`, 'Отклонить')}` : ''}</span></div>`)}</div>`
+        : empty(I.wallet, q ? 'Ничего не нашли' : st === 'pending' ? 'Все заявки выплачены' : 'Заявок нет', '')}
+      <details class="sz-card ad-howto"><summary class="sz-h2">Как работает выплата</summary>
+        <p class="ad-p">Сайт сам деньги не переводит. Продавец создаёт заявку, сумма сразу снимается с его баланса. Вы переводите деньги сами (карта, СБП или кабинет платёжки) по реквизитам из окна «Выплатить» и жмёте «Я перевёл». Продавец видит статус «Выполнен».</p>
+        <p class="sz-muted ad-small">Подсказки в строке: открытые споры, новый счёт, молодой магазин. Если что-то подозрительно, нажмите «Отклонить» и напишите причину: сумма вернётся на баланс продавца. Комиссия за вывод настраивается в <a href="/admin/settings?g=finance">Настройки → Финансы</a>.</p></details>` });
   }
   const [a, b] = dateRange(P); const B = Number.isFinite(b) ? b : 8.64e15;
   let rows = [
