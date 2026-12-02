@@ -131,9 +131,11 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
           <section class="sz-card sz-step" data-step="0">
             <div class="sz-field"><span>Категория</span>
               <div class="sz-cat2" data-cat2 data-cat-tree="${JSON.stringify(games)}">
-                <label class="sz-pay-in sz-cat2-in">${I.search}<input type="search" data-cat2-q value="${curGame?.name || ''}" placeholder="Начните вводить: GTA, Roblox, ChatGPT" autocomplete="off" role="combobox" aria-expanded="false" aria-label="Найти игру или сервис"></label>
-                <div class="sz-cat2-dd" data-cat2-dd role="listbox" hidden></div>
-                <div class="sz-cat2-crumb" data-cat2-crumb ${curGame ? '' : 'hidden'}>${curGame?.parent?.name || ''}${curGame?.parent ? ' › ' : ''}<b>${curGame?.name || ''}</b>${curLeaf && curLeaf.depth === 2 ? raw(` › <b>${String(curLeaf.name).replace(/[&<>"]/g, '')}</b>`) : ''}</div>
+                <button type="button" class="sz-cat-btn" data-cat2-open aria-expanded="false" aria-haspopup="dialog"><span data-cat2-label class="${curGame ? '' : 'is-ph'}">${curGame ? `${curGame.parent?.name ? `${curGame.parent.name} › ` : ''}${curGame.name}` : 'Выберите игру или сервис'}</span>${I.chevD}</button>
+                <div class="sz-cat2-pop" data-cat2-pop hidden>
+                  <label class="sz-pay-in sz-cat2-in">${I.search}<input type="search" data-cat2-q placeholder="Поиск по всем разделам" autocomplete="off" aria-label="Поиск игры или сервиса"></label>
+                  <div class="sz-cat2-cols"><div class="sz-cat2-secs" data-cat2-secs></div><div class="sz-cat2-list" data-cat2-list></div></div>
+                </div>
                 <select name="category_id" data-watch="category" data-native hidden tabindex="-1" aria-hidden="true">
                 <option value="">Выберите категорию</option>${cats.filter((c) => isLeaf(c) || c.id === p.category_id).map((c) => html`<option value="${c.id}" data-fee="${feeFor(store, c.id)}" ${p.category_id === c.id ? 'selected' : ''}>${c.label || c.name}</option>`)}</select></div></div>
             <div class="sz-field" data-cat2-types-wrap ${curGame ? '' : 'hidden'}><span>Тип товара</span>
