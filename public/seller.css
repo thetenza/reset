@@ -2346,3 +2346,5 @@ html:has(.sz-body)::-webkit-scrollbar { display: none; }
 /* разбор 10 (14:44): линия между «Статус» и «Отзыв» — как между остальными колонками */
 .sz-body .sz-t-ord .sz-tr > :last-child { position: relative !important; }
 .sz-body .sz-t-ord .sz-tr > :last-child::before { content: "" !important; display: block !important; position: absolute !important; left: -6px !important; top: -10px !important; bottom: -10px !important; width: 1px !important; background: var(--sz-line) !important; }
+@media (min-width: 861px) { .sz-main.is-bare { overflow: hidden; } } /* разбор 11: рабочие зоны чатов не прокручивают страницу */
+body.sz-body > svg:not([class]) { position: absolute; width: 0; height: 0; overflow: hidden; }

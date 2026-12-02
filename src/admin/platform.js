@@ -49,29 +49,39 @@ const queue = () => {
 const FIX_TPL = ['Уберите контакты (Telegram, телефон, ссылки) из описания — общение только в чате заказа.', 'Название не совпадает с товаром. Напишите, что именно покупатель получит.', 'Добавьте инструкцию: как активировать или получить товар.', 'Уберите чужие логотипы и картинки, на которые у вас нет прав.', 'Переместите товар в подходящую категорию.', 'Цена или регион указаны неверно. Проверьте и исправьте.'];
 const STEP = { block: 'Снят', approve: 'Одобрен', auto: 'Одобрен автоматически' };
 const mark = (text, hits) => { if (!hits.length || !text) return text || ''; const re = new RegExp(`(${hits.map((w) => w.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi'); return String(text).split(re).map((p, i) => (i % 2 ? html`<mark>${p}</mark>` : p)); };
+// Категория полным путём для выпадающего списка с поиском (раздел → игра → тип)
+const catPathOpts = (cur) => {
+  const all = db.prepare('SELECT id, name, parent_id FROM categories').all(); const by = new Map(all.map((c) => [c.id, c]));
+  const path = (c) => { const out = []; let x = c; for (let i = 0; x && i < 5; i += 1) { out.unshift(x.name); x = by.get(x.parent_id); } return out.join(' → '); };
+  return all.map((c) => [c.id, path(c)]).sort((a, b) => a[1].localeCompare(b[1], 'ru')).map(([id, t]) => html`<option value="${id}" ${cur === id ? 'selected' : ''}>${t}</option>`);
+};
 adminV2.get('/moderation', (req, res) => {
-  const tab = ['reviews', 'words', 'blocked', 'auto'].includes(req.query.tab) ? req.query.tab : '';
+  const tab = ['reviews', 'words', 'blocked', 'auto', 'stores'].includes(req.query.tab) ? req.query.tab : '';
   const base = '/admin/moderation'; const q = queue(); const words = AC.words();
   const blocked = db.prepare("SELECT p.*, s.name AS store_name FROM store_products p JOIN stores s ON s.id = p.store_id WHERE p.mod_status = 'blocked' ORDER BY p.mod_at DESC LIMIT 200").all();
   const reviews = db.prepare(`SELECT r.*, o.store_id, o.raw, s.name AS store_name, u.email FROM order_reviews r JOIN orders o ON o.id = r.order_id LEFT JOIN stores s ON s.id = o.store_id LEFT JOIN users u ON u.id = r.user_id ORDER BY r.created_at DESC LIMIT 300`).all();
   const checkRev = setting('moderation_reviews');
+  // Разбор 11.37: проверяем не только товары — названия и описания магазинов тоже
+  const storeHits = db.prepare('SELECT s.id, s.name, s.about, s.created_at, u.email FROM stores s JOIN users u ON u.id = s.owner_user_id').all()
+    .map((x) => ({ ...x, hits: AC.findWords(`${x.name} ${x.about || ''}`) })).filter((x) => x.hits.length);
   reviews.forEach((r) => { r.hits = checkRev ? AC.findWords(r.text) : []; r.flag = checkRev && (r.hits.length || r.rating <= 2); r.title = (JSON.parse(r.raw || '{}') || {}).title || 'Товар'; });
   reviews.sort((a, b) => (b.flag && !b.hidden_at) - (a.flag && !a.hidden_at) || b.created_at - a.created_at);
   let body;
   if (!tab) {
     body = q.length ? html`<p class="sz-muted ad-p">Сюда попадают только товары, которые автопроверка не пропустила. Остальные одобряются сами (вкладка «Одобрено автоматически»).</p><div class="ad-mod">${q.map((p) => { const hits = p.hits; const hist = AC.modHistory(p.id).filter((h) => h.action === 'block'); return html`<article class="sz-card ad-mod-c ${hits.length ? 'is-flag' : ''}">
-      <a href="/admin/products/s/${p.id}">${thumb(p.image, 'sz-thumb ad-thumb-lg')}</a>
-      <div class="ad-mod-t"><div class="ad-mod-h"><a href="/admin/products/s/${p.id}"><b>${mark(p.title, hits)}</b></a>${pill(p.mod_status === 'review' ? { label: 'Исправлен, ждёт проверки', tone: 'blue' } : p.mod_checked_at ? { label: 'Изменён', tone: 'orange' } : { label: 'Новый', tone: 'green' })}</div>
-        <p class="sz-muted">${p.store_name} · ${p.cat || 'без категории'} · <b>${rub(p.price)}</b> · ${fmtDT(p.updated_at)}</p>
+      <a href="/admin/products/s/${p.id}?back=mod">${thumb(p.image, 'sz-thumb ad-thumb-lg ad-thumb-xl')}</a>
+      <div class="ad-mod-t"><div class="ad-mod-h"><a href="/admin/products/s/${p.id}?back=mod"><b>${mark(p.title, hits)}</b></a>${pill(p.mod_status === 'review' ? { label: 'Исправлен, ждёт проверки', tone: 'blue' } : p.mod_checked_at ? { label: 'Изменён', tone: 'orange' } : { label: 'Новый', tone: 'green' })}</div>
+        <p class="ad-mod-m"><span class="ad-tag">${p.cat || 'Без категории'}</span><span>${p.store_name}</span><b>${rub(p.price)}</b><span class="sz-muted">${fmtDT(p.updated_at)}</span></p>
         <div class="ad-why"><b>Почему на ручной проверке</b><ul>${p.reasons.map((r) => html`<li>${r}</li>`)}</ul></div>
         ${hist.length ? html`<div class="ad-why is-past"><b>Прошлые снятия</b><ul>${hist.slice(0, 3).map((h) => html`<li>${fmtDT(h.created_at)} · ${S.MOD_REASONS[h.reason] || h.reason || ''}${h.note ? html`: <i>${h.note}</i>` : ''}</li>`)}</ul></div>` : ''}
-        <p class="ad-mod-d">${mark((p.description || '').slice(0, 400), hits)}</p></div>
+        <p class="ad-mod-d">${mark((p.description || '').slice(0, 400), hits)}</p>
+        <form method="post" action="/admin/products/s/${p.id}/category" class="ad-row-form ad-mod-cat"><input type="hidden" name="ret" value="${base}"><select name="cat" data-search aria-label="Категория"><option value="">Без категории</option>${catPathOpts(p.category_id)}</select><button class="sz-btn sz-btn-line" data-tip="Перенести товар в выбранную категорию">Перенести</button></form></div>
       <div class="ad-mod-a"><form method="post" action="/admin/products/s/${p.id}/approve" data-confirm="Одобрить «${p.title}»? Товар останется в продаже."><input type="hidden" name="ret" value="${base}"><button class="sz-btn sz-btn-line">${I.check} Всё в порядке</button></form>
         <button type="button" class="sz-btn sz-btn-line ad-danger" data-modal-open="rj-${p.id}">Снять с продажи</button><a class="sz-btn sz-btn-ghost" href="/p/${p.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext} Открыть на сайте</a></div>
       ${modalTpl(`rj-${p.id}`, 'Снять товар с продажи', html`<input type="hidden" name="ret" value="${base}"><p class="sz-muted">Товар пропадёт с сайта. Продавец увидит причину и что исправить; после исправления товар вернётся сюда.</p>
         <label class="sz-field"><span>Причина</span><select name="why">${Object.entries(S.MOD_REASONS).map(([k, t]) => html`<option value="${k}" ${(hits.some((h) => h.contact) ? k === 'contacts' : hits.length && k === 'forbidden') ? 'selected' : ''}>${t}</option>`)}</select></label>
         <div class="ad-fills"><small class="sz-muted">Быстрые ответы — нажмите, чтобы добавить:</small>${FIX_TPL.map((t) => html`<button type="button" class="ad-fill" data-fill="${t}">${t}</button>`)}</div>
-        <label class="sz-field"><span>Что исправить</span><textarea name="reason" rows="3" maxlength="300" required data-fill-to></textarea></label>`, `/admin/products/s/${p.id}/reject`, 'Снять с продажи')}</article>`; })}</div>`
+        <label class="sz-field"><span>Что исправить (необязательно)</span><textarea name="reason" rows="3" maxlength="300" data-fill-to placeholder="Если пусто, продавец увидит только причину"></textarea></label>`, `/admin/products/s/${p.id}/reject`, 'Снять с продажи')}</article>`; })}</div>`
       : empty(A.shield, 'Ручная проверка пуста', 'Новые чистые товары одобряются автоматически. Здесь появятся товары с запрещёнными словами, контактами, от новых продавцов и продавцов с нарушениями.');
   } else if (tab === 'auto') {
     const auto = db.prepare("SELECT p.*, s.name AS store_name FROM store_products p JOIN stores s ON s.id = p.store_id WHERE p.mod_auto_at IS NOT NULL ORDER BY p.mod_auto_at DESC LIMIT 100").all();
@@ -80,15 +90,24 @@ adminV2.get('/moderation', (req, res) => {
   } else if (tab === 'blocked') {
     body = blocked.length ? html`<div class="sz-card sz-table ad-t-prods">${blocked.map((p) => html`<div class="sz-tr sz-click" data-href="/admin/products/s/${p.id}"><a class="sz-prod" href="/admin/products/s/${p.id}">${thumb(p.image)}<span><b>${p.title}</b><small>${p.store_name}</small></span></a>
       <span class="sz-muted">${S.MOD_REASONS[p.mod_reason] || ''}${p.mod_note ? `: ${p.mod_note}` : ''}</span><span>${fmtDT(p.mod_at)}</span><span>${pill(prodState(p))}</span></div>`)}</div>` : empty(A.shield, 'Снятых товаров нет', '');
+  } else if (tab === 'stores') {
+    body = storeHits.length ? html`<p class="sz-muted ad-p">Магазины, в названии или описании которых нашлись запрещённые слова или контакты. Откройте магазин и ограничьте его, если это нарушение.</p>
+      <div class="sz-card sz-table ad-t-stmod"><div class="sz-tr sz-th"><span>Магазин</span><span>Что нашли</span><span>Владелец</span><span></span></div>
+      ${storeHits.map((x) => html`<div class="sz-tr"><span><b>${mark(x.name, x.hits)}</b><small class="sz-muted ad-block">${mark(String(x.about || '').slice(0, 160), x.hits)}</small></span><span>${x.hits.map((h) => h.word).join(', ')}</span><span>${x.email}</span><a class="sz-btn sz-btn-line" href="/admin/sellers/${x.id}">Открыть</a></div>`)}</div>`
+      : empty(A.shield, 'Нарушений в магазинах нет', 'Проверяем название и описание каждого магазина по списку запрещённых слов.');
   } else if (tab === 'reviews') {
-    body = reviews.length ? html`<div class="ad-revs">${reviews.map((r) => html`<article class="sz-card ad-rev ${r.hidden_at ? 'is-hidden' : r.flag ? 'is-flag' : ''}">
+    const rf = req.query.f === 'all' ? 'all' : 'check'; const need = reviews.filter((r) => r.flag && !r.hidden_at && !r.mod_ok_at);
+    const shown = rf === 'all' ? reviews : need;
+    body = html`<div class="sz-filters"><nav class="sz-seg"><a href="${base}?tab=reviews" class="${rf === 'check' ? 'is-on' : ''}">Нужно проверить ${need.length}</a><a href="${base}?tab=reviews&f=all" class="${rf === 'all' ? 'is-on' : ''}">Все отзывы ${reviews.length}</a></nav>
+      <span class="sz-muted ad-small">На проверку попадают отзывы с запрещёнными словами, контактами или оценкой 1–2. Остальные публикуются сами.</span></div>
+    ${shown.length ? html`<div class="ad-revs">${shown.map((r) => html`<article class="sz-card ad-rev ${r.hidden_at ? 'is-hidden' : r.flag ? 'is-flag' : ''}">
       <div class="ad-rev-h"><span class="ad-stars">${[1, 2, 3, 4, 5].map((n) => html`<i class="${n <= r.rating ? 'is-on' : ''}">★</i>`)}</span><b>${r.title}</b><span class="sz-muted">${r.store_name || 'RESET'} · ${r.email || ''} · ${fmtDT(r.created_at)}</span>${r.hidden_at ? pill({ label: 'Скрыт', tone: 'gray' }) : ''}</div>
       ${r.text ? html`<p>${mark(r.text, r.hits)}</p>` : html`<p class="sz-muted">Без текста</p>`}
       ${r.seller_reply ? html`<p class="ad-rev-reply"><small>Ответ продавца</small>${r.seller_reply}</p>` : ''}
       ${r.hidden_at ? html`<p class="sz-muted ad-small">Скрыт: ${r.hidden_reason}</p>` : ''}
-      <div class="ad-rev-a"><a class="sz-btn sz-btn-ghost" href="/admin/orders/${r.order_id}">Заказ</a>${r.hidden_at ? html`<form method="post" action="/admin/moderation/review/${r.order_id}/show"><button class="sz-btn sz-btn-line">Вернуть отзыв</button></form>`
+      <div class="ad-rev-a"><a class="sz-btn sz-btn-ghost" href="/admin/orders/${r.order_id}">Заказ</a>${r.flag && !r.hidden_at && !r.mod_ok_at ? html`<form method="post" action="/admin/moderation/review/${r.order_id}/ok"><button class="sz-btn sz-btn-line">${I.check} Всё в порядке</button></form>` : ''}${r.hidden_at ? html`<form method="post" action="/admin/moderation/review/${r.order_id}/show"><button class="sz-btn sz-btn-line">Вернуть отзыв</button></form>`
         : html`<button type="button" class="sz-btn sz-btn-line ad-danger" data-modal-open="rh-${r.order_id}">Скрыть</button>${modalTpl(`rh-${r.order_id}`, 'Скрыть отзыв', html`<p class="sz-muted">Отзыв не будет показан на сайте. Автор и продавец увидят причину.</p>${reasonField('Например: оскорбления, реклама, контакты')}`, `/admin/moderation/review/${r.order_id}/hide`, 'Скрыть')}`}</div></article>`)}</div>`
-      : empty(I.star, 'Отзывов пока нет', '');
+      : empty(I.star, rf === 'check' ? 'Проверять нечего' : 'Отзывов пока нет', rf === 'check' ? 'Все отзывы прошли автопроверку.' : '')}`;
   } else {
     body = html`<div class="ad-cols2">
       <section class="sz-card"><h2 class="sz-h2">Запрещённые слова ${words.length}</h2>
@@ -99,7 +118,7 @@ adminV2.get('/moderation', (req, res) => {
         ${req.query.t ? (() => { const hits = AC.findWords(req.query.t); return hits.length ? html`<p class="ad-warn">Нашли: ${hits.map((w) => w.word).join(', ')}</p><p class="ad-text">${mark(str(req.query.t, 3000), hits)}</p>` : html`<p class="ad-ok">${I.check} Запрещённых слов нет</p>`; })() : ''}</section></div>`;
   }
   send(req, res, { title: 'Модерация', active: 'moderation', body: html`${pageHead('Модерация')}
-    ${tabs(base, [['', 'Ручная проверка', q.length], ['auto', 'Одобрено автоматически'], ['blocked', 'Снятые товары', blocked.length], ['reviews', 'Отзывы', reviews.filter((r) => r.flag && !r.hidden_at).length], ['words', 'Запрещённые слова', words.length]], tab)}
+    ${tabs(base, [['', 'Ручная проверка', q.length], ['auto', 'Одобрено автоматически'], ['blocked', 'Снятые товары', blocked.length], ['reviews', 'Отзывы', reviews.filter((r) => r.flag && !r.hidden_at && !r.mod_ok_at).length], ['stores', 'Магазины', storeHits.length], ['words', 'Запрещённые слова', words.length]], tab)}
     ${body}` });
 });
 adminV2.post('/moderation/words', form, (req, res) => {
@@ -113,10 +132,16 @@ adminV2.post('/moderation/words/:id/delete', form, (req, res) => {
   if (w) { db.prepare('DELETE FROM forbidden_words WHERE id = ?').run(w.id); AC.audit(req, 'Удалил запрещённое слово', { area: 'moderation', type: 'word', label: w.word }); }
   back(res, '/admin/moderation?tab=words', 'deleted');
 });
+try { db.exec('ALTER TABLE order_reviews ADD COLUMN mod_ok_at INTEGER'); } catch { /* уже есть */ }
 adminV2.post('/moderation/review/:id/:act', form, (req, res, next) => {
-  if (!['hide', 'show'].includes(req.params.act)) return next();
+  if (!['hide', 'show', 'ok'].includes(req.params.act)) return next();
   const r = db.prepare('SELECT * FROM order_reviews WHERE order_id = ?').get(req.params.id); const ret = '/admin/moderation?tab=reviews';
   if (!r) return res.redirect(ret);
+  if (req.params.act === 'ok') { // Разбор 11.44: отзыв проверен — остаётся на сайте и уходит из очереди
+    db.prepare('UPDATE order_reviews SET mod_ok_at = ? WHERE order_id = ?').run(now(), r.order_id);
+    AC.audit(req, 'Одобрил отзыв', { area: 'moderation', type: 'order', id: r.order_id, label: `${r.rating}★ ${String(r.text || '').slice(0, 40)}` });
+    return back(res, ret, 'approved');
+  }
   const reason = str(req.body.reason, 300);
   if (req.params.act === 'hide') {
     if (!reason) return back(res, ret, null, 'Укажите причину.');
@@ -130,6 +155,7 @@ adminV2.post('/moderation/review/:id/:act', form, (req, res, next) => {
 // ---------- Главная страница: баннеры, плитки, главные товары (1.8.3) ----------
 const readCfg = (file, d) => { try { return JSON.parse(fs.readFileSync(path.join(config.root, 'config', file), 'utf8')); } catch { return d; } };
 export const homeContent = (key) => AC.content(key) ?? readCfg(`${key}.json`, []);
+const EYEBROW_FONTS = { '': 'Заглавные, мелко', plain: 'Обычные буквы', big: 'Крупно, как заголовок', light: 'Тонкий, без заглавных' };
 const SCENES = { sunset: 'Закат', night: 'Ночь', waves: 'Волны', pier: 'Пирс' };
 adminV2.get('/content', (req, res) => {
   const banners = homeContent('banners'); const tiles = homeContent('tiles'); const topup = homeContent('topup');
@@ -137,9 +163,11 @@ adminV2.get('/content', (req, res) => {
   const img = (name, src, cls) => html`<div class="ad-img ${cls}" data-img><img src="${src || ''}" alt="" ${src ? '' : 'hidden'}><input type="hidden" name="${name}" value="${src || ''}">
     <label class="ad-img-up">${A.upload}<span>Заменить картинку</span><input type="file" accept="image/png,image/jpeg,image/webp" data-img-file></label><label class="ad-img-all" aria-label="Заменить картинку"><input type="file" accept="image/png,image/jpeg,image/webp" data-img-file></label></div>`;
   const banner = (b, i) => html`<div class="sz-card ad-ban" data-ban>
-    <div class="ad-ban-n"><b>Баннер ${i + 1}</b><span class="ad-acts"><button type="button" class="sz-ibtn" data-ban-move="-1" data-tip="Выше">${A.up}</button><button type="button" class="sz-ibtn ad-flip" data-ban-move="1" data-tip="Ниже">${A.up}</button><button type="button" class="sz-ibtn ad-danger" data-ban-del data-tip="Убрать баннер">${I.trash}</button></span></div>
+    <div class="ad-ban-n"><span class="ad-drag" data-tip="Перетащите мышкой, чтобы поменять порядок">⠿</span><b>Баннер ${i + 1}</b>
+      <label class="ad-ban-show"><select name="b_show" aria-label="Показывать баннер"><option value="1">Показывать</option><option value="0" ${b.hidden ? 'selected' : ''}>Скрыт</option></select></label><span class="ad-acts"><button type="button" class="sz-ibtn" data-ban-move="-1" data-tip="Выше">${A.up}</button><button type="button" class="sz-ibtn ad-flip" data-ban-move="1" data-tip="Ниже">${A.up}</button><button type="button" class="sz-ibtn ad-danger" data-ban-del data-tip="Убрать баннер">${I.trash}</button></span></div>
     ${img('b_image', b.image, 'is-ban')}
-    <div class="sz-row2"><label class="sz-field"><span>Надпись сверху</span><input name="b_eyebrow" value="${b.eyebrow || ''}" maxlength="60"></label><label class="sz-field"><span>Заголовок</span><input name="b_title" value="${b.title || ''}" maxlength="80"></label></div>
+    <div class="sz-row3"><label class="sz-field"><span>Надпись сверху</span><input name="b_eyebrow" value="${b.eyebrow || ''}" maxlength="60"></label>
+      <label class="sz-field"><span>Шрифт надписи</span><select name="b_font">${Object.entries(EYEBROW_FONTS).map(([k, t]) => html`<option value="${k}" ${(b.font || '') === k ? 'selected' : ''}>${t}</option>`)}</select></label><label class="sz-field"><span>Заголовок</span><input name="b_title" value="${b.title || ''}" maxlength="80"></label></div>
     <label class="sz-field"><span>Текст под заголовком</span><input name="b_text" value="${b.text || ''}" maxlength="140"></label>
     <div class="sz-row3"><label class="sz-field"><span>Кнопка</span><input name="b_cta" value="${b.cta || ''}" maxlength="30"></label><label class="sz-field"><span>Ссылка</span><input name="b_href" value="${b.href || ''}" maxlength="200" placeholder="/c/gta"></label>
       <label class="sz-field"><span>Фон без картинки</span><select name="b_scene">${Object.entries(SCENES).map(([k, t]) => html`<option value="${k}" ${b.scene === k ? 'selected' : ''}>${t}</option>`)}</select></label></div></div>`;
@@ -163,19 +191,89 @@ adminV2.get('/content', (req, res) => {
         <input type="hidden" name="t_style" value="${t.style || ''}"><input type="hidden" name="t_glyph" value="${t.glyph || ''}"></div>`)}</div>
       <div class="sz-form-foot"><button class="sz-btn sz-btn-main">Сохранить плитки</button></div>
     </form>
-    <section id="topup" class="ad-sec">
-      <div class="ad-sec-h"><h2 class="sz-h2">Пополнение сервисов ${tip('Блок справа от главных товаров. Слева — как на сайте, справа — настройки выбранной вкладки.')}</h2>${changed('topup') ? html`<button class="sz-btn sz-btn-ghost" form="topup-form" formaction="/admin/content/topup/reset" data-confirm="Вернуть пополнение как было?">Вернуть исходные</button>` : ''}</div>
-      <div class="ad-topup"><div class="ad-topup-prev" data-topup-prev data-names="${topup.filter((t) => !t.hidden).map((t) => t.name).join('|')}"><small class="sz-muted">Так блок выглядит на сайте. Нажмите на вкладку, чтобы изменить её.</small>${topupBlock(topup.filter((t) => !t.hidden))}</div><form id="topup-form" method="post" action="/admin/content/topup" class="ad-topup-ed"><nav class="ad-chips">${topup.map((t, i) => html`<button type="button" class="ad-chip-f ${i === 0 ? 'is-on' : ''}" data-topup-pick="${t.name}">${t.name}${t.hidden ? html` <i>скрыт</i>` : ''}</button>`)}</nav>${topup.map((t, i) => html`<div class="sz-card ad-ban ad-topup-card ${i === 0 ? 'is-on' : ''}" data-topup-card="${t.name}"><div class="ad-ban-n"><b>${i + 1}. ${t.name}</b><label class="ad-inline-tgl">${toggle('u_on_' + i, t.hidden !== true)} Показывать</label></div>
-        <div class="sz-row2"><label class="sz-field"><span>Название вкладки</span><input name="u_name" value="${t.name || ''}" maxlength="30" required data-topup-name></label><label class="sz-field"><span>Подпись</span><input name="u_sub" value="${t.sub || ''}" maxlength="30" placeholder="Баланс"></label></div>
-        <div class="sz-row2"><label class="sz-field"><span>Минимум, ₽</span><input name="u_min" value="${t.min ?? ''}" inputmode="numeric"></label><label class="sz-field"><span>Максимум, ₽</span><input name="u_max" value="${t.max ?? ''}" inputmode="numeric"></label></div>
-        <div class="sz-field"><span>Быстрые суммы ${tip('Кнопки с готовыми суммами под полем. Нажмите ×, чтобы убрать. Новую сумму впишите в поле и нажмите Enter.')}</span><div class="ad-amts" data-amts><input type="hidden" name="u_chips" value="${(t.chips || []).join(', ')}">${(t.chips || []).map((c) => html`<button type="button" class="ad-amt" data-amt="${c}" aria-label="Убрать ${c} ₽">${c} ₽<i aria-hidden="true">×</i></button>`)}<input class="ad-amt-in" data-amt-add inputmode="numeric" maxlength="7" placeholder="+ сумма" aria-label="Добавить сумму"></div></div>
-        <div class="sz-row2"><label class="sz-field"><span>Поле логина</span><input name="u_login" value="${t.loginLabel || ''}" maxlength="40" placeholder="Логин Steam"></label><label class="sz-field"><span>Подсказка про логин</span><input name="u_help" value="${t.loginHelp || ''}" maxlength="200"></label></div></div>`)}
-      <div class="sz-form-foot"><span class="sz-muted">Слева предпросмотр. На сайте изменится после сохранения.</span><button class="sz-btn sz-btn-main">Сохранить</button></div></form></div>
-    </section>` });
+    ${topupEditor(topup, req.query.tt)}` });
+});
+const bigParse = express.urlencoded({ extended: true, limit: '16mb' });
+// Разбор 11.48: редактор пополнения как на GGSEL — вкладки слева (вкл/выкл, порядок), справа всё о вкладке:
+// тип (своя сумма / номиналы / варианты), регионы с валютой и курсом, быстрые суммы, мин/макс, номиналы, поля логина.
+const TKINDS = { amount: 'Своя сумма (как Steam)', nominal: 'Номиналы (карты PSN, Xbox)', options: 'Варианты с ценой (ключи)' };
+const CURS = { RUB: '₽ рубль', USD: '$ доллар', EUR: '€ евро', KZT: '₸ тенге', TRY: '₺ лира', INR: '₹ рупия', UAH: '₴ гривна', BYN: 'Br бел. рубль', GBP: '£ фунт', PLN: 'zł злотый', BRL: 'R$ реал', AED: 'AED дирхам' };
+const numsOf = (v) => String(v || '').split(/[,; ]+/).map((x) => Number(String(x).replace(',', '.'))).filter((n) => n > 0);
+function topupEditor(topup, ttRaw) {
+  const ti = Math.min(Math.max(0, Number(ttRaw) || 0), Math.max(0, topup.length - 1)); const t = topup[ti] || {};
+  const regRow = (r = {}) => html`<div class="ad-reg" data-reg>
+    <input name="r_code" value="${r.code || ''}" maxlength="6" placeholder="RU" aria-label="Код региона">
+    <select name="r_cur" aria-label="Валюта">${Object.entries(CURS).map(([k, v]) => html`<option value="${k}" ${(r.cur || 'RUB') === k ? 'selected' : ''}>${v}</option>`)}</select>
+    <input name="r_label" value="${r.label || ''}" maxlength="20" placeholder="RU, ₽" aria-label="Подпись на кнопке">
+    ${t.kind === 'nominal' ? html`<textarea name="r_nom" rows="2" data-grow placeholder="250 = 446" aria-label="Номиналы: номинал = цена в рублях">${(r.nominals || []).map(([a, b]) => `${a} = ${b}`).join('\n')}</textarea>`
+      : html`<input name="r_rate" value="${r.rate ?? ''}" inputmode="decimal" placeholder="1" aria-label="Курс: сколько рублей за 1 единицу"><input name="r_chips" value="${(r.chips || []).join(', ')}" placeholder="как у вкладки" aria-label="Быстрые суммы"><input name="r_min" value="${r.min ?? ''}" inputmode="numeric" placeholder="мин" aria-label="Минимум"><input name="r_max" value="${r.max ?? ''}" inputmode="numeric" placeholder="макс" aria-label="Максимум">`}
+    <button type="button" class="sz-ibtn ad-danger" data-reg-del aria-label="Убрать регион" data-tip="Убрать регион">${I.x}</button></div>`;
+  const head = html`<div class="ad-reg ad-reg-h"><span>Код</span><span>Валюта</span><span>Подпись</span>${t.kind === 'nominal' ? html`<span>Номиналы: «номинал = цена ₽», по строке</span>` : html`<span>Курс, ₽ за 1 ${tip('Сколько рублей платит покупатель за 1 единицу валюты региона. Для рублей — 1 или чуть больше (наценка).')}</span><span>Быстрые суммы</span><span>Мин</span><span>Макс</span>`}<span></span></div>`;
+  return html`<section id="topup" class="ad-sec">
+    <div class="ad-sec-h"><h2 class="sz-h2">Пополнение сервисов ${tip('Блок справа от главных товаров. Вкладки слева: включайте, меняйте порядок. Справа — настройки выбранной вкладки.')}</h2>
+      <span class="ad-acts"><form method="post" action="/admin/content/topup/new"><button class="sz-btn sz-btn-line">${I.plus} Вкладка</button></form>${AC.content('topup') ? html`<form method="post" action="/admin/content/topup/reset" data-confirm="Вернуть пополнение как было изначально?"><button class="sz-btn sz-btn-ghost">Вернуть исходные</button></form>` : ''}</span></div>
+    <div class="ad-tu">
+      <nav class="sz-card ad-tu-tabs">${topup.map((x, i) => html`<div class="ad-tu-t ${i === ti ? 'is-on' : ''} ${x.hidden ? 'is-off' : ''}">
+        <form method="post" action="/admin/content/topup/${i}/on"><input type="hidden" name="on" value="0">${toggle('on', !x.hidden, `data-autosubmit aria-label="Показывать «${x.name}»"`)}</form>
+        <a href="/admin/content?tt=${i}#topup"><b>${x.name}</b><small>${TKINDS[x.kind]?.split(' (')[0] || ''}${x.regions ? ` · ${x.regions.length} рег.` : ''}</small></a>
+        <form method="post" action="/admin/content/topup/${i}/move" class="ad-tu-mv"><button class="sz-ibtn" name="d" value="-1" ${i ? '' : 'disabled'} aria-label="Выше">${A.up}</button><button class="sz-ibtn ad-flip" name="d" value="1" ${i < topup.length - 1 ? '' : 'disabled'} aria-label="Ниже">${A.up}</button></form></div>`)}</nav>
+      ${topup.length ? html`<form class="sz-card ad-form ad-tu-ed" method="post" action="/admin/content/topup/${ti}" data-tu-form>
+        <div class="sz-row3"><label class="sz-field"><span>Название вкладки</span><input name="name" value="${t.name || ''}" maxlength="30" required></label>
+          <label class="sz-field"><span>Коротко (на телефоне)</span><input name="short" value="${t.short || ''}" maxlength="16"></label>
+          <label class="sz-field"><span>Тип</span><select name="kind" data-autosubmit>${Object.entries(TKINDS).map(([k, v]) => html`<option value="${k}" ${t.kind === k ? 'selected' : ''}>${v}</option>`)}</select></label></div>
+        ${t.kind === 'options' ? html`<label class="sz-field"><span>Базовая цена, ₽</span><input name="base" value="${t.base ?? ''}" inputmode="numeric"></label>
+          <div class="sz-field"><span>Выбор покупателя ${tip('Каждое поле — ряд кнопок. Строка: «Текст = надбавка к цене». Флаг страны можно дописать кодом в конце: «Турция = 0 TR».')}</span>
+            <div class="ad-tu-fields">${[0, 1, 2, 3].map((k) => { const f = (t.fields || [])[k] || {}; return html`<div><input name="f_label" value="${f.label || ''}" maxlength="24" placeholder="${k ? 'Ещё поле' : 'Например: Платформа'}"><textarea name="f_opts" rows="4" data-grow placeholder="PlayStation = 0">${(f.options || []).map((o) => `${o.text} = ${o.add || 0}${o.flag ? ` ${o.flag}` : ''}`).join('\n')}</textarea></div>`; })}</div></div>`
+          : html`<div class="sz-row3">${t.kind === 'amount' ? html`<label class="sz-field"><span>Быстрые суммы, ₽</span><input name="chips" value="${(t.chips || []).join(', ')}" placeholder="200, 500, 1000"></label>
+            <label class="sz-field"><span>Минимум, ₽</span><input name="min" value="${t.min ?? ''}" inputmode="numeric"></label><label class="sz-field"><span>Максимум, ₽</span><input name="max" value="${t.max ?? ''}" inputmode="numeric"></label>`
+            : html`<label class="sz-field"><span>Название баланса</span><input name="balanceName" value="${t.balanceName || ''}" maxlength="20" placeholder="PS"></label>`}</div>
+          <div class="sz-field"><span>Регионы и валюты</span><div class="ad-regs" data-regs>${head}${(t.regions || []).map((r) => regRow(r))}</div>
+            <template data-reg-tpl>${regRow({})}</template><button type="button" class="sz-btn sz-btn-line ad-btn-xs ad-self-start" data-reg-add>${I.plus} Регион</button></div>
+          ${t.kind === 'amount' ? html`<div class="sz-row3"><label class="sz-field"><span>Поле логина</span><input name="loginLabel" value="${t.loginLabel || ''}" maxlength="40" placeholder="Логин Steam"></label>
+            <label class="sz-field"><span>Подсказка про логин</span><input name="loginHelp" value="${t.loginHelp || ''}" maxlength="200"></label><label class="sz-field"><span>Текст ссылки-подсказки</span><input name="loginLink" value="${t.loginLink || ''}" maxlength="40" placeholder="Как узнать логин?"></label></div>` : ''}`}
+        <div class="sz-row3"><label class="sz-field"><span>Строка под кнопкой</span><input name="note" value="${t.note || ''}" maxlength="120"></label><label class="sz-field"><span>Ссылка в строке</span><input name="noteLink" value="${t.noteLink || ''}" maxlength="200" placeholder="/c/gta"></label><label class="sz-field"><span>Текст ссылки</span><input name="noteLinkText" value="${t.noteLinkText || ''}" maxlength="40"></label></div>
+        <div class="sz-form-foot"><button class="sz-btn sz-btn-ghost ad-danger" formaction="/admin/content/topup/${ti}/delete" formnovalidate data-confirm="Удалить вкладку «${t.name}»?">${I.trash} Удалить вкладку</button><button class="sz-btn sz-btn-main">Сохранить</button></div></form>` : ''}
+    </div>
+    <div class="ad-topup-prev" data-topup-prev data-names="${topup.filter((x) => !x.hidden).map((x) => x.name).join('|')}"><small class="sz-muted">Так блок выглядит на сайте сейчас.</small>${topupBlock(topup.filter((x) => !x.hidden))}</div>
+  </section>`;
+}
+const saveTopup = (req, list, what) => { AC.saveContent('topup', list, req.user.email); AC.audit(req, `Пополнение: ${what}`, { area: 'content', type: 'content', label: 'Пополнение', after: list.map((x) => `${x.name}${x.hidden ? ' (скрыт)' : ''}`) }); };
+adminV2.post('/content/topup/new', form, (req, res) => {
+  const list = [...homeContent('topup'), { name: 'Новая вкладка', short: 'Новая', brand: 'steam', kind: 'amount', chips: [200, 500, 1000], min: 100, max: 50000, regions: [{ code: 'RU', cur: 'RUB', label: 'RU, ₽', rate: 1 }], hidden: true }];
+  saveTopup(req, list, 'добавил вкладку'); res.redirect(`/admin/content?tt=${list.length - 1}#topup`);
+});
+adminV2.post('/content/topup/:i/:act', form, (req, res, next) => {
+  const list = [...homeContent('topup')]; const i = Number(req.params.i); if (!list[i]) return res.redirect('/admin/content#topup');
+  if (req.params.act === 'on') { list[i] = { ...list[i], hidden: ![].concat(req.body.on || []).includes('1') }; saveTopup(req, list, `${list[i].hidden ? 'скрыл' : 'показал'} «${list[i].name}»`); return res.redirect(`/admin/content?tt=${i}#topup`); }
+  if (req.params.act === 'move') { const j = i + (Number(req.body.d) < 0 ? -1 : 1); if (list[j]) [list[i], list[j]] = [list[j], list[i]]; saveTopup(req, list, 'поменял порядок'); return res.redirect(`/admin/content?tt=${list[j] ? j : i}#topup`); }
+  if (req.params.act === 'delete') { const [x] = list.splice(i, 1); saveTopup(req, list, `удалил «${x.name}»`); return res.redirect('/admin/content#topup'); }
+  return next();
+});
+adminV2.post('/content/topup/:i', bigParse, (req, res, next) => {
+  if (!/^\d+$/.test(req.params.i)) return next();
+  const list = [...homeContent('topup')]; const i = Number(req.params.i); const t0 = list[i]; if (!t0) return res.redirect('/admin/content#topup');
+  const b = req.body; const kind = TKINDS[b.kind] ? b.kind : t0.kind;
+  const t = { ...t0, name: str(b.name, 30) || t0.name, short: str(b.short, 16) || null, kind, note: str(b.note, 120) || null, noteLink: /^\/[\w\-/?=&%.]*$/.test(str(b.noteLink)) ? str(b.noteLink) : null, noteLinkText: str(b.noteLinkText, 40) || null };
+  if (kind !== t0.kind) { list[i] = { ...t, regions: t0.regions || [{ code: 'RU', cur: 'RUB', label: 'RU, ₽', rate: 1 }], fields: t0.fields || [] }; saveTopup(req, list, `сменил тип «${t.name}»`); return res.redirect(`/admin/content?tt=${i}#topup`); }
+  if (kind === 'options') {
+    t.base = Number(b.base) || t0.base || 0;
+    t.fields = arr(b.f_label).map((label, k) => ({ label: str(label, 24), options: String(arr(b.f_opts)[k] || '').split('\n').map((l) => { const m = /^(.+?)\s*=\s*(-?\d+(?:[.,]\d+)?)\s*([A-Z]{2})?\s*$/.exec(l.trim()); return m ? { text: m[1].trim().slice(0, 30), add: Number(m[2].replace(',', '.')), ...(m[3] ? { flag: m[3] } : {}) } : null; }).filter(Boolean) })).filter((f) => f.label && f.options.length);
+  } else {
+    const codes = arr(b.r_code);
+    t.regions = codes.map((code, k) => {
+      const r = { code: str(code, 6).toUpperCase(), cur: CURS[arr(b.r_cur)[k]] ? arr(b.r_cur)[k] : 'RUB', label: str(arr(b.r_label)[k], 20) };
+      if (kind === 'nominal') r.nominals = String(arr(b.r_nom)[k] || '').split('\n').map((l) => l.split('=').map((x) => Number(String(x).trim().replace(',', '.')))).filter(([a, c]) => a > 0 && c > 0);
+      else { r.rate = Number(String(arr(b.r_rate)[k] || '').replace(',', '.')) || 1; const ch = numsOf(arr(b.r_chips)[k]); if (ch.length) r.chips = ch.slice(0, 6); const mn = Number(arr(b.r_min)[k]); const mx = Number(arr(b.r_max)[k]); if (mn > 0) r.min = mn; if (mx > 0) r.max = mx; }
+      return r;
+    }).filter((r) => r.code && r.label);
+    if (kind === 'amount') { const ch = numsOf(b.chips); if (ch.length) t.chips = ch.slice(0, 6); t.min = Number(b.min) || t0.min; t.max = Number(b.max) || t0.max; t.loginLabel = str(b.loginLabel, 40) || null; t.loginHelp = str(b.loginHelp, 200) || null; t.loginLink = str(b.loginLink, 40) || null; }
+    else t.balanceName = str(b.balanceName, 20) || null;
+  }
+  list[i] = t; saveTopup(req, list, `изменил «${t.name}»`);
+  back(res, `/admin/content?tt=${i}#topup`, 'saved');
 });
 const arr = (v) => [].concat(v ?? []).map((x) => String(x));
 const imgVal = (v) => { const s = String(v || ''); if (s.startsWith('data:image/')) return saveChatImage(s, 5_000_000); return /^(\/|https:\/\/)[^\s"'<>]{1,400}$/.test(s) ? s : null; };
-const bigParse = express.urlencoded({ extended: true, limit: '16mb' });
 adminV2.post('/content/:key/reset', form, (req, res) => {
   if (!['banners', 'tiles', 'topup'].includes(req.params.key)) return res.redirect('/admin/content');
   AC.resetContent(req.params.key); AC.audit(req, 'Вернул исходный блок главной', { area: 'content', type: 'content', label: req.params.key });
@@ -185,7 +283,8 @@ adminV2.post('/content/banners', bigParse, (req, res) => {
   const b = req.body; const n = arr(b.b_title).length; const list = [];
   for (let i = 0; i < Math.min(n, 6); i++) {
     const item = { scene: SCENES[arr(b.b_scene)[i]] ? arr(b.b_scene)[i] : 'night', eyebrow: str(arr(b.b_eyebrow)[i], 60) || null, title: str(arr(b.b_title)[i], 80), text: str(arr(b.b_text)[i], 140) || null,
-      cta: str(arr(b.b_cta)[i], 30) || null, href: str(arr(b.b_href)[i], 200) || '/', image: imgVal(arr(b.b_image)[i]), alt: '' };
+      cta: str(arr(b.b_cta)[i], 30) || null, href: str(arr(b.b_href)[i], 200) || '/', image: imgVal(arr(b.b_image)[i]), alt: '',
+      font: EYEBROW_FONTS[arr(b.b_font)[i]] && arr(b.b_font)[i] ? arr(b.b_font)[i] : null, hidden: arr(b.b_show)[i] === '0' };
     if (item.title || item.image) list.push(item);
   }
   const before = homeContent('banners');
@@ -199,14 +298,6 @@ adminV2.post('/content/tiles', bigParse, (req, res) => {
   AC.saveContent('tiles', list, req.user.email);
   AC.audit(req, `Изменил плитки главной (${list.length})`, { area: 'content', type: 'content', label: 'Плитки', after: list.map((x) => x.name) });
   back(res, '/admin/content#tiles', 'saved');
-});
-adminV2.post('/content/topup', bigParse, (req, res) => {
-  const b = req.body; const cur = homeContent('topup'); const nums = (v) => String(v || '').split(/[,; ]+/).map(Number).filter((n) => n > 0).slice(0, 6);
-  const list = cur.map((t, i) => ({ ...t, name: str(arr(b.u_name)[i], 30) || t.name, sub: str(arr(b.u_sub)[i], 30) || null, min: Number(arr(b.u_min)[i]) || t.min, max: Number(arr(b.u_max)[i]) || t.max,
-    chips: nums(arr(b.u_chips)[i]).length ? nums(arr(b.u_chips)[i]) : t.chips, loginLabel: str(arr(b.u_login)[i], 40) || t.loginLabel, loginHelp: str(arr(b.u_help)[i], 200) || t.loginHelp, hidden: !b[`u_on_${i}`] }));
-  AC.saveContent('topup', list, req.user.email);
-  AC.audit(req, 'Изменил пополнение на главной', { area: 'content', type: 'content', label: 'Пополнение', after: list.map((x) => `${x.name}${x.hidden ? ' (скрыт)' : ''}`) });
-  back(res, '/admin/content#topup', 'saved');
 });
 
 // ---------- Настройки и флаги (12.18–12.19, 12.25) ----------

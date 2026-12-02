@@ -74,7 +74,7 @@ adminV2.get('/products/s/:id', (req, res) => {
   const hits = AC.findWords(`${p.title} ${p.description || ''} ${p.instruction || ''}`);
   const log = db.prepare("SELECT * FROM admin_audit WHERE target_type = 'product' AND target_id = ? ORDER BY created_at DESC, id DESC LIMIT 30").all(p.id);
   send(req, res, { title: p.title, active: 'products', body: html`
-    <a class="ad-back" href="/admin/products">${I.back} Товары</a>
+    ${req.query.back === 'mod' ? html`<a class="ad-back" href="/admin/moderation">${I.back} Модерация</a>` : html`<a class="ad-back" href="/admin/products">${I.back} Товары</a>`}
     <div class="ad-hero sz-card">${thumb(p.image, 'sz-thumb ad-thumb-lg')}
       <div class="ad-hero-t"><h1 class="sz-h1">${p.title}</h1><div class="ad-hero-m">${pill(prodState(p))}${copyId(p.id)}<a href="/admin/sellers/${p.store_id}">${I.store} ${p.store_name}</a><a href="/p/${p.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext} На сайте</a></div>
         ${p.mod_status === 'blocked' ? html`<p class="ad-warn">Снят: ${S.MOD_REASONS[p.mod_reason] || p.mod_reason}${p.mod_note ? `. ${p.mod_note}` : ''}</p>` : ''}</div>
@@ -83,7 +83,7 @@ adminV2.get('/products/s/:id', (req, res) => {
     <div class="ad-cols2">
       <section class="sz-card">${kv([['Цена', rub(p.price)], ['Категория', catName(all, p.category_id)], ['Выдача', S.DELIVERY[p.delivery_type]], ['Ключей на складе', p.delivery_type === 'auto' ? stock : '—'], ['Продано', `${sold.n} шт. на ${rub(sold.s)}`], ['Создан', fmtDT(p.created_at)], ['Изменён', fmtDT(p.updated_at)]])}
         ${hits.length ? html`<p class="ad-warn">Запрещённые слова: ${hits.map((w) => w.word).join(', ')}</p>` : ''}
-        <form method="post" action="${base}/category" class="ad-row-form"><select name="cat" aria-label="Категория">${catOptions(all, p.category_id, 'Без категории')}</select><input name="reason" placeholder="Причина" maxlength="200" required><button class="sz-btn sz-btn-line">Сменить категорию</button></form></section>
+        <form method="post" action="${base}/category" class="ad-row-form"><select name="cat" aria-label="Категория">${catOptions(all, p.category_id, 'Без категории')}</select><input name="reason" placeholder="Причина (необязательно)" maxlength="200"><button class="sz-btn sz-btn-line">Сменить категорию</button></form></section>
       <section class="sz-card"><h2 class="sz-h2">Описание</h2><div class="ad-text">${p.description || '—'}</div>${p.instruction ? html`<h2 class="sz-h2">Инструкция покупателю</h2><div class="ad-text">${p.instruction}</div>` : ''}</section>
     </div>
     <div class="ad-cols2">
@@ -92,7 +92,7 @@ adminV2.get('/products/s/:id', (req, res) => {
       <section><h2 class="sz-h2">Действия команды</h2>${auditList(log)}</section>
     </div>
     ${modalTpl('reject', 'Снять товар с продажи', html`<label class="sz-field"><span>Причина для продавца</span><select name="why">${Object.entries(S.MOD_REASONS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select></label>
-      <label class="sz-field"><span>Комментарий продавцу</span><textarea name="reason" rows="3" maxlength="300" required placeholder="Что исправить, чтобы товар вернулся"></textarea></label>`, `${base}/reject`, 'Снять с продажи')}` });
+      <label class="sz-field"><span>Комментарий продавцу (необязательно)</span><textarea name="reason" rows="3" maxlength="300" placeholder="Что исправить, чтобы товар вернулся"></textarea></label>${req.query.back === 'mod' ? html`<input type="hidden" name="ret" value="/admin/moderation">` : ''}`, `${base}/reject`, 'Снять с продажи')}` });
 });
 adminV2.post('/products/s/:id/:act', form, (req, res, next) => {
   if (!['approve', 'reject', 'category'].includes(req.params.act)) return next();
@@ -107,7 +107,7 @@ adminV2.post('/products/s/:id/:act', form, (req, res, next) => {
     AC.audit(req, p.mod_status === 'blocked' ? 'Вернул товар в продажу' : 'Одобрил товар', { area: 'moderation', type: 'product', id: p.id, label: p.title, reason });
     return back(res, ret, 'approved');
   }
-  if (!reason) return back(res, ret, null, 'Укажите причину.');
+  // Разбор 11.40: комментарий необязателен — продавец увидит выбранную причину
   if (req.params.act === 'reject') {
     S.moderate(p.id, 'block', req.body.why, reason);
     db.prepare('UPDATE store_products SET mod_checked_at = ?, mod_auto_at = NULL WHERE id = ?').run(now(), p.id);
@@ -378,13 +378,24 @@ adminV2.get('/orders/:id', (req, res) => {
     </div>
     ${canRefund ? refundModal(o, base) : ''}` });
 });
-export const refundModal = (o, base, tplName = 'refund') => html`<template data-modal-tpl="${tplName}"><form method="post" action="${base}/refund" class="ad-mform">
+// Разбор 11.31–11.33: сумма или процент (от 1 ₽ до суммы заказа), кто сколько теряет, куда уходит комментарий, комиссия платёжки
+export const refundModal = (o, base, tplName = 'refund') => {
+  const fpct = (() => { try { return JSON.parse(o.raw || '{}')?.snapshot?.fee_pct ?? 0; } catch { return 0; } })();
+  const psp = Number(setting('finance_psp_fee_pct')) || 0; const total = Number(o.amount);
+  return html`<template data-modal-tpl="${tplName}"><form method="post" action="${base}/refund" class="ad-mform" data-refund data-total="${total}" data-fee="${fpct}" data-psp="${psp}">
   <h2 class="sz-h2">Вернуть деньги покупателю</h2>
-  <p class="sz-muted">Сумма спишется с продавца. Потом отправьте деньги покупателю через платёжную систему и отметьте это в разделе «Возвраты».</p>
-  <div class="ad-refund-kind"><label><input type="radio" name="kind" value="full" checked data-refund-kind><span><b>Всю сумму</b><small>${rub(o.amount)}</small></span></label>${setting('finance_partial_refund') ? html`<label><input type="radio" name="kind" value="part" data-refund-kind><span><b>Часть</b><small>укажите сумму</small></span></label>` : ''}</div>
-  <label class="sz-field" data-refund-amt hidden><span>Сколько вернуть, ₽</span><input name="amount" inputmode="decimal" placeholder="Например, ${Math.round(o.amount / 2)}"></label>
-  <label class="sz-field"><span>Причина (увидят покупатель и продавец)</span><textarea name="reason" rows="2" maxlength="300" required></textarea></label>
+  <div class="ad-refund-kind"><label><input type="radio" name="kind" value="full" checked data-refund-kind><span><b>Всю сумму</b><small>${rub(total)}</small></span></label>${setting('finance_partial_refund') ? html`<label><input type="radio" name="kind" value="part" data-refund-kind><span><b>Часть</b><small>сумма или процент</small></span></label>` : ''}</div>
+  <div class="ad-refund-amt" data-refund-amt hidden><label class="sz-field"><span>Сумма, ₽</span><input name="amount" inputmode="decimal" data-ref-sum placeholder="от 1 до ${total}"></label><span class="ad-refund-or">или</span>
+    <label class="sz-field"><span>Процент</span><input inputmode="decimal" data-ref-pct placeholder="от 1 до 100"></label>
+    <div class="ad-chips">${[10, 25, 50, 75].map((p) => html`<button type="button" class="ad-chip-f" data-ref-quick="${p}">${p}%</button>`)}</div>
+    <small class="sz-muted ad-block">Можно от 1 ₽ до ${rub(total)}. У продавца в кабинете то же ограничение.</small></div>
+  <div class="ad-ref-sum" data-ref-out><div><span>Покупатель получит</span><b data-o="buyer">${rub(total)}</b></div><div><span>Спишется с продавца</span><b data-o="seller">${rub(Math.round(total * (100 - fpct)) / 100)}</b></div>
+    <div><span>Комиссия площадки ${fpct}% вернётся покупателю</span><b data-o="fee">${rub(Math.round(total * fpct) / 100)}</b></div>
+    <div><span>Платёжная система ${String(psp).replace(".", ",")}% ${tip('Сколько платёжка взяла при оплате. При возврате она обычно эту комиссию не отдаёт — это расход площадки. Ставка меняется в Настройки → Финансы.')}</span><b data-o="psp">≈ ${rub(Math.round(total * psp) / 100)}</b></div></div>
+  <label class="sz-field"><span>Комментарий</span><textarea name="reason" rows="2" maxlength="300" required placeholder="Например: ключ оказался активирован, замены нет"></textarea><small class="sz-muted">Уйдёт в чат заказа: его увидят покупатель и продавец. Ещё он сохранится в журнале действий.</small></label>
+  <p class="sz-muted ad-small">После этого отправьте деньги покупателю через платёжную систему и отметьте это в разделе <a href="/admin/refunds">«Возвраты»</a>.</p>
   <div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button class="sz-btn sz-btn-ink">Вернуть деньги</button></div></form></template>`;
+};
 export function doRefund(req, orderId) {
   const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
   if (!o) return { ok: false, error: 'Заказ не найден.' };

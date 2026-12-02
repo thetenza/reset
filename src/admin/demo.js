@@ -119,10 +119,10 @@ export function ensureAdminDemo() {
         const raw = JSON.stringify({ title, store: s.name, demo_hist: 1, delivery: { kind: 'key', value: `DEMO-${id.slice(-8).toUpperCase()}` }, snapshot: { title, price: amount, category_id: catId, fee_pct: fee, delivery_type: 'auto' } });
         insO.run(id, 'store', id, `demo-${s.name}-${title}`.slice(0, 80), null, amount, 'RUB', refunded ? 'refunded' : 'completed', refunded ? 1 : 0, iso, u.id, 'checkout', raw,
           at, at + H, new Date(at + 60_000).toISOString(), new Date(at + 2 * DAY).toISOString(), s.id,
-          refunded ? amount : partial ? Math.round(amount * 0.3) : null, refunded || partial ? at + 2 * DAY : null);
+          refunded ? amount : partial ? Math.round(amount * 0.3) : null, refunded || partial ? Math.min(t0 - H, at + 2 * DAY) : null);
         // Деньги продавцу: та же запись, что при настоящей продаже (холд 48 ч), чтобы журнал и балансы сходились
         insL.run(s.id, 'sale', Math.round(amount * (100 - fee)) / 100, id, null, `Продажа № ${id.slice(-6)}`, at + 2 * DAY + H, at);
-        if (refunded || partial) { const ra = refunded ? amount : Math.round(amount * 0.3); insR.run(s.id, id, -Math.round(ra * (100 - fee)) / 100, refunded ? 'Полный возврат покупателю' : `Частичный возврат ${ra} ₽ покупателю`, at + 2 * DAY - H); }
+        if (refunded || partial) { const ra = refunded ? amount : Math.round(amount * 0.3); insR.run(s.id, id, -Math.round(ra * (100 - fee)) / 100, refunded ? 'Полный возврат покупателю' : `Частичный возврат ${ra} ₽ покупателю`, Math.min(t0 - 2 * H, at + 2 * DAY - H)); }
       }
     }
     // 4. Заявки на вывод: несколько ждут выплаты, остальные выплачены
@@ -205,5 +205,23 @@ export function demoLoadYear() {
       for (let i = 0; i < 28; i += 1) { const e = EV[i % EV.length]; const at = h0 - int(2, 395) * DAY + int(10, 23) * H; insA.run(e[0], e[1] + int(-5, 12), e[2], 1, e[3] || null, at); }
     }
   } catch (e) { console.error('[admin demo] alerts', e.message); }
+  // Сообщения об ошибках (разбор 11.3): новые и решённые, из всех кабинетов
+  try {
+    if (!db.prepare('SELECT COUNT(*) AS n FROM bug_reports').get().n) {
+      const insB = db.prepare('INSERT INTO bug_reports (id, created_at, user_id, email, area, url, body, image, ua, viewport, status) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+      const PX = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN89+7dfwAJXQPlZ9n2zQAAAABJRU5ErkJggg==';
+      const B = [
+        ['seller', '/seller/products/new', 'При загрузке картинки больше 5 МБ кнопка «Сохранить» крутится и ничего не происходит. Пришлось обновлять страницу, черновик пропал.', 'seller.ok@mail.ru', 'new', 1],
+        ['site', '/c/steam', 'На телефоне фильтр «Цена» перекрывает первую карточку, не могу нажать на товар.', 'kirill.v@yandex.ru', 'new', 1],
+        ['buyer', '/account/orders', 'Заказ оплатил через СБП, деньги списались, а в заказах он висит «Ожидает оплаты» уже 10 минут.', 'anna.p@gmail.com', 'new', 0],
+        ['seller', '/seller/chat', 'Быстрые ответы через «/» не вставляются, если в сообщении уже есть текст.', 'gamestore@mail.ru', 'new', 0],
+        ['admin', '/admin/ledger', 'В журнале денег при выборе периода «Год» долго грузится, секунд 8.', null, 'new', 0],
+        ['site', '/', 'Баннер на главной в тёмной теме: текст почти не видно на светлой картинке.', null, 'done', 1],
+        ['buyer', '/account/reviews', 'Не могу изменить отзыв: кнопка «Сохранить» серая, хотя прошло 3 дня.', 'max.k@mail.ru', 'done', 0],
+        ['seller', '/seller/finance', 'В выгрузке CSV дата в формате 2026-11-03, Excel не понимает.', 'keys-shop@yandex.ru', 'done', 0],
+      ];
+      B.forEach((b, i) => insB.run(newId('bug'), Date.now() - (i * 7 + int(1, 6)) * 3_600_000, null, b[3], b[0], b[1], b[2], b[5] ? PX : null, 'Mozilla/5.0', i % 3 ? '1920×1080' : '390×844', b[4]));
+    }
+  } catch (e) { console.error('[admin demo] bugs', e.message); }
   db.exec('COMMIT');
 }
