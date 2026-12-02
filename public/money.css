@@ -76,3 +76,24 @@
   .mn-hold-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mn-pay-sum b { font-size: 1.15rem; }
 }
+
+/* разбор 10: «Платежи и возвраты» — та же таблица, что «Финансы» и «Заказы» продавца: линии между строками и колонками, тёмный заголовок */
+.mn-pt { padding: 0; overflow: hidden; }
+.mn-pt-h, .mn-pt-r { display: grid; grid-template-columns: 130px minmax(0, 1fr) 130px 120px; gap: 12px; align-items: center; padding: 10px 16px; }
+.mn-pt-h { font-size: .78rem; font-weight: 600; color: var(--text); padding-top: 12px; padding-bottom: 12px; }
+.mn-pt-r { color: var(--text); text-decoration: none; border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+.mn-pt-r:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
+.mn-pt .n { text-align: right; } .mn-pt-r .n b { font-variant-numeric: tabular-nums; white-space: nowrap; } .mn-pt-r .n b.is-plus { color: #1f8a4c; }
+.mn-pt-d { font-size: .88rem; white-space: nowrap; }
+.mn-pt-no { font-size: .88rem; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.mn-pt-h > :not(:first-child), .mn-pt-r > :not(:first-child) { position: relative; }
+.mn-pt-h > :not(:first-child)::before, .mn-pt-r > :not(:first-child)::before { content: ""; position: absolute; left: -6px; top: -12px; bottom: -12px; width: 1px; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.mn-pt-h > .n::before, .mn-pt-r > .n::before { display: none; }
+:root[data-theme="dark"] .mn-pt-r .n b.is-plus { color: #6fd3a0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mn-pt-r .n b.is-plus { color: #6fd3a0; } }
+@media (max-width: 700px) {
+  .mn-pt-h { display: none; }
+  .mn-pt-r { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t s" "d no"; gap: 4px 12px; }
+  .mn-pt-r .mn-pay-t { grid-area: t; } .mn-pt-r .n { grid-area: s; } .mn-pt-d { grid-area: d; color: var(--muted); font-size: .8rem; } .mn-pt-no { grid-area: no; justify-self: end; font-size: .8rem; }
+  .mn-pt-r > :not(:first-child)::before { display: none; }
+}

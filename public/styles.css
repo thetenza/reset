@@ -3350,3 +3350,6 @@ button.footer-chat { border: 0; padding: 0; cursor: pointer; font: inherit; bord
 .foot-bug { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-decoration: none; }
 .foot-bug:hover { text-decoration: underline; }
 .bug-w [hidden] { display: none !important; }
+/* разбор 10: окно отзыва — та же форма, что и остальные окна (.hw): белая карточка, затемнение без размытия */
+[data-review-modal] .auth-backdrop { background: rgba(12, 8, 18, .4); backdrop-filter: none; -webkit-backdrop-filter: none; transition: opacity .18s; }
+[data-review-modal] .rv-box { background: var(--surface) !important; border: 0 !important; border-radius: 24px; text-align: left; }
