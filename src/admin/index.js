@@ -66,8 +66,8 @@ export const feeOf = (store, cat) => (store?.fee_pct != null ? store.fee_pct : c
 const MSK = 3 * 3_600_000;
 const dayStart = (t) => Math.floor((t + MSK) / 86_400_000) * 86_400_000 - MSK;
 const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-const DPER = { today: 'Сегодня', yday: 'Вчера', d7: '7 дней', d30: '30 дней', m3: '3 месяца', m6: '6 месяцев', y1: 'Год' };
-function dashRange(q) {
+export const DPER = { today: 'Сегодня', yday: 'Вчера', d7: '7 дней', d30: '30 дней', m3: '3 месяца', m6: '6 месяцев', y1: 'Год' };
+export function dashRange(q) {
   const t = now(); const today = dayStart(t);
   if (/^\d{4}-\d{2}$/.test(q.month || '')) {
     const [y, m] = q.month.split('-').map(Number);
@@ -87,6 +87,12 @@ function dashRange(q) {
   const a = today - (days - 1) * 86_400_000; const len = t + 1 - a;
   return { a, b: t + 1, prevA: a - len, prevB: a, gran: days <= 31 ? 'day' : days <= 182 ? 'week' : 'month', key, label: DPER[key].toLowerCase() };
 }
+// Разбор 11: единый выбор периода (Сегодня … Год + «По дате») для любых страниц и графиков.
+// link(patch) строит ссылку с сохранением остальных фильтров; hidden — поля, которые надо передать в форме «По дате».
+export const periodPick = (r, link, hidden = {}, keys = Object.keys(DPER)) => html`<div class="sz-seg">${keys.map((k) => html`<a href="${link({ period: k, from: '', to: '' })}" class="${r.key === k ? 'is-on' : ''}">${DPER[k]}</a>`)}</div>
+  <details class="ad-period ${r.key === 'range' ? 'is-on' : ''}"><summary>${I.cal || ''}${r.key === 'range' ? `${fmtD(r.a)} — ${fmtD(r.b - 1)}` : 'По дате'}${I.chevD}</summary>
+    <div class="ad-period-pop"><label>С <input type="date" name="from" required></label><label>по <input type="date" name="to"></label>
+      ${Object.entries(hidden).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v || ''}">`)}<button class="sz-btn sz-btn-ink">Показать</button></div></details>`;
 function buckets(r) {
   const out = []; const step = { hour: 3_600_000, day: 86_400_000, week: 7 * 86_400_000 }[r.gran];
   if (step) { for (let d = r.a; d < r.b; d += step) out.push([d, Math.min(d + step, r.b)]); return out; }

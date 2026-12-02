@@ -709,3 +709,14 @@ html.sz-themeanim body.ad-body *:not(.ec-track):not(.ec-sun):not(.ec-moon), html
 .ad-rowlink:hover { background: var(--sz-hover); }
 .mn-hc > span.sz-muted { font-size: 12px; line-height: 1.35; }
 @media (min-width: 900px) { .ad-body .mn-t-acc .sz-tr { grid-template-columns: minmax(180px, 1fr) minmax(200px, 1.4fr) 150px 150px 150px; } .ad-body .mn-t-acc .sz-num { white-space: nowrap; } }
+/* Разбор 11: реклама */
+.ad-qtgl { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; }
+.ad-t-adsp .sz-tr { grid-template-columns: 70px 1.6fr 1fr 1.2fr 80px 110px; }
+.ad-t-adsp .sz-th:has(span:nth-child(6):last-child) { }
+.ad-modes .ad-tgl-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--sz-line); }
+.ad-modes > h2 + .ad-tgl-row { border-top: 0; }
+.ad-modes .ad-tgl-row > span:first-child { display: grid; gap: 2px; }
+.ad-modes .ad-tgl-row small { color: var(--muted); font-size: 13px; }
+.ad-hidden-set { margin: 4px 0 12px; }
+.ad-hidden-set > summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.ad-up { color: #2f9e55; } .ad-down { color: #d1453b; }

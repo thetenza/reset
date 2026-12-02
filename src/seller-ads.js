@@ -34,16 +34,21 @@ addCol('ad_templates', 'products', 'TEXT'); // разбор 9: шаблон на
 // Настройки рекламы платформы (админка 12.14)
 db.exec('CREATE TABLE IF NOT EXISTS ad_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
 
-const DEF = { minBid: 10, maxBid: 100000, k: 0.1, homeSlots: 500, enabled: 1 };
+const DEF = { minBid: 10, maxBid: 100000, k: 0.1, homeSlots: 500, enabled: 1, cascade: 1, home: 1, rotation: 1 }; // разбор 11: тумблеры режимов в админке
 export const AD = { ...DEF, daysAhead: 60, rotationMin: 20, stepSmall: 10, stepLarge: 100 };
 const loadSettings = () => { for (const r of db.prepare('SELECT * FROM ad_settings').all()) if (r.key in DEF) AD[r.key] = Number(r.value); };
 loadSettings();
+export function setAd(key, on) {
+  if (!['enabled', 'cascade', 'home', 'rotation'].includes(key)) return { ok: false, error: 'Нет такой настройки.' };
+  db.prepare('INSERT INTO ad_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, on ? '1' : '0');
+  loadSettings(); return { ok: true };
+}
 export function saveSettings(b) {
   const v = {
     k: Math.min(1, Math.max(0, Number(String(b.k ?? AD.k).replace(',', '.')))),
     minBid: Math.max(1, Math.round(Number(b.minBid ?? AD.minBid))),
     homeSlots: Math.max(0, Math.round(Number(b.homeSlots ?? AD.homeSlots))),
-    enabled: b.enabled === '0' || b.enabled === 0 ? 0 : 1,
+    enabled: b.enabled == null ? AD.enabled : b.enabled === '0' || b.enabled === 0 ? 0 : 1,
   };
   if ([v.k, v.minBid, v.homeSlots].some((x) => !Number.isFinite(x))) return { ok: false, error: 'Проверьте числа.' };
   for (const [k, x] of Object.entries(v)) db.prepare('INSERT INTO ad_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, String(x));
@@ -105,11 +110,11 @@ function weights(catId, day, statuses = ['running']) {
   // не обгонит такую же ставку прямо в категории, а много мелких ставок не «зальют» родительскую категорию.
   const byStore = new Map();
   for (const r of rows) if (r.category_id !== catId) byStore.set(r.store_id, [...(byStore.get(r.store_id) || []), r]);
-  for (const list of byStore.values()) list.sort((a, b) => b.bid - a.bid).forEach((r, i) => { const w = get(r); w.cascade += r.bid * AD.k / 2 ** i; w.coef = (w.coef || 0) + AD.k / 2 ** i; });
+  for (const list of byStore.values()) list.sort((a, b) => b.bid - a.bid).forEach((r, i) => { if (!AD.cascade) return; const w = get(r); w.cascade += r.bid * AD.k / 2 ** i; w.coef = (w.coef || 0) + AD.k / 2 ** i; });
   return [...m.values()].map((w) => ({ ...w, weight: round2(w.direct + w.cascade) }));
 }
 const sortRank = (list, t = Date.now()) => {
-  const slot = Math.floor(t / (AD.rotationMin * 60_000));
+  const slot = AD.rotation ? Math.floor(t / (AD.rotationMin * 60_000)) : 0;
   return list.sort((a, b) => b.weight - a.weight || hash(`${a.product_id}:${slot}`) - hash(`${b.product_id}:${slot}`));
 };
 // Рейтинг категории на сегодня (только товары, которые сейчас могут показываться)
@@ -122,7 +127,7 @@ export const promoted = (catId) => { ensureTick(); return ranking(catId).map((r)
 // Главная (L0): сумма ставок товара за день по всем контекстам, top-N (9.8.2.6, summed)
 export function promotedHome(limit = AD.homeSlots) {
   ensureTick();
-  if (!AD.enabled) return [];
+  if (!AD.enabled || !AD.home) return [];
   const rows = db.prepare("SELECT product_id, SUM(bid) AS weight FROM ad_days WHERE day = ? AND status = 'running' GROUP BY product_id").all(dayKey());
   return sortRank(rows.filter((r) => !availability(r.product_id))).slice(0, limit).map((r) => r.product_id);
 }

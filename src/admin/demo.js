@@ -138,6 +138,26 @@ export function ensureAdminDemo() {
         if (st === 'rejected') insL.run(s.id, 'payout_return', sum, null, pid, 'Заявка отклонена', pAt, pAt);
       }
     });
+    // 4б. История рекламы за 120 дней: товары демо-магазинов (магазин владельца не трогаем), ставки по дням
+    const adProds = db.prepare(`SELECT p.id, p.store_id, p.category_id, c.parent_id FROM store_products p JOIN stores s ON s.id = p.store_id JOIN users u ON u.id = s.owner_user_id
+      LEFT JOIN categories c ON c.id = p.category_id WHERE p.status = 'active' AND u.email LIKE '%@reset.local' AND p.category_id IS NOT NULL`).all();
+    const insAd = db.prepare("INSERT INTO ad_days (campaign_id, store_id, product_id, category_id, ctx, day, bid, status, k, place, weight) VALUES ('',?,?,?,?,?,?,'done',0.1,?,?)");
+    const insM = db.prepare('INSERT INTO store_ad_money (store_id, campaign_id, amount, kind, note, created_at) VALUES (?,?,?,?,?,?)');
+    const dk = (t) => new Date(t + MSK).toISOString().slice(0, 10);
+    adProds.forEach((p, i) => {
+      const base = [40, 120, 25, 300, 60, 15, 90, 200][i % 8];
+      for (let k = 120; k >= 1; k -= 1) {
+        if (rnd() > 0.62) continue;
+        const dayT = t0 - k * DAY; const day = dk(dayT); const hol = /-12-(2[5-9]|3[01])|-01-0[1-8]/.test(day) ? 2.2 : 1;
+        const bid = Math.max(10, Math.round(base * hol * (0.7 + rnd() * 0.6) / 5) * 5);
+        insAd.run(p.store_id, p.id, p.category_id, 'l3', day, bid, int(1, 6), bid);
+        let spent = bid;
+        if (p.parent_id && rnd() < 0.35) { const b2 = Math.round(bid * 0.6 / 5) * 5 || 10; insAd.run(p.store_id, p.id, p.parent_id, 'l2', day, b2, int(1, 9), b2); spent += b2; }
+        const at = Math.floor((dayT + MSK) / DAY) * DAY - MSK - 2 * H;
+        insM.run(p.store_id, null, spent, 'topup', 'Пополнение для рекламы', at);
+        insM.run(p.store_id, null, -spent, 'ad', `Реклама на ${day.split('-').reverse().slice(0, 2).join('.')}`, at + 2 * H + 60_000);
+      }
+    });
     // 5. Команда: ещё трое сотрудников
     const insT = db.prepare('INSERT OR IGNORE INTO admin_staff (email, nick, color, added_by, created_at) VALUES (?,?,?,?,?)');
     const TEAM = [['support1@reset.local', 'Марина', 'violet'], ['moder@reset.local', 'Игорь', 'teal'], ['finance@reset.local', 'Ольга', 'blue']];
