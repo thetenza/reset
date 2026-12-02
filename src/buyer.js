@@ -245,7 +245,7 @@ export function leaveReview(userId, orderId, rating, text) {
   if (o.user_id !== userId) return { ok: false, error: 'forbidden' };
   // Оценить можно сразу после оплаты (решение Arthur 29.11), но не во время спора и не после возврата
   if (!['paid', 'delivered', 'completed'].includes(o.status)) return { ok: false, error: 'not_allowed' };
-  const body = String(text || '').trim().slice(0, 2000) || null;
+  const body = String(text || '').trim().slice(0, 500) || null; // отзыв до 500 знаков, как и ответ продавца (разбор 9)
   const had = db.prepare('SELECT created_at, rating, final FROM order_reviews WHERE order_id = ?').get(String(orderId));
   if (had) {
     // 7 дней после первой оценки отзыв можно менять как угодно. Потом — один раз и только повысить оценку,

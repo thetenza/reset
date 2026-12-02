@@ -503,7 +503,7 @@ export function gamePage({ user, categories, game, cat, subs, list, leaders = []
   const low = (t) => t.slice(0, 1).toLowerCase() + t.slice(1);
   const title = !isType ? `Купить ${game.name}` : cat.name.toLowerCase().includes(game.name.toLowerCase()) ? `Купить ${low(cat.name)}` : `Купить ${low(cat.name)} ${game.name}`;
   return layout({
-    user, categories, theme: game.theme, title, description: game.short || undefined, scripts: ['/static/product.js'],
+    user, categories, title, description: game.short || undefined, scripts: ['/static/product.js'],
     body: html`
 <div class="wrap gp">
   <nav class="crumbs small" aria-label="Навигация"><a href="/">Главная</a> › <a href="/catalog">Каталог</a> › ${isType ? html`<a href="/c/${game.slug}">${game.name}</a> › <span>${cat.name}</span>` : html`<span>${game.name}</span>`}</nav>
@@ -515,7 +515,7 @@ export function gamePage({ user, categories, game, cat, subs, list, leaders = []
     <div class="gp-main">
       <h1>${title}</h1>
       ${cross ? html`<div class="gp-cross">${game.cover ? html`<img src="${game.cover}" alt="">` : ''}<span>${cross.text}</span><a class="btn gp-cross-btn" href="${cross.href}">${cross.btn}</a></div>` : ''}
-      ${subs.length ? html`<div class="gp-types"><h2>Тип товара</h2><nav class="gp-tcards" aria-label="Тип товара">${subs.map((c) => { const t = typeNote(c.name); const from = minPrice(list, c.id); return html`<a class="gp-tcard ${c.id === cat.id ? 'is-on' : ''}" href="/c/${c.id === cat.id ? game.slug : c.slug}" ${c.id === cat.id ? raw('aria-current="page"') : ''}><b>${c.name}</b>${from ? html`<span class="gp-tc-from">от ${from}</span>` : ''}${t.note ? html`<small>${t.note}</small>` : ''}<span class="gp-tc-go">${c.id === cat.id ? 'Все типы' : t.btn}</span></a>`; })}</nav></div>` : ''}
+      ${subs.length ? html`<nav class="gp-chips" aria-label="Подкатегории"><a class="gp-chip ${cat.id === game.id ? 'is-on' : ''}" href="/c/${game.slug}">Все</a>${subs.map((c) => html`<a class="gp-chip ${c.id === cat.id ? 'is-on' : ''}" href="/c/${c.id === cat.id ? game.slug : c.slug}" ${c.id === cat.id ? raw('aria-current="page"') : ''}>${c.name}</a>`)}</nav>` : ''}
     </div>
     <aside class="gp-side">
       ${best ? html`<a class="gp-best" href="/p/${best.row.slug}">
@@ -527,7 +527,6 @@ export function gamePage({ user, categories, game, cat, subs, list, leaders = []
       ${safeBox('gp-safe2')}
     </aside>
   </div>
-  ${leaderBlock(leaders, kindOf, statOf)}
   <section class="gp-offers">
     <div class="gp-offers-h"><h2>Все предложения <span class="muted">${list.length}</span></h2>
       <form method="get"><label class="tool">${icon.sort}<select name="sort" data-autosubmit aria-label="Сортировка">${Object.entries(SORTS).map(([k, v]) => html`<option value="${k}" ${k === sort ? 'selected' : ''}>${v}</option>`)}</select></label><noscript><button class="btn btn-small">OK</button></noscript></form></div>
@@ -562,16 +561,27 @@ export function favoritesPage({ user, categories, list, loaded }) {
   });
 }
 
-export function searchPage({ user, categories, q, cats = [], fixed = null }) {
-  const n = (k) => `${k} ${plural(k, 'предложение', 'предложения', 'предложений')}`;
+export function searchPage({ user, categories, q, cats = [], fixed = null, list = [], sort = 'popular', statOf = () => null, kindOf = () => '' }) {
+  const word = (fixed || q).trim(); const head = word.slice(0, 1).toUpperCase() + word.slice(1);
+  const best = list.find((p) => p.state === 'available');
   return layout({
-    user, categories, q, title: q ? `Поиск: ${q}` : 'Поиск', noindex: true,
-    body: html`<div class="wrap cat-page">
-      <h1 class="cat-h1">${q ? html`Разделы по запросу «${fixed || q}»` : 'Поиск'}</h1>
-      ${fixed ? html`<p class="muted search-fix">По запросу «${q}» ничего нет, показываем «${fixed}».</p>` : ''}
-      ${cats.length ? html`<ul class="sr-cats">${cats.map((c) => html`<li><a class="sr-cat" href="/c/${c.slug}"><span class="cat-ico cat-ico-${c.theme || c.parent?.theme || ''}">${c.name.slice(0, 1)}</span><span class="sr-cat-t"><b>${c.name}</b><small>${c.parent ? html`${c.parent.name} · ` : ''}${c.count ? n(c.count) : 'Раздел'}</small></span>${icon.chevR}</a></li>`)}</ul>
-        <p class="muted small sr-note">Поиск открывает раздел: в нём видны предложения всех продавцов, выберите удобное.</p>`
-        : html`<p class="muted">${q && q.length >= 2 ? 'Ничего не нашлось. Попробуйте другое название — например, GTA или Steam.' : 'Введите название — от 2 символов.'}</p>`}
+    user, categories, q, title: q ? head : 'Поиск', noindex: true,
+    body: html`<div class="wrap gp sr-hub">
+      ${cats.length ? html`<div class="sr-hub-top"><div>
+        <h1 class="sr-hub-h">${head}</h1>
+        ${fixed ? html`<p class="muted search-fix">По запросу «${q}» ничего нет, показываем «${fixed}».</p>` : ''}
+        <nav class="gp-chips" aria-label="Разделы">${cats.map((c) => html`<a class="gp-chip" href="/c/${c.slug}">${c.name}</a>`)}</nav></div>
+        ${best ? html`<aside class="gp-side"><a class="gp-best" href="/p/${best.row.slug}">
+          <span class="gp-best-price">${priceOf(best)}</span>${kindOf(best) ? html`<span class="of-kind">${kindOf(best)}</span>` : ''}
+          <span class="gp-best-title">${best.title}</span>
+          <small class="of-meta">${best.sales ? html`${salesShort(best.sales)} · ` : ''}${best.store?.name || 'RESET'}</small>
+          <span class="btn btn-wide gp-best-btn">Купить</span></a></aside>` : ''}</div>
+      <section class="gp-offers">
+        <div class="gp-offers-h"><h2>Все предложения <span class="muted">${list.length}</span></h2>
+          <form method="get"><input type="hidden" name="q" value="${q}"><input type="hidden" name="all" value="1"><label class="tool">${icon.sort}<select name="sort" data-autosubmit aria-label="Сортировка">${Object.entries(SORTS).map(([k, t]) => html`<option value="${k}" ${k === sort ? 'selected' : ''}>${t}</option>`)}</select></label></form></div>
+        ${list.length ? html`<ul class="of-list">${list.map((p) => offerRow(p, kindOf(p), statOf(p)))}</ul>` : html`<p class="muted">Предложений пока нет.</p>`}
+      </section>`
+        : html`<h1 class="cat-h1">Поиск</h1><p class="muted">${q && q.length >= 2 ? 'Ничего не нашлось. Попробуйте другое название — например, GTA или Steam.' : 'Введите название — от 2 символов.'}</p>`}
     </div>`,
   });
 }
@@ -593,7 +603,8 @@ function sellerBlock(store, st = {}) {
   </a>
   <div class="pp-seller-facts">${st.sales ? html`<span>${num(st.sales)} ${plural(st.sales, 'продажа', 'продажи', 'продаж')}</span>` : ''}${st.since ? html`<span>${onSite(st.since)}</span>` : ''}</div>`;
 }
-const SAFE_ITEMS = ['Оплата хранится у RESET и уходит продавцу, только когда товар у вас', 'После выдачи есть 48 часов, чтобы всё проверить', 'Не пришло или не работает — откройте спор, и мы вернём деньги', 'Спор разбирает живой сотрудник поддержки, а не бот'];
+// разбор 9: коротко и без «откройте спор» — не подталкиваем к спору, сначала покупатель пишет продавцу
+const SAFE_ITEMS = ['Деньги получит продавец, только когда товар у вас', 'Если что-то не так, продавец поможет в чате заказа'];
 const safeBox = (cls) => html`<details class="pp-safe ${cls}">
   <summary>${icon.shield}<span>Защита покупателя</span>${raw('<svg class="pp-safe-arr" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>')}</summary>
   <ul>${SAFE_ITEMS.map((t) => html`<li>${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>')}<span>${t}</span></li>`)}</ul>
@@ -645,7 +656,7 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
     if (o.type === 'radio' || o.type === 'checkbox' || (o.type === 'select' && o.variants.length <= 24)) {
       const t = o.type === 'checkbox' ? 'checkbox' : 'radio';
       return html`<fieldset class="field pp-pick" ${o.required ? raw('data-required="1"') : ''}><legend class="label">${o.label}${req}</legend>
-        <div class="seg">${o.variants.map((v) => html`<label class="choice ${t === 'checkbox' ? 'choice-check' : ''}"><input type="${t}" name="${name}" value="${v.id}" data-opt="${o.id}" data-modify="${v.modify}" data-modify-type="${v.modifyType || ''}" ${v.isDefault ? 'checked' : ''}>
+        <div class="seg ${o.variants.length > 6 ? 'seg-list' : ''}">${o.variants.map((v) => html`<label class="choice ${t === 'checkbox' ? 'choice-check' : ''}"><input type="${t}" name="${name}" value="${v.id}" data-opt="${o.id}" data-modify="${v.modify}" data-modify-type="${v.modifyType || ''}" ${v.isDefault ? 'checked' : ''}>
           <span>${v.text}${v.modify ? html` <small class="choice-mod">${mod(v)}</small>` : ''}</span></label>`)}</div>
         ${o.comment ? html`<span class="hint">${o.comment}</span>` : ''}${err}</fieldset>`;
     }
@@ -666,7 +677,7 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
   const attrs = Object.entries(p.row.attrs || {}).filter(([k]) => k !== 'Продавец');
 
   return layout({
-    title: p.title, description: p.row.short || undefined, user, categories, theme: cat?.theme,
+    title: p.title, description: p.row.short || undefined, user, categories,
     scripts: ['/static/product.js'],
     body: html`
 <div class="wrap product pp">
@@ -731,29 +742,6 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
 
 // Вход и кабинет покупателя — ниже, в разделе «Кабинет покупателя».
 
-// Код 2FA из секретного ключа (разбор 8): считается в браузере, ключ не уходит на сервер и нигде не хранится
-export function twofaPage({ user, categories }) {
-  return layout({
-    title: 'Код 2FA из ключа', description: 'Получите 6-значный код двухфакторной защиты из секретного ключа. Код считается в браузере, ключ не уходит на сервер.', user, categories, noindex: true,
-    scripts: ['/static/twofa.js'],
-    body: html`<div class="wrap tf-wrap">
-  <section class="tf" data-2fa>
-    <h1 class="tf-h">Код 2FA</h1>
-    <p class="tf-sub">Вставьте секретный ключ из заказа — здесь появится код, как в Google Authenticator.</p>
-    <label class="tf-key"><span class="sr-only">Секретный ключ</span><input data-2fa-key autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Например, JBSWY3DPEHPK3PXP"></label>
-    <button type="button" class="tf-code" data-2fa-code aria-live="polite" title="Нажмите, чтобы скопировать">— — —  — — —</button>
-    <div class="tf-time"><span class="tf-bar"><i data-2fa-bar></i></span><b data-2fa-left>30</b><small>сек.</small></div>
-    <p class="tf-msg" data-2fa-msg role="status"></p>
-    <ul class="tf-notes">
-      <li>Нажмите на код, чтобы скопировать. Новый код каждые 30 секунд.</li>
-      <li>Ключ остаётся в вашем браузере: мы его не получаем и не сохраняем.</li>
-      <li>Не показывайте ключ другим: по нему можно войти в аккаунт.</li>
-    </ul>
-  </section>
-</div>`,
-  });
-}
-
 export function returnPage({ user, categories }) {
   return layout({
     title: 'Проверка оплаты', user, categories, noindex: true,
@@ -796,7 +784,7 @@ function supportForm({ user, form = {}, topic = 'order', orderId = '', inline = 
   </form>`;
 }
 function supportWidget(user, fab = true) {
-  return html`${fab ? html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${icon.chat}</button>` : ''}
+  return html`${fab ? html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${raw('<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4 3.5V17h0a2 2 0 0 1-2-2z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" stroke-width="2.6"/></svg>')}</button>` : ''}
   <div class="sup" data-sup hidden>
     <div class="sup-box" role="dialog" aria-modal="false" aria-labelledby="sup-t">
       <div class="sup-head"><span class="sup-ava">${mark()}</span><div><b id="sup-t">Поддержка ${config.brand}</b><small>Отвечает человек${S.hours ? html`, ${S.hours}` : ''}. Ответ придёт на почту</small></div>
@@ -979,7 +967,7 @@ function reviewModal() {
     <div class="stars stars-lg" data-stars>${[1, 2, 3, 4, 5].map((n) => html`<button type="button" data-star="${n}" aria-label="${n} из 5">${glyph('star', 30)}</button>`)}</div>
     <input type="hidden" name="rating" value="5">
     <input type="hidden" name="back" value="">
-    <label class="auth-field rv-field"><span class="rv-cap">Комментарий <em>необязательно</em></span><textarea name="text" rows="3" maxlength="2000" placeholder="Всё пришло и работает, рекомендую продавца"></textarea></label>
+    <label class="auth-field rv-field"><span class="rv-cap">Комментарий <em>необязательно</em></span><textarea name="text" rows="3" maxlength="500" placeholder="Всё пришло и работает, рекомендую продавца"></textarea></label>
     <button class="auth-btn rv-send" type="submit"><span>Отправить оценку</span></button>
   </form>
 </div>`;
@@ -1133,8 +1121,6 @@ const instrModal = () => '';
 // Текст при ручной выдаче — нейтральный: не обещаем, что продавец уже выполняет заказ (решение 30.11)
 const WAIT_TEXT = 'Когда продавец выполнит заказ, он напишет вам в чате.';
 // «Ваш товар»: заголовок и кнопки «Показать/Скрыть», «Всё» в одной строке; каждая строка данных — с копированием
-// Строка выдачи похожа на ключ двухфакторки — рядом кнопка «Код 2FA» (страница /2fa с подставленным ключом)
-const is2fa = (r) => /2fa|двухфактор|totp|authenticator|секрет/i.test(r.label) || (!r.label && /^[A-Z2-7]{16,64}=*$/.test(r.value.replace(/[\s-]/g, '')) && /[2-7]/.test(r.value));
 function goods(o) {
   const delivered = ['delivered', 'completed', 'dispute'].includes(o.status);
   const cap = html`<span class="cp-cap">${icon.key} Ваш товар</span>`;
@@ -1152,7 +1138,6 @@ function goods(o) {
       </span></div>
       ${rows.map((r) => html`<div class="goods-row">
         <span class="goods-val">${r.label ? html`<small>${r.label}</small>` : ''}<code>${r.value}</code></span>
-        ${is2fa(r) ? html`<a class="goods-2fa" href="/2fa#${r.value.replace(/[\s-]/g, '').toUpperCase()}" target="_blank" rel="noopener" data-tip="Откроется страница с 6-значным кодом">Код 2FA</a>` : ''}
         <button type="button" class="sec-btn" data-copy="${r.value}" aria-label="Скопировать${r.label ? ` ${r.label.toLowerCase()}` : ''}" title="Скопировать">${icon.copy}</button>
       </div>`)}
       <p class="small muted goods-warn">Не передавайте данные третьим лицам.</p>
@@ -1197,7 +1182,7 @@ export function caseBox(action, msgs, me, note, { attach = false, fold = false }
   const head = html`<b>Поддержка по спору</b><small>${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 13)} ${note}</small>`;
   // кабинет продавца (разбор 8): окно сворачивается как блок спора, «Выровнять» ставит его вровень с чатом покупателя
   if (fold) return html`<details class="case-box case-fold" data-case open>
-    <summary class="case-h"><span class="case-h-t">${head}</span><button type="button" class="case-align" data-case-align data-tip="Выровнять с чатом покупателя" aria-label="Выровнять с чатом покупателя">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v6M9 6l3 3 3-3M12 21v-6M9 18l3-3 3 3M4 12h16"/></svg>')}</button><span class="case-chev" aria-hidden="true">${raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>')}</span></summary>
+    <summary class="case-h"><span class="case-h-t">${head}</span>${msgs.some((m) => m.sender !== me && !m.read_at) ? html`<span class="case-new" data-tip="Новое сообщение от поддержки" aria-label="Новое сообщение от поддержки"></span>` : ''}<button type="button" class="case-align" data-case-align data-tip="Выровнять с чатом покупателя" aria-label="Выровнять с чатом покупателя">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v6M9 6l3 3 3-3M12 21v-6M9 18l3-3 3 3M4 12h16"/></svg>')}</button><span class="case-chev" aria-hidden="true">${raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>')}</span></summary>
     ${caseBody(action, msgs, me, attach)}
     <span class="case-edge" data-case-edge data-tip="Потяните, чтобы изменить высоту" aria-hidden="true"></span>
   </details>`;

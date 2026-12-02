@@ -30,6 +30,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS store_ad_money (
 db.exec(`CREATE TABLE IF NOT EXISTS ad_templates (
   id TEXT PRIMARY KEY, store_id TEXT NOT NULL, name TEXT NOT NULL, bid_l3 REAL NOT NULL DEFAULT 0, bid_l2 REAL NOT NULL DEFAULT 0,
   days INTEGER NOT NULL DEFAULT 7, created_at INTEGER NOT NULL)`);
+addCol('ad_templates', 'products', 'TEXT'); // разбор 9: шаблон назначается группе товаров (JSON со списком id)
 // Настройки рекламы платформы (админка 12.14)
 db.exec('CREATE TABLE IF NOT EXISTS ad_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
 
@@ -94,11 +95,14 @@ function weights(catId, day, statuses = ['running']) {
   const rows = db.prepare(`SELECT d.product_id, d.store_id, d.bid, d.ctx, d.category_id, c.parent_id FROM ad_days d LEFT JOIN categories c ON c.id = d.category_id
     WHERE d.day = ? AND d.status IN (${statuses.map(() => '?').join(',')}) AND (d.category_id = ? OR (d.ctx = 'l3' AND c.parent_id = ?))`).all(day, ...statuses, catId, catId);
   const m = new Map();
-  for (const r of rows) {
-    const w = m.get(r.product_id) || { product_id: r.product_id, store_id: r.store_id, direct: 0, cascade: 0 };
-    if (r.category_id === catId) w.direct += r.bid; else w.cascade += r.bid * AD.k;
-    m.set(r.product_id, w);
-  }
+  const get = (r) => { const w = m.get(r.product_id) || { product_id: r.product_id, store_id: r.store_id, direct: 0, cascade: 0 }; m.set(r.product_id, w); return w; };
+  for (const r of rows) if (r.category_id === catId) get(r).direct += r.bid;
+  // Ставка в подкатегории даёт в родительской категории небольшой доп. вес (k < 1). Разбор 9: у одного магазина
+  // доп. вес убывает — самая большая ставка ×k, следующая ×k/2, потом ×k/4… Так ставка в подкатегории никогда
+  // не обгонит такую же ставку прямо в категории, а много мелких ставок не «зальют» родительскую категорию.
+  const byStore = new Map();
+  for (const r of rows) if (r.category_id !== catId) byStore.set(r.store_id, [...(byStore.get(r.store_id) || []), r]);
+  for (const list of byStore.values()) list.sort((a, b) => b.bid - a.bid).forEach((r, i) => { get(r).cascade += r.bid * AD.k / 2 ** i; });
   return [...m.values()].map((w) => ({ ...w, weight: round2(w.direct + w.cascade) }));
 }
 const sortRank = (list, t = Date.now()) => {
@@ -122,7 +126,16 @@ export function promotedHome(limit = AD.homeSlots) {
 // «Ставки в категориях» (9.10.4.7): уже зафиксированный сегодняшний рейтинг, без имён продавцов
 export function market(catId, storeId) {
   const r = ranking(catId);
-  return r.map((x, i) => ({ place: i + 1, weight: x.weight, cascade: round2(x.cascade), mine: x.store_id === storeId }));
+  const title = (id) => db.prepare('SELECT title FROM store_products WHERE id = ?').get(id)?.title || 'Ваш товар';
+  return r.map((x, i) => ({ place: i + 1, weight: x.weight, cascade: round2(x.cascade), mine: x.store_id === storeId, title: x.store_id === storeId ? title(x.product_id) : null }));
+}
+// Категории, где есть товары магазина, и их родители — только их показываем в «Местах в категориях» (разбор 9)
+export function storeCats(storeId) {
+  const ids = new Set();
+  for (const r of db.prepare('SELECT DISTINCT category_id FROM store_products WHERE store_id = ? AND category_id IS NOT NULL').all(storeId)) {
+    ids.add(r.category_id); const p = parentOf(r.category_id); if (p) ids.add(p);
+  }
+  return ids;
 }
 
 // ---------- Смена рекламных суток и почасовая отметка ----------
@@ -287,7 +300,8 @@ export function daily(store, n = 14) {
 }
 
 // ---------- Шаблоны ставок ----------
-export const templates = (store) => db.prepare('SELECT * FROM ad_templates WHERE store_id = ? ORDER BY created_at DESC').all(store.id);
+export const templates = (store) => db.prepare('SELECT * FROM ad_templates WHERE store_id = ? ORDER BY created_at').all(store.id)
+  .map((t) => ({ ...t, products: (() => { try { return JSON.parse(t.products || '[]'); } catch { return []; } })() }));
 export function saveTemplate(store, b, id = null) {
   const name = String(b.name || '').trim().slice(0, 60);
   const l3 = parseBid(b.bid_l3); const l2 = parseBid(b.bid_l2); const days = Math.round(Number(b.days));
@@ -295,12 +309,14 @@ export function saveTemplate(store, b, id = null) {
   if ([l3, l2].some((x) => Number.isNaN(x) || (x && (x < AD.minBid || x > AD.maxBid)))) return { ok: false, error: `Ставка — от ${AD.minBid} ₽ или пусто.` };
   if (!l3 && !l2) return { ok: false, error: 'Укажите хотя бы одну ставку.' };
   if (!(days >= 1 && days <= AD.daysAhead)) return { ok: false, error: `Дней — от 1 до ${AD.daysAhead}.` };
+  const own = new Set(db.prepare('SELECT id FROM store_products WHERE store_id = ?').all(store.id).map((r) => r.id));
+  const prods = JSON.stringify([...new Set([].concat(b.products ?? []).map(String))].filter((x) => own.has(x)).slice(0, 1000));
   if (id) {
-    const r = db.prepare('UPDATE ad_templates SET name = ?, bid_l3 = ?, bid_l2 = ?, days = ? WHERE id = ? AND store_id = ?').run(name, l3, l2, days, String(id), store.id);
+    const r = db.prepare('UPDATE ad_templates SET name = ?, bid_l3 = ?, bid_l2 = ?, days = ?, products = ? WHERE id = ? AND store_id = ?').run(name, l3, l2, days, prods, String(id), store.id);
     return r.changes ? { ok: true } : { ok: false, error: 'Шаблон не найден.' };
   }
   if (db.prepare('SELECT COUNT(*) AS n FROM ad_templates WHERE store_id = ?').get(store.id).n >= 50) return { ok: false, error: 'Не больше 50 шаблонов.' };
-  db.prepare('INSERT INTO ad_templates (id, store_id, name, bid_l3, bid_l2, days, created_at) VALUES (?,?,?,?,?,?,?)').run(newId('adt'), store.id, name, l3, l2, days, now());
+  db.prepare('INSERT INTO ad_templates (id, store_id, name, bid_l3, bid_l2, days, products, created_at) VALUES (?,?,?,?,?,?,?,?)').run(newId('adt'), store.id, name, l3, l2, days, prods, now());
   return { ok: true };
 }
 export const deleteTemplate = (store, id) => db.prepare('DELETE FROM ad_templates WHERE id = ? AND store_id = ?').run(String(id), store.id).changes > 0;

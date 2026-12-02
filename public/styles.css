@@ -3169,24 +3169,67 @@ button.footer-chat { border: 0; padding: 0; cursor: pointer; font: inherit; bord
 .sr-note { margin-top: 14px; }
 .sugg-par { font-style: normal; color: var(--muted); font-weight: 400; }
 
-/* разбор 8: страница «Код 2FA» */
-.tf-wrap { display: grid; place-items: center; padding: 32px 16px 64px; }
-.tf { width: min(520px, 100%); display: grid; gap: 14px; padding: 28px; border-radius: 28px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); text-align: center; }
-.tf-h { margin: 0; font-size: 1.9rem; }
-.tf-sub { margin: 0; color: var(--muted); font-size: .95rem; }
-.tf-key input { width: 100%; height: 54px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--surface-2); color: var(--text); font: 600 1rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; text-align: center; outline: none; box-shadow: inset 0 0 0 1px transparent; transition: box-shadow .15s; }
-.tf-key input:focus { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text) 30%, transparent); }
-.tf-code { margin: 6px 0 0; padding: 22px 12px; border: 0; border-radius: 20px; background: var(--surface-2); color: var(--muted); font: 800 clamp(2.2rem, 9vw, 3.4rem)/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; white-space: pre; cursor: default; transition: color .15s, background-color .15s; }
-.tf.has-code .tf-code { color: var(--text); cursor: pointer; }
-.tf.has-code .tf-code:hover { background: color-mix(in srgb, var(--text) 6%, var(--surface-2)); }
-.tf.is-copied .tf-code { color: #16a34a; }
-.tf.is-late.has-code .tf-code { color: #e2541b; }
-.tf-time { display: flex; align-items: center; justify-content: center; gap: 10px; }
-.tf-bar { width: 180px; height: 6px; border-radius: 3px; overflow: hidden; background: var(--surface-2); }
-.tf-bar i { display: block; height: 100%; border-radius: 3px; background: var(--text); transition: width .25s linear; }
-.tf-time b { min-width: 22px; font-size: 1.05rem; }
-.tf-time small { color: var(--muted); margin-left: -6px; }
-.tf-msg { min-height: 1.2em; margin: 0; font-size: .86rem; color: var(--muted); }
-.tf-notes { margin: 0; padding: 14px 16px 14px 32px; border-radius: 16px; background: var(--surface-2); text-align: left; font-size: .84rem; color: var(--muted); display: grid; gap: 4px; }
-.goods-2fa { flex: none; align-self: center; padding: 6px 10px; border-radius: 10px; font-size: .78rem; font-weight: 700; color: var(--text); background: var(--surface-2); text-decoration: none; }
-.goods-2fa:hover { background: color-mix(in srgb, var(--text) 10%, var(--surface-2)); }
+
+/* разбор 9: «Защита покупателя» — маленькая строка, раскрывается в две короткие строки */
+.pp-safe ul { padding: 8px 12px !important; gap: 4px !important; font-size: .82rem; }
+.pp-safe.gp-safe2 { margin-top: 8px; padding: 0 4px; background: none; box-shadow: none; }
+.pp-safe.gp-safe2 ul { background: var(--surface-2) !important; padding: 8px 12px !important; }
+
+/* разбор 9: подкатегории — маленькие кнопки-фильтры как на GGSEL; строки предложений короче на треть */
+.gp-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; }
+.gp-chip { padding: 7px 14px; border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: .88rem; text-decoration: none; transition: background .15s; }
+.gp-chip:hover { background: color-mix(in srgb, var(--text) 8%, var(--surface-2)); }
+.gp-chip.is-on { background: color-mix(in srgb, #7c5cff 16%, var(--surface-2)); color: color-mix(in srgb, #7c5cff 80%, var(--text)); font-weight: 600; }
+.gp-offers { max-width: 880px; }
+.gp-offers .of-row { grid-template-columns: 48px minmax(0, 1fr) auto auto; padding: 10px 12px; gap: 14px; }
+.gp-offers .of-img { width: 48px; height: 48px; }
+
+/* разбор 9: общая страница по запросу («Steam»): заголовок, кнопки-разделы, справа лидер с «Купить» */
+.sr-hub-top { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; margin: 10px 0 22px; }
+.sr-hub-h { margin: 0 0 14px; font-size: clamp(1.45rem, 2.3vw, 1.9rem); }
+@media (max-width: 860px) { .sr-hub-top { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
+
+/* разбор 9+: витрина в нейтральных цветах — белые карточки с тонкой рамкой, главная кнопка графитовая, без оранжевого и серых плашек */
+.pp-buy-card { background: var(--surface) !important; box-shadow: none !important; border: 1px solid var(--border) !important; border-radius: 20px !important; }
+.pp-buy-btn, .gp-best-btn { background: var(--text) !important; color: var(--surface) !important; }
+.pp-buy-btn:hover:not(:disabled), .gp-best:hover .gp-best-btn { background: color-mix(in srgb, var(--text) 86%, var(--surface)) !important; }
+.pp-disc-pct { background: color-mix(in srgb, var(--text) 8%, transparent) !important; color: var(--text) !important; }
+.pp .review { background: none; border-radius: 0; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.pp .reviews { gap: 0 !important; }
+.gp-best { background: var(--surface) !important; border: 1px solid var(--border); }
+.gp-offers .of-row, .sr-hub .of-row { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
+.gp-offers .of-row:hover, .sr-hub .of-row:hover { background: color-mix(in srgb, var(--text) 3%, var(--surface)); }
+.gp-offers .of-buy, .sr-hub .of-buy { background: color-mix(in srgb, var(--text) 7%, transparent) !important; color: var(--text) !important; box-shadow: none !important; border: 0 !important; }
+.gp-offers .of-row:hover .of-buy, .sr-hub .of-row:hover .of-buy { background: var(--text) !important; color: var(--surface) !important; }
+.gp-offers .of-kind, .gp-best .of-kind { border: 0; background: color-mix(in srgb, var(--text) 6%, transparent); font-weight: 500; }
+.gp-chip { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
+.gp-chip.is-on { background: var(--text); color: var(--surface); box-shadow: none; font-weight: 600; }
+.gp-chips .gp-chip:hover:not(.is-on) { background: color-mix(in srgb, var(--text) 5%, var(--surface)); }
+/* длинный список вариантов (прокачка, суммы) — столбиком с галочками, как на GGSEL */
+.pp-form .seg.seg-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 18px; }
+.pp-form .seg.seg-list .choice { justify-content: flex-start; gap: 10px; padding: 7px 8px; border-radius: 9px; background: none; box-shadow: none; color: var(--text); font-weight: 450; }
+.pp-form .seg.seg-list .choice:hover { background: color-mix(in srgb, var(--text) 5%, transparent); box-shadow: none; }
+.pp-form .seg.seg-list .choice::before { content: ''; flex: none; width: 17px; height: 17px; border-radius: 5px; opacity: 1; background: none; -webkit-mask: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 35%, transparent); }
+.pp-form .seg.seg-list .choice:has(input[type=radio])::before { border-radius: 50%; }
+.pp-form .seg.seg-list .choice:has(input:checked) { background: none; color: var(--text); font-weight: 600; }
+.pp-form .seg.seg-list .choice:has(input:checked)::before { background: var(--text); box-shadow: inset 0 0 0 3.5px var(--surface), 0 0 0 1.5px var(--text); }
+.pp-form .seg.seg-list .choice:has(input[type=radio]:checked)::before { box-shadow: inset 0 0 0 4.5px var(--surface), 0 0 0 1.5px var(--text); }
+@media (max-width: 640px) { .pp-form .seg.seg-list { grid-template-columns: minmax(0, 1fr); } }
+/* поддержка: компактное окно и спокойная круглая кнопка */
+.sup-fab { border-radius: 50% !important; width: 50px; height: 50px; color: var(--text) !important; background: var(--surface) !important; box-shadow: 0 6px 22px rgba(10, 5, 20, .14), inset 0 0 0 1px var(--border) !important; }
+.sup-fab svg { width: 22px !important; height: 22px !important; }
+.sup { width: min(320px, calc(100vw - 32px)); bottom: 82px; }
+.sup-box { padding: 14px; border-radius: 18px; }
+.sup-head { margin-bottom: 10px; gap: 9px; }
+.sup-head b { font-size: .95rem !important; }
+.sup-head small { font-size: .76rem; line-height: 1.3; }
+.sup-ava { width: 32px; height: 32px; border-radius: 10px; }
+.sup-ava .mark { width: 16px; }
+.sup-form { gap: 8px; }
+.sup-field > span { font-size: .76rem; }
+.sup-field input, .sup-field textarea, .sup-field select { padding: 8px 10px !important; border-radius: 10px !important; font-size: .88rem !important; min-height: 0 !important; }
+.sup-field textarea { height: 76px; }
+.sup-hint { font-size: .74rem; }
+.sup-send { min-height: 40px; border-radius: 11px; font-size: .9rem; background: var(--text); color: var(--surface); }
+
+.sup-field .sdd-btn { min-height: 36px; padding: 0 10px; border-radius: 10px; font-size: .88rem; }

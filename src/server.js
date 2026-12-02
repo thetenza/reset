@@ -246,13 +246,21 @@ async function searchCats(q, cats) {
   const subsHit = list.filter((c) => c.parent);
   return subsHit.length === 1 && list.every((c) => c === subsHit[0] || c.id === subsHit[0].parent.id) ? subsHit : list;
 }
-app.get('/2fa', (req, res) => res.send(String(views.twofaPage({ user: req.user, categories: req.cats }))));
 app.get('/search', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 80) : '';
   let cats = await searchCats(q, req.cats); let fixed = null;
   if (!cats.length && q.trim().length >= 3) { fixed = await fixQuery(q.trim(), req.cats); if (fixed) cats = await searchCats(fixed, req.cats); }
   if (cats.length === 1 && req.query.all !== '1') return res.redirect(302, `/c/${cats[0].slug}`);
-  res.send(String(views.searchPage({ user: req.user, categories: req.cats, q, cats, fixed })));
+  // разбор 9: несколько разделов («Steam») → общая страница со всеми товарами и кнопками-подкатегориями
+  const sort = catalog.SORTS[req.query.sort] ? req.query.sort : 'popular';
+  const seen = new Set(); const list = []; const names = new Map();
+  for (const c of cats) for (const p of (await catalog.categoryProducts(c, { sort })).list) {
+    if (!names.has(p.row.category_id)) names.set(p.row.category_id, c.id === p.row.category_id ? c.name : (req.cats.flatMap((x) => [x, ...(x.subs || [])]).find((x) => x.id === p.row.category_id)?.name || c.name));
+    if (!seen.has(p.row.slug)) { seen.add(p.row.slug); list.push(p); }
+  }
+  if (sort === 'popular') list.sort((a, b) => (b.sales || 0) - (a.sales || 0));
+  const statOf = statCache();
+  res.send(String(views.searchPage({ user: req.user, categories: req.cats, q, cats, fixed, list, sort, statOf, kindOf: (p) => names.get(p.row.category_id) || '' })));
 });
 
 // Опечатки в поиске («clayde» → «claude»): ищем ближайшее слово из названий разделов и товаров (расстояние Левенштейна)

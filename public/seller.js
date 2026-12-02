@@ -193,7 +193,7 @@
     const rm = t.closest('[data-rev-more]');
     if (rm) { const w = rm.closest('[data-rev-clamp]'); w.classList.remove('is-long'); rm.hidden = true; return; }
     const mo = t.closest('[data-modal-open]');
-    if (mo) { const tpl = $(`[data-modal-tpl="${mo.dataset.modalOpen}"]`); if (tpl) { openModal(tpl.content.cloneNode(true)); $$('[data-modal-body] [data-count]').forEach(counter); } return; }
+    if (mo) { const tpl = $(`[data-modal-tpl="${mo.dataset.modalOpen}"]`); if (tpl) { openModal(tpl.content.cloneNode(true)); $$('[data-modal-body] [data-count]').forEach(counter); $$('[data-modal-body] [data-rev-clamp]').forEach((w) => { const p = w.querySelector('p'); const lh = parseFloat(getComputedStyle(p).lineHeight) || 20; if (p.scrollHeight > lh * 2 + 4) { w.classList.add('is-long'); w.querySelector('[data-rev-more]').hidden = false; } }); } return; }
     const kd = t.closest('[data-key-del]');
     if (kd) { const r = await api(kd.dataset.keyDel).catch(() => null); if (r?.ok) { kd.closest('[data-key-row]').remove(); toast('Строка удалена'); } return; }
     const tg = t.closest('[data-tag-toggle]');
@@ -888,6 +888,11 @@
       const days = +(box.dataset.days || $('input[type=radio]:checked', pop)?.value || 7);
       adFillRow(tr, b, days); box.open = false; return;
     }
+    if (t.matches('[data-tpl-apply]')) {
+      const ids = new Set(t.dataset.products.split(',')); let n = 0;
+      $$('tr[data-p]', R).forEach((tr) => { if (ids.has(tr.dataset.p) && $('.rk-cell:not([disabled])', tr)) { adFillRow(tr, +t.dataset.bid, +t.dataset.days); n += 1; } });
+      toast(n ? `Вписано товарам: ${n}. Проверьте и нажмите «Сохранить и оплатить»` : 'Товары шаблона сейчас нельзя рекламировать', Boolean(n)); return;
+    }
     if (t.matches('[data-ad-reset]')) { $$('.rk-cell', R).forEach((c) => { c.value = c.dataset.orig; }); adRecalc(); return; }
     if (t.matches('[data-ad-save]')) {
       const changes = [];
@@ -1039,8 +1044,14 @@ document.addEventListener('click', (e) => {
   const room = (box) => { const { side } = parts(box); const head = side.querySelector('.sc-side-h'); return side.clientHeight - (head ? head.offsetHeight : 0) - 22; };
   const extra = (box) => { const { list } = parts(box); return box.getBoundingClientRect().height - list.getBoundingClientRect().height; };
   const setH = (box, boxH) => { const { list } = parts(box); const h = Math.round(Math.max(120, Math.min(room(box), boxH) - extra(box))); list.style.setProperty('--case-h', `${h}px`); return h; };
+  // разбор 9: «Выровнять» — ещё и по ширине: детали заказа занимают половину места рядом с чатом, но не шире прежнего лимита 480
+  const widen = (side) => {
+    const sc = side.closest('.sc'); const conv = sc?.querySelector('.sc-conv'); if (!conv) return;
+    const w = Math.round(Math.max(260, Math.min(480, (conv.getBoundingClientRect().width + side.getBoundingClientRect().width) / 2)));
+    document.documentElement.style.setProperty('--sc-side-w-d', `${w}px`); set('reset:w-side-d', String(w));
+  };
   const align = (box) => {
-    const { side } = parts(box); box.open = true; set(OPEN, '1');
+    const { side } = parts(box); box.open = true; set(OPEN, '1'); widen(side);
     const h = setH(box, room(box)); set(KEY, String(h));
     const head = side.querySelector('.sc-side-h');
     const top = box.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop - (head ? head.offsetHeight : 0) - 10;
@@ -1063,5 +1074,18 @@ document.addEventListener('click', (e) => {
       });
     });
   };
-  let q = 0; apply(); new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; apply(); }); }).observe(document.body, { childList: true, subtree: true });
+  // разбор 9: верхняя граница «Деталей заказа» — на одном уровне с шапкой чата покупателя
+  const syncHead = () => { const h = document.querySelector('.sc-conv .sc-head'); const sh = document.querySelector('.sc-side-h'); if (h && sh) { sh.style.boxSizing = 'border-box'; sh.style.minHeight = `${h.getBoundingClientRect().height}px`; } };
+  addEventListener('resize', syncHead);
+  let q = 0; apply(); syncHead(); new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; apply(); syncHead(); }); }).observe(document.body, { childList: true, subtree: true });
+})();
+// разбор 9: «Изменить» из «Моих реклам» — подсветить строку товара; шаблон — поиск и «выбрать все»
+(() => {
+  const go = () => { const id = new URLSearchParams(location.search).get('focus'); if (!id) return; const tr = document.getElementById(`p-${id}`); if (!tr) return;
+    tr.classList.add('is-focus'); tr.scrollIntoView({ block: 'center' }); setTimeout(() => tr.classList.remove('is-focus'), 4000); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+  document.addEventListener('input', (e) => { if (!e.target.matches?.('[data-tpl-find]')) return; const q = e.target.value.trim().toLowerCase();
+    e.target.closest('.sz-field').querySelectorAll('.rk-tpl-p').forEach((l) => { l.hidden = Boolean(q) && !l.dataset.title.includes(q); }); });
+  document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-tpl-all]'); if (!b) return;
+    b.closest('.sz-field').querySelectorAll('.rk-tpl-p:not([hidden]) input').forEach((i) => { i.checked = Boolean(b.dataset.tplAll); }); });
 })();

@@ -267,7 +267,7 @@
       f.action = `/account/orders/${box.dataset.order}/review`;
       f.innerHTML = `<input type="hidden" name="rating"><input type="hidden" name="back" value="${box.dataset.back}">
         <label class="rv-inline-cap" for="rv-${box.dataset.order}">Комментарий <span>(необязательно)</span></label>
-        <textarea id="rv-${box.dataset.order}" name="text" rows="2" maxlength="2000" placeholder="Всё пришло и работает, рекомендую продавца!"></textarea>
+        <textarea id="rv-${box.dataset.order}" name="text" rows="2" maxlength="500" placeholder="Всё пришло и работает, рекомендую продавца!"></textarea>
         <div class="rv-inline-row"><button type="button" class="rv-inline-cancel" data-rv-cancel>Отмена</button><button type="submit" class="rv-inline-send">Отправить</button></div>`;
       if (box.dataset.text) f.text.value = box.dataset.text;
       if (box.dataset.init) f.querySelector('.rv-inline-send').textContent = 'Сохранить';

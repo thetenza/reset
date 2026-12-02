@@ -1030,7 +1030,7 @@ export function orderView(o) {
     statusInfo: OSTATUS[o.status] || { label: o.status, tone: 'gray' }, paidAt: o.paid_at, deliveredAt: o.delivered_at, completedAt: o.completed_at,
     isNew: !o.seller_opened_at, buyerId: o.user_id, buyer: buyerName(u, o.user_id), buyerEmail: maskEmail(u?.email), productId: o.store_product_id, refundAmount: o.refund_amount ?? null,
     dispute: db.prepare('SELECT kind, reason, text, created_at FROM order_disputes WHERE order_id = ?').get(o.id) || null,
-    caseMsgs: (() => { try { return db.prepare("SELECT sender, body, created_at FROM case_msgs WHERE order_id = ? AND side = 'seller' ORDER BY id").all(o.id); } catch { return []; } })(), // спор: переписка с поддержкой, покупатель не видит
+    caseMsgs: (() => { try { return db.prepare("SELECT sender, body, images, created_at, read_at FROM case_msgs WHERE order_id = ? AND side = 'seller' ORDER BY id").all(o.id); } catch { return []; } })(), // спор: переписка с поддержкой, покупатель не видит
     deliveryType: snap.delivery_type || 'auto', manualMode: snap.manual_mode || null, created: o.created_at,
     slaDue: o.paid_at ? Date.parse(o.paid_at) + SLA_MS : null, releaseAt: deliveredT ? deliveredT + HOLD_MS : null,
     review: rv || null, instruction: raw.instruction || snap.instruction || null,
@@ -1160,7 +1160,7 @@ export function setDeliveryData(store, id, text) {
 export function replyReview(store, id, text) {
   const r = orderFor(store, id);
   if (r.error || !r.order.review) return { ok: false };
-  const t = clean(text, 1000);
+  const t = clean(text, 500); // как и отзыв покупателя (разбор 9)
   if (!t) return { ok: false, error: 'Напишите ответ.' };
   const had = Boolean(r.order.review.seller_reply);
   if (had && r.order.review.seller_reply_edits >= REPLY_EDITS) return { ok: false, error: 'Ответ уже изменён. Больше изменить нельзя.' };
@@ -1204,7 +1204,9 @@ export function dialogs(store, q = {}) {
   const tagMap = {};
   db.prepare('SELECT bt.buyer_id, t.* FROM store_buyer_tags bt JOIN store_tags t ON t.id = bt.tag_id WHERE bt.store_id = ?').all(store.id).forEach((t) => { (tagMap[t.buyer_id] ||= []).push(t); });
   const disp = db.prepare("SELECT 1 FROM order_disputes WHERE order_id = ? AND kind <> 'refund'");
-  let list = rows.map((o) => ({ ...o, last: last.get(o.id) || null, unread: unread.get(o.id).n, tags: tagMap[o.buyerId] || [], inDispute: o.status === 'dispute' || (['paid', 'delivered'].includes(o.status) && Boolean(disp.get(o.id))) }));
+  // разбор 9: маячок, если поддержка написала в спор, а продавец ещё не открыл
+  const caseNew = (id) => { try { return db.prepare("SELECT COUNT(*) AS n FROM case_msgs WHERE order_id = ? AND side = 'seller' AND sender = 'support' AND read_at IS NULL").get(id).n; } catch { return 0; } };
+  let list = rows.map((o) => ({ ...o, last: last.get(o.id) || null, unread: unread.get(o.id).n, tags: tagMap[o.buyerId] || [], caseNew: caseNew(o.id), inDispute: o.status === 'dispute' || (['paid', 'delivered'].includes(o.status) && Boolean(disp.get(o.id))) }));
   if (q.unread) list = list.filter((d) => d.unread);
   if (OSTATUS[q.status]) list = list.filter((d) => d.status === q.status);
   if (q.tag) list = list.filter((d) => d.tags.some((t) => String(t.id) === String(q.tag)));

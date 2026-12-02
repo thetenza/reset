@@ -250,7 +250,8 @@ const ADS_TABS = ['plan', 'list', 'market', 'templates'];
 seller.get('/ads', (req, res) => {
   const tab = ADS_TABS.includes(req.query.tab) ? req.query.tab : 'plan';
   const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from || '')) ? String(req.query.from) : null;
-  const tree = categoryTree();
+  const mineCats = ADS.storeCats(req.store.id);
+  const tree = categoryTree().filter((c) => mineCats.has(c.id));
   const mcat = tree.find((c) => c.id === req.query.cat) || tree[0] || null;
   send(res, adsPage({ ...base(req), tab, plan: ADS.plan(req.store, 14, from), list: ADS.list(req.store), summary: ADS.summary(req.store), daily: ADS.daily(req.store),
     templates: ADS.templates(req.store), tree, mcat, market: tab === 'market' && mcat ? ADS.market(mcat.id, req.store.id) : [], balance: S.balance(req.store).available,

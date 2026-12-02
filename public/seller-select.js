@@ -83,7 +83,7 @@
   const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
   // заказ в споре (разбор 8): ширина деталей заказа своя, остальные заказы не трогает
-  KEYS.sided = ['--sc-side-w-d', 260, 720, 'reset:w-side-d'];
+  KEYS.sided = ['--sc-side-w-d', 260, 480, 'reset:w-side-d']; // лимит ширины как у обычных заказов (разбор 9)
   const which = (h) => (h.dataset.rz === 'side' && h.closest('.sc.is-disp') ? 'sided' : h.dataset.rz);
   Object.values(KEYS).forEach(([v, , , k]) => { const x = get(k); if (x) root.style.setProperty(v, `${x}px`); });
   document.addEventListener('pointerdown', (e) => {
