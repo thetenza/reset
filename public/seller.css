@@ -2101,3 +2101,15 @@ details.case-fold .case-h-t b { font-size: .9rem; }
 .rk-mk-w i { display: block; flex: none; }
 .rk-tpl-all { display: flex !important; gap: 16px; }
 .rk-tpl-all .sz-link { display: inline !important; width: auto !important; }
+
+/* разбор 9, 07:53: понятные состояния клеток рекламы и легенда */
+.rk-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 4px 0 10px; font-size: .82rem; color: var(--muted); }
+.rk-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.rk-lg { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; }
+.rk-lg-paid { background: color-mix(in srgb, #16a34a 14%, var(--sz-panel, #fff)); border-color: color-mix(in srgb, #16a34a 45%, transparent); }
+.rk-lg-new { background: color-mix(in srgb, #7c3aed 14%, var(--sz-panel, #fff)); border-color: #7c3aed; }
+.rk-lg-del { background: color-mix(in srgb, #dc2626 10%, var(--sz-panel, #fff)); border-color: #dc2626; }
+td.is-paid .rk-cell:not(.is-changed):not(.is-del) { background: color-mix(in srgb, #16a34a 14%, var(--sz-panel, #fff)) !important; border-color: color-mix(in srgb, #16a34a 45%, transparent) !important; }
+.rk-cell.is-del { border-color: #dc2626 !important; background: color-mix(in srgb, #dc2626 10%, var(--sz-panel, #fff)) !important; }
+.rk-cell.is-del::placeholder { color: #dc2626; text-decoration: line-through; opacity: .85; }
+.rk-rfill-note { margin: 0; max-width: 300px; font-size: .78rem; line-height: 1.4; color: var(--muted); }

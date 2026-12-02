@@ -805,16 +805,20 @@
   const adRows = () => $$('[data-row]', adRoot()).filter((r) => !r.hidden);
   function adRecalc() {
     const R = adRoot(); if (!R) return;
-    const min = +R.dataset.min; let pay = 0; let back = 0; let n = 0; let bad = 0;
+    const min = +R.dataset.min; let pay = 0; let back = 0; let n = 0; let bad = 0; let nNew = 0; let nDel = 0;
     $$('.rk-cell', R).forEach((c) => {
       const o = c.dataset.orig === '' ? 0 : +c.dataset.orig; const v = c.value.trim() === '' ? 0 : adNum(c.value);
       const wrong = Number.isNaN(v) || (v > 0 && v < min);
-      c.classList.toggle('is-changed', !wrong && v !== o); c.classList.toggle('is-bad', wrong);
+      const del = !wrong && o > 0 && v === 0;
+      c.classList.toggle('is-changed', !wrong && v !== o && !del); c.classList.toggle('is-del', del); c.classList.toggle('is-bad', wrong);
+      c.placeholder = del ? String(o) : '—';
       if (wrong) { bad++; return; }
-      if (v !== o) { n++; if (v > o) pay += v - o; else back += o - v; }
+      if (v !== o) { n++; if (del) nDel++; else nNew++; if (v > o) pay += v - o; else back += o - v; }
     });
     const sum = pay - back; const bal = +R.dataset.balance;
-    $('[data-ad-changed]', R).textContent = n ? `Изменено ячеек: ${n}${back && pay ? `, вернётся ${rub(back)}` : ''}` : 'Изменений нет';
+    const parts = []; if (nNew) parts.push(`новых или изменённых дней: ${nNew}${pay ? ` (+${rub(pay)})` : ''}`); if (nDel) parts.push(`снимется оплаченных дней: ${nDel}`);
+    if (back) parts.push(`вернётся ${rub(back)}`);
+    $('[data-ad-changed]', R).textContent = n ? parts.join(' · ').replace(/^./, (x) => x.toUpperCase()) : 'Изменений нет';
     $('[data-ad-sumlabel]', R).textContent = sum < 0 ? 'Вернётся на баланс' : 'К оплате';
     $('[data-ad-sum]', R).textContent = rub(Math.abs(sum));
     const err = $('[data-ad-err]', R); const low = sum > bal + 0.001;
@@ -886,7 +890,10 @@
       const pop = box._pop; const b = clear ? 0 : adNum($('[data-rfill-bid]', pop).value);
       if (!clear && (!b || b < +R.dataset.min)) { toast(`Впишите ставку от ${rub(+R.dataset.min)}`, false); return; }
       const days = +(box.dataset.days || $('input[type=radio]:checked', pop)?.value || 7);
-      adFillRow(tr, b, days); box.open = false; return;
+      const paid = clear ? $$('.rk-cell', tr).filter((c) => +c.dataset.orig > 0 && !c.disabled) : [];
+      adFillRow(tr, b, days); box.open = false;
+      if (clear) toast(paid.length ? `Строка очищена: снимется оплаченных дней — ${paid.length}, вернётся ${rub(paid.reduce((s, c) => s + +c.dataset.orig, 0))}. Нажмите «Сохранить», чтобы применить` : 'Строка очищена', true);
+      return;
     }
     if (t.matches('[data-tpl-apply]')) {
       const ids = new Set(t.dataset.products.split(',')); let n = 0;

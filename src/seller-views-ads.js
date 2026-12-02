@@ -37,6 +37,7 @@ function planTab({ plan, templates, balance, nav = '' }) {
       <button type="button" class="rk-rfill-x" data-rfill-x aria-label="Закрыть" data-tip="Закрыть">${I.x}</button>
       <label class="sz-field"><span>Ставка за день</span><span class="sz-money"><input inputmode="numeric" placeholder="от ${AD.minBid}" data-rfill-bid aria-label="Ставка за день"><i>₽</i></span></label>
       <div class="sz-field"><span>Сколько дней, с завтра</span><span class="sz-seg rk-rfill-days">${[1, 3, 7, 14].map((n, k) => html`<label><input type="radio" name="rd-${r.product}-${r.ctx}" value="${n}" ${k === 2 ? 'checked' : ''}><span>${n}</span></label>`)}</span></div>
+      <p class="rk-rfill-note">«Вписать» ставит ставку на выбранное число дней с завтра. «Очистить строку» убирает ставки на все будущие дни этого товара.</p>
       <div class="rk-rfill-acts"><button type="button" class="sz-btn sz-btn-ghost" data-rfill-clear>Очистить строку</button><button type="button" class="sz-btn sz-btn-ink" data-rfill-go>Вписать</button></div>
     </div></details>`;
   return html`<div class="rk-plan" data-ad-plan data-min="${AD.minBid}" data-max="${AD.maxBid}" data-balance="${balance}" data-step="${AD.stepSmall}" data-step-big="${AD.stepLarge}">
@@ -51,6 +52,7 @@ function planTab({ plan, templates, balance, nav = '' }) {
       <span class="sz-muted rk-count" data-ad-count>Товаров: ${rows.length}</span>
       <span class="rk-nav">${prev ? html`<a class="sz-btn sz-btn-ghost" href="/seller/ads?from=${prev}">${I.chevL} Раньше</a>` : ''}${next ? html`<a class="sz-btn sz-btn-ghost" href="/seller/ads?from=${next}">Следующие 14 дней ${I.chevR}</a>` : ''}</span>
     </div>
+    <div class="rk-legend"><span><i class="rk-lg rk-lg-paid"></i>Оплачено</span><span><i class="rk-lg rk-lg-new"></i>Новая или изменённая ставка — оплатится при сохранении</span><span><i class="rk-lg rk-lg-del"></i>Будет снято — деньги вернутся на баланс</span></div>
     <div class="sz-card rk-grid-wrap">
       <table class="rk-grid">
         <thead><tr>
