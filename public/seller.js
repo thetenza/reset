@@ -845,7 +845,7 @@
   const adRows = () => $$('[data-row]', adRoot()).filter((r) => !r.hidden);
   function adRecalc() {
     const R = adRoot(); if (!R) return;
-    const min = +R.dataset.min; let pay = 0; let back = 0; let n = 0; let bad = 0; let nNew = 0; let nDel = 0;
+    const min = +R.dataset.min; let pay = 0; let back = 0; let n = 0; let bad = 0; let nNew = 0; let nDel = 0; const pNew = new Set(); const pDel = new Set();
     $$('.rk-cell', R).forEach((c) => {
       const o = c.dataset.orig === '' ? 0 : +c.dataset.orig; const v = c.value.trim() === '' ? 0 : adNum(c.value);
       const wrong = Number.isNaN(v) || (v > 0 && v < min);
@@ -853,12 +853,16 @@
       c.classList.toggle('is-changed', !wrong && v !== o && !del); c.classList.toggle('is-del', del); c.classList.toggle('is-bad', wrong);
       c.placeholder = del ? String(o) : '—';
       if (wrong) { bad++; return; }
-      if (v !== o) { n++; if (del) nDel++; else nNew++; if (v > o) pay += v - o; else back += o - v; }
+      if (v !== o) { n++; const pid = c.closest('tr').dataset.p; if (del) { nDel++; pDel.add(pid); } else { nNew++; pNew.add(pid); } if (v > o) pay += v - o; else back += o - v; }
     });
     const sum = pay - back; const bal = +R.dataset.balance;
-    const parts = []; if (nNew) parts.push(`Новых ставок: ${nNew}`); if (nDel) parts.push(`снимется бронь: ${nDel} дн.`);
-    $('[data-ad-changed]', R).textContent = n ? `${parts.join(' · ')} · спишется по дням в 00:00` : 'Изменений нет';
-    $('[data-ad-sumlabel]', R).textContent = sum < 0 ? 'Бронь станет меньше на' : 'Бронь станет больше на';
+    const form3 = (k, a, b, c) => `${k} ${k % 10 === 1 && k % 100 !== 11 ? a : [2, 3, 4].includes(k % 10) && ![12, 13, 14].includes(k % 100) ? b : c}`;
+    const tov = (k) => form3(k, 'товар', 'товара', 'товаров'); const st = (k) => form3(k, 'ставка', 'ставки', 'ставок');
+    const parts = [];
+    if (nNew) parts.push(`Новые ставки: ${tov(pNew.size)}, ${st(nNew)}. Каждая спишется в 00:00 своего дня`);
+    if (nDel) parts.push(`Снимаете бронь: ${tov(pDel.size)}, ${st(nDel)}`);
+    $('[data-ad-changed]', R).textContent = n ? parts.join(' · ') : 'Изменений нет';
+    $('[data-ad-sumlabel]', R).textContent = !n ? '' : sum < 0 ? 'Освободится' : 'Бронь больше на'; $('[data-ad-sum]', R).hidden = !n;
     $('[data-ad-sum]', R).textContent = rub(Math.abs(sum));
     const err = $('[data-ad-err]', R); const low = false;
     err.hidden = !(bad || low); err.textContent = bad ? `Ставка — от ${rub(min)} за день. Исправьте ячейки, выделенные красным.` : low ? `Не хватает ${rub(sum - bal)}. Пополните баланс.` : '';
@@ -942,11 +946,12 @@
     if (t.matches('[data-ad-reset]')) { $$('.rk-cell', R).forEach((c) => { c.value = c.dataset.orig; }); adRecalc(); return; }
     if (t.matches('[data-ad-save]')) {
       const changes = [];
-      $$('.rk-cell', R).forEach((c) => { if (c.classList.contains('is-changed')) { const tr = c.closest('tr'); changes.push({ product: tr.dataset.p, ctx: tr.dataset.ctx, day: c.dataset.day, bid: c.value.trim() === '' ? 0 : adNum(c.value) }); } });
+      $$('.rk-cell', R).forEach((c) => { if (c.classList.contains('is-changed') || c.classList.contains('is-del')) { const tr = c.closest('tr'); changes.push({ product: tr.dataset.p, ctx: tr.dataset.ctx, day: c.dataset.day, bid: c.value.trim() === '' ? 0 : adNum(c.value) }); } });
       if (!changes.length) return;
       // разбор 8: списание денег — только после подтверждения
       const sum = $('[data-ad-sum]', R)?.textContent || ''; const lbl = $('[data-ad-sumlabel]', R)?.textContent || 'К оплате';
-      if (!(await confirmBox('Сохранить ставки? Сейчас ничего не спишется: каждый день в 00:00 МСК с баланса спишется ставка за этот день.'))) return;
+      const onlyDel = !$$('.rk-cell.is-changed', R).length;
+      if (!(await confirmBox(onlyDel ? 'Снять бронь с выбранных дней? Деньги за них не спишутся.' : 'Сохранить ставки? Сейчас ничего не спишется: ставка за каждый день спишется с баланса в 00:00 МСК этого дня.'))) return;
       t.disabled = true; t.textContent = 'Сохраняем…';
       try {
         const r = await fetch('/seller/ads/plan', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ changes }) });
@@ -1132,6 +1137,6 @@ document.addEventListener('click', (e) => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
   document.addEventListener('input', (e) => { if (!e.target.matches?.('[data-tpl-find]')) return; const q = e.target.value.trim().toLowerCase();
     e.target.closest('.sz-field').querySelectorAll('.rk-tpl-p').forEach((l) => { l.hidden = Boolean(q) && !l.dataset.title.includes(q); }); });
-  document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-tpl-all]'); if (!b) return;
-    b.closest('.sz-field').querySelectorAll('.rk-tpl-p:not([hidden]) input').forEach((i) => { i.checked = Boolean(b.dataset.tplAll); }); });
+  document.addEventListener('change', (e) => { const b = e.target; if (b.matches?.('[data-tpl-all]')) { b.closest('table').querySelectorAll('.rk-tpl-p:not([hidden]) input').forEach((i) => { i.checked = b.checked; }); return; }
+    if (b.matches?.('.rk-tpl-p input')) { const t = b.closest('table'); const all = [...t.querySelectorAll('.rk-tpl-p input')]; const h = t.querySelector('[data-tpl-all]'); h.checked = all.every((i) => i.checked); h.indeterminate = !h.checked && all.some((i) => i.checked); } });
 })();

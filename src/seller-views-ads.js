@@ -79,7 +79,9 @@ function planTab({ plan, templates, balance, nav = '' }) {
       <div class="rk-legend"><span><i class="rk-lg rk-lg-paid"></i>Забронировано</span><span><i class="rk-lg rk-lg-new"></i>Новая ставка, ещё не сохранена</span><span><i class="rk-lg rk-lg-del"></i>Вы стёрли ставку — после сохранения бронь снимется</span></div>
       <p>Если в 00:00 денег на балансе не хватит или товар закончится, день не начнётся и ничего не спишется. Если товар закончится днём, за часы без показа деньги вернутся. Бронь можно снять или изменить до начала дня.</p>
       <p>Ставка — за товар на сутки, от ${rub(AD.minBid)}. Чем больше ставка, тем выше товар. Чужие ставки не видны.</p>
-      <p>Ставка в подкатегории (например, «Ключи GTA VI») добавляет товару вес в категории выше («GTA»): первая ставка магазина — 10% от суммы, вторая 5%, третья 2,5%, дальше вдвое меньше. Пример: А ставит 100 ₽ прямо в «GTA» — вес 100 ₽. Б ставит 100 ₽ в «Ключи GTA VI» и 20 ₽ в «GTA» — вес 20 + 10 = 30 ₽. А выше Б.</p>
+      <p><b>Ставка в подкатегории помогает и в категории выше.</b> Например, товар стоит в подкатегории «Ключи», а она входит в категорию «Игры». Ставка в «Ключах» поднимает товар в «Ключах» на полную сумму, а в «Играх» добавляет 10% от ставки. Если у магазина таких ставок несколько, вторая добавляет 5%, третья 2,5%, и дальше каждая вдвое меньше.</p>
+      <p><b>Пример</b>: категория «Игры», в ней подкатегория «Ключи».</p>
+      <ol class="rk-steps"><li>Продавец 1 ставит 100 ₽ прямо в «Игры». Его вес в «Играх» — 100 ₽.</li><li>Продавец 2 ставит 100 ₽ в «Ключи». Это первая ставка его магазина в подкатегории, поэтому в «Игры» идёт добавка 10%: 10 ₽.</li><li>Ещё Продавец 2 ставит 20 ₽ прямо в «Игры». Его вес в «Играх»: 20 + 10 = 30 ₽.</li><li>Итог в «Играх»: Продавец 1 (100 ₽) на месте выше, Продавец 2 (30 ₽) — ниже. В «Ключах» Продавец 2 стоит со своими 100 ₽.</li></ol>
     </details>
   </div>`;
 }
@@ -87,39 +89,41 @@ function planTab({ plan, templates, balance, nav = '' }) {
 function listTab({ list }) {
   if (!list.length) return empty(I.bolt, 'Рекламы пока нет', 'Откройте вкладку «Ставки по дням» и впишите ставку у товара на нужный день.', html`<a class="sz-btn sz-btn-ink" href="/seller/ads">Поставить ставки</a>`);
   const day = (x) => (x ? html`<b>${rub(x.bid)}</b>` : html`<span class="sz-muted">—</span>`);
-  return html`<div class="sz-card sz-table sz-t-ads2">
-    <div class="sz-tr sz-th"><span>Товар</span><span>Где</span><span>Место сегодня ${tip('Ваше место среди рекламы в этой категории сегодня. Определяется в 00:00 МСК по ставкам.')}</span><span class="sz-num">Сегодня</span><span class="sz-num">Завтра</span><span class="sz-num">Послезавтра</span><span class="sz-num">Потрачено ${tip('Сколько уже ушло на прошедшие дни и сегодняшний день')}</span><span class="sz-num">Забронировано ${tip('Ставки на будущие дни. Списываются каждый день в 00:00 МСК. Бронь можно снять до начала дня')}</span><span>Статус</span><span></span></div>
-    ${list.map((c) => html`<div class="sz-tr">
-      <span class="sz-prod">${thumb(c.image)}<span><b>${c.title || 'Товар удалён'}</b><small>${dd(c.first)}–${dd(c.last)}${c.futureDays ? ` · забронировано ${c.futureDays} дн.` : ''}</small>${c.issue ? html`<small class="rk-issue">${c.issue}</small>` : ''}</span></span>
-      <span data-label="Где"><i class="rk-ctx rk-ctx-${c.ctx}">${CTX[c.ctx]}</i><small>${c.where}</small></span>
-      <span data-label="Место сегодня">${c.running ? (c.place ? html`<b class="rk-place">${c.place} место</b>` : html`<span class="sz-muted">не показывается</span>`) : html`<span class="sz-muted">—</span>`}</span>
-      <span class="sz-num" data-label="Сегодня">${day(c.today)}</span>
-      <span class="sz-num" data-label="Завтра">${day(c.t1)}</span>
-      <span class="sz-num" data-label="Послезавтра">${day(c.t2)}</span>
-      <span class="sz-num" data-label="Потрачено">${rub(c.spent)}</span>
-      <span class="sz-num" data-label="Забронировано">${c.reserved ? html`${rub(c.reserved)}<small class="sz-muted">${c.futureDays} дн.</small>` : html`<span class="sz-muted">—</span>`}</span>
-      <span data-label="Статус">${pill(c.status)}${c.problems.length ? html`<small class="sz-ad-warn" data-tip="${c.problems.map((d) => `${dd(d.day)}: ${d.reason}`).join('; ')}">${c.problems.length} дн. не запущено</small>` : ''}</span>
-      <span class="sz-acts"><a class="sz-btn sz-btn-ghost" href="/seller/ads?focus=${c.product_id}#p-${c.product_id}">Изменить</a>${c.futureDays ? html`<form method="post" action="/seller/ads/cancel" data-confirm="Снять бронь с будущих дней (${c.futureDays} дн.)? Сегодняшний день, если идёт, продолжится."><input type="hidden" name="product" value="${c.product_id}"><input type="hidden" name="ctx" value="${c.ctx}"><button class="sz-btn sz-btn-ghost" type="submit">Снять бронь</button></form>` : ''}</span>
-    </div>`)}
+  const st = (c) => html`<span class="rk-st rk-st-${c.running ? 'on' : c.futureDays ? 'plan' : 'off'}">${c.status.label}</span>`;
+  return html`<div class="sz-card rk-list">
+    <table class="rk-lt">
+      <thead><tr><th>Товар</th><th class="n">Место</th><th class="n">Сегодня</th><th class="n">Завтра</th><th class="n">Потрачено</th><th class="n">Забронировано</th><th>Статус</th><th></th></tr></thead>
+      <tbody>${list.map((c) => html`<tr>
+        <td><div class="rk-lt-p">${thumb(c.image)}<span><b>${c.title || 'Товар удалён'}</b><small>${c.where} · ${dd(c.first)}–${dd(c.last)}</small>${c.issue ? html`<small class="rk-issue">${c.issue}</small>` : ''}${c.problems.length ? html`<small class="rk-issue" data-tip="${c.problems.map((d) => `${dd(d.day)}: ${d.reason}`).join('; ')}">${c.problems.length} дн. не запущено</small>` : ''}</span></div></td>
+        <td class="n">${c.running ? (c.place ? html`<b>${c.place}</b>` : html`<span class="sz-muted">не показывается</span>`) : html`<span class="sz-muted">—</span>`}</td>
+        <td class="n">${day(c.today)}</td><td class="n">${day(c.t1)}</td>
+        <td class="n">${rub(c.spent)}</td>
+        <td class="n">${c.reserved ? html`${rub(c.reserved)}<small class="sz-muted">${c.futureDays} дн.</small>` : html`<span class="sz-muted">—</span>`}</td>
+        <td>${st(c)}</td>
+        <td class="acts"><a class="sz-btn sz-btn-ghost" href="/seller/ads?focus=${c.product_id}#p-${c.product_id}">Изменить</a>${c.futureDays ? html`<form method="post" action="/seller/ads/cancel" data-confirm="Снять бронь с будущих дней (${c.futureDays} дн.)? Сегодняшний день, если идёт, продолжится."><input type="hidden" name="product" value="${c.product_id}"><input type="hidden" name="ctx" value="${c.ctx}"><button class="sz-btn sz-btn-ghost" type="submit">Снять бронь</button></form>` : ''}</td>
+      </tr>`)}</tbody>
+    </table>
   </div>`;
 }
 
 function marketTab({ tree, mcat, market }) {
   if (!tree.length) return empty(I.bolt, 'Пока нечего показать', 'Здесь появятся категории, где продаются ваши товары.');
-  const max = Math.max(1, ...market.map((m) => m.weight));
+  const mine = market.some((m) => m.mine);
   return html`<div class="rk-mk">
     <div class="rk-mk-top">
       <form method="get" action="/seller/ads" class="rk-mk-pick"><input type="hidden" name="tab" value="market">
         <span class="sz-muted">Категория</span><select name="cat" data-autosubmit aria-label="Категория">${tree.map((c) => html`<option value="${c.id}" ${mcat?.id === c.id ? 'selected' : ''}>${c.depth ? '— ' : ''}${c.label}</option>`)}</select></form>
-      <p class="sz-muted rk-mk-note">Места на сегодня определились в 00:00 МСК по ставкам. Места на завтра станут известны только в 00:00: чужие ставки до начала дня не видны никому.</p>
+      <p class="sz-muted rk-mk-note">Места на сегодня. Они определились в 00:00 МСК, места на завтра станут известны в следующие 00:00.</p>
     </div>
-    ${market.length ? html`<div class="sz-card rk-mk-list">
-      <div class="rk-mk-row rk-mk-h"><span>Место</span><span>Товар</span><span>Вес за день ${tip('Ставка прямо в этой категории плюс доп. вес из подкатегорий. Чем больше вес, тем выше место.')}</span><span class="sz-num">Доп. вес из подкатегорий</span></div>
-      ${market.map((m) => html`<div class="rk-mk-row ${m.mine ? 'is-mine' : ''}"><span class="rk-mk-place">${m.place}</span>
-        <span class="rk-mk-who">${m.mine ? html`<b>${m.title}</b><small>Ваш товар</small>` : html`<span class="sz-muted">Товар другого продавца</span>`}</span>
-        <span class="rk-mk-w"><i style="width:${Math.max(4, Math.round(m.weight / max * 100))}%"></i><b>${rub(m.weight)}</b></span>
-        <span class="sz-num">${m.cascade ? rub(m.cascade) : html`<span class="sz-muted">—</span>`}</span></div>`)}
-    </div>` : empty(I.chart || I.bolt, 'Сегодня здесь нет рекламы', 'Поставьте ставку на завтра — и завтра ваш товар будет на первом месте, если никто не поставит больше.')}
+    ${market.length && !mine ? html`<p class="rk-mk-none">Вашего товара здесь сегодня нет: на сегодня у него нет ставки в этой категории.</p>` : ''}
+    ${market.length ? html`<div class="sz-card rk-list"><table class="rk-lt">
+      <thead><tr><th>Место</th><th>Товар</th><th class="n">Ставка в категории</th><th class="n">Добавка из подкатегорий ${tip('Небольшая доля от ставок товара в подкатегориях этой категории')}</th><th class="n">Итого</th></tr></thead>
+      <tbody>${market.map((m) => html`<tr class="${m.mine ? 'is-mine' : ''}"><td><b>${m.place}</b></td>
+        <td>${m.mine ? html`<b>${m.title}</b> <span class="rk-mine">Ваш</span>` : html`<span class="sz-muted">Товар другого продавца</span>`}</td>
+        <td class="n">${m.weight - m.cascade > 0.004 ? rub(Math.round((m.weight - m.cascade) * 100) / 100) : html`<span class="sz-muted">—</span>`}</td>
+        <td class="n">${m.cascade ? rub(m.cascade) : html`<span class="sz-muted">—</span>`}</td>
+        <td class="n"><b>${rub(m.weight)}</b></td></tr>`)}</tbody>
+    </table></div>` : empty(I.chart || I.bolt, 'Сегодня здесь нет рекламы', 'Поставьте ставку на завтра — и завтра ваш товар будет на первом месте, если никто не поставит больше.')}
   </div>`;
 }
 
@@ -133,9 +137,11 @@ function templatesTab({ templates, products = [] }) {
     <input type="hidden" name="bid_l2" value="">
     <div class="sz-field"><span>Товары шаблона</span>
       <input type="search" class="rk-tpl-find" placeholder="Найти товар" data-tpl-find aria-label="Найти товар">
-      <div class="rk-tpl-prods" data-tpl-prods>${products.map((p) => html`<label class="rk-tpl-p" data-title="${p.title.toLowerCase()}"><input type="checkbox" name="products" value="${p.product}" ${(t.products || []).includes(p.product) ? 'checked' : ''}>${thumb(p.image)}<span>${p.title}</span></label>`)}</div>
-      <div class="rk-tpl-all"><button type="button" class="sz-link" data-tpl-all="1">Выбрать все</button><button type="button" class="sz-link" data-tpl-all="">Снять все</button></div></div>
-    <p class="sz-muted">Шаблон ничего не списывает. Во вкладке «Ставки по дням» нажмите «Вписать» — ставка впишется сразу всем товарам шаблона с завтрашнего дня. Останется проверить и оплатить.</p>
+      <div class="rk-tpl-box"><table class="rk-lt rk-tpl-t">
+        <thead><tr><th class="ck"><input type="checkbox" data-tpl-all aria-label="Выбрать все"></th><th>Товар</th><th>Категория</th></tr></thead>
+        <tbody>${products.map((p) => html`<tr class="rk-tpl-p" data-title="${p.title.toLowerCase()}"><td class="ck"><input type="checkbox" name="products" value="${p.product}" ${(t.products || []).includes(p.product) ? 'checked' : ''} aria-label="${p.title}"></td><td>${p.title}</td><td class="sz-muted">${p.where}</td></tr>`)}</tbody>
+      </table></div></div>
+    <p class="sz-muted">Шаблон ничего не списывает. Во вкладке «Ставки по дням» нажмите «Вписать» — ставка впишется сразу всем товарам шаблона с завтрашнего дня. Останется проверить и нажать «Сохранить».</p>
     <div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button class="sz-btn sz-btn-main" type="submit">Сохранить</button></div>
   </form>`;
   return html`${templates.length ? html`<div class="rk-tpl-top"><span class="sz-muted">Шаблон — ставка и число дней для группы товаров. Вписывается всем товарам группы одной кнопкой.</span><button type="button" class="sz-btn sz-btn-ink" data-modal-open="tpl-new">${I.plus} Новый шаблон</button></div><div class="sz-card sz-table sz-t-tpl">
