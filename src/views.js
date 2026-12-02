@@ -1109,9 +1109,13 @@ function goods(o) {
   if (o.source === 'digiseller') return html`<section class="cp-sec cp-goods"><div class="cp-row">${cap}</div><p class="muted small">Товар выдан на странице Digiseller сразу после оплаты и продублирован в письме от Digiseller.</p></section>`;
   if (!delivered || !o.delivery) return html`<section class="cp-sec cp-goods"><div class="cp-row">${cap}</div><p class="muted small">${WAIT_TEXT}</p></section>`;
   if (o.delivery.kind === 'text') return html`<section class="cp-sec cp-goods"><div class="cp-row">${cap}</div><p class="goods-note">${o.delivery.value}</p></section>`;
-  if (o.delivery.kind === 'link' && /^https:\/\//i.test(o.delivery.value)) return html`<section class="cp-sec cp-goods goods"><div class="cp-row">${cap}</div>
-      <a class="goods-link" href="${o.delivery.value}" target="_blank" rel="noopener nofollow">${svgIcon('<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>', 18)}<span><b>Открыть ссылку</b><small>${o.delivery.value.replace(/^https:\/\//, '').slice(0, 60)}</small></span></a>
-      <p class="small muted goods-warn">Не передавайте ссылку третьим лицам.</p></section>`;
+  // Выдача по ссылке (разбор 10, по образцу GGSEL): карточка «Заказ» с одной кнопкой «Получить товар»
+  if (o.delivery.kind === 'link' && /^https:\/\//i.test(o.delivery.value)) return html`<section class="cp-sec od-get">
+      <h2 class="od-get-h">Заказ</h2>
+      <p>Чтобы получить товар, перейдите по ссылке. Она открыта только вам.</p>
+      <div class="od-get-row"><a class="acc-btn od-get-btn" href="${o.delivery.value}" target="_blank" rel="noopener nofollow">${svgIcon('<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>', 18)} Получить товар</a>
+        <button type="button" class="acc-btn acc-btn-ghost od-get-copy" data-copy="${o.delivery.value}" title="Скопировать ссылку">${icon.copy}<span>Скопировать</span></button></div>
+      <small class="od-get-url">${o.delivery.value.replace(/^https:\/\//, '').slice(0, 70)}</small></section>`;
   const rows = goodsRows(o.delivery.value);
   return html`<section class="cp-sec cp-goods goods" data-secret>
       <div class="cp-row">${cap}<span class="goods-tools">
@@ -1192,6 +1196,10 @@ function statusLine(o) {
   }[o.status] || '';
   return html`<section class="od-prod-st"><span class="od-st-l">Статус</span><b>${o.statusInfo.label}</b>${hint ? html`<small>${hint}</small>` : ''}</section>`;
 }
+// Итог заказа справа (для выдачи по ссылке, как у GGSEL): оплата, номер и дата (цена уже в строке товара сверху)
+const orderSum = (o) => html`<section class="cp-sec od-sum"><span class="od-sum-paid">Оплата получена</span>
+  <small>Заказ № ${o.number}${o.paidAt ? ` от ${new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' }).format(new Date(o.paidAt))}` : ''}</small>
+  <p>Если есть вопросы, напишите продавцу в чат заказа.</p></section>`;
 function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true } = {}) {
   const d = help.dispute;
   return html`<div class="od">
@@ -1206,6 +1214,7 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
         ${descBlock(o)}
       </div>
       <div class="od-side">
+        ${o.delivery?.kind === 'link' ? orderSum(o) : ''}
         ${canRate(o) ? html`<section class="cp-sec od-rate">${rateBox(o, back)}</section>` : ''}
         ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит') : ''}
         <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
