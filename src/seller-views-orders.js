@@ -236,8 +236,28 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
       </header>
       <div class="sc-find" data-find-bar hidden><input type="search" placeholder="Найти в переписке" data-find-input aria-label="Найти в переписке"><span data-find-n></span><button type="button" class="sz-ibtn" data-find-prev aria-label="Предыдущее">${I.chevL}</button><button type="button" class="sz-ibtn" data-find-next aria-label="Следующее">${I.chevR}</button></div>
       <div class="sc-body" data-chat-body>${bubbles(support.messages, support.readUpTo)}</div>
+      <div class="sc-topics" aria-label="С чем помочь"><button type="button" class="sc-topic" data-topic="Вопрос по заказу № ">Вопрос по заказу</button><button type="button" class="sc-topic" data-topic="Вопрос по выплате: ">Выплата и баланс</button><button type="button" class="sc-topic" data-topic="Спор по заказу № ">Спор с покупателем</button><button type="button" class="sc-topic" data-topic="Товар не проходит модерацию: ">Товар на модерации</button><button type="button" class="sc-topic" data-topic="Вопрос по рекламе: ">Реклама</button><button type="button" class="sc-topic" data-topic="">Другое</button></div>
       ${composer(scripts)}
     </section>`;
+    // разбор 21:54: чат поддержки — справа карточка «О поддержке», темы и полезные ссылки (полноценный бот — MVP 3)
+    side = html`<aside class="sc-side sc-sup" data-sc-panel aria-label="О поддержке">
+      <div class="sc-side-h"><b>О поддержке</b></div>
+      <section class="sc-sup-card sc-sup-hero"><span class="sc-ava sc-ava-sys">${config.brand.slice(0, 1)}</span><div><b>Поддержка ${config.brand}</b><span><i class="sc-sup-dot"></i>Отвечают люди, обычно в течение часа</span></div></section>
+      <section class="sc-sup-card"><h3>С чем поможем</h3>
+        <ul class="sc-sup-list">
+          <li><b>Заказы и споры</b><span>Покупатель не отвечает, просит возврат, открыл спор</span></li>
+          <li><b>Баланс и выплаты</b><span>Заявка на вывод, удержания, комиссия</span></li>
+          <li><b>Товары</b><span>Модерация, категория, выдача ключей</span></li>
+          <li><b>Реклама</b><span>Ставки, места в категориях, списания</span></li>
+        </ul>
+        <p class="sc-sup-tip">Укажите номер заказа и приложите скриншот, так ответим быстрее.</p>
+      </section>
+      <section class="sc-sup-card"><h3>Полезное</h3>
+        <a class="sc-sup-link" href="/docs/rules" target="_blank" rel="noopener" data-no-spa>Правила площадки ${I.ext}</a>
+        <a class="sc-sup-link" href="/docs/offer" target="_blank" rel="noopener" data-no-spa>Публичная оферта ${I.ext}</a>
+        <button type="button" class="sc-sup-link" data-bug-open>Сообщить об ошибке на сайте ${I.flag}</button>
+      </section>
+    </aside>`;
   } else if (o) {
     const placeholders = { buyer_nick: o.buyer, order_id: `№ ${o.number}`, product_title: o.title, store_name: store.name };
     center = html`<section class="sc-conv" data-sl-chat="${o.id}" data-api="/seller/api/messages/${o.id}" data-read="${active.readUpTo}" data-ph="${JSON.stringify(placeholders)}">
@@ -308,6 +328,6 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
   }
   return shell({
     user, store, counts, title: 'Чаты', active: 'chats', bare: true,
-    body: html`<div class="sc ${o || events || support ? 'has-active' : ''} ${o ? 'has-side' : ''} ${o?.dispute ? 'is-disp' : ''}" data-sc>${list}${center}${side}<span class="sz-rz" data-rz="list" aria-hidden="true"></span><span class="sz-rz" data-rz="side" aria-hidden="true"></span></div>${f ? html`<span hidden data-toast-msg="${f.text}" data-toast-ok="${f.ok ? '1' : ''}"></span>` : ''}`,
+    body: html`<div class="sc ${o || events || support ? 'has-active' : ''} ${o || support ? 'has-side' : ''} ${o?.dispute ? 'is-disp' : ''}" data-sc>${list}${center}${side}<span class="sz-rz" data-rz="list" aria-hidden="true"></span><span class="sz-rz" data-rz="side" aria-hidden="true"></span></div>${f ? html`<span hidden data-toast-msg="${f.text}" data-toast-ok="${f.ok ? '1' : ''}"></span>` : ''}`,
   });
 }

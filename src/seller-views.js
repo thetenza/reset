@@ -211,17 +211,17 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
       <template data-modal-tpl="payout">
         <form class="sz-form sz-wd" method="post" action="/seller/finance/payout" data-wd>
           <h2 class="sz-h2">Заявка на вывод</h2>
-          <div class="sz-wd-bal"><span>Доступный баланс</span><b>${rubR(b.available)}</b></div>
+          
           <div class="sz-field"><span>Способ вывода</span>
             <div class="sz-wd-ways" role="radiogroup" aria-label="Способ вывода">${Object.entries(PAYOUT_METHODS).map(([k, t], i) => html`<label class="sz-wd-way"><input type="radio" name="method" value="${k}" data-wd-method ${i === 0 ? 'checked' : ''}><span>${raw(WD_ICO[k] || '')}<b>${WD_SHORT[k] || t}</b></span></label>`)}</div></div>
-          <label class="sz-field"><span>Сумма вывода</span><span class="sz-money sz-wd-sum"><input name="amount" inputmode="decimal" placeholder="0" value="" required autocomplete="off" data-wd-amount data-max="${Math.min(PAYOUT_MAX, Math.floor(b.available))}"><i>₽</i><button type="button" class="sz-wd-all" data-wd-all>Всё</button></span>
+          <label class="sz-field"><span class="sz-wd-lbl">Сумма вывода<small>Доступно <b>${rubR(b.available)}</b></small></span><span class="sz-money sz-wd-sum"><input name="amount" inputmode="decimal" placeholder="0" value="" required autocomplete="off" data-wd-amount data-max="${Math.min(PAYOUT_MAX, Math.floor(b.available))}"><i>₽</i><button type="button" class="sz-wd-all" data-wd-all>Всё</button></span>
             <small class="sz-wd-hint"><span>От ${rubR(PAYOUT_MIN)} до ${rubR(PAYOUT_MAX)} за одну заявку</span></small></label>
           <div class="sz-field"><span>Выберите счёт для вывода</span>
             <details class="sz-wd-dd" data-wd-dd>
               <summary><span data-wd-current>${accounts.length ? 'Выберите счёт' : 'Добавьте счёт'}</span>${I.down || ''}</summary>
               <div class="sz-wd-list">
                 ${accounts.map((a, i) => html`<div class="sz-wd-acc" data-method="${a.method}"><label><input type="radio" name="account" value="${a.id}" ${i === 0 ? 'checked' : ''} data-wd-label="${PAYOUT_METHODS[a.method]} · ${maskDetails(a.details)}"><span><b>${maskDetails(a.details)}</b><small>${PAYOUT_METHODS[a.method]}</small></span></label>
-                  <button type="submit" class="sz-wd-x" formaction="/seller/finance/accounts/${a.id}/delete" formnovalidate aria-label="Удалить счёт" data-tip="Удалить счёт">${I.x}</button></div>`)}
+                  <button type="submit" class="sz-wd-x" formaction="/seller/finance/accounts/${a.id}/delete" formnovalidate data-confirm="Удалить счёт ${maskDetails(a.details)}? Чтобы выводить на него снова, его придётся добавить заново." aria-label="Удалить счёт" data-tip="Удалить счёт">${I.x}</button></div>`)}
                 <label class="sz-wd-add"><input type="radio" name="account" value="new" ${accounts.length ? '' : 'checked'} data-wd-label="Новый счёт">${I.plus} Добавить новый счёт</label>
               </div>
             </details>
@@ -232,7 +232,7 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
             <div><span>Комиссия за вывод</span><b data-wd-feev>${Number(setting('finance_payout_fee_pct')) ? `${String(setting('finance_payout_fee_pct')).replace('.', ',')}%` : 'Без комиссии'}</b></div>
             <div class="sz-wd-total"><span>Зачислится на счёт</span><b data-wd-total>0 ₽</b></div>
           </div>
-          <p class="sz-muted sz-wd-note">Заявки проверяем вручную, обычно в течение суток. Новый счёт сохранится для следующих выводов.</p>
+          <p class="sz-muted sz-wd-note">Проверяем вручную, обычно в течение суток. Новый счёт сохранится.</p>
           <div class="sz-form-foot sz-foot-2"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отменить</button><button class="sz-btn sz-btn-main" type="submit">Вывести</button></div>
         </form>
       </template>

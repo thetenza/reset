@@ -1073,7 +1073,7 @@ body.sz-body { zoom: 1; }
   :root:not([data-side="mini"]) .sz-body { --sz-side: var(--sz-side-user, 236px); }
 }
 @media (min-width: 1101px) {
-  .sc { position: relative; grid-template-columns: var(--sc-list-w, 290px) minmax(0, 1fr) var(--sc-side-w, 420px); }
+  .sc { position: relative; grid-template-columns: var(--sc-list-w, 290px) minmax(0, 1fr) var(--sc-side-w, 320px); }
   .sc:not(.has-side) { grid-template-columns: var(--sc-list-w, 290px) minmax(0, 1fr); }
   .sc.side-off { grid-template-columns: var(--sc-list-w, 290px) minmax(0, 1fr) 0; }
 }
@@ -1081,7 +1081,7 @@ body.sz-body { zoom: 1; }
 .sz-rz::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; border-radius: 2px; background: transparent; transition: background .15s; }
 .sz-rz:hover::after, .sz-rz.is-drag::after { background: color-mix(in srgb, var(--accent) 70%, transparent); }
 .sz-rz[data-rz="list"] { left: calc(var(--sc-list-w, 290px) - 5px); }
-.sz-rz[data-rz="side"] { right: calc(var(--sc-side-w, 420px) - 5px); }
+.sz-rz[data-rz="side"] { right: calc(var(--sc-side-w, 320px) - 5px); }
 .sz-rz[data-rz="menu"] { right: -9px; }
 .sc:not(.has-side) .sz-rz[data-rz="side"], .sc.side-off .sz-rz[data-rz="side"] { display: none; }
 :root[data-side="mini"] .sz-rz[data-rz="menu"] { display: none; }
@@ -1988,7 +1988,7 @@ details.case-fold:not([open]) .case-align { display: none; }
 .case-edge:hover::after, .case-edge.is-drag::after { background: color-mix(in srgb, var(--accent) 70%, transparent); }
 details.case-fold:not([open]) .case-edge { display: none; }
 body.sz-resizing-y { cursor: ns-resize; user-select: none; }
-.sc.is-disp { --sc-side-w: var(--sc-side-w-d, 420px); }
+.sc.is-disp { --sc-side-w: var(--sc-side-w-d, 320px); }
 
 /* разбор 8: отзыв покупателя компактно — звёзды крупнее, 1–2 строки, маленькая «Ответить» (ответ в окне) */
 .sc-rev-top { gap: 6px !important; padding: 12px 14px !important; }
@@ -2333,9 +2333,9 @@ button.sz-link { width: 100%; border: 0; background: none; font: inherit; color:
 .sz-t-tpl .sz-tr > :last-child { justify-content: flex-end; }
 /* разбор 10 (15:25): svg с градиентами не должен занимать место — из-за него страница кабинета прокручивалась на 23 px */
 .sz-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
-/* разбор 10 (15:25): в кабинетах и админке нет правой полосы прокрутки страницы; колесо мыши листает как раньше */
-html:has(.sz-body) { scrollbar-width: none; }
-html:has(.sz-body)::-webkit-scrollbar { display: none; }
+/* разбор 21:54: правой полосы прокрутки нет только в чатах (там ничего не должно двигаться); на остальных страницах она есть */
+html:has(.sz-main.is-bare) { scrollbar-width: none; }
+html:has(.sz-main.is-bare)::-webkit-scrollbar { display: none; }
 
 /* разбор 10 (15:06): тёмная тема «поживее» — графит с лёгким лавандовым оттенком, карточки заметно светлее фона, мягкая тень.
    Одна попытка: если не понравится, удалить этот блок целиком — вернётся прежняя серая тема. */
@@ -2358,3 +2358,49 @@ body.sz-body > svg:not([class]) { position: absolute; width: 0; height: 0; overf
 /* Разбор 12: цифры без «дыр» вокруг единицы — пропорциональные во всех кабинетах и админке; моноширинные только у тикающих таймеров */
 .sz-body, .sz-body * { font-variant-numeric: proportional-nums !important; }
 .sz-body .rk-timer b, .sz-body .am-time, .sz-body [data-timer], .sz-body .sz-mono, .sz-body .sl-mono { font-variant-numeric: tabular-nums !important; }
+
+/* разбор 21:54: «Шаблоны» — законченная таблица как «Заказы»: линии колонок на всю высоту строки, и у «Дней», и в шапке */
+.sz-body .sz-t-tpl .sz-tr { align-items: stretch !important; }
+.sz-body .sz-t-tpl .sz-tr > * { display: flex; flex-direction: column; justify-content: center; position: relative; min-height: 100%; }
+.sz-body .sz-t-tpl .sz-tr > .sz-num { align-items: flex-end; }
+.sz-body .sz-t-tpl .sz-tr > .sz-acts { flex-direction: row; align-items: center; justify-content: flex-end; }
+.sz-body .sz-t-tpl .sz-tr > :nth-child(n+2)::before { content: "" !important; display: block !important; position: absolute !important; left: -6px !important; top: -10px !important; bottom: -10px !important; width: 1px !important; background: var(--sz-line) !important; }
+.sz-body .sz-t-tpl .sz-th > :nth-child(n+2)::before { top: -8px !important; bottom: -8px !important; }
+/* разбор 21:54: «Ставки по дням» — «Товар» и иконки товаров не прижаты к левому краю, шапка ровно по центру по высоте */
+.sz-body .rk-grid th.rk-c-prod, .sz-body .rk-grid td.rk-c-prod { padding-left: 16px; padding-right: 12px; }
+.sz-body .rk-grid thead th { vertical-align: middle; padding-top: 10px; padding-bottom: 10px; }
+/* разбор 21:54: окно вывода помещается без прокрутки на 100% масштабе (и с полем нового счёта); подписи полей на размер крупнее */
+.sz-body .sz-wd { gap: 10px !important; }
+.sz-body .sz-wd .sz-field > span:first-child, .sz-body .sz-wd .sz-field > span:first-child { font-size: .95rem; }
+.sz-body .sz-wd-bal { padding: 10px 14px !important; }
+.sz-body .sz-wd-way > span { flex-direction: row; align-items: center; gap: 8px; padding: 10px 12px; }
+.sz-body .sz-wd-hint { margin-top: 4px; }
+.sz-body .sz-wd-calc { gap: 6px; padding: 10px 14px; }
+.sz-body .sz-wd-calc .sz-wd-total { margin-top: 2px; padding-top: 8px; }
+.sz-body .sz-wd .sz-form-foot { margin-top: 2px; }
+
+/* разбор 21:54: чат «Поддержка RESET» — темы над полем ввода и карточка «О поддержке» справа */
+.sc-topics { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 20px 0; justify-content: center; }
+.sc-topic { border: 0; cursor: pointer; font: inherit; font-size: .8rem; font-weight: 500; color: var(--text); background: var(--sz-panel); box-shadow: inset 0 0 0 1px var(--sz-line); border-radius: 999px; padding: 6px 12px; transition: background .15s; }
+.sc-topic:hover { background: var(--sz-hover); }
+.sc-sup { display: flex; flex-direction: column; gap: 10px; }
+.sc-sup-card { margin: 0 12px; padding: 14px 16px; border-radius: 16px; background: var(--sz-panel); box-shadow: inset 0 0 0 1px var(--sz-line); }
+.sc-sup-card h3 { margin: 0 0 10px; font-size: .92rem; font-weight: 600; }
+.sc-sup-hero { display: flex; align-items: center; gap: 12px; }
+.sc-sup-hero > div { display: grid; gap: 3px; min-width: 0; }
+.sc-sup-hero b { font-size: .95rem; }
+.sc-sup-hero span:not(.sc-ava) { display: flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--muted); }
+.sc-sup-dot { width: 8px; height: 8px; border-radius: 50%; background: #3fb96e; flex: none; }
+.sc-sup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.sc-sup-list li { display: grid; gap: 2px; }
+.sc-sup-list b { font-size: .86rem; font-weight: 600; }
+.sc-sup-list span { font-size: .8rem; color: var(--muted); line-height: 1.35; }
+.sc-sup-tip { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--sz-soft); font-size: .8rem; line-height: 1.4; }
+.sc-sup-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 9px 0; border: 0; background: none; font: inherit; font-size: .86rem; color: var(--text); text-decoration: none; cursor: pointer; text-align: left; }
+.sc-sup-link + .sc-sup-link { border-top: 1px solid var(--sz-line); }
+.sc-sup-link svg { color: var(--muted); flex: none; width: 16px; height: 16px; }
+.sc-sup-link:hover { color: #ff6a13; }
+.sz-body .sz-wd .sz-wd-lbl { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.sz-body .sz-wd .sz-wd-lbl small { font-size: .82rem; font-weight: 400; color: var(--muted); }
+.sz-body .sz-wd .sz-wd-lbl small b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sz-body .sz-t-tpl .sz-tr > template { display: none !important; }

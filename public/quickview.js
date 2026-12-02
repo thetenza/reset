@@ -1,4 +1,4 @@
-// Быстрый просмотр товара (разбор 11): клик по предложению в списке открывает панель справа.
+// Быстрый просмотр товара (разбор 11–12): клик по предложению открывает окно по центру — своё, не боковая панель.
 // Кнопка «Купить» и клик с Ctrl/Cmd ведут на страницу товара как раньше; на телефоне — обычный переход.
 (() => {
   const wide = () => window.matchMedia('(min-width: 901px)').matches;
@@ -6,7 +6,7 @@
   const close = () => { if (!box) return; box.classList.remove('is-in'); document.documentElement.classList.remove('qv-lock'); setTimeout(() => { box.hidden = true; }, 200); last?.focus({ preventScroll: true }); };
   const make = () => {
     box = document.createElement('div'); box.className = 'qv'; box.hidden = true;
-    box.innerHTML = '<div class="qv-bg" data-qv-close></div><aside class="qv-panel" role="dialog" aria-modal="true" aria-label="Быстрый просмотр"><button type="button" class="qv-x" data-qv-close aria-label="Закрыть"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="qv-body" data-qv-body></div></aside>';
+    box.innerHTML = '<div class="qv-bg" data-qv-close></div><aside class="qv-panel" role="dialog" aria-modal="true" aria-label="Быстрый просмотр товара"><button type="button" class="qv-x" data-qv-close aria-label="Закрыть"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="qv-body" data-qv-body></div></aside>';
     document.body.append(box);
     box.addEventListener('click', (e) => { if (e.target.closest('[data-qv-close]')) close(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && box && !box.hidden) close(); });
@@ -26,11 +26,19 @@
       const about = pick('.pp-about-body');
       const price = pick('.pp-price-row');
       body.innerHTML = '';
-      const add = (h) => body.insertAdjacentHTML('beforeend', h);
-      add(`<div class="qv-top">${img ? `<img class="qv-img" src="${img.getAttribute('src')}" alt="">` : ''}<div><h2 class="qv-h">${pick('h1')?.textContent || ''}</h2>${price ? `<div class="qv-price">${price.innerHTML}</div>` : ''}</div></div>`);
-      if (meta) add(`<div class="pp-meta qv-meta">${meta.innerHTML}</div>`);
-      add(`<div class="qv-act"><a class="btn qv-buy" href="${href}">Купить</a><a class="btn btn-ghost qv-more" href="${href}">Открыть товар</a></div>`);
-      if (about) add(`<section class="qv-about"><h3>Описание</h3><div>${about.innerHTML}</div></section>`);
+      const slug = href.split('/p/')[1]?.split(/[?#]/)[0] || '';
+      const heart = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-9.2-9A5 5 0 0 1 12 6a5 5 0 0 1 9.2 5c-2.2 4.6-9.2 9-9.2 9z"/></svg>';
+      if (meta) meta.querySelector('.pp-fav')?.remove();
+      body.innerHTML = `<div class="qv-grid">
+        <div class="qv-buybox">${img ? `<img class="qv-img" src="${img.getAttribute('src')}" alt="">` : ''}
+          ${price ? `<div class="qv-price">${price.innerHTML}</div>` : ''}
+          <a class="btn qv-buy" href="${href}">Купить</a>
+          <button type="button" class="pp-fav qv-fav" data-fav="${slug}" aria-pressed="false">${heart}<span>В избранное</span></button>
+        </div>
+        <div class="qv-info"><h2 class="qv-h">${pick('h1')?.textContent || ''}</h2>
+          ${meta ? `<div class="pp-meta qv-meta">${meta.innerHTML}</div>` : ''}
+          ${about ? `<div class="qv-about">${about.innerHTML}</div>` : ''}
+          <a class="qv-more" href="${href}">Открыть страницу товара →</a></div></div>`;
       document.dispatchEvent(new Event('reset:cards')); // подсветить «В избранное»
     } catch { location.href = href; }
   };

@@ -20,7 +20,7 @@ const SHOPS = [
   ['AI Access', 'sec_ai', [['ChatGPT Plus на ваш аккаунт', 2090, null], ['Perplexity Pro, 1 месяц', 1590, null]]],
   ['SubsHub', 'cat_topup', [['Spotify Premium, 12 месяцев', 3990, 'cat_subs'], ['YouTube Premium, 1 месяц', 299, 'cat_subs'], ['Discord Nitro, 1 месяц', 790, 'cat_subs']]],
   ['StarsTG', 'cat_topup', [['Telegram Stars, 100 ★', 189, null], ['Telegram Premium, 3 месяца', 1390, null]]],
-  ['GTA Money Pro', 'cat_games', [['GTA Online: 100 млн $', 1490, 'sub_gta_money'], ['GTA Online: 500 млн $', 5490, 'sub_gta_money']]],
+  ['GTA Money Pro', 'cat_games', [['GTA Online: 100 млн $', 1490, 'sub_gta_boost'], ['GTA Online: 500 млн $', 5490, 'sub_gta_boost']]],
   ['LS Customs', 'cat_games', [['GTA Online: прокачка уровня до 120', 1990, 'sub_gta_boost'], ['GTA Online: все машины и бизнесы', 4490, 'sub_gta_boost']]],
   ['Rockstar Keys', 'cat_games', [['GTA VI — ключ PS5, Турция', 6490, 'sub_gta_keys'], ['GTA V Premium — ключ Rockstar', 890, 'sub_gta_keys']]],
   ['MobileGems', 'sec_mobile', [['Genshin Impact: 6480 кристаллов', 7490, null], ['PUBG Mobile: 660 UC', 890, null], ['Brawl Stars: 170 гемов', 990, null]]],

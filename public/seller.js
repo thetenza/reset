@@ -1118,13 +1118,19 @@ document.addEventListener('click', (e) => {
       if (pv.h) { list.style.setProperty('--case-h', pv.h); set(KEY, parseInt(pv.h, 10)); } else { list.style.removeProperty('--case-h'); set(KEY, ''); }
       const b0 = box.querySelector('[data-case-align]'); if (b0) { b0.classList.remove('is-on'); if (b0.dataset.tip0) b0.dataset.tip = b0.dataset.tip0; } return;
     }
-    box._prev = { w: root.style.getPropertyValue('--sc-side-w-d'), h: list.style.getPropertyValue('--case-h') }; box.dataset.aligned = '1';
+    box._prev = { w: `${Math.round(side.getBoundingClientRect().width)}px`, h: list.style.getPropertyValue('--case-h') || `${Math.round(list.getBoundingClientRect().height)}px` }; box.dataset.aligned = '1'; // разбор 21:54: запоминаем ту ширину, что была на экране
     const b1 = box.querySelector('[data-case-align]'); if (b1) { b1.classList.add('is-on'); b1.dataset.tip0 = b1.dataset.tip0 || b1.dataset.tip; b1.dataset.tip = 'Вернуть прежний размер'; }
     box.open = true; set(OPEN, '1'); widen(side);
     const h = setH(box, room(box)); set(KEY, String(h));
     const head = side.querySelector('.sc-side-h');
     const top = box.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop - (head ? head.offsetHeight : 0) - 10;
     side.scrollTo({ top, behavior: 'smooth' });
+    // разбор 21:54: поле «Написать поддержке» на одной линии с полем чата покупателя
+    setTimeout(() => {
+      const main = side.closest('.sc')?.querySelector('.sc-form-in'); const mini = box.querySelector('.case-form');
+      if (!main || !mini) return; const d = Math.round(main.getBoundingClientRect().bottom - mini.getBoundingClientRect().bottom);
+      if (Math.abs(d) > 1) { const cur = parseFloat(list.style.getPropertyValue('--case-h')) || list.getBoundingClientRect().height; const nh = Math.max(120, Math.round(cur + d)); list.style.setProperty('--case-h', `${nh}px`); set(KEY, String(nh)); }
+    }, 450);
   };
   const apply = () => {
     document.querySelectorAll('.sc-side details[data-case]').forEach((box) => {
@@ -1204,3 +1210,10 @@ document.addEventListener('click', (e) => {
   document.addEventListener('input', (e) => { const i = e.target.closest?.('[data-rk-find]'); if (i) run(i.closest('[data-rk-flt]')); });
   document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-rk-st]'); if (!b) return; const box = b.closest('[data-rk-flt]'); box.querySelectorAll('[data-rk-st]').forEach((x) => x.classList.toggle('is-on', x === b)); run(box); });
 })();
+
+// разбор 21:54: чат поддержки — тема над полем ввода подставляет начало сообщения
+document.addEventListener('click', (e) => {
+  const t = e.target.closest?.('[data-topic]'); if (!t) return;
+  const ta = t.closest('.sc-conv')?.querySelector('textarea[name="body"]'); if (!ta) return;
+  ta.value = t.dataset.topic; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.dispatchEvent(new Event('input', { bubbles: true }));
+});
