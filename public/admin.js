@@ -96,6 +96,8 @@
     if (tt) { const names = ($('[data-topup-prev]')?.dataset.names || '').split('|'); pickTopup(tt.dataset.topupPick || names[Number(tt.dataset.tab)]); }
     const fl = t.closest('[data-fill]'); if (fl) { const ta = fl.closest('form')?.querySelector('[data-fill-to]'); if (ta) { ta.value = ta.value ? `${ta.value.trimEnd()}\n${fl.dataset.fill}` : fl.dataset.fill; ta.focus(); } return; }
     const imp = t.closest('[data-import]'); if (imp) { importFile(imp.dataset.import); return; }
+    const ra = t.closest('[data-reg-add]'); if (ra) { const f = ra.closest('form'); const tpl = f.querySelector('[data-reg-tpl]'); f.querySelector('[data-regs]').append(tpl.content.cloneNode(true)); return; }
+    const rd = t.closest('[data-reg-del]'); if (rd) { rd.closest('[data-reg]').remove(); return; }
     const ba = t.closest('[data-ban-add]'); if (ba) { banAdd(ba); return; }
     const bm = t.closest('[data-ban-move]'); if (bm) { banMove(bm); return; }
     const bd = t.closest('[data-ban-del]'); if (bd) { const f = bd.closest('form'); bd.closest('[data-ban]').remove(); banNumbers(f); }

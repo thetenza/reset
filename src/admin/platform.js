@@ -188,19 +188,89 @@ adminV2.get('/content', (req, res) => {
         <input type="hidden" name="t_style" value="${t.style || ''}"><input type="hidden" name="t_glyph" value="${t.glyph || ''}"></div>`)}</div>
       <div class="sz-form-foot"><button class="sz-btn sz-btn-main">Сохранить плитки</button></div>
     </form>
-    <section id="topup" class="ad-sec">
-      <div class="ad-sec-h"><h2 class="sz-h2">Пополнение сервисов ${tip('Блок справа от главных товаров. Слева — как на сайте, справа — настройки выбранной вкладки.')}</h2>${changed('topup') ? html`<button class="sz-btn sz-btn-ghost" form="topup-form" formaction="/admin/content/topup/reset" data-confirm="Вернуть пополнение как было?">Вернуть исходные</button>` : ''}</div>
-      <div class="ad-topup"><div class="ad-topup-prev" data-topup-prev data-names="${topup.filter((t) => !t.hidden).map((t) => t.name).join('|')}"><small class="sz-muted">Так блок выглядит на сайте. Нажмите на вкладку, чтобы изменить её.</small>${topupBlock(topup.filter((t) => !t.hidden))}</div><form id="topup-form" method="post" action="/admin/content/topup" class="ad-topup-ed"><nav class="ad-chips">${topup.map((t, i) => html`<button type="button" class="ad-chip-f ${i === 0 ? 'is-on' : ''}" data-topup-pick="${t.name}">${t.name}${t.hidden ? html` <i>скрыт</i>` : ''}</button>`)}</nav>${topup.map((t, i) => html`<div class="sz-card ad-ban ad-topup-card ${i === 0 ? 'is-on' : ''}" data-topup-card="${t.name}"><div class="ad-ban-n"><b>${i + 1}. ${t.name}</b><label class="ad-inline-tgl">${toggle('u_on_' + i, t.hidden !== true)} Показывать</label></div>
-        <div class="sz-row2"><label class="sz-field"><span>Название вкладки</span><input name="u_name" value="${t.name || ''}" maxlength="30" required data-topup-name></label><label class="sz-field"><span>Подпись</span><input name="u_sub" value="${t.sub || ''}" maxlength="30" placeholder="Баланс"></label></div>
-        <div class="sz-row2"><label class="sz-field"><span>Минимум, ₽</span><input name="u_min" value="${t.min ?? ''}" inputmode="numeric"></label><label class="sz-field"><span>Максимум, ₽</span><input name="u_max" value="${t.max ?? ''}" inputmode="numeric"></label></div>
-        <div class="sz-field"><span>Быстрые суммы ${tip('Кнопки с готовыми суммами под полем. Нажмите ×, чтобы убрать. Новую сумму впишите в поле и нажмите Enter.')}</span><div class="ad-amts" data-amts><input type="hidden" name="u_chips" value="${(t.chips || []).join(', ')}">${(t.chips || []).map((c) => html`<button type="button" class="ad-amt" data-amt="${c}" aria-label="Убрать ${c} ₽">${c} ₽<i aria-hidden="true">×</i></button>`)}<input class="ad-amt-in" data-amt-add inputmode="numeric" maxlength="7" placeholder="+ сумма" aria-label="Добавить сумму"></div></div>
-        <div class="sz-row2"><label class="sz-field"><span>Поле логина</span><input name="u_login" value="${t.loginLabel || ''}" maxlength="40" placeholder="Логин Steam"></label><label class="sz-field"><span>Подсказка про логин</span><input name="u_help" value="${t.loginHelp || ''}" maxlength="200"></label></div></div>`)}
-      <div class="sz-form-foot"><span class="sz-muted">Слева предпросмотр. На сайте изменится после сохранения.</span><button class="sz-btn sz-btn-main">Сохранить</button></div></form></div>
-    </section>` });
+    ${topupEditor(topup, req.query.tt)}` });
+});
+const bigParse = express.urlencoded({ extended: true, limit: '16mb' });
+// Разбор 11.48: редактор пополнения как на GGSEL — вкладки слева (вкл/выкл, порядок), справа всё о вкладке:
+// тип (своя сумма / номиналы / варианты), регионы с валютой и курсом, быстрые суммы, мин/макс, номиналы, поля логина.
+const TKINDS = { amount: 'Своя сумма (как Steam)', nominal: 'Номиналы (карты PSN, Xbox)', options: 'Варианты с ценой (ключи)' };
+const CURS = { RUB: '₽ рубль', USD: '$ доллар', EUR: '€ евро', KZT: '₸ тенге', TRY: '₺ лира', INR: '₹ рупия', UAH: '₴ гривна', BYN: 'Br бел. рубль', GBP: '£ фунт', PLN: 'zł злотый', BRL: 'R$ реал', AED: 'AED дирхам' };
+const numsOf = (v) => String(v || '').split(/[,; ]+/).map((x) => Number(String(x).replace(',', '.'))).filter((n) => n > 0);
+function topupEditor(topup, ttRaw) {
+  const ti = Math.min(Math.max(0, Number(ttRaw) || 0), Math.max(0, topup.length - 1)); const t = topup[ti] || {};
+  const regRow = (r = {}) => html`<div class="ad-reg" data-reg>
+    <input name="r_code" value="${r.code || ''}" maxlength="6" placeholder="RU" aria-label="Код региона">
+    <select name="r_cur" aria-label="Валюта">${Object.entries(CURS).map(([k, v]) => html`<option value="${k}" ${(r.cur || 'RUB') === k ? 'selected' : ''}>${v}</option>`)}</select>
+    <input name="r_label" value="${r.label || ''}" maxlength="20" placeholder="RU, ₽" aria-label="Подпись на кнопке">
+    ${t.kind === 'nominal' ? html`<textarea name="r_nom" rows="2" data-grow placeholder="250 = 446" aria-label="Номиналы: номинал = цена в рублях">${(r.nominals || []).map(([a, b]) => `${a} = ${b}`).join('\n')}</textarea>`
+      : html`<input name="r_rate" value="${r.rate ?? ''}" inputmode="decimal" placeholder="1" aria-label="Курс: сколько рублей за 1 единицу"><input name="r_chips" value="${(r.chips || []).join(', ')}" placeholder="как у вкладки" aria-label="Быстрые суммы"><input name="r_min" value="${r.min ?? ''}" inputmode="numeric" placeholder="мин" aria-label="Минимум"><input name="r_max" value="${r.max ?? ''}" inputmode="numeric" placeholder="макс" aria-label="Максимум">`}
+    <button type="button" class="sz-ibtn ad-danger" data-reg-del aria-label="Убрать регион" data-tip="Убрать регион">${I.x}</button></div>`;
+  const head = html`<div class="ad-reg ad-reg-h"><span>Код</span><span>Валюта</span><span>Подпись</span>${t.kind === 'nominal' ? html`<span>Номиналы: «номинал = цена ₽», по строке</span>` : html`<span>Курс, ₽ за 1 ${tip('Сколько рублей платит покупатель за 1 единицу валюты региона. Для рублей — 1 или чуть больше (наценка).')}</span><span>Быстрые суммы</span><span>Мин</span><span>Макс</span>`}<span></span></div>`;
+  return html`<section id="topup" class="ad-sec">
+    <div class="ad-sec-h"><h2 class="sz-h2">Пополнение сервисов ${tip('Блок справа от главных товаров. Вкладки слева: включайте, меняйте порядок. Справа — настройки выбранной вкладки.')}</h2>
+      <span class="ad-acts"><form method="post" action="/admin/content/topup/new"><button class="sz-btn sz-btn-line">${I.plus} Вкладка</button></form>${AC.content('topup') ? html`<form method="post" action="/admin/content/topup/reset" data-confirm="Вернуть пополнение как было изначально?"><button class="sz-btn sz-btn-ghost">Вернуть исходные</button></form>` : ''}</span></div>
+    <div class="ad-tu">
+      <nav class="sz-card ad-tu-tabs">${topup.map((x, i) => html`<div class="ad-tu-t ${i === ti ? 'is-on' : ''} ${x.hidden ? 'is-off' : ''}">
+        <form method="post" action="/admin/content/topup/${i}/on"><input type="hidden" name="on" value="0">${toggle('on', !x.hidden, `data-autosubmit aria-label="Показывать «${x.name}»"`)}</form>
+        <a href="/admin/content?tt=${i}#topup"><b>${x.name}</b><small>${TKINDS[x.kind]?.split(' (')[0] || ''}${x.regions ? ` · ${x.regions.length} рег.` : ''}</small></a>
+        <form method="post" action="/admin/content/topup/${i}/move" class="ad-tu-mv"><button class="sz-ibtn" name="d" value="-1" ${i ? '' : 'disabled'} aria-label="Выше">${A.up}</button><button class="sz-ibtn ad-flip" name="d" value="1" ${i < topup.length - 1 ? '' : 'disabled'} aria-label="Ниже">${A.up}</button></form></div>`)}</nav>
+      ${topup.length ? html`<form class="sz-card ad-form ad-tu-ed" method="post" action="/admin/content/topup/${ti}" data-tu-form>
+        <div class="sz-row3"><label class="sz-field"><span>Название вкладки</span><input name="name" value="${t.name || ''}" maxlength="30" required></label>
+          <label class="sz-field"><span>Коротко (на телефоне)</span><input name="short" value="${t.short || ''}" maxlength="16"></label>
+          <label class="sz-field"><span>Тип</span><select name="kind" data-autosubmit>${Object.entries(TKINDS).map(([k, v]) => html`<option value="${k}" ${t.kind === k ? 'selected' : ''}>${v}</option>`)}</select></label></div>
+        ${t.kind === 'options' ? html`<label class="sz-field"><span>Базовая цена, ₽</span><input name="base" value="${t.base ?? ''}" inputmode="numeric"></label>
+          <div class="sz-field"><span>Выбор покупателя ${tip('Каждое поле — ряд кнопок. Строка: «Текст = надбавка к цене». Флаг страны можно дописать кодом в конце: «Турция = 0 TR».')}</span>
+            <div class="ad-tu-fields">${[0, 1, 2, 3].map((k) => { const f = (t.fields || [])[k] || {}; return html`<div><input name="f_label" value="${f.label || ''}" maxlength="24" placeholder="${k ? 'Ещё поле' : 'Например: Платформа'}"><textarea name="f_opts" rows="4" data-grow placeholder="PlayStation = 0">${(f.options || []).map((o) => `${o.text} = ${o.add || 0}${o.flag ? ` ${o.flag}` : ''}`).join('\n')}</textarea></div>`; })}</div></div>`
+          : html`<div class="sz-row3">${t.kind === 'amount' ? html`<label class="sz-field"><span>Быстрые суммы, ₽</span><input name="chips" value="${(t.chips || []).join(', ')}" placeholder="200, 500, 1000"></label>
+            <label class="sz-field"><span>Минимум, ₽</span><input name="min" value="${t.min ?? ''}" inputmode="numeric"></label><label class="sz-field"><span>Максимум, ₽</span><input name="max" value="${t.max ?? ''}" inputmode="numeric"></label>`
+            : html`<label class="sz-field"><span>Название баланса</span><input name="balanceName" value="${t.balanceName || ''}" maxlength="20" placeholder="PS"></label>`}</div>
+          <div class="sz-field"><span>Регионы и валюты</span><div class="ad-regs" data-regs>${head}${(t.regions || []).map((r) => regRow(r))}</div>
+            <template data-reg-tpl>${regRow({})}</template><button type="button" class="sz-btn sz-btn-line ad-btn-xs ad-self-start" data-reg-add>${I.plus} Регион</button></div>
+          ${t.kind === 'amount' ? html`<div class="sz-row3"><label class="sz-field"><span>Поле логина</span><input name="loginLabel" value="${t.loginLabel || ''}" maxlength="40" placeholder="Логин Steam"></label>
+            <label class="sz-field"><span>Подсказка про логин</span><input name="loginHelp" value="${t.loginHelp || ''}" maxlength="200"></label><label class="sz-field"><span>Текст ссылки-подсказки</span><input name="loginLink" value="${t.loginLink || ''}" maxlength="40" placeholder="Как узнать логин?"></label></div>` : ''}`}
+        <div class="sz-row3"><label class="sz-field"><span>Строка под кнопкой</span><input name="note" value="${t.note || ''}" maxlength="120"></label><label class="sz-field"><span>Ссылка в строке</span><input name="noteLink" value="${t.noteLink || ''}" maxlength="200" placeholder="/c/gta"></label><label class="sz-field"><span>Текст ссылки</span><input name="noteLinkText" value="${t.noteLinkText || ''}" maxlength="40"></label></div>
+        <div class="sz-form-foot"><button class="sz-btn sz-btn-ghost ad-danger" formaction="/admin/content/topup/${ti}/delete" formnovalidate data-confirm="Удалить вкладку «${t.name}»?">${I.trash} Удалить вкладку</button><button class="sz-btn sz-btn-main">Сохранить</button></div></form>` : ''}
+    </div>
+    <div class="ad-topup-prev" data-topup-prev data-names="${topup.filter((x) => !x.hidden).map((x) => x.name).join('|')}"><small class="sz-muted">Так блок выглядит на сайте сейчас.</small>${topupBlock(topup.filter((x) => !x.hidden))}</div>
+  </section>`;
+}
+const saveTopup = (req, list, what) => { AC.saveContent('topup', list, req.user.email); AC.audit(req, `Пополнение: ${what}`, { area: 'content', type: 'content', label: 'Пополнение', after: list.map((x) => `${x.name}${x.hidden ? ' (скрыт)' : ''}`) }); };
+adminV2.post('/content/topup/new', form, (req, res) => {
+  const list = [...homeContent('topup'), { name: 'Новая вкладка', short: 'Новая', brand: 'steam', kind: 'amount', chips: [200, 500, 1000], min: 100, max: 50000, regions: [{ code: 'RU', cur: 'RUB', label: 'RU, ₽', rate: 1 }], hidden: true }];
+  saveTopup(req, list, 'добавил вкладку'); res.redirect(`/admin/content?tt=${list.length - 1}#topup`);
+});
+adminV2.post('/content/topup/:i/:act', form, (req, res, next) => {
+  const list = [...homeContent('topup')]; const i = Number(req.params.i); if (!list[i]) return res.redirect('/admin/content#topup');
+  if (req.params.act === 'on') { list[i] = { ...list[i], hidden: ![].concat(req.body.on || []).includes('1') }; saveTopup(req, list, `${list[i].hidden ? 'скрыл' : 'показал'} «${list[i].name}»`); return res.redirect(`/admin/content?tt=${i}#topup`); }
+  if (req.params.act === 'move') { const j = i + (Number(req.body.d) < 0 ? -1 : 1); if (list[j]) [list[i], list[j]] = [list[j], list[i]]; saveTopup(req, list, 'поменял порядок'); return res.redirect(`/admin/content?tt=${list[j] ? j : i}#topup`); }
+  if (req.params.act === 'delete') { const [x] = list.splice(i, 1); saveTopup(req, list, `удалил «${x.name}»`); return res.redirect('/admin/content#topup'); }
+  return next();
+});
+adminV2.post('/content/topup/:i', bigParse, (req, res, next) => {
+  if (!/^\d+$/.test(req.params.i)) return next();
+  const list = [...homeContent('topup')]; const i = Number(req.params.i); const t0 = list[i]; if (!t0) return res.redirect('/admin/content#topup');
+  const b = req.body; const kind = TKINDS[b.kind] ? b.kind : t0.kind;
+  const t = { ...t0, name: str(b.name, 30) || t0.name, short: str(b.short, 16) || null, kind, note: str(b.note, 120) || null, noteLink: /^\/[\w\-/?=&%.]*$/.test(str(b.noteLink)) ? str(b.noteLink) : null, noteLinkText: str(b.noteLinkText, 40) || null };
+  if (kind !== t0.kind) { list[i] = { ...t, regions: t0.regions || [{ code: 'RU', cur: 'RUB', label: 'RU, ₽', rate: 1 }], fields: t0.fields || [] }; saveTopup(req, list, `сменил тип «${t.name}»`); return res.redirect(`/admin/content?tt=${i}#topup`); }
+  if (kind === 'options') {
+    t.base = Number(b.base) || t0.base || 0;
+    t.fields = arr(b.f_label).map((label, k) => ({ label: str(label, 24), options: String(arr(b.f_opts)[k] || '').split('\n').map((l) => { const m = /^(.+?)\s*=\s*(-?\d+(?:[.,]\d+)?)\s*([A-Z]{2})?\s*$/.exec(l.trim()); return m ? { text: m[1].trim().slice(0, 30), add: Number(m[2].replace(',', '.')), ...(m[3] ? { flag: m[3] } : {}) } : null; }).filter(Boolean) })).filter((f) => f.label && f.options.length);
+  } else {
+    const codes = arr(b.r_code);
+    t.regions = codes.map((code, k) => {
+      const r = { code: str(code, 6).toUpperCase(), cur: CURS[arr(b.r_cur)[k]] ? arr(b.r_cur)[k] : 'RUB', label: str(arr(b.r_label)[k], 20) };
+      if (kind === 'nominal') r.nominals = String(arr(b.r_nom)[k] || '').split('\n').map((l) => l.split('=').map((x) => Number(String(x).trim().replace(',', '.')))).filter(([a, c]) => a > 0 && c > 0);
+      else { r.rate = Number(String(arr(b.r_rate)[k] || '').replace(',', '.')) || 1; const ch = numsOf(arr(b.r_chips)[k]); if (ch.length) r.chips = ch.slice(0, 6); const mn = Number(arr(b.r_min)[k]); const mx = Number(arr(b.r_max)[k]); if (mn > 0) r.min = mn; if (mx > 0) r.max = mx; }
+      return r;
+    }).filter((r) => r.code && r.label);
+    if (kind === 'amount') { const ch = numsOf(b.chips); if (ch.length) t.chips = ch.slice(0, 6); t.min = Number(b.min) || t0.min; t.max = Number(b.max) || t0.max; t.loginLabel = str(b.loginLabel, 40) || null; t.loginHelp = str(b.loginHelp, 200) || null; t.loginLink = str(b.loginLink, 40) || null; }
+    else t.balanceName = str(b.balanceName, 20) || null;
+  }
+  list[i] = t; saveTopup(req, list, `изменил «${t.name}»`);
+  back(res, `/admin/content?tt=${i}#topup`, 'saved');
 });
 const arr = (v) => [].concat(v ?? []).map((x) => String(x));
 const imgVal = (v) => { const s = String(v || ''); if (s.startsWith('data:image/')) return saveChatImage(s, 5_000_000); return /^(\/|https:\/\/)[^\s"'<>]{1,400}$/.test(s) ? s : null; };
-const bigParse = express.urlencoded({ extended: true, limit: '16mb' });
 adminV2.post('/content/:key/reset', form, (req, res) => {
   if (!['banners', 'tiles', 'topup'].includes(req.params.key)) return res.redirect('/admin/content');
   AC.resetContent(req.params.key); AC.audit(req, 'Вернул исходный блок главной', { area: 'content', type: 'content', label: req.params.key });
@@ -224,14 +294,6 @@ adminV2.post('/content/tiles', bigParse, (req, res) => {
   AC.saveContent('tiles', list, req.user.email);
   AC.audit(req, `Изменил плитки главной (${list.length})`, { area: 'content', type: 'content', label: 'Плитки', after: list.map((x) => x.name) });
   back(res, '/admin/content#tiles', 'saved');
-});
-adminV2.post('/content/topup', bigParse, (req, res) => {
-  const b = req.body; const cur = homeContent('topup'); const nums = (v) => String(v || '').split(/[,; ]+/).map(Number).filter((n) => n > 0).slice(0, 6);
-  const list = cur.map((t, i) => ({ ...t, name: str(arr(b.u_name)[i], 30) || t.name, sub: str(arr(b.u_sub)[i], 30) || null, min: Number(arr(b.u_min)[i]) || t.min, max: Number(arr(b.u_max)[i]) || t.max,
-    chips: nums(arr(b.u_chips)[i]).length ? nums(arr(b.u_chips)[i]) : t.chips, loginLabel: str(arr(b.u_login)[i], 40) || t.loginLabel, loginHelp: str(arr(b.u_help)[i], 200) || t.loginHelp, hidden: !b[`u_on_${i}`] }));
-  AC.saveContent('topup', list, req.user.email);
-  AC.audit(req, 'Изменил пополнение на главной', { area: 'content', type: 'content', label: 'Пополнение', after: list.map((x) => `${x.name}${x.hidden ? ' (скрыт)' : ''}`) });
-  back(res, '/admin/content#topup', 'saved');
 });
 
 // ---------- Настройки и флаги (12.18–12.19, 12.25) ----------
