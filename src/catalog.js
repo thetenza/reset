@@ -90,6 +90,29 @@ const DEMO = [
   demoItem(18, 'Алмазы Brawl Stars на аккаунт', 290, true, {}, 'Валюта', null, 420, [], { short: 'Пополнение аккаунта', category_id: 'cat_games', images: ['/demo/tile/brawl.svg'], featured: true }),
   demoItem(19, 'Гемы Clash Royale на аккаунт', 390, true, {}, 'Валюта', null, 310, [], { short: 'Пополнение аккаунта', category_id: 'cat_games', images: ['/demo/tile/clash.svg'], featured: true }),
   demoItem(20, 'Карта пополнения PlayStation', 990, true, { Платформа: 'PlayStation' }, 'Пополнение', null, 90, [], { short: 'Подарочная карта PSN', category_id: 'sub_topup_psn', images: ['/static/img/tiles/ps.webp'], featured: true }),
+  // разбор 10: понятный товар с множеством кнопок выбора — видно, как меняется цена от варианта
+  demoItem(21, 'PlayStation Plus — подписка на ваш аккаунт', 990, true, { Платформа: 'PlayStation' }, 'Подписка', 'Выбор', 1530, [
+    { id: '211', label: 'Уровень подписки', type: 'radio', required: true, comment: 'Extra и Deluxe — с каталогом игр', variants: [
+      { id: '2111', text: 'Essential', modify: 0, modifyType: null, isDefault: true },
+      { id: '2112', text: 'Extra', modify: 700, modifyType: null, isDefault: false },
+      { id: '2113', text: 'Deluxe', modify: 1100, modifyType: null, isDefault: false }] },
+    { id: '212', label: 'Срок', type: 'radio', required: true, comment: null, variants: [
+      { id: '2121', text: '1 месяц', modify: 0, modifyType: null, isDefault: true },
+      { id: '2122', text: '3 месяца', modify: 1490, modifyType: null, isDefault: false },
+      { id: '2123', text: '12 месяцев', modify: 5490, modifyType: null, isDefault: false }] },
+    { id: '213', label: 'Регион аккаунта', type: 'radio', required: true, comment: 'Посмотрите в настройках PlayStation: «Учётная запись» → «Страна»', variants: [
+      { id: '2131', text: 'Турция', modify: 0, modifyType: null, isDefault: true },
+      { id: '2132', text: 'Индия', modify: 150, modifyType: null, isDefault: false },
+      { id: '2133', text: 'Украина', modify: 250, modifyType: null, isDefault: false },
+      { id: '2134', text: 'Польша', modify: 900, modifyType: null, isDefault: false }] },
+    { id: '214', label: 'Куда подключить', type: 'radio', required: true, comment: null, variants: [
+      { id: '2141', text: 'На мой аккаунт', modify: 0, modifyType: null, isDefault: true },
+      { id: '2142', text: 'Новый аккаунт под ключ', modify: 390, modifyType: null, isDefault: false }] },
+    { id: '215', label: 'Дополнительно', type: 'checkbox', required: false, comment: null, variants: [
+      { id: '2151', text: 'Подключить вне очереди', modify: 150, modifyType: null, isDefault: false },
+      { id: '2152', text: 'Помощь с настройкой PS5', modify: 0, modifyType: null, isDefault: false }] },
+    { id: '216', label: 'Почта аккаунта PSN', type: 'text', required: true, comment: 'example@mail.ru', variants: [] },
+  ], { short: 'Essential, Extra или Deluxe на 1–12 месяцев', category_id: 'cat_subs', images: ['/static/img/tiles/ps.webp'], featured: true }),
 ];
 // Демо-отзывы (разбор 8): 20–30 на товар, чтобы страница выглядела рабочей. Одинаковые при каждом открытии.
 const REV_NAMES = ['Артём', 'Дмитрий К.', 'nikita_ps', 'Ольга', 'Максим', 'Vlad', 'Егор Л.', 'Ирина', 'kirill2008', 'Сергей', 'Аня', 'Тимур', 'Roman_G', 'Павел', 'Денис', 'Lena', 'Илья', 'Мария С.', 'Алексей', 'zhenya', 'Глеб', 'Катя', 'Rustam', 'Вадим', 'Олег', 'Даня', 'Света', 'Mike', 'Андрей', 'Юля'];
@@ -177,10 +200,13 @@ let extraProducts = () => [];
 export const setExtraProducts = (fn) => { extraProducts = fn; };
 const safeExtra = () => { try { return extraProducts(); } catch (e) { console.error('[catalog] товары продавцов:', e.message); return []; } };
 
-async function visibleResolved() {
-  if (demoActive()) return [...await Promise.all(DEMO.map((d) => resolveProduct(d.row))), ...safeExtra()];
-  const rows = listProductRows().filter((r) => r.visibility === 'visible');
-  return [...await Promise.all(rows.map((r) => resolveProduct(r))), ...safeExtra()];
+// Разбор 10 (решение Arthur): товар без наличия или без актуальной цены нигде в листингах не показываем.
+// withOut — только для избранного, чтобы отмеченный товар не пропадал из списка.
+const sellable = (p) => p.state === 'available' && Boolean(p.live);
+async function visibleResolved({ withOut = false } = {}) {
+  const rows = demoActive() ? DEMO.map((d) => d.row) : listProductRows().filter((r) => r.visibility === 'visible');
+  const all = [...await Promise.all(rows.map((r) => resolveProduct(r))), ...safeExtra()];
+  return withOut ? all : all.filter(sellable);
 }
 
 export const isDemoStorefront = () => demoActive();
@@ -208,11 +234,11 @@ const sorters = {
 export const SORTS = { popular: 'Популярные', price_asc: 'Сначала дешевле', price_desc: 'Сначала дороже', new: 'Новые' };
 
 // Товары категории с фильтрами по характеристикам, цене и сортировкой.
-export async function categoryProducts(category, { attrs = {}, sort = 'popular', priceMax = null, q = '' } = {}) {
+export async function categoryProducts(category, { attrs = {}, sort = 'popular', priceMax = null, q = '', withOut = false } = {}) {
   // Категория показывает и товары своих подкатегорий
   // Раздел → игра → тип товара: берём всех потомков (до 3 уровней)
   const ids = category ? new Set([category.id, ...subcategories(category.id).flatMap((c) => [c.id, ...subcategories(c.id).map((x) => x.id)])]) : null;
-  let list = (await visibleResolved()).filter((p) => !ids || ids.has(p.row.category_id));
+  let list = (await visibleResolved({ withOut })).filter((p) => !ids || ids.has(p.row.category_id));
   const facets = {};
   for (const p of list) for (const [k, v] of Object.entries(p.row.attrs || {})) if (k !== 'Продавец') (facets[k] ||= new Set()).add(v);
   for (const [k, v] of Object.entries(attrs)) if (v) list = list.filter((p) => p.row.attrs?.[k] === v);

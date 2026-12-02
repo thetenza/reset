@@ -3257,3 +3257,36 @@ button.footer-chat { border: 0; padding: 0; cursor: pointer; font: inherit; bord
 .gp-safe-card span { font-size: .84rem; color: var(--muted); line-height: 1.45; }
 .sr-chips { margin: 0 0 14px; }
 .sr-chips .gp-chip.is-on { cursor: default; }
+
+/* ===== правки разбор 10 — витрина ===== */
+/* Отзывы анонимно, как у GGSEL: значок, дата, звёзды, текст */
+.pp .review.rv { display: flex; gap: 16px; align-items: flex-start; padding: 12px 0; border: 0; background: none; }
+.rv-ava { flex: none; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); }
+.rv-body { display: grid; gap: 4px; min-width: 0; }
+.rv-date { font-size: .84rem; color: var(--muted); }
+.rv-stars { display: inline-flex; font-size: 1.1rem; line-height: 1; letter-spacing: 1px; color: color-mix(in srgb, var(--text) 18%, transparent); }
+.rv-stars .on { color: var(--text); }
+.rv-body p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.rv-reply { padding: 8px 12px; border-radius: 12px; background: var(--surface-2); font-size: .9rem; }
+.rv-reply b { display: block; font-size: .8rem; margin-bottom: 2px; }
+/* Блок покупки остаётся на экране до конца страницы (отзывы теперь в той же колонке) */
+.pp-reviews { max-width: none; }
+@media (min-width: 1101px) { .pp-buy { top: calc(var(--hdr-h, 126px) + 12px); } }
+@media (max-width: 700px) { .pp-reviews { order: 6; } }
+/* Страница игры: слева обложка, типы и предложения, справа лидер — всегда виден при прокрутке */
+.gp-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "top side" "offers side"; column-gap: 32px; align-items: start; }
+.gp-body > .gp-top { grid-area: top; grid-template-columns: 340px minmax(0, 1fr); }
+.gp-body > .gp-side { grid-area: side; align-self: start; position: sticky; top: calc(var(--hdr-h, 126px) + 12px); margin-top: 6px; }
+.gp-body > .gp-offers { grid-area: offers; max-width: none !important; }
+@media (max-width: 1100px) {
+  .gp-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "side" "offers"; }
+  .gp-body > .gp-side { position: static; grid-template-columns: 1fr 1fr; margin-top: 18px; }
+}
+@media (max-width: 700px) { .gp-body > .gp-top { grid-template-columns: minmax(0, 1fr); } .gp-body > .gp-side { grid-template-columns: 1fr; } }
+/* Фон карточек отличается от фона страницы (светлая: серые карточки на белом; тёмная: светлее фона) */
+.gp-offers .of-row, .sr-hub .of-row { background: var(--surface-2) !important; box-shadow: none !important; }
+.gp-offers .of-row:hover, .sr-hub .of-row:hover { background: color-mix(in srgb, var(--text) 7%, var(--surface-2)) !important; }
+.gp-offers .of-buy, .sr-hub .of-buy, .gp-offers .of-row2:hover .of-buy { background: var(--text) !important; color: var(--surface) !important; }
+.gp-best { background: var(--surface-2) !important; border: 0 !important; }
+.gp-offers .of-kind, .gp-best .of-kind { background: var(--surface) !important; box-shadow: inset 0 0 0 1px var(--border); }
+.gp-chips + .gp-chips-h { margin-top: 18px; }
