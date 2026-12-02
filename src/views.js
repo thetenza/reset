@@ -208,7 +208,7 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
 ${user ? '' : authModal()}
 ${reviewModal()}
 ${support ? supportWidget(user, support !== 'menu') : ''}
-${['/static/copytip.js', '/static/site.js', '/static/buyer.js', '/static/tips.js', '/static/bug.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
+${['/static/copytip.js', '/static/site.js', '/static/buyer.js', '/static/quickview.js', '/static/tips.js', '/static/bug.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
 </body>
 </html>`;
 }
