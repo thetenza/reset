@@ -2355,3 +2355,6 @@ body.sz-body > svg:not([class]) { position: absolute; width: 0; height: 0; overf
 .sz-wd-calc > div > span { color: var(--muted); }
 .sz-wd-calc .sz-wd-total { margin: 4px 0 0; padding: 10px 0 0; border-top: 1px solid var(--sz-line); background: none; font-size: 1rem; }
 .sz-wd-calc .sz-wd-total > span { color: var(--text); font-weight: 600; }
+/* Разбор 12: цифры без «дыр» вокруг единицы — пропорциональные во всех кабинетах и админке; моноширинные только у тикающих таймеров */
+.sz-body, .sz-body * { font-variant-numeric: proportional-nums !important; }
+.sz-body .rk-timer b, .sz-body .am-time, .sz-body [data-timer], .sz-body .sz-mono, .sz-body .sl-mono { font-variant-numeric: tabular-nums !important; }

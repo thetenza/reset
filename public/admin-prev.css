@@ -1,0 +1,5 @@
+/* Предпросмотр блока главной в админке (рамка /admin/content/preview): только отступы, остальное — стили сайта */
+html, body.ad-prev { overflow: hidden; }
+body.ad-prev { padding: 2px 0 28px; }
+body.ad-prev .showcase { margin-top: 18px; }
+.ad-prev-none { max-width: 1240px; margin: 24px auto; padding: 0 16px; color: var(--muted); text-align: center; }

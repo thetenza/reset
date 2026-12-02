@@ -46,6 +46,11 @@
     const o = (k, v) => { const b = f.querySelector(`[data-o="${k}"]`); if (b) b.textContent = v; };
     o('buyer', rubF(a)); o('seller', rubF(a * (100 - fee) / 100)); o('fee', rubF(a * fee / 100)); o('psp', `≈ ${rubF(a * psp / 100)}`);
   }
+  // Предпросмотр блока главной в рамке: высота по содержимому, тема как в админке
+  const hOf = (d) => Math.ceil(d.getElementById("main")?.getBoundingClientRect().bottom || 480) + 24;
+  function fitFrame(f) { try { const d = f.contentDocument; if (!d?.body) return; const th = document.documentElement.dataset.theme; if (th) d.documentElement.dataset.theme = th; else delete d.documentElement.dataset.theme; f.style.height = `${hOf(d)}px`; if (!f.dataset.ro) { f.dataset.ro = '1'; new ResizeObserver(() => { f.style.height = `${hOf(d)}px`; }).observe(d.body); } } catch {} }
+  document.addEventListener('load', (e) => { if (e.target.matches?.('[data-sc-frame]')) fitFrame(e.target); }, true);
+  new MutationObserver(() => $$('[data-sc-frame]').forEach((f) => { if (f.contentDocument?.readyState === 'complete') fitFrame(f); })).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   // 11.61: смена темы без моргания — на миг выключаем все переходы, цвета меняются разом, как на витрине
   window.addEventListener('click', (e) => { if (!e.target.closest?.('[data-sz-theme],[data-theme-set]')) return; const r = document.documentElement; r.classList.add('ad-no-tr'); requestAnimationFrame(() => requestAnimationFrame(() => r.classList.remove('ad-no-tr'))); }, true);
   document.addEventListener('click', (e) => { const q = e.target.closest?.('[data-ref-quick]'); if (!q) return; const f = q.closest('[data-refund]'); const pct = f.querySelector('[data-ref-pct]'); pct.value = q.dataset.refQuick; refCalc(f, 'pct'); });
@@ -200,7 +205,7 @@
     if (f.size > 8 * 1024 * 1024) { toast('Картинка больше 8 МБ', false); return; }
     const img = new Image(); const url = URL.createObjectURL(f);
     img.onload = () => {
-      const max = box.classList.contains('is-tile') ? 512 : box.classList.contains('is-cover') ? 900 : 1920; const k = Math.min(1, max / Math.max(img.width, img.height));
+      const max = box.classList.contains('ad-tu-ico') ? 128 : box.classList.contains('is-tile') ? 512 : box.classList.contains('is-cover') ? 900 : 1920; const k = Math.min(1, max / Math.max(img.width, img.height));
       const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
       const data = c.toDataURL(f.type === 'image/png' ? 'image/png' : 'image/webp', .88);

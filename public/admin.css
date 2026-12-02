@@ -78,7 +78,7 @@ button.ad-who { cursor: pointer; }
 /* Дашборд */
 .ad-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
 .ad-stats-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.ad-kpi { display: grid; gap: 4px; text-decoration: none; color: var(--text); }
+.ad-kpi { display: grid; gap: 4px; align-content: start; text-decoration: none; color: var(--text); }
 a.ad-kpi:hover { border-color: var(--ad-line2); }
 .ad-kpi small { color: var(--muted); font-size: .82rem; } .ad-kpi b { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; } .ad-kpi span { color: var(--muted); font-size: .8rem; }
 .ad-dash { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
@@ -823,3 +823,33 @@ html.sz-themeanim body.ad-body *:not(.ec-track):not(.ec-sun):not(.ec-moon), html
 .ad-no-tr body :not(.eclipse):not(.eclipse *),.ad-no-tr body{transition:none!important}
 .ad-bug-img{position:relative}.ad-bug-n{position:absolute;right:6px;bottom:6px;font-style:normal;font-size:12px;font-weight:600;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff}
 .ad-bug-more{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.ad-bug-more img{width:72px;height:46px;object-fit:cover;border-radius:8px;border:1px solid var(--sz-line,#e6e6ec);display:block}
+
+/* Разбор 12: «Главные товары и пополнение» — тумблеры блоков, предпросмотр в размер сайта, редактор по шагам */
+.ad-sc-flags { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; max-width: 1332px; margin: 0 auto 12px; }
+.ad-sc-flag { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; }
+.ad-sc-flag b { display: block; font-size: 1rem; } .ad-sc-flag small { display: block; color: var(--muted); font-size: .84rem; margin-top: 2px; line-height: 1.4; }
+.ad-sc-flag.is-off b { color: var(--muted); }
+.ad-sc-frame { margin: 0 0 18px; border-radius: 20px; overflow: hidden; border: 1px solid var(--sz-line); }
+.ad-sc-frame iframe { display: block; width: 100%; height: 520px; border: 0; background: transparent; }
+.ad-tu-h { margin-top: 8px; } .ad-tu-h .sz-h3 { margin: 0; font-size: 1.1rem; }
+.ad-tu-ed { display: grid; gap: 4px; }
+.ad-tu-step { display: grid; gap: 10px; padding: 14px 0 16px; border-top: 1px solid var(--sz-line); }
+.ad-tu-step:first-child { border-top: 0; padding-top: 2px; }
+.ad-tu-step h4 { margin: 0; display: flex; align-items: center; gap: 10px; font-size: .98rem; font-weight: 600; }
+.ad-tu-step h4 i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; background: var(--sz-hover); }
+.ad-tu-step h4 small { font-weight: 400; font-size: .82rem; }
+.ad-tu-row { display: grid; grid-template-columns: 64px repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.ad-tu-ico { position: relative; width: 64px; height: 64px; border-radius: 16px; border: 1px dashed var(--sz-line); background: var(--sz-soft); display: grid; place-items: center; overflow: hidden; cursor: pointer; }
+.ad-tu-ico img { width: 100%; height: 100%; object-fit: cover; } .ad-tu-ico img:not([hidden]) + .ad-tu-ico-b { display: none; }
+.ad-tu-ico-b { font-size: .7rem; color: var(--muted); text-align: center; padding: 4px; }
+.ad-tu-ico .ad-img-all { position: absolute; top: 0; right: 0; bottom: 0; left: 0; cursor: pointer; }
+.ad-tu-ico .ad-img-all input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.ad-tu-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ad-tu-kind { position: relative; display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--sz-soft); border: 1px solid var(--sz-line); cursor: pointer; }
+.ad-tu-kind input { position: absolute; opacity: 0; pointer-events: none; }
+.ad-tu-kind small { color: var(--muted); font-size: .82rem; line-height: 1.35; }
+.ad-tu-kind.is-on { border-color: color-mix(in srgb, var(--accent, #7c5cff) 55%, transparent); background: color-mix(in srgb, var(--accent, #7c5cff) 8%, var(--sz-panel)); }
+.ad-tu-hint { margin: 0; font-size: .84rem; line-height: 1.4; }
+.ad-w-s { max-width: 280px; }
+.ad-linkbtn { border: 0; background: none; padding: 0; font: inherit; color: var(--text); text-decoration: underline; cursor: pointer; }
+@media (max-width: 1100px) { .ad-sc-flags, .ad-tu-kinds { grid-template-columns: 1fr; } .ad-tu-row { grid-template-columns: 64px 1fr; } }

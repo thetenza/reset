@@ -22,7 +22,9 @@ export const paragraphs = (text) => raw(String(text || '').split(/\n{2,}/).map((
 
 export const formatPrice = (price, currency) => {
   const sym = { RUB: '₽', USD: '$', EUR: '€', UAH: '₴' }[currency];
-  const n = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(price);
+  // Разбор 12: копейки всегда двумя цифрами (575 657,60, не 575 657,6)
+  const frac = Math.round(Math.abs(Number(price) || 0) * 100) % 100 !== 0;
+  const n = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: frac ? 2 : 0, maximumFractionDigits: 2 }).format(price);
   return sym ? `${n} ${sym}` : `${n} ${currency}`;
 };
 

@@ -3493,3 +3493,5 @@ button.footer-chat { border: 0; padding: 0; cursor: pointer; font: inherit; bord
 .qv-load { height: 160px; border-radius: 16px; background: linear-gradient(90deg, var(--surface-2), color-mix(in srgb, var(--surface-2) 60%, var(--surface)), var(--surface-2)); background-size: 200% 100%; animation: qvl 1.2s linear infinite; }
 @keyframes qvl { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .qv-panel, .qv-bg { transition: none; } .qv-load { animation: none; } }
+/* Разбор 12: своя картинка-значок у вкладки пополнения (загружается в админке) */
+.topup2 .ttab-ico.has-img img { width: 22px; height: 22px; border-radius: 6px; object-fit: cover; display: block; }

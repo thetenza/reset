@@ -9,7 +9,8 @@ import * as S from '../seller.js';
 import { saveChatImage } from '../buyer.js';
 import { REGISTRY, AREAS, FEES, setting, saveSetting, isChanged, tzFlags, tzFlag, settingsHistory, check } from '../settings.js';
 import * as AC from './core.js';
-import { topupBlock } from '../views.js';
+import { topupBlock, showcaseBlock } from '../views.js';
+import * as catalog from '../catalog.js';
 import { adminV2, form, json, send, back, str, params, paginate, dateRange, dateInputs, resetLink, auditList, prodState } from './index.js';
 import { pageHead, A, I, rub, fmtDT, pill, empty, pager, qs, tabs, modalTpl, reasonField, staffChip, tip, thumb, toggle } from './ui.js';
 
@@ -157,7 +158,7 @@ const readCfg = (file, d) => { try { return JSON.parse(fs.readFileSync(path.join
 export const homeContent = (key) => AC.content(key) ?? readCfg(`${key}.json`, []);
 const EYEBROW_FONTS = { '': 'Заглавные, мелко', plain: 'Обычные буквы', big: 'Крупно, как заголовок', light: 'Тонкий, без заглавных' };
 const SCENES = { sunset: 'Закат', night: 'Ночь', waves: 'Волны', pier: 'Пирс' };
-adminV2.get('/content', (req, res) => {
+adminV2.get('/content', async (req, res) => {
   const banners = homeContent('banners'); const tiles = homeContent('tiles'); const topup = homeContent('topup');
   const changed = (k) => Boolean(AC.content(k));
   const img = (name, src, cls) => html`<div class="ad-img ${cls}" data-img><img src="${src || ''}" alt="" ${src ? '' : 'hidden'}><input type="hidden" name="${name}" value="${src || ''}">
@@ -173,11 +174,8 @@ adminV2.get('/content', (req, res) => {
       <label class="sz-field"><span>Фон без картинки</span><select name="b_scene">${Object.entries(SCENES).map(([k, t]) => html`<option value="${k}" ${b.scene === k ? 'selected' : ''}>${t}</option>`)}</select></label></div></div>`;
   send(req, res, { title: 'Главная страница', active: 'content', body: html`
     ${pageHead('Главная страница', html`<a class="sz-btn sz-btn-line" href="/" target="_blank" rel="noopener" data-no-spa>${I.ext} Открыть главную</a>`, 'Меняйте баннеры и плитки здесь — сайт обновится сразу, без программиста.')}
-    <nav class="ad-anchors"><a href="#ban">Баннеры ${banners.length}</a><a href="#tiles">Плитки ${tiles.length}</a><a href="#topup">Пополнение ${topup.length}</a></nav>
-    <div class="ad-home-map"><span class="is-ban">1. Баннеры — меняете здесь</span><span class="is-tiles">${tiles.map((t) => html`<i>${t.name}</i>`)}</span>
-      <span class="is-row"><span class="is-seller">Главные товары — места продавцов, кто больше заплатил за рекламу</span><span class="is-ban">3. Пополнение сервисов — меняете здесь</span></span>
-      <span class="is-auto">Чаще покупают — бесконечная лента товаров, собирается сама по продажам</span><span class="is-auto">Подвал: правила, оферта, контакты</span></div>
-    <p class="sz-muted ad-p">Ваша зона — баннеры, плитки и пополнение: названия, картинки, ссылки. Главные товары и «Чаще покупают» заполняют продавцы: место в «Главных товарах» достаётся тому, кто больше заплатил на аукционе рекламы (раздел <a href="/admin/ads">Реклама</a>).</p>
+    <nav class="ad-anchors"><a href="#ban">Баннеры ${banners.length}</a><a href="#tiles">Плитки ${tiles.length}</a><a href="#topup">Главные товары и пополнение</a></nav>
+    <p class="sz-muted ad-p">Порядок на сайте: баннеры → плитки → главные товары и пополнение → лента «Чаще покупают» (собирается сама по продажам). Места в «Главных товарах» достаются продавцам на аукционе рекламы (раздел <a href="/admin/ads">Реклама</a>).</p>
     <form id="ban" method="post" action="/admin/content/banners" class="ad-sec" data-ban-form>
       <div class="ad-sec-h"><h2 class="sz-h2">Баннеры сверху ${tip('Лента на главной, листается сама. Размер картинки 1710 × 360. До 6 баннеров.')}</h2>${changed('banners') ? html`<button class="sz-btn sz-btn-ghost" formaction="/admin/content/banners/reset" data-confirm="Вернуть баннеры как были изначально?">Вернуть исходные</button>` : ''}</div>
       <div class="ad-bans" data-bans>${banners.map(banner)}</div>
@@ -192,6 +190,13 @@ adminV2.get('/content', (req, res) => {
       <div class="sz-form-foot"><button class="sz-btn sz-btn-main">Сохранить плитки</button></div>
     </form>
     ${topupEditor(topup, req.query.tt)}` });
+});
+// Предпросмотр ряда «Главные товары + Пополнение» ровно как на сайте: та же вёрстка и стили, в рамке на странице админки
+adminV2.get('/content/preview', async (req, res) => {
+  const spot = setting('public_home_spot') === false ? [] : await catalog.spotlight(homeContent('spotlight'));
+  const topup = setting('public_home_topup') === false ? [] : homeContent('topup').filter((x) => !x.hidden);
+  res.set('X-Frame-Options', 'SAMEORIGIN').set('Content-Security-Policy', "default-src 'self'; img-src 'self' https: data: blob:; style-src 'self'; script-src 'self'; frame-ancestors 'self'");
+  res.send(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script src="/static/theme.js"></script><link rel="stylesheet" href="/static/styles.css"><link rel="stylesheet" href="/static/admin-prev.css"></head><body class="ad-prev"><main id="main">${spot.length || topup.length ? String(showcaseBlock(spot, topup)) : '<p class="ad-prev-none">Оба блока выключены: после плиток сразу идёт лента «Чаще покупают».</p>'}</main>${topup.length ? '<script src="/static/topup.js" defer></script>' : ''}</body></html>`);
 });
 const bigParse = express.urlencoded({ extended: true, limit: '16mb' });
 // Разбор 11.48: редактор пополнения как на GGSEL — вкладки слева (вкл/выкл, порядок), справа всё о вкладке:
@@ -209,34 +214,57 @@ function topupEditor(topup, ttRaw) {
       : html`<input name="r_rate" value="${r.rate ?? ''}" inputmode="decimal" placeholder="1" aria-label="Курс: сколько рублей за 1 единицу"><input name="r_chips" value="${(r.chips || []).join(', ')}" placeholder="как у вкладки" aria-label="Быстрые суммы"><input name="r_min" value="${r.min ?? ''}" inputmode="numeric" placeholder="мин" aria-label="Минимум"><input name="r_max" value="${r.max ?? ''}" inputmode="numeric" placeholder="макс" aria-label="Максимум">`}
     <button type="button" class="sz-ibtn ad-danger" data-reg-del aria-label="Убрать регион" data-tip="Убрать регион">${I.x}</button></div>`;
   const head = html`<div class="ad-reg ad-reg-h"><span>Код</span><span>Валюта</span><span>Подпись</span>${t.kind === 'nominal' ? html`<span>Номиналы: «номинал = цена ₽», по строке</span>` : html`<span>Курс, ₽ за 1 ${tip('Сколько рублей платит покупатель за 1 единицу валюты региона. Для рублей — 1 или чуть больше (наценка).')}</span><span>Быстрые суммы</span><span>Мин</span><span>Макс</span>`}<span></span></div>`;
+  const spotOn = setting('public_home_spot') !== false; const topOn = setting('public_home_topup') !== false;
+  const flag = (key, on, title, text) => html`<form method="post" action="/admin/content/flag" class="sz-card ad-sc-flag ${on ? '' : 'is-off'}"><input type="hidden" name="key" value="${key}"><input type="hidden" name="on" value="0">
+    ${toggle('on', on, `data-autosubmit aria-label="Показывать блок «${title}»"`)}<div><b>${title}</b><small>${on ? text : 'Выключен: на сайте блока нет, соседний растягивается на всю ширину.'}</small></div></form>`;
+  const KIND_HELP = { amount: ['Своя сумма', 'Покупатель сам вводит сумму. Как Steam.'], nominal: ['Номиналы', 'Готовые суммы карт: 250, 500, 1000. Как PSN и Xbox.'], options: ['Варианты', 'Кнопки на выбор: платформа, издание. Как ключи GTA.'] };
+  const ICONS = { steam: 'Steam', ps: 'PlayStation', xbox: 'Xbox', gta: 'GTA', tg: 'Telegram', apple: 'Apple' };
   return html`<section id="topup" class="ad-sec">
-    <div class="ad-sec-h"><h2 class="sz-h2">Пополнение сервисов ${tip('Блок справа от главных товаров. Вкладки слева: включайте, меняйте порядок. Справа — настройки выбранной вкладки.')}</h2>
+    <div class="ad-sec-h"><h2 class="sz-h2">Главные товары и пополнение</h2></div>
+    <div class="ad-sc-flags">${flag('public_home_spot', spotOn, 'Главные товары (топ-3)', 'Три места продавцов из аукциона рекламы. Сами товары выбирает аукцион, здесь только показ.')}
+      ${flag('public_home_topup', topOn, 'Пополнение сервисов', 'Вкладки, цены и регионы настраиваются ниже.')}</div>
+    <div class="ad-sc-frame"><iframe src="/admin/content/preview" title="Так блок выглядит на сайте" loading="lazy" data-sc-frame></iframe></div>
+    <div class="ad-sec-h ad-tu-h"><h3 class="sz-h3">Вкладки пополнения ${tip('Слева вкладки: тумблер включает, стрелки меняют порядок. Справа — настройки выбранной вкладки по шагам.')}</h3>
       <span class="ad-acts"><form method="post" action="/admin/content/topup/new"><button class="sz-btn sz-btn-line">${I.plus} Вкладка</button></form>${AC.content('topup') ? html`<form method="post" action="/admin/content/topup/reset" data-confirm="Вернуть пополнение как было изначально?"><button class="sz-btn sz-btn-ghost">Вернуть исходные</button></form>` : ''}</span></div>
     <div class="ad-tu">
       <nav class="sz-card ad-tu-tabs">${topup.map((x, i) => html`<div class="ad-tu-t ${i === ti ? 'is-on' : ''} ${x.hidden ? 'is-off' : ''}">
         <form method="post" action="/admin/content/topup/${i}/on"><input type="hidden" name="on" value="0">${toggle('on', !x.hidden, `data-autosubmit aria-label="Показывать «${x.name}»"`)}</form>
-        <a href="/admin/content?tt=${i}#topup"><b>${x.name}</b><small>${TKINDS[x.kind]?.split(' (')[0] || ''}${x.regions ? ` · ${x.regions.length} рег.` : ''}</small></a>
+        <a href="/admin/content?tt=${i}#topup"><b>${x.name}</b><small>${KIND_HELP[x.kind]?.[0] || ''}${x.regions && x.kind !== 'options' ? ` · ${x.regions.length} рег.` : ''}</small></a>
         <form method="post" action="/admin/content/topup/${i}/move" class="ad-tu-mv"><button class="sz-ibtn" name="d" value="-1" ${i ? '' : 'disabled'} aria-label="Выше">${A.up}</button><button class="sz-ibtn ad-flip" name="d" value="1" ${i < topup.length - 1 ? '' : 'disabled'} aria-label="Ниже">${A.up}</button></form></div>`)}</nav>
       ${topup.length ? html`<form class="sz-card ad-form ad-tu-ed" method="post" action="/admin/content/topup/${ti}" data-tu-form>
-        <div class="sz-row3"><label class="sz-field"><span>Название вкладки</span><input name="name" value="${t.name || ''}" maxlength="30" required></label>
-          <label class="sz-field"><span>Коротко (на телефоне)</span><input name="short" value="${t.short || ''}" maxlength="16"></label>
-          <label class="sz-field"><span>Тип</span><select name="kind" data-autosubmit>${Object.entries(TKINDS).map(([k, v]) => html`<option value="${k}" ${t.kind === k ? 'selected' : ''}>${v}</option>`)}</select></label></div>
-        ${t.kind === 'options' ? html`<label class="sz-field"><span>Базовая цена, ₽</span><input name="base" value="${t.base ?? ''}" inputmode="numeric"></label>
-          <div class="sz-field"><span>Выбор покупателя ${tip('Каждое поле — ряд кнопок. Строка: «Текст = надбавка к цене». Флаг страны можно дописать кодом в конце: «Турция = 0 TR».')}</span>
-            <div class="ad-tu-fields">${[0, 1, 2, 3].map((k) => { const f = (t.fields || [])[k] || {}; return html`<div><input name="f_label" value="${f.label || ''}" maxlength="24" placeholder="${k ? 'Ещё поле' : 'Например: Платформа'}"><textarea name="f_opts" rows="4" data-grow placeholder="PlayStation = 0">${(f.options || []).map((o) => `${o.text} = ${o.add || 0}${o.flag ? ` ${o.flag}` : ''}`).join('\n')}</textarea></div>`; })}</div></div>`
-          : html`<div class="sz-row3">${t.kind === 'amount' ? html`<label class="sz-field"><span>Быстрые суммы, ₽</span><input name="chips" value="${(t.chips || []).join(', ')}" placeholder="200, 500, 1000"></label>
-            <label class="sz-field"><span>Минимум, ₽</span><input name="min" value="${t.min ?? ''}" inputmode="numeric"></label><label class="sz-field"><span>Максимум, ₽</span><input name="max" value="${t.max ?? ''}" inputmode="numeric"></label>`
-            : html`<label class="sz-field"><span>Название баланса</span><input name="balanceName" value="${t.balanceName || ''}" maxlength="20" placeholder="PS"></label>`}</div>
-          <div class="sz-field"><span>Регионы и валюты</span><div class="ad-regs" data-regs>${head}${(t.regions || []).map((r) => regRow(r))}</div>
-            <template data-reg-tpl>${regRow({})}</template><button type="button" class="sz-btn sz-btn-line ad-btn-xs ad-self-start" data-reg-add>${I.plus} Регион</button></div>
-          ${t.kind === 'amount' ? html`<div class="sz-row3"><label class="sz-field"><span>Поле логина</span><input name="loginLabel" value="${t.loginLabel || ''}" maxlength="40" placeholder="Логин Steam"></label>
-            <label class="sz-field"><span>Подсказка про логин</span><input name="loginHelp" value="${t.loginHelp || ''}" maxlength="200"></label><label class="sz-field"><span>Текст ссылки-подсказки</span><input name="loginLink" value="${t.loginLink || ''}" maxlength="40" placeholder="Как узнать логин?"></label></div>` : ''}`}
-        <div class="sz-row3"><label class="sz-field"><span>Строка под кнопкой</span><input name="note" value="${t.note || ''}" maxlength="120"></label><label class="sz-field"><span>Ссылка в строке</span><input name="noteLink" value="${t.noteLink || ''}" maxlength="200" placeholder="/c/gta"></label><label class="sz-field"><span>Текст ссылки</span><input name="noteLinkText" value="${t.noteLinkText || ''}" maxlength="40"></label></div>
+        <div class="ad-tu-step"><h4><i>1</i>Вкладка</h4>
+          <div class="ad-tu-row"><div class="ad-tu-ico" data-img>${t.icon ? html`<img src="${t.icon}" alt="">` : html`<img src="" alt="" hidden><span class="ad-tu-ico-b">${ICONS[t.brand] || ''}</span>`}<input type="hidden" name="icon" value="${t.icon || ''}">
+              <label class="ad-img-all" aria-label="Загрузить свой значок"><input type="file" accept="image/png,image/jpeg,image/webp" data-img-file></label></div>
+            <label class="sz-field"><span>Название</span><input name="name" value="${t.name || ''}" maxlength="30" required></label>
+            <label class="sz-field"><span>Коротко, для телефона</span><input name="short" value="${t.short || ''}" maxlength="16" placeholder="${t.name || ''}"></label>
+            <label class="sz-field"><span>Значок</span><select name="brand">${Object.entries(ICONS).map(([k, v]) => html`<option value="${k}" ${t.brand === k ? 'selected' : ''}>${v}</option>`)}</select></label></div>
+          <small class="sz-muted">Свой значок: нажмите на квадрат слева и выберите картинку (квадратная, от 64 × 64). ${t.icon ? html`<button class="ad-linkbtn" name="icon_reset" value="1">Вернуть стандартный</button>` : ''}</small></div>
+        <div class="ad-tu-step"><h4><i>2</i>Что выбирает покупатель</h4>
+          <div class="ad-tu-kinds">${Object.entries(KIND_HELP).map(([k, [n, h]]) => html`<label class="ad-tu-kind ${t.kind === k ? 'is-on' : ''}"><input type="radio" name="kind" value="${k}" ${t.kind === k ? 'checked' : ''} data-autosubmit><b>${n}</b><small>${h}</small></label>`)}</div></div>
+        <div class="ad-tu-step"><h4><i>3</i>${t.kind === 'options' ? 'Цена и кнопки выбора' : 'Суммы и регионы'}</h4>
+        ${t.kind === 'options' ? html`<label class="sz-field ad-w-s"><span>Цена без доплат, ₽</span><input name="base" value="${t.base ?? ''}" inputmode="numeric"></label>
+          <p class="sz-muted ad-tu-hint">Каждая колонка — ряд кнопок на сайте. Сверху название ряда, ниже по строке на кнопку: «Название = доплата в ₽». Флаг страны — код в конце: «Турция = 0 TR».</p>
+          <div class="ad-tu-fields">${[0, 1, 2, 3].map((k) => { const f = (t.fields || [])[k] || {}; return html`<div><input name="f_label" value="${f.label || ''}" maxlength="24" placeholder="${k ? 'Ещё ряд (необязательно)' : 'Например: Платформа'}"><textarea name="f_opts" rows="4" data-grow placeholder="PlayStation = 0">${(f.options || []).map((o) => `${o.text} = ${o.add || 0}${o.flag ? ` ${o.flag}` : ''}`).join('\n')}</textarea></div>`; })}</div>`
+          : html`${t.kind === 'amount' ? html`<div class="sz-row3"><label class="sz-field"><span>Быстрые суммы, ₽</span><input name="chips" value="${(t.chips || []).join(', ')}" placeholder="200, 500, 1000"></label>
+            <label class="sz-field"><span>Не меньше, ₽</span><input name="min" value="${t.min ?? ''}" inputmode="numeric"></label><label class="sz-field"><span>Не больше, ₽</span><input name="max" value="${t.max ?? ''}" inputmode="numeric"></label></div>`
+            : html`<label class="sz-field ad-w-s"><span>Как называется баланс</span><input name="balanceName" value="${t.balanceName || ''}" maxlength="20" placeholder="PS"></label>`}
+          <p class="sz-muted ad-tu-hint">${t.kind === 'nominal' ? 'Регион — это кнопка «RU, ₽» на сайте. Номиналы — по строке: «номинал = цена в рублях», например «250 = 446».' : 'Регион — это кнопка «RU, ₽» на сайте. Курс — сколько рублей покупатель платит за 1 единицу валюты региона. Пустые суммы и пределы берутся из полей выше.'}</p>
+          <div class="ad-regs" data-regs>${head}${(t.regions || []).map((r) => regRow(r))}</div>
+          <template data-reg-tpl>${regRow({})}</template><button type="button" class="sz-btn sz-btn-line ad-btn-xs ad-self-start" data-reg-add>${I.plus} Регион</button>
+          ${t.kind === 'amount' ? html`<div class="sz-row3"><label class="sz-field"><span>Поле для логина</span><input name="loginLabel" value="${t.loginLabel || ''}" maxlength="40" placeholder="Логин Steam"></label>
+            <label class="sz-field"><span>Подсказка про логин</span><input name="loginHelp" value="${t.loginHelp || ''}" maxlength="200"></label><label class="sz-field"><span>Ссылка-подсказка</span><input name="loginLink" value="${t.loginLink || ''}" maxlength="40" placeholder="Как узнать логин?"></label></div>` : ''}`}</div>
+        <div class="ad-tu-step"><h4><i>4</i>Строка под кнопкой «Купить» <small class="sz-muted">необязательно</small></h4>
+          <div class="sz-row3"><label class="sz-field"><span>Текст</span><input name="note" value="${t.note || ''}" maxlength="120"></label><label class="sz-field"><span>Куда ведёт ссылка</span><input name="noteLink" value="${t.noteLink || ''}" maxlength="200" placeholder="/c/gta"></label><label class="sz-field"><span>Текст ссылки</span><input name="noteLinkText" value="${t.noteLinkText || ''}" maxlength="40"></label></div></div>
         <div class="sz-form-foot"><button class="sz-btn sz-btn-ghost ad-danger" formaction="/admin/content/topup/${ti}/delete" formnovalidate data-confirm="Удалить вкладку «${t.name}»?">${I.trash} Удалить вкладку</button><button class="sz-btn sz-btn-main">Сохранить</button></div></form>` : ''}
     </div>
-    <div class="ad-topup-prev" data-topup-prev data-names="${topup.filter((x) => !x.hidden).map((x) => x.name).join('|')}"><small class="sz-muted">Так блок выглядит на сайте сейчас.</small>${topupBlock(topup.filter((x) => !x.hidden))}</div>
   </section>`;
 }
+adminV2.post('/content/flag', form, (req, res) => {
+  const key = ['public_home_spot', 'public_home_topup'].includes(req.body.key) ? req.body.key : null; if (!key) return res.redirect('/admin/content#topup');
+  const on = [].concat(req.body.on || []).includes('1'); const r = saveSetting(key, on, req.user.email);
+  if (r.ok && !r.same) AC.audit(req, 'Изменил настройку', { area: 'settings', type: 'setting', id: key, label: REGISTRY[key]?.label || key, before: r.before, after: r.after });
+  res.redirect('/admin/content#topup');
+});
 const saveTopup = (req, list, what) => { AC.saveContent('topup', list, req.user.email); AC.audit(req, `Пополнение: ${what}`, { area: 'content', type: 'content', label: 'Пополнение', after: list.map((x) => `${x.name}${x.hidden ? ' (скрыт)' : ''}`) }); };
 adminV2.post('/content/topup/new', form, (req, res) => {
   const list = [...homeContent('topup'), { name: 'Новая вкладка', short: 'Новая', brand: 'steam', kind: 'amount', chips: [200, 500, 1000], min: 100, max: 50000, regions: [{ code: 'RU', cur: 'RUB', label: 'RU, ₽', rate: 1 }], hidden: true }];
@@ -253,7 +281,7 @@ adminV2.post('/content/topup/:i', bigParse, (req, res, next) => {
   if (!/^\d+$/.test(req.params.i)) return next();
   const list = [...homeContent('topup')]; const i = Number(req.params.i); const t0 = list[i]; if (!t0) return res.redirect('/admin/content#topup');
   const b = req.body; const kind = TKINDS[b.kind] ? b.kind : t0.kind;
-  const t = { ...t0, name: str(b.name, 30) || t0.name, short: str(b.short, 16) || null, kind, note: str(b.note, 120) || null, noteLink: /^\/[\w\-/?=&%.]*$/.test(str(b.noteLink)) ? str(b.noteLink) : null, noteLinkText: str(b.noteLinkText, 40) || null };
+  const t = { ...t0, brand: ['steam', 'ps', 'xbox', 'gta', 'tg', 'apple'].includes(b.brand) ? b.brand : t0.brand, icon: b.icon_reset ? null : (imgVal(b.icon) || t0.icon || null), name: str(b.name, 30) || t0.name, short: str(b.short, 16) || null, kind, note: str(b.note, 120) || null, noteLink: /^\/[\w\-/?=&%.]*$/.test(str(b.noteLink)) ? str(b.noteLink) : null, noteLinkText: str(b.noteLinkText, 40) || null };
   if (kind !== t0.kind) { list[i] = { ...t, regions: t0.regions || [{ code: 'RU', cur: 'RUB', label: 'RU, ₽', rate: 1 }], fields: t0.fields || [] }; saveTopup(req, list, `сменил тип «${t.name}»`); return res.redirect(`/admin/content?tt=${i}#topup`); }
   if (kind === 'options') {
     t.base = Number(b.base) || t0.base || 0;
