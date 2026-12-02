@@ -613,36 +613,65 @@ a.ad-kpi:hover { border-color: var(--ad-line2); }
 
 /* ===== Разбор 11 ===== */
 /* Столбики: число по центру над столбиком, ось и подписи под графиком */
-.ad-bars { --bh: 170px; }
-.ad-bars-plot, .ad-bars-x { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-.ad-bars-plot { height: var(--bh); align-items: end; border-bottom: 1px solid var(--sz-line); }
-.ad-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; border-radius: 8px 8px 0 0; cursor: default; }
-.ad-bar:hover { background: var(--sz-hover); }
-.ad-bar span { font-size: .72rem; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; min-height: 12px; margin-bottom: 5px; text-align: center; }
-.ad-bar i { display: block; width: 64%; max-width: 30px; border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--text) 18%, transparent); }
-.ad-bar:hover i { background: color-mix(in srgb, var(--text) 34%, transparent); }
-.ad-bar.is-hot i { background: #ff6a13; } .ad-bar.is-hot span { font-weight: 700; }
-.ad-bar i.h-0 { height: 0; }
-.ad-bars-x { padding-top: 6px; } .ad-bars-x small { text-align: center; font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ad-bars.n-24 .ad-bars-plot, .ad-bars.n-24 .ad-bars-x { gap: 4px; }
-.ad-bars.n-24 .ad-bar span { font-size: .66rem; }
-.ad-bar i.h-5 { height: calc((var(--bh) - 20px) * 0.05); }
-.ad-bar i.h-10 { height: calc((var(--bh) - 20px) * 0.10); }
-.ad-bar i.h-15 { height: calc((var(--bh) - 20px) * 0.15); }
-.ad-bar i.h-20 { height: calc((var(--bh) - 20px) * 0.20); }
-.ad-bar i.h-25 { height: calc((var(--bh) - 20px) * 0.25); }
-.ad-bar i.h-30 { height: calc((var(--bh) - 20px) * 0.30); }
-.ad-bar i.h-35 { height: calc((var(--bh) - 20px) * 0.35); }
-.ad-bar i.h-40 { height: calc((var(--bh) - 20px) * 0.40); }
-.ad-bar i.h-45 { height: calc((var(--bh) - 20px) * 0.45); }
-.ad-bar i.h-50 { height: calc((var(--bh) - 20px) * 0.50); }
-.ad-bar i.h-55 { height: calc((var(--bh) - 20px) * 0.55); }
-.ad-bar i.h-60 { height: calc((var(--bh) - 20px) * 0.60); }
-.ad-bar i.h-65 { height: calc((var(--bh) - 20px) * 0.65); }
-.ad-bar i.h-70 { height: calc((var(--bh) - 20px) * 0.70); }
-.ad-bar i.h-75 { height: calc((var(--bh) - 20px) * 0.75); }
-.ad-bar i.h-80 { height: calc((var(--bh) - 20px) * 0.80); }
-.ad-bar i.h-85 { height: calc((var(--bh) - 20px) * 0.85); }
-.ad-bar i.h-90 { height: calc((var(--bh) - 20px) * 0.90); }
-.ad-bar i.h-95 { height: calc((var(--bh) - 20px) * 0.95); }
-.ad-bar i.h-100 { height: calc((var(--bh) - 20px) * 1.00); }
+.ad-vb { --bh: 170px; }
+.ad-vb-plot, .ad-vb-x { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.ad-vb-plot { height: var(--bh); align-items: end; border-bottom: 1px solid var(--sz-line); }
+.ad-vb-c { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; border-radius: 8px 8px 0 0; cursor: default; }
+.ad-vb-c:hover { background: var(--sz-hover); }
+.ad-vb-c span { font-size: .72rem; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; min-height: 12px; margin-bottom: 5px; text-align: center; }
+.ad-vb-c i { display: block; width: 64%; max-width: 30px; border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--text) 18%, transparent); }
+.ad-vb-c:hover i { background: color-mix(in srgb, var(--text) 34%, transparent); }
+.ad-vb-c.is-hot i { background: #ff6a13; } .ad-vb-c.is-hot span { font-weight: 700; }
+.ad-vb-c i.h-0 { height: 0; }
+.ad-vb-x { padding-top: 6px; } .ad-vb-x small { text-align: center; font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ad-vb.n-24 .ad-vb-plot, .ad-vb.n-24 .ad-vb-x { gap: 4px; }
+.ad-vb.n-24 .ad-vb-c span { font-size: .66rem; }
+.ad-vb-c i.h-5 { height: calc((var(--bh) - 20px) * 0.05); }
+.ad-vb-c i.h-10 { height: calc((var(--bh) - 20px) * 0.10); }
+.ad-vb-c i.h-15 { height: calc((var(--bh) - 20px) * 0.15); }
+.ad-vb-c i.h-20 { height: calc((var(--bh) - 20px) * 0.20); }
+.ad-vb-c i.h-25 { height: calc((var(--bh) - 20px) * 0.25); }
+.ad-vb-c i.h-30 { height: calc((var(--bh) - 20px) * 0.30); }
+.ad-vb-c i.h-35 { height: calc((var(--bh) - 20px) * 0.35); }
+.ad-vb-c i.h-40 { height: calc((var(--bh) - 20px) * 0.40); }
+.ad-vb-c i.h-45 { height: calc((var(--bh) - 20px) * 0.45); }
+.ad-vb-c i.h-50 { height: calc((var(--bh) - 20px) * 0.50); }
+.ad-vb-c i.h-55 { height: calc((var(--bh) - 20px) * 0.55); }
+.ad-vb-c i.h-60 { height: calc((var(--bh) - 20px) * 0.60); }
+.ad-vb-c i.h-65 { height: calc((var(--bh) - 20px) * 0.65); }
+.ad-vb-c i.h-70 { height: calc((var(--bh) - 20px) * 0.70); }
+.ad-vb-c i.h-75 { height: calc((var(--bh) - 20px) * 0.75); }
+.ad-vb-c i.h-80 { height: calc((var(--bh) - 20px) * 0.80); }
+.ad-vb-c i.h-85 { height: calc((var(--bh) - 20px) * 0.85); }
+.ad-vb-c i.h-90 { height: calc((var(--bh) - 20px) * 0.90); }
+.ad-vb-c i.h-95 { height: calc((var(--bh) - 20px) * 0.95); }
+.ad-vb-c i.h-100 { height: calc((var(--bh) - 20px) * 1.00); }
+/* Рейтинги «Лучшие продавцы/товары»: номер, название в одну строку с многоточием, подпись, сумма справа — цена не сползает */
+.ad-rank { list-style: none; margin: 0; padding: 0; }
+.ad-rank li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--sz-line); }
+.ad-rank li:first-child { border-top: 0; }
+.ad-rank i { font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.ad-rank a { color: var(--text); }
+.ad-rank small { color: var(--muted); font-size: .84rem; white-space: nowrap; }
+.ad-rank b { white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; min-width: 96px; }
+.ad .sz-card-h .sz-seg { margin-left: auto; } .ad .sz-card-h .sz-seg + a { margin-left: 8px; }
+/* Период «По дате» */
+.ad-range { position: relative; }
+.ad-range > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: 12px; background: var(--sz-hover); font-size: .86rem; font-weight: 550; color: var(--muted); cursor: pointer; }
+.ad-range > summary::-webkit-details-marker { display: none; }
+.ad-range.is-on > summary, .ad-range[open] > summary { color: var(--text); background: var(--sz-panel); box-shadow: inset 0 0 0 1px var(--sz-line); }
+.ad-range > summary svg { width: 15px; height: 15px; }
+.ad-range-pop { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; display: flex; gap: 10px; align-items: end; padding: 14px; border-radius: 14px; background: var(--sz-panel); box-shadow: 0 10px 30px rgba(0,0,0,.14); border: 1px solid var(--sz-line); }
+.ad-range-pop label { display: grid; gap: 4px; font-size: .8rem; color: var(--muted); }
+.ad-range-pop input[type=date] { height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--sz-line); background: var(--sz-field, var(--sz-hover)); font: inherit; color: var(--text); }
+.ad-dash-sec { margin-left: auto; min-width: 220px; }
+/* Меню профиля: разделитель и текущий кабинет */
+.sz-acc-pop hr { border: 0; border-top: 1px solid var(--sz-line); margin: 4px 0; }
+.sz-acc-pop a.is-here { background: var(--sz-hover); font-weight: 600; }
+/* Подсветка строк при наведении повторяет скругление карточки (разбор 11: «выделение квадратное, острое») */
+.ad-audit { padding: 6px; } .ad-audit-row summary { border-radius: 12px; } .ad-audit-row { border-top-color: transparent; } .ad-audit-row + .ad-audit-row summary { box-shadow: 0 -1px 0 var(--sz-line); }
+.ad .sz-table .sz-tr:first-child, .ad .sz-card > .sz-tr:first-child { border-top-left-radius: inherit; border-top-right-radius: inherit; }
+.ad .sz-table .sz-tr:last-child, .ad .sz-card > .sz-tr:last-child { border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
+.ad-feed li { border-radius: 12px; }
+/* Тема в админке переключается сразу, как на витрине: без перекраски каждого элемента (было «моргает и тормозит») */
+html.sz-themeanim body.ad-body *:not(.ec-track):not(.ec-sun):not(.ec-moon), html.sz-themeanim body.ad-body *::before, html.sz-themeanim body.ad-body *::after { transition: none !important; }

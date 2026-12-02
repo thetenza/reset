@@ -176,3 +176,6 @@
     img.src = url;
   }
 })();
+
+// Выпадающий список-переход (data-go): выбрал пункт — открылась ссылка
+document.addEventListener('change', (e) => { const s = e.target.closest?.('select[data-go]'); if (s && s.value) location.href = s.value; });
