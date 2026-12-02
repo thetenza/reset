@@ -1107,8 +1107,19 @@ document.addEventListener('click', (e) => {
     const w = Math.round(Math.max(260, Math.min(480, (conv.getBoundingClientRect().width + side.getBoundingClientRect().width) / 2)));
     document.documentElement.style.setProperty('--sc-side-w-d', `${w}px`); set('reset:w-side-d', String(w));
   };
+  // разбор 10 (15:06): повторное нажатие «Выровнять» возвращает окно к размеру, который был до выравнивания
   const align = (box) => {
-    const { side } = parts(box); box.open = true; set(OPEN, '1'); widen(side);
+    const { side, list } = parts(box); const root = document.documentElement;
+    if (box.dataset.aligned && box._prev) {
+      const pv = box._prev; delete box.dataset.aligned; box._prev = null;
+      const sc = side.closest('.sc'); sc?.classList.add('is-resetting'); setTimeout(() => sc?.classList.remove('is-resetting'), 400);
+      if (pv.w) { root.style.setProperty('--sc-side-w-d', pv.w); set('reset:w-side-d', parseInt(pv.w, 10)); } else { root.style.removeProperty('--sc-side-w-d'); set('reset:w-side-d', ''); }
+      if (pv.h) { list.style.setProperty('--case-h', pv.h); set(KEY, parseInt(pv.h, 10)); } else { list.style.removeProperty('--case-h'); set(KEY, ''); }
+      const b0 = box.querySelector('[data-case-align]'); if (b0) { b0.classList.remove('is-on'); if (b0.dataset.tip0) b0.dataset.tip = b0.dataset.tip0; } return;
+    }
+    box._prev = { w: root.style.getPropertyValue('--sc-side-w-d'), h: list.style.getPropertyValue('--case-h') }; box.dataset.aligned = '1';
+    const b1 = box.querySelector('[data-case-align]'); if (b1) { b1.classList.add('is-on'); b1.dataset.tip0 = b1.dataset.tip0 || b1.dataset.tip; b1.dataset.tip = 'Вернуть прежний размер'; }
+    box.open = true; set(OPEN, '1'); widen(side);
     const h = setH(box, room(box)); set(KEY, String(h));
     const head = side.querySelector('.sc-side-h');
     const top = box.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop - (head ? head.offsetHeight : 0) - 10;
@@ -1155,7 +1166,7 @@ document.addEventListener('click', (e) => {
   const sc = document.querySelector('.sc'); sc?.classList.add('is-resetting');
   const root = document.documentElement; root.style.removeProperty('--sc-side-w'); root.style.removeProperty('--sc-side-w-d');
   document.querySelectorAll('.sc-side [data-case-list]').forEach((l) => l.style.removeProperty('--case-h'));
-  document.querySelectorAll('.sc-side details[data-case]').forEach((d) => { d.open = true; });
+  document.querySelectorAll('.sc-side details[data-case]').forEach((d) => { d.open = true; delete d.dataset.aligned; d._prev = null; const b = d.querySelector('[data-case-align]'); if (b) { b.classList.remove('is-on'); if (b.dataset.tip0) b.dataset.tip = b.dataset.tip0; } });
   document.querySelectorAll('.sc-side details[data-keep]').forEach((d) => { if (d.dataset.def) d.open = d.dataset.def === '1'; });
   document.querySelector('.sc-side')?.scrollTo({ top: 0, behavior: 'smooth' });
   setTimeout(() => sc?.classList.remove('is-resetting'), 400);
