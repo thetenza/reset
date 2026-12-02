@@ -208,11 +208,11 @@ export function demoLoadYear() {
   // Сообщения об ошибках (разбор 11.3): новые и решённые, из всех кабинетов
   try {
     if (!db.prepare('SELECT COUNT(*) AS n FROM bug_reports').get().n) {
-      const insB = db.prepare('INSERT INTO bug_reports (id, created_at, user_id, email, area, url, body, image, ua, viewport, status) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+      const insB = db.prepare('INSERT INTO bug_reports (id, created_at, user_id, email, area, url, body, image, images, ua, viewport, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
       const PX = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN89+7dfwAJXQPlZ9n2zQAAAABJRU5ErkJggg==';
       const B = [
         ['seller', '/seller/products/new', 'При загрузке картинки больше 5 МБ кнопка «Сохранить» крутится и ничего не происходит. Пришлось обновлять страницу, черновик пропал.', 'seller.ok@mail.ru', 'new', 1],
-        ['site', '/c/steam', 'На телефоне фильтр «Цена» перекрывает первую карточку, не могу нажать на товар.', 'kirill.v@yandex.ru', 'new', 1],
+        ['site', '', 'На телефоне фильтр «Цена» перекрывает первую карточку, не могу нажать на товар.', 'kirill.v@yandex.ru', 'new', 1],
         ['buyer', '/account/orders', 'Заказ оплатил через СБП, деньги списались, а в заказах он висит «Ожидает оплаты» уже 10 минут.', 'anna.p@gmail.com', 'new', 0],
         ['seller', '/seller/chat', 'Быстрые ответы через «/» не вставляются, если в сообщении уже есть текст.', 'gamestore@mail.ru', 'new', 0],
         ['admin', '/admin/ledger', 'В журнале денег при выборе периода «Год» долго грузится, секунд 8.', null, 'new', 0],
@@ -220,7 +220,7 @@ export function demoLoadYear() {
         ['buyer', '/account/reviews', 'Не могу изменить отзыв: кнопка «Сохранить» серая, хотя прошло 3 дня.', 'max.k@mail.ru', 'done', 0],
         ['seller', '/seller/finance', 'В выгрузке CSV дата в формате 2026-11-03, Excel не понимает.', 'keys-shop@yandex.ru', 'done', 0],
       ];
-      B.forEach((b, i) => insB.run(newId('bug'), Date.now() - (i * 7 + int(1, 6)) * 3_600_000, null, b[3], b[0], b[1], b[2], b[5] ? PX : null, 'Mozilla/5.0', i % 3 ? '1920×1080' : '390×844', b[4]));
+      B.forEach((b, i) => insB.run(newId('bug'), Date.now() - (i * 7 + int(1, 6)) * 3_600_000, null, b[3], b[0], b[1], b[2], b[5] ? PX : null, b[5] ? JSON.stringify(Array(i ? 1 : 3).fill(PX)) : null, 'Mozilla/5.0', i % 3 ? '1920×1080' : '390×844', b[4]));
     }
   } catch (e) { console.error('[admin demo] bugs', e.message); }
   db.exec('COMMIT');

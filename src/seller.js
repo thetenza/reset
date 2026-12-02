@@ -219,8 +219,7 @@ export function feeFor(store, categoryId) {
   if (c?.fee_pct != null) return c.fee_pct;
   const parent = c?.parent_id ? db.prepare('SELECT fee_pct FROM categories WHERE id = ?').get(c.parent_id) : null;
   if (parent?.fee_pct != null) return parent.fee_pct;
-  const d = Number(setting('seller_fee_pct'));
-  return Number.isFinite(d) ? d : FEE_PCT;
+  return FEE_PCT; // общая настройка seller_fee_pct убрана (разбор 11.50): комиссия задаётся у категории
 }
 const MSK = 3 * 3_600_000;
 export const dayStart = (t) => Math.floor((t + MSK) / 86_400_000) * 86_400_000 - MSK;

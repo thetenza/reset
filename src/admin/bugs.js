@@ -2,7 +2,7 @@
 // Каждую можно скопировать одним текстом для разработчика и отметить «Решено».
 import { html } from '../html.js';
 import { db } from '../db.js';
-import { listBugs, bugImage, setBugStatus, bugText, AREA_LABEL } from '../bugs.js';
+import { listBugs, bugImages, setBugStatus, bugText, AREA_LABEL } from '../bugs.js';
 import * as AC from './core.js';
 import { adminV2, send, form, back, params, paginate } from './index.js';
 import { pageHead, I, A, fmtDT, pill, empty, pager, qs, tabs } from './ui.js';
@@ -21,15 +21,17 @@ adminV2.get('/bugs', (req, res) => {
       <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Текст, адрес страницы или почта" data-debounce aria-label="Поиск"></label>
       <select name="area" data-autosubmit aria-label="Где"><option value="">Везде</option>${Object.entries(AREA_LABEL).map(([k, t]) => html`<option value="${k}" ${P.area === k ? 'selected' : ''}>${t}</option>`)}</select></form>
     ${d.list.length ? html`<div class="ad-bugs">${d.list.map((b) => html`<article class="sz-card ad-bug ${b.status === 'done' ? 'is-done' : ''}">
-        ${b.has_image ? html`<a class="ad-bug-img" href="/admin/bugs/${b.id}/image" target="_blank" rel="noopener" data-no-spa><img src="/admin/bugs/${b.id}/image" alt="Скриншот" loading="lazy"></a>` : html`<span class="ad-bug-img is-none">без скриншота</span>`}
+        ${b.image_count ? html`<a class="ad-bug-img" href="/admin/bugs/${b.id}/image" target="_blank" rel="noopener" data-no-spa><img src="/admin/bugs/${b.id}/image" alt="Скриншот" loading="lazy">${b.image_count > 1 ? html`<i class="ad-bug-n">+${b.image_count - 1}</i>` : ''}</a>` : html`<span class="ad-bug-img is-none">без скриншота</span>`}
         <div class="ad-bug-t"><div class="ad-bug-h">${pill({ label: AREA_LABEL[b.area] || b.area, tone: b.area === 'admin' ? 'gray' : 'blue' })}<span class="sz-muted">${fmtDT(b.created_at)} · ${b.user_id ? html`<a href="/admin/users/${b.user_id}">${b.email}</a>` : b.email || 'гость'} · ${b.viewport || ''}</span></div>
-          <p class="ad-bug-b">${b.body}</p><a class="ad-bug-u" href="${b.url}" target="_blank" rel="noopener" data-no-spa>${b.url}</a></div>
+          <p class="ad-bug-b">${b.body}</p>${b.url ? html`<a class="ad-bug-u" href="${b.url}" target="_blank" rel="noopener" data-no-spa>${b.url}</a>` : html`<span class="ad-bug-u">ссылку не указали</span>`}
+          ${b.image_count > 1 ? html`<div class="ad-bug-more">${Array.from({ length: b.image_count }, (_, i) => html`<a href="/admin/bugs/${b.id}/image?n=${i}" target="_blank" rel="noopener" data-no-spa><img src="/admin/bugs/${b.id}/image?n=${i}" alt="Скриншот ${i + 1}" loading="lazy"></a>`)}</div>` : ''}</div>
         <div class="ad-bug-a"><button type="button" class="sz-btn sz-btn-line" data-copy="${bugText(b.id) || ''}">Скопировать</button>
           <form method="post" action="/admin/bugs/${b.id}"><input type="hidden" name="ret" value="${qs(base, P)}">${b.status === 'new' ? html`<button class="sz-btn sz-btn-ink" name="s" value="done">${I.check} Решено</button>` : html`<button class="sz-btn sz-btn-ghost" name="s" value="new">Вернуть в новые</button>`}</form></div></article>`)}</div>${pager(base, { ...P, page: '' }, d, [50, 100])}`
       : empty(A.shield || I.info, q || P.area ? 'Ничего не нашли' : st === '' ? 'Новых сообщений нет' : 'Пусто', 'Кнопка «Сообщить об ошибке» есть на сайте и во всех кабинетах.')}` });
 });
 adminV2.get('/bugs/:id/image', (req, res) => {
-  const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(bugImage(req.params.id) || '');
+  const n = Math.max(0, Math.min(4, Number(req.query.n) || 0));
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(bugImages(req.params.id)[n] || '');
   if (!m) return res.status(404).end();
   res.set('Content-Type', m[1]).set('Cache-Control', 'private, max-age=3600').send(Buffer.from(m[2], 'base64'));
 });

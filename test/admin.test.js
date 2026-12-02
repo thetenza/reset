@@ -15,18 +15,18 @@ const S = await import('../src/seller.js');
 const auth = await import('../src/auth.js');
 
 test('настройка: проверка значения, история, откат', () => {
-  assert.equal(ST.saveSetting('seller_fee_pct', '6', 'boss@x.ru').ok, false); // только из шкалы
-  assert.equal(ST.saveSetting('seller_fee_pct', '8', 'boss@x.ru').ok, true);
-  assert.equal(ST.setting('seller_fee_pct'), 8);
+  assert.equal(ST.saveSetting('finance_payout_fee_pct', '50', 'boss@x.ru').ok, false); // больше предела
+  assert.equal(ST.saveSetting('finance_payout_fee_pct', '2', 'boss@x.ru').ok, true);
+  assert.equal(ST.setting('finance_payout_fee_pct'), 2);
   assert.equal(ST.saveSetting('nope_key', '1', 'boss@x.ru').ok, false);
-  assert.equal(ST.settingsHistory(5)[0].key, 'seller_fee_pct');
+  assert.equal(ST.settingsHistory(5)[0].key, 'finance_payout_fee_pct');
 });
 
 test('комиссия: магазин важнее категории, категория важнее общей', () => {
   db.prepare("INSERT INTO users (id, email, created_at) VALUES ('usr_s', 's@x.ru', 0)").run();
   const store = S.createStore('usr_s', { name: 'Тест Шоп', agree: 1 }).store;
   db.prepare("INSERT OR IGNORE INTO categories (id, slug, name, created_at) VALUES ('cat_t', 'tst', 'Тест', 0)").run();
-  assert.equal(S.feeFor(store, 'cat_t'), 8);
+  assert.equal(S.feeFor(store, 'cat_t'), S.FEE_PCT); // общая комиссия по умолчанию (настройка убрана, разбор 11.50)
   db.prepare("UPDATE categories SET fee_pct = 3 WHERE id = 'cat_t'").run();
   assert.equal(S.feeFor(store, 'cat_t'), 3);
   assert.equal(S.feeFor({ ...store, fee_pct: 0 }, 'cat_t'), 0);
