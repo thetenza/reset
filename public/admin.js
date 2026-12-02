@@ -46,6 +46,8 @@
     const o = (k, v) => { const b = f.querySelector(`[data-o="${k}"]`); if (b) b.textContent = v; };
     o('buyer', rubF(a)); o('seller', rubF(a * (100 - fee) / 100)); o('fee', rubF(a * fee / 100)); o('psp', `≈ ${rubF(a * psp / 100)}`);
   }
+  // 11.61: смена темы без моргания — на миг выключаем все переходы, цвета меняются разом, как на витрине
+  window.addEventListener('click', (e) => { if (!e.target.closest?.('[data-sz-theme],[data-theme-set]')) return; const r = document.documentElement; r.classList.add('ad-no-tr'); requestAnimationFrame(() => requestAnimationFrame(() => r.classList.remove('ad-no-tr'))); }, true);
   document.addEventListener('click', (e) => { const q = e.target.closest?.('[data-ref-quick]'); if (!q) return; const f = q.closest('[data-refund]'); const pct = f.querySelector('[data-ref-pct]'); pct.value = q.dataset.refQuick; refCalc(f, 'pct'); });
   document.addEventListener('input', (e) => {
     const el = e.target;
@@ -182,6 +184,12 @@
     if (!tpl || $$('[data-ban]', form).length >= 6) return;
     box.append(tpl.content.cloneNode(true)); banNumbers(form);
   }
+  // Разбор 11.47: баннеры можно перетаскивать мышкой за ⠿
+  let dragBan = null;
+  document.addEventListener('mousedown', (e) => { const h = e.target.closest?.('.ad-drag'); const b = h?.closest('[data-ban]'); if (b) b.draggable = true; });
+  document.addEventListener('dragstart', (e) => { const b = e.target.closest?.('[data-ban]'); if (b?.draggable) { dragBan = b; b.classList.add('is-drag'); } });
+  document.addEventListener('dragover', (e) => { if (!dragBan) return; const over = e.target.closest?.('[data-ban]'); if (!over || over === dragBan || over.parentElement !== dragBan.parentElement) return; e.preventDefault(); const r = over.getBoundingClientRect(); if (e.clientY < r.top + r.height / 2) over.before(dragBan); else over.after(dragBan); });
+  document.addEventListener('dragend', () => { if (!dragBan) return; dragBan.classList.remove('is-drag'); dragBan.draggable = false; banNumbers(dragBan.closest('form')); dragBan = null; });
   function banMove(btn) {
     const b = btn.closest('[data-ban]'); const f = b.closest('form'); const d = Number(btn.dataset.banMove);
     const sib = d < 0 ? b.previousElementSibling : b.nextElementSibling; if (!sib?.matches('[data-ban]')) return;

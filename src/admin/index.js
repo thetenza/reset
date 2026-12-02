@@ -28,6 +28,7 @@ export function menuCounts() {
       AND NOT EXISTS (SELECT 1 FROM order_disputes d WHERE d.ticket_id = t.id)`)
     + n(`SELECT COUNT(*) AS n FROM (SELECT store_id, MAX(id) AS last FROM store_support GROUP BY store_id) x JOIN store_support m ON m.id = x.last WHERE m.sender = 'seller'`);
   return {
+    bugs: SETTINGS.setting('admin_bug_badge') === false ? 0 : n("SELECT COUNT(*) AS n FROM bug_reports WHERE status = 'new'"),
     support: supportWaiting,
     disputes: n("SELECT COUNT(*) AS n FROM order_disputes WHERE status = 'open'"),
     load: (() => { try { return n('SELECT COUNT(*) AS n FROM load_alerts WHERE created_at > ?', Date.now() - 3_600_000); } catch { return 0; } })(),

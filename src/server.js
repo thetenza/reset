@@ -16,6 +16,7 @@ import './admin/support.js';
 import './admin/platform.js';
 import './admin/load.js';
 import './admin/alerts.js';
+import './admin/bugs.js';
 import { caseChat } from './case-chat.js';
 import './admin/ledger.js';
 import * as money from './money.js';

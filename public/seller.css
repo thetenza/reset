@@ -2307,3 +2307,5 @@ tr.rk-tpl-p td { padding: 9px 12px !important; border-bottom: 1px solid var(--sz
 /* разбор 10: меню профиля — переходы между кабинетами */
 .sz-acc-pop .sz-acc-sep { display: block; height: 1px; margin: 4px 8px; background: var(--sz-line); }
 .sz-bug-btn { color: var(--muted); } .sz-bug-btn:hover { color: var(--text); }
+@media (min-width: 861px) { .sz-main.is-bare { overflow: hidden; } } /* разбор 11: рабочие зоны чатов не прокручивают страницу */
+body.sz-body > svg:not([class]) { position: absolute; width: 0; height: 0; overflow: hidden; }

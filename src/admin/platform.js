@@ -155,6 +155,7 @@ adminV2.post('/moderation/review/:id/:act', form, (req, res, next) => {
 // ---------- Главная страница: баннеры, плитки, главные товары (1.8.3) ----------
 const readCfg = (file, d) => { try { return JSON.parse(fs.readFileSync(path.join(config.root, 'config', file), 'utf8')); } catch { return d; } };
 export const homeContent = (key) => AC.content(key) ?? readCfg(`${key}.json`, []);
+const EYEBROW_FONTS = { '': 'Заглавные, мелко', plain: 'Обычные буквы', big: 'Крупно, как заголовок', light: 'Тонкий, без заглавных' };
 const SCENES = { sunset: 'Закат', night: 'Ночь', waves: 'Волны', pier: 'Пирс' };
 adminV2.get('/content', (req, res) => {
   const banners = homeContent('banners'); const tiles = homeContent('tiles'); const topup = homeContent('topup');
@@ -162,9 +163,11 @@ adminV2.get('/content', (req, res) => {
   const img = (name, src, cls) => html`<div class="ad-img ${cls}" data-img><img src="${src || ''}" alt="" ${src ? '' : 'hidden'}><input type="hidden" name="${name}" value="${src || ''}">
     <label class="ad-img-up">${A.upload}<span>Заменить картинку</span><input type="file" accept="image/png,image/jpeg,image/webp" data-img-file></label><label class="ad-img-all" aria-label="Заменить картинку"><input type="file" accept="image/png,image/jpeg,image/webp" data-img-file></label></div>`;
   const banner = (b, i) => html`<div class="sz-card ad-ban" data-ban>
-    <div class="ad-ban-n"><b>Баннер ${i + 1}</b><span class="ad-acts"><button type="button" class="sz-ibtn" data-ban-move="-1" data-tip="Выше">${A.up}</button><button type="button" class="sz-ibtn ad-flip" data-ban-move="1" data-tip="Ниже">${A.up}</button><button type="button" class="sz-ibtn ad-danger" data-ban-del data-tip="Убрать баннер">${I.trash}</button></span></div>
+    <div class="ad-ban-n"><span class="ad-drag" data-tip="Перетащите мышкой, чтобы поменять порядок">⠿</span><b>Баннер ${i + 1}</b>
+      <label class="ad-ban-show"><select name="b_show" aria-label="Показывать баннер"><option value="1">Показывать</option><option value="0" ${b.hidden ? 'selected' : ''}>Скрыт</option></select></label><span class="ad-acts"><button type="button" class="sz-ibtn" data-ban-move="-1" data-tip="Выше">${A.up}</button><button type="button" class="sz-ibtn ad-flip" data-ban-move="1" data-tip="Ниже">${A.up}</button><button type="button" class="sz-ibtn ad-danger" data-ban-del data-tip="Убрать баннер">${I.trash}</button></span></div>
     ${img('b_image', b.image, 'is-ban')}
-    <div class="sz-row2"><label class="sz-field"><span>Надпись сверху</span><input name="b_eyebrow" value="${b.eyebrow || ''}" maxlength="60"></label><label class="sz-field"><span>Заголовок</span><input name="b_title" value="${b.title || ''}" maxlength="80"></label></div>
+    <div class="sz-row3"><label class="sz-field"><span>Надпись сверху</span><input name="b_eyebrow" value="${b.eyebrow || ''}" maxlength="60"></label>
+      <label class="sz-field"><span>Шрифт надписи</span><select name="b_font">${Object.entries(EYEBROW_FONTS).map(([k, t]) => html`<option value="${k}" ${(b.font || '') === k ? 'selected' : ''}>${t}</option>`)}</select></label><label class="sz-field"><span>Заголовок</span><input name="b_title" value="${b.title || ''}" maxlength="80"></label></div>
     <label class="sz-field"><span>Текст под заголовком</span><input name="b_text" value="${b.text || ''}" maxlength="140"></label>
     <div class="sz-row3"><label class="sz-field"><span>Кнопка</span><input name="b_cta" value="${b.cta || ''}" maxlength="30"></label><label class="sz-field"><span>Ссылка</span><input name="b_href" value="${b.href || ''}" maxlength="200" placeholder="/c/gta"></label>
       <label class="sz-field"><span>Фон без картинки</span><select name="b_scene">${Object.entries(SCENES).map(([k, t]) => html`<option value="${k}" ${b.scene === k ? 'selected' : ''}>${t}</option>`)}</select></label></div></div>`;
@@ -280,7 +283,8 @@ adminV2.post('/content/banners', bigParse, (req, res) => {
   const b = req.body; const n = arr(b.b_title).length; const list = [];
   for (let i = 0; i < Math.min(n, 6); i++) {
     const item = { scene: SCENES[arr(b.b_scene)[i]] ? arr(b.b_scene)[i] : 'night', eyebrow: str(arr(b.b_eyebrow)[i], 60) || null, title: str(arr(b.b_title)[i], 80), text: str(arr(b.b_text)[i], 140) || null,
-      cta: str(arr(b.b_cta)[i], 30) || null, href: str(arr(b.b_href)[i], 200) || '/', image: imgVal(arr(b.b_image)[i]), alt: '' };
+      cta: str(arr(b.b_cta)[i], 30) || null, href: str(arr(b.b_href)[i], 200) || '/', image: imgVal(arr(b.b_image)[i]), alt: '',
+      font: EYEBROW_FONTS[arr(b.b_font)[i]] && arr(b.b_font)[i] ? arr(b.b_font)[i] : null, hidden: arr(b.b_show)[i] === '0' };
     if (item.title || item.image) list.push(item);
   }
   const before = homeContent('banners');

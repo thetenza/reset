@@ -748,7 +748,7 @@ html.sz-themeanim body.ad-body *:not(.ec-track):not(.ec-sun):not(.ec-moon), html
 .ad-ref-sum > div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
 .ad-ref-sum > div:first-child b { font-size: 16px; }
 /* Разбор 11.26–11.30: споры — рабочая область вровень с меню, читаемая типографика, крупнее чаты, «Что выдано» на виду */
-@media (min-width: 861px) { .ad-ws { height: calc(100dvh - 16px); margin: 0 8px 8px 0; } }
+@media (min-width: 861px) { .ad-ws { height: calc(100dvh - 16px); margin: 0; } .sz-main.is-bare:has(> .ad-ws) { overflow: hidden; } }
 .ad-claim { padding: 10px 18px; gap: 4px; }
 .ad-claim-r { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .ad-claim .ad-claim-l { color: var(--fg, inherit); font-size: 13.5px; font-weight: 600; min-width: 0; }
@@ -799,3 +799,25 @@ html.sz-themeanim body.ad-body *:not(.ec-track):not(.ec-sun):not(.ec-moon), html
 .ad-tu-fields > div { display: grid; gap: 6px; }
 @media (max-width: 1100px) { .ad-tu { grid-template-columns: 1fr; } .ad-reg, .ad-reg:has(textarea) { grid-template-columns: 1fr 1fr; } .ad-reg-h { display: none; } .ad-tu-fields { grid-template-columns: 1fr 1fr; } }
 .ad-self-start { justify-self: start; }
+/* Разбор 11.46–11.47: плитки как на сайте (6:5), баннер можно скрыть и перетащить */
+.ad-img.is-tile { aspect-ratio: 6 / 5 !important; }
+.ad-ban-n { display: flex; align-items: center; gap: 10px; }
+.ad-drag { cursor: grab; color: var(--muted); font-size: 18px; user-select: none; }
+.ad-ban-show select { min-height: 32px; padding: 0 10px; }
+.ad-ban.is-drag { opacity: .5; }
+.ad-ban-n .ad-acts { margin-left: auto; }
+
+/* Разбор 11.3: сообщения об ошибках */
+.ad-bugs{display:flex;flex-direction:column;gap:10px}
+.ad-bug{display:grid;grid-template-columns:120px 1fr auto;gap:16px;align-items:start;padding:14px 16px}
+.ad-bug.is-done{opacity:.72}
+.ad-bug-img{display:block;width:120px;height:76px;border-radius:10px;overflow:hidden;background:var(--sz-soft,#f3f3f6);border:1px solid var(--sz-line,#e6e6ec)}
+.ad-bug-img img{width:100%;height:100%;object-fit:cover;display:block}
+.ad-bug-img.is-none{display:grid;place-items:center;font-size:12px;color:var(--sz-muted,#888)}
+.ad-bug-h{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
+.ad-bug-b{margin:6px 0 4px;line-height:1.45;white-space:pre-wrap}
+.ad-bug-u{font-size:13px;color:var(--sz-muted,#888);word-break:break-all}
+.ad-bug-a{display:flex;flex-direction:column;gap:6px;align-items:stretch;width:170px}.ad-bug-a form,.ad-bug-a .sz-btn{width:100%;justify-content:center}
+@media (max-width:760px){.ad-bug{grid-template-columns:1fr}.ad-bug-img{width:100%;height:140px}.ad-bug-a{width:auto;flex-direction:row}.ad-bug-a>*{flex:1}}
+/* 11.61: тема меняется разом, без поэлементного моргания */
+.ad-no-tr body :not(.eclipse):not(.eclipse *),.ad-no-tr body{transition:none!important}

@@ -301,6 +301,7 @@ export const topupBlock = (topup) => (topup.length ? html`<div class="glass topu
 
 export function homePage({ user, categories, featured, feedMore = false, demo, banners = [], tiles = [], topup = [], spot = [], catFilter = '', sort = 'popular' }) {
   // Разбор 11.51: блоки главной включаются и выключаются в админке (Настройки → Витрина → Главная страница)
+  banners = banners.filter((b) => !b.hidden); // разбор 11.47: скрытый в админке баннер не показываем
   if (setting('public_home_banners') === false) banners = [];
   if (setting('public_home_tiles') === false) tiles = [];
   if (setting('public_home_spot') === false) spot = [];
@@ -315,7 +316,7 @@ ${banners.length ? html`<section class="wrap hero" data-hero aria-roledescriptio
   ${banners.map((bn, i) => html`<a class="hslide ${i === 0 ? 'is-active' : ''}" href="${bn.href}" ${i ? raw('aria-hidden="true" tabindex="-1"') : ''}>
     <span class="hslide-bg">${bn.image ? html`<img src="${bn.image}" alt="${bn.alt || ''}" draggable="false" ${i ? 'loading="lazy"' : ''}>` : raw(heroScene(bn.scene))}</span>
     ${bn.title ? html`<span class="hslide-text">
-      ${bn.eyebrow ? html`<span class="hs-eyebrow">${bn.eyebrow}</span>` : ''}
+      ${bn.eyebrow ? html`<span class="hs-eyebrow ${bn.font ? `f-${bn.font}` : ''}">${bn.eyebrow}</span>` : ''}
       <span class="hs-title">${bn.title}</span>
       ${bn.text ? html`<span class="hs-sub">${bn.text}</span>` : ''}
       ${bn.cta ? html`<span class="btn-glass">${bn.cta}</span>` : ''}
@@ -334,7 +335,7 @@ ${tiles.length ? html`<section class="wrap tiles" aria-label="Популярны
     <span class="tile-name">${t.name}</span></a>`)}
 </section>` : ''}
 
-<section class="wrap showcase">
+${spot.length || topup.length ? html`<section class="wrap showcase ${spot.length && topup.length ? '' : 'is-one'}">
   <div class="glow glow-a" aria-hidden="true"></div><div class="glow glow-b" aria-hidden="true"></div>
   ${spot.length ? html`<div class="glass glass-orange spot-box" aria-label="Главные товары">
     ${spotCard(spot[0], true)}
@@ -342,7 +343,7 @@ ${tiles.length ? html`<section class="wrap tiles" aria-label="Популярны
   </div>` : ''}
 
   ${topupBlock(topup)}
-</section>
+</section>` : ''}
 
 <section class="wrap section" id="popular">
   <div class="section-head">
