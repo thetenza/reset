@@ -164,6 +164,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
           <button type="button" class="sz-ibtn" data-pop-btn data-bell aria-label="Уведомления" title="Уведомления" aria-expanded="false">${I.bell}${counts.events ? html`<span class="sz-dot" data-bell-dot>${counts.events > 99 ? '99+' : counts.events}</span>` : ''}</button>
           <div class="sz-pop sz-bell" data-bell-list><div class="sz-pop-h">Уведомления <a href="/seller/chats/notifications">Все</a></div><div data-bell-items><p class="sz-muted sz-pad">Загружаем…</p></div></div>
         </div>
+        <button type="button" class="sz-ibtn sz-bug-btn" data-bug-open aria-label="Сообщить об ошибке" data-tip="Сообщить об ошибке"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7.5V6a3 3 0 0 1 6 0v1.5"/><rect x="7" y="7.5" width="10" height="12" rx="5"/><path d="M12 11v8.5M7 12H4M20 12h-3M7.5 16.5 5 18.5M16.5 16.5l2.5 2M7.5 9.5 5 7.5M16.5 9.5 19 7.5"/></svg></button>
         <button type="button" class="eclipse" data-sz-theme role="switch" aria-label="Тёмная тема" title="Светлая / тёмная тема"><span class="ec-track"><span class="ec-sun"></span><span class="ec-moon"></span></span></button>
       </div>
       <div class="sz-pop-wrap sz-acc" data-pop>
@@ -173,7 +174,11 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
           <a href="/seller/settings">${I.gear}Настройки</a>
           <a href="/seller/settings?tab=store">${I.store}Настройки магазина</a>
           <a href="/store/${store.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext}Магазин на сайте</a>
+          <i class="sz-acc-sep"></i>
+          <a href="/" data-no-spa>${I.ext}На площадку</a>
           <a href="/account/purchases" data-no-spa>${I.bag}Мои покупки</a>
+          ${user?.isAdmin ? html`<a href="/admin" data-no-spa>${I.gear}Админка</a>` : ''}
+          <i class="sz-acc-sep"></i>
           <form method="post" action="/logout" data-no-spa><button type="submit">${I.out}Выйти</button></form>
         </div>
       </div>
@@ -194,6 +199,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
 <script src="/static/copytip.js" defer></script>
 <script src="/static/seller.js" defer></script>
 <script src="/static/seller-select.js" defer></script>
+<script src="/static/bug.js" defer></script>
 </body>
 </html>`;
 }

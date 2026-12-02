@@ -1,7 +1,7 @@
 import { formatted, plainText } from './fmt.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { html, raw, paragraphs, formatPrice, formatDate } from './html.js';
+import { html, raw, paragraphs, formatPrice } from './html.js';
 import { config } from './config.js';
 import { LOGO2 } from './logo.js';
 import { wavesSvg } from './waves.js';
@@ -201,13 +201,13 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
   </div>
   <div class="wrap footer-bottom muted small">
     <span>© ${new Date().getFullYear()} ${config.brand}. Оплата и выдача товаров — через Digiseller.</span>
-    <span><button type="button" class="accent-dot" data-accent-toggle aria-label="Переключить цвет оформления (оранжевый / зелёный)" title="Оранжевый / зелёный стиль"></button> <a href="/docs/offer">Оферта</a> · <a href="/docs/privacy">Конфиденциальность</a>${S.email ? html` · <a href="mailto:${S.email}">${S.email}</a>` : ''}</span>
+    <span><button type="button" class="accent-dot" data-accent-toggle aria-label="Переключить цвет оформления (оранжевый / зелёный)" title="Оранжевый / зелёный стиль"></button> <a href="/docs/offer">Оферта</a> · <a href="/docs/privacy">Конфиденциальность</a> · <button type="button" class="foot-bug" data-bug-open>Сообщить об ошибке</button>${S.email ? html` · <a href="mailto:${S.email}">${S.email}</a>` : ''}</span>
   </div>
 </footer>
 ${user ? '' : authModal()}
 ${reviewModal()}
 ${support ? supportWidget(user, support !== 'menu') : ''}
-${['/static/copytip.js', '/static/site.js', '/static/buyer.js', '/static/tips.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
+${['/static/copytip.js', '/static/site.js', '/static/buyer.js', '/static/tips.js', '/static/bug.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
 </body>
 </html>`;
 }
@@ -238,18 +238,6 @@ export function productCard(p) {
 const grid = (products, empty = 'Товары скоро появятся.') => products.length
   ? html`<div class="pgrid">${products.map(productCard)}</div>`
   : html`<div class="empty"><div class="empty-ico">${mark()}</div><p>${empty}</p></div>`;
-
-function reviewItem(r, showProduct = false) {
-  return html`<li class="review">
-    <div class="review-head">
-      <span class="rating rating-${r.rating_type}">${r.rating_type === 'good' ? 'Положительный' : 'Отрицательный'}</span>
-      <span class="muted small">${r.author_public || 'Покупатель'} · ${formatDate(r.review_date)}</span>
-    </div>
-    ${showProduct ? html`<a class="small" href="/p/${r.slug}">${r.product_title || r.slug}</a>` : ''}
-    ${r.text ? html`<p>${r.text}</p>` : ''}
-    ${r.seller_reply ? html`<p class="seller-reply"><b>Ответ продавца:</b> ${r.seller_reply}</p>` : ''}
-  </li>`;
-}
 
 // Баннер раздела в палитре GTA (сцена рисуется кодом; можно заменить своей картинкой в админке)
 function viceBanner(cat, { big = false, title, sub, cta } = {}) {
@@ -303,20 +291,8 @@ export const topupBlock = (topup) => (topup.length ? html`<div class="glass topu
     <div class="tp2-tabs" role="tablist">
       ${topup.map((t, i) => html`<button type="button" role="tab" class="ttab ttab-${t.brand} ${i === 0 ? 'is-on' : ''}" aria-selected="${i === 0}" data-tab="${i}"><span class="ttab-ico">${raw(brandIco[t.brand] || '')}</span><span class="ttab-txt"><b>${t.short || t.name}</b></span></button>`)}
     </div>
-    <form class="tp2-body" data-topup-form novalidate>
-      <div class="tp2-row2">
-        <span class="tp2-lbl">Баланс <span data-tab-name>${topup[0].name}</span></span>
-        <div class="tp2-line">
-          <label class="tp2-input tp2-grow"><input type="text" inputmode="numeric" name="amount" value="${topup[0].chips?.[1] ?? 1000}" autocomplete="off" aria-label="Сумма"></label>
-          <div class="tp2-input tp2-cur cdd" data-cdd><button type="button" class="cdd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Валюта"><span data-cdd-label></span><svg class="cdd-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="cdd-pop" role="listbox" aria-label="Валюта" hidden><div class="cdd-cap" data-cdd-cap>Регион</div><div class="cdd-list" data-cdd-list></div></div><select name="currency" data-currency data-native hidden tabindex="-1" aria-hidden="true"></select></div>
-        </div>
-      </div>
-      <div class="tp-chips tp2-chips" data-chips></div>
-      <div class="tp2-row2">
-        <span class="tp2-lbl" data-login-label-vis>Логин</span>
-        <label class="tp2-input"><input type="text" name="login" autocomplete="off" data-login aria-label="Логин"><a href="/support" class="tp2-info" data-login-help aria-label="Как узнать логин?">i</a></label>
-      </div>
-      <span class="visually-hidden" data-login-label></span>
+    <form class="tp2-body tp3" data-topup-form novalidate>
+      <div class="tp3-fields" data-fields></div>
       <button type="submit" class="tp2-btn" data-buy>Купить</button>
       <span class="tp-note small muted" data-note></span>
     </form>
@@ -415,7 +391,7 @@ function pickChips(cat, pick, all) {
   </nav>`;
 }
 
-export function categoryPage({ user, categories, cat, list, facets, filters, sort, demo, quick, subs = [], parent = null, pick = '', all = null, tiles = [], leaders = [] }) {
+export function categoryPage({ user, categories, cat, list, facets, filters, sort, demo, subs = [], parent = null, pick = '', all = null, tiles = [], leaders = [] }) {
   const chipAttr = cat.chip_attr && facets[cat.chip_attr] ? cat.chip_attr : null;
   const qs = (patch) => {
     const p = new URLSearchParams();
@@ -427,7 +403,6 @@ export function categoryPage({ user, categories, cat, list, facets, filters, sor
   const themed = cat.theme === 'vice';
   return layout({
     user, categories, theme: cat.theme, title: `Купить ${cat.name}`, description: cat.short || undefined,
-    scripts: quick ? ['/static/quickbuy.js'] : [],
     body: html`
 <div class="wrap cat-page">
   <nav class="crumbs small" aria-label="Навигация"><a href="/">Главная</a> › ${parent ? html`<a href="/c/${parent.slug}">${parent.name}</a>` : html`<a href="/c/${cat.slug}">Каталог</a>`} › <span>${cat.name}</span></nav>
@@ -443,22 +418,11 @@ export function categoryPage({ user, categories, cat, list, facets, filters, sor
     ${facets[chipAttr].map((v) => html`<a role="listitem" class="chip ${filters[chipAttr] === v ? 'is-on' : ''}" href="${qs({ [chipAttr]: v })}"><span class="chip-ico">${v.slice(0, 2)}</span>${v}</a>`)}
   </div>` : ''}
 
-  ${quick ? html`<section class="quickbuy" aria-label="Быстрая покупка">
-    <div class="qb-inner">
-    <div class="qb-head"><span class="muted small">Быстрый выбор</span><b>${cat.name}</b></div>
-    <div class="qb-row">
-      ${quick.attrs.map((a) => html`<label class="qb-field"><span>${a}</span><select data-qb-attr="${a}">${(facets[a] || []).map((v) => html`<option>${v}</option>`)}</select></label>`)}
-      <a class="btn btn-big qb-buy" href="#" data-qb-buy>Выберите параметры</a>
-    </div>
-    <p class="qb-hint muted small" data-qb-hint>Подберём самое выгодное доступное предложение.</p>
-    </div>
-    <script type="application/json" id="qb-data">${raw(JSON.stringify(quick.items).replace(/</g, '\\u003c'))}</script>
-  </section>` : ''}
 
   <form class="toolbar" method="get">
     ${Object.entries(filters).filter(([, v]) => v).map(([k, v]) => html`<input type="hidden" name="f_${k}" value="${v}">`)}
     <label class="tool">${icon.sort}<select name="sort" data-autosubmit aria-label="Сортировка">${Object.entries(SORTS).map(([k, v]) => html`<option value="${k}" ${k === sort ? 'selected' : ''}>${v}</option>`)}</select></label>
-    ${Object.entries(facets).filter(([k]) => k !== chipAttr).map(([k, vals]) => html`<label class="tool">${icon.filter}<select name="f_${k}" data-autosubmit aria-label="${k}"><option value="">${k}: все</option>${vals.map((v) => html`<option ${filters[k] === v ? 'selected' : ''}>${v}</option>`)}</select></label>`)}
+    ${Object.entries(parent ? facets : {}).filter(([k]) => k !== chipAttr).map(([k, vals]) => html`<label class="tool">${icon.filter}<select name="f_${k}" data-autosubmit aria-label="${k}"><option value="">${k}: все</option>${vals.map((v) => html`<option ${filters[k] === v ? 'selected' : ''}>${v}</option>`)}</select></label>`)}
     ${Object.values(filters).some(Boolean) ? html`<a class="tool tool-reset" href="/c/${cat.slug}">Сбросить</a>` : ''}
     <noscript><button class="btn btn-small" type="submit">Применить</button></noscript>
   </form>
@@ -508,16 +472,18 @@ function leaderBlock(leaders, kindOf, statOf) {
       <small class="of-meta">${statOf(p)?.rating ? html`<span class="of-star">★ ${String(statOf(p).rating).replace('.', ',')}</span> · ` : ''}${p.sales ? salesShort(p.sales) : p.store?.name || ''}</small>
       <span class="ld-price">${priceOf(p)}</span></span></a>`)}</section>`;
 }
-export function gamePage({ user, categories, game, cat, subs, list, leaders = [], best = null, sort, statOf = () => null, kindOf = () => '' }) {
+export function gamePage({ user, categories, game, cat, subs, list, best = null, sort, statOf = () => null, kindOf = () => '', platforms = [], platform = '' }) {
   const isType = cat.id !== game.id;
   const cross = crossOf(cat) || (isType ? null : crossOf(game));
   const low = (t) => t.slice(0, 1).toLowerCase() + t.slice(1);
   const title = !isType ? `Купить ${game.name}` : cat.name.toLowerCase().includes(game.name.toLowerCase()) ? `Купить ${low(cat.name)}` : `Купить ${low(cat.name)} ${game.name}`;
+  const plat = (x) => (x ? `?platform=${encodeURIComponent(x)}` : '');
   return layout({
     user, categories, title, description: game.short || undefined, scripts: ['/static/product.js'],
     body: html`
 <div class="wrap gp">
   <nav class="crumbs small" aria-label="Навигация"><a href="/">Главная</a> › <a href="/catalog">Каталог</a> › ${isType ? html`<a href="/c/${game.slug}">${game.name}</a> › <span>${cat.name}</span>` : html`<span>${game.name}</span>`}</nav>
+  <div class="gp-body">
   <div class="gp-top">
     <div class="gp-cover">
       ${game.cover ? html`<img src="${game.cover}" alt="${game.name}">` : html`<span class="media-placeholder big">${mark()}</span>`}
@@ -526,23 +492,25 @@ export function gamePage({ user, categories, game, cat, subs, list, leaders = []
     <div class="gp-main">
       <h1>${title}</h1>
       ${cross ? html`<div class="gp-cross">${game.cover ? html`<img src="${game.cover}" alt="">` : ''}<span>${cross.text}</span><a class="btn gp-cross-btn" href="${cross.href}">${cross.btn}</a></div>` : ''}
-      ${subs.length ? html`<h2 class="gp-chips-h">Тип товара</h2><nav class="gp-chips" aria-label="Тип товара"><a class="gp-chip ${cat.id === game.id ? 'is-on' : ''}" href="/c/${game.slug}">Все</a>${subs.map((c) => html`<a class="gp-chip ${c.id === cat.id ? 'is-on' : ''}" href="/c/${c.id === cat.id ? game.slug : c.slug}" ${c.id === cat.id ? raw('aria-current="page"') : ''}>${c.name}</a>`)}</nav>` : ''}
+      ${platforms.length > 1 ? html`<h2 class="gp-chips-h">Платформа</h2><nav class="gp-chips" aria-label="Платформа"><a class="gp-chip ${platform ? '' : 'is-on'}" href="/c/${cat.slug}">Все</a>${platforms.map((x) => html`<a class="gp-chip ${x === platform ? 'is-on' : ''}" href="/c/${cat.slug}${x === platform ? '' : plat(x)}">${x}</a>`)}</nav>` : ''}
+      ${subs.length ? html`<h2 class="gp-chips-h">Тип товара</h2><nav class="gp-chips" aria-label="Тип товара"><a class="gp-chip ${cat.id === game.id ? 'is-on' : ''}" href="/c/${game.slug}${plat(platform)}">Все</a>${subs.map((c) => html`<a class="gp-chip ${c.id === cat.id ? 'is-on' : ''}" href="/c/${c.id === cat.id ? game.slug : c.slug}${plat(platform)}" ${c.id === cat.id ? raw('aria-current="page"') : ''}>${c.name}</a>`)}</nav>` : ''}
     </div>
-    <aside class="gp-side">
-      ${best ? html`<a class="gp-best" href="/p/${best.row.slug}">
-        <span class="gp-best-price">${priceOf(best)}</span>
-        ${kindOf(best) ? html`<span class="of-kind">${kindOf(best)}</span>` : ''}
-        <span class="gp-best-title">${best.title}</span>
-        <small class="of-meta">${sellerLine(best, statOf(best))}</small>
-        <span class="btn btn-wide gp-best-btn">Купить</span></a>` : ''}
-      ${safeCard()}
-    </aside>
   </div>
+  <aside class="gp-side" aria-label="Лидер">
+    ${best ? html`<a class="gp-best" href="/p/${best.row.slug}">
+      <span class="gp-best-price">${priceOf(best)}</span>
+      ${kindOf(best) ? html`<span class="of-kind">${kindOf(best)}</span>` : ''}
+      <span class="gp-best-title">${best.title}</span>
+      <small class="of-meta">${sellerLine(best, statOf(best))}</small>
+      <span class="btn btn-wide gp-best-btn">Купить</span></a>` : ''}
+    ${safeCard()}
+  </aside>
   <section class="gp-offers">
     <div class="gp-offers-h"><h2>Все предложения <span class="muted">${list.length}</span></h2>
-      <form method="get"><label class="tool">${icon.sort}<select name="sort" data-autosubmit aria-label="Сортировка">${Object.entries(SORTS).map(([k, v]) => html`<option value="${k}" ${k === sort ? 'selected' : ''}>${v}</option>`)}</select></label><noscript><button class="btn btn-small">OK</button></noscript></form></div>
+      <form method="get">${platform ? html`<input type="hidden" name="platform" value="${platform}">` : ''}<label class="tool">${icon.sort}<select name="sort" data-autosubmit aria-label="Сортировка">${Object.entries(SORTS).map(([k, v]) => html`<option value="${k}" ${k === sort ? 'selected' : ''}>${v}</option>`)}</select></label><noscript><button class="btn btn-small">OK</button></noscript></form></div>
     ${list.length ? html`<ul class="of-list">${list.map((p) => offerRow(p, kindOf(p), statOf(p)))}</ul>` : html`<p class="muted">Предложений пока нет. Загляните позже или посмотрите другие типы товара.</p>`}
   </section>
+  </div>
 </div>`,
   });
 }
@@ -612,13 +580,24 @@ const safeBox = (cls) => html`<details class="pp-safe ${cls}">
   <summary>${icon.shield}<span>Защита покупателя</span>${raw('<svg class="pp-safe-arr" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>')}</summary>
   <ul>${SAFE_ITEMS.map((t) => html`<li>${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>')}<span>${t}</span></li>`)}</ul>
 </details>`;
-// Отзыв о товаре продавца: звёзды, автор, дата, текст и ответ продавца
-const starReview = (r) => html`<li class="review review-stars">
-    <div class="review-head"><span class="pp-stars" aria-label="${r.rating} из 5">${[1, 2, 3, 4, 5].map((i) => html`<span class="${i <= r.rating ? 'on' : ''}">★</span>`)}</span>
-      <span class="muted small">${r.author} · ${formatDate(r.review_date)}</span></div>
+// Отзыв (разбор 10, как у GGSEL): анонимно — значок вместо имени, дата «сегодня / вчера / 30 ноября 2026», звёзды, текст
+const MONTHS_G = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const revDate = (d) => {
+  const t = new Date(d); if (Number.isNaN(+t)) return '';
+  const msk = (x) => new Date(+x + 3 * 3600e3); const a = msk(t); const n = msk(new Date());
+  const day = (x) => Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate());
+  const diff = Math.round((day(n) - day(a)) / 864e5);
+  return diff === 0 ? 'сегодня' : diff === 1 ? 'вчера' : `${a.getUTCDate()} ${MONTHS_G[a.getUTCMonth()]} ${a.getUTCFullYear()}`;
+};
+const revAva = raw('<span class="rv-ava" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5.5 19c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/></svg></span>');
+const starReview = (r) => html`<li class="review rv">${revAva}<div class="rv-body">
+    <span class="rv-date">${revDate(r.review_date)}</span>
+    <span class="rv-stars" aria-label="Оценка ${r.rating} из 5">${[1, 2, 3, 4, 5].map((i) => html`<span class="${i <= r.rating ? 'on' : ''}">★</span>`)}</span>
     ${r.text ? html`<p>${r.text}</p>` : ''}
-    ${r.reply ? html`<p class="seller-reply"><b>Ответ продавца:</b> ${r.reply}</p>` : ''}
-  </li>`;
+    ${r.reply ? html`<p class="rv-reply"><b>Ответ продавца</b>${r.reply}</p>` : ''}
+  </div></li>`;
+// Отзыв из Digiseller (без звёзд, только «хорошо/плохо») — в том же виде, без имени
+const ddReview = (r) => starReview({ rating: r.rating_type === 'good' ? 5 : 2, review_date: r.review_date, text: r.text, reply: r.seller_reply });
 
 // Подсказка продавца на странице товара — пока выключена (решение Arthur 01.12): её не видит никто
 const HINT_ON = false;
@@ -720,6 +699,11 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
         </div>
         <button type="button" class="pp-about-more" data-about-more hidden><span>Читать полностью</span>${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>')}</button>
       </section>` : ''}
+      <section class="pblock pp-reviews" id="reviews">
+      <h2 class="pp-h2">Отзывы${reviews.length ? html` <span class="muted">${reviews.length}</span>` : ''}</h2>
+      ${reviews.length ? html`<ul class="reviews" data-reviews data-page="${REV_PAGE}">${reviews.map((r, i) => html`${raw(String(own || r.rating ? starReview(r) : ddReview(r)).replace(/^<li class="/, i >= REV_PAGE ? '<li hidden class="' : '<li class="'))}`)}</ul>
+        ${reviews.length > REV_PAGE ? html`<button type="button" class="btn btn-ghost pp-rev-more" data-reviews-more>Показать ещё</button>` : ''}` : html`<p class="muted">Отзывов пока нет.</p>`}
+    </section>
     </div>
 
     <aside class="pp-buy" aria-label="Покупка">
@@ -734,11 +718,6 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
     </aside>
   </div>
 
-  <section class="pblock" id="reviews">
-    <h2 class="pp-h2">Отзывы${reviews.length ? html` <span class="muted">${reviews.length}</span>` : ''}</h2>
-    ${reviews.length ? html`<ul class="reviews" data-reviews data-page="${REV_PAGE}">${reviews.map((r, i) => html`${raw(String(own || r.rating ? starReview(r) : reviewItem(r)).replace(/^<li class="/, i >= REV_PAGE ? '<li hidden class="' : '<li class="'))}`)}</ul>
-      ${reviews.length > REV_PAGE ? html`<button type="button" class="btn btn-ghost pp-rev-more" data-reviews-more>Показать ещё</button>` : ''}` : html`<p class="muted">Отзывов пока нет.</p>`}
-  </section>
 </div>`,
   });
 }
@@ -902,6 +881,7 @@ function accountMenu(user) {
       <nav class="am-list">
         ${row('/support', icoSupport, 'Поддержка')}
         ${user ? row('/account/settings', icon.gear, 'Настройки') : ''}
+        <button type="button" class="am-row" role="menuitem" data-bug-open>${raw('<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7.5V6a3 3 0 0 1 6 0v1.5"/><rect x="7" y="7.5" width="10" height="12" rx="5"/><path d="M12 11v8.5M7 12H4M20 12h-3M7.5 16.5 5 18.5M16.5 16.5l2.5 2M7.5 9.5 5 7.5M16.5 9.5 19 7.5"/></svg>')}<span>Сообщить об ошибке</span></button>
         ${user?.isAdmin ? row('/admin', icon.admin, 'Админка') : ''}
         ${user?.store ? row('/seller', icoStore, 'Кабинет продавца', 'am-sell') : row('/sell', icoStore, 'Стать продавцом', 'am-sell')}
       </nav>
@@ -1130,9 +1110,13 @@ function goods(o) {
   if (o.source === 'digiseller') return html`<section class="cp-sec cp-goods"><div class="cp-row">${cap}</div><p class="muted small">Товар выдан на странице Digiseller сразу после оплаты и продублирован в письме от Digiseller.</p></section>`;
   if (!delivered || !o.delivery) return html`<section class="cp-sec cp-goods"><div class="cp-row">${cap}</div><p class="muted small">${WAIT_TEXT}</p></section>`;
   if (o.delivery.kind === 'text') return html`<section class="cp-sec cp-goods"><div class="cp-row">${cap}</div><p class="goods-note">${o.delivery.value}</p></section>`;
-  if (o.delivery.kind === 'link' && /^https:\/\//i.test(o.delivery.value)) return html`<section class="cp-sec cp-goods goods"><div class="cp-row">${cap}</div>
-      <a class="goods-link" href="${o.delivery.value}" target="_blank" rel="noopener nofollow">${svgIcon('<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>', 18)}<span><b>Открыть ссылку</b><small>${o.delivery.value.replace(/^https:\/\//, '').slice(0, 60)}</small></span></a>
-      <p class="small muted goods-warn">Не передавайте ссылку третьим лицам.</p></section>`;
+  // Выдача по ссылке (разбор 10, по образцу GGSEL): карточка «Заказ» с одной кнопкой «Получить товар»
+  if (o.delivery.kind === 'link' && /^https:\/\//i.test(o.delivery.value)) return html`<section class="cp-sec od-get">
+      <h2 class="od-get-h">Заказ</h2>
+      <p>Чтобы получить товар, перейдите по ссылке. Она открыта только вам.</p>
+      <div class="od-get-row"><a class="acc-btn od-get-btn" href="${o.delivery.value}" target="_blank" rel="noopener nofollow">${svgIcon('<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>', 18)} Получить товар</a>
+        <button type="button" class="acc-btn acc-btn-ghost od-get-copy" data-copy="${o.delivery.value}" title="Скопировать ссылку">${icon.copy}<span>Скопировать</span></button></div>
+      <small class="od-get-url">${o.delivery.value.replace(/^https:\/\//, '').slice(0, 70)}</small></section>`;
   const rows = goodsRows(o.delivery.value);
   return html`<section class="cp-sec cp-goods goods" data-secret>
       <div class="cp-row">${cap}<span class="goods-tools">
@@ -1213,6 +1197,10 @@ function statusLine(o) {
   }[o.status] || '';
   return html`<section class="od-prod-st"><span class="od-st-l">Статус</span><b>${o.statusInfo.label}</b>${hint ? html`<small>${hint}</small>` : ''}</section>`;
 }
+// Итог заказа справа (для выдачи по ссылке, как у GGSEL): оплата, номер и дата (цена уже в строке товара сверху)
+const orderSum = (o) => html`<section class="cp-sec od-sum"><span class="od-sum-paid">Оплата получена</span>
+  <small>Заказ № ${o.number}${o.paidAt ? ` от ${new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' }).format(new Date(o.paidAt))}` : ''}</small>
+  <p>Если есть вопросы, напишите продавцу в чат заказа.</p></section>`;
 function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true } = {}) {
   const d = help.dispute;
   return html`<div class="od">
@@ -1227,6 +1215,7 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
         ${descBlock(o)}
       </div>
       <div class="od-side">
+        ${o.delivery?.kind === 'link' ? orderSum(o) : ''}
         ${canRate(o) ? html`<section class="cp-sec od-rate">${rateBox(o, back)}</section>` : ''}
         ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит') : ''}
         <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>

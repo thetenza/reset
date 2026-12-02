@@ -168,7 +168,7 @@ export function editorPage({ user, store, p, counts, cats, flash: f }) {
 
           <section class="sz-card sz-step" data-step="1" hidden>
             ${(() => {
-              const psp = Number(setting('finance_psp_fee_pct')) || 0; const sh = Math.max(0, Math.min(100, Number(p.pay_seller_pct) || 0)) / 100;
+              const psp = Number(setting('finance_psp_fee_pct')) || 0; const sh = Math.max(0, Math.min(100, p.pay_seller_pct == null ? 50 : Number(p.pay_seller_pct) || 0)) / 100; // по умолчанию поровну (разбор 10)
               const pct = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
               const pspS = buyerPrice * psp / 100 * sh; const feeAmt = buyerPrice * fee / 100;
               return html`<div class="sz-pay" data-pay data-psp="${psp}">

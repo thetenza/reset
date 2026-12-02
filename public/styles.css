@@ -3257,3 +3257,96 @@ button.footer-chat { border: 0; padding: 0; cursor: pointer; font: inherit; bord
 .gp-safe-card span { font-size: .84rem; color: var(--muted); line-height: 1.45; }
 .sr-chips { margin: 0 0 14px; }
 .sr-chips .gp-chip.is-on { cursor: default; }
+
+/* ===== правки разбор 10 — витрина ===== */
+/* Отзывы анонимно, как у GGSEL: значок, дата, звёзды, текст */
+.pp .review.rv { display: flex; gap: 16px; align-items: flex-start; padding: 12px 0; border: 0; background: none; }
+.rv-ava { flex: none; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); }
+.rv-body { display: grid; gap: 4px; min-width: 0; }
+.rv-date { font-size: .84rem; color: var(--muted); }
+.rv-stars { display: inline-flex; font-size: 1.1rem; line-height: 1; letter-spacing: 1px; color: color-mix(in srgb, var(--text) 18%, transparent); }
+.rv-stars .on { color: var(--text); }
+.rv-body p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.rv-reply { padding: 8px 12px; border-radius: 12px; background: var(--surface-2); font-size: .9rem; }
+.rv-reply b { display: block; font-size: .8rem; margin-bottom: 2px; }
+/* Блок покупки остаётся на экране до конца страницы (отзывы теперь в той же колонке) */
+.pp-reviews { max-width: none; }
+@media (min-width: 1101px) { .pp-buy { top: calc(var(--hdr-h, 126px) + 12px); } }
+@media (max-width: 700px) { .pp-reviews { order: 6; } }
+/* Страница игры: слева обложка, типы и предложения, справа лидер — всегда виден при прокрутке */
+.gp-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "top side" "offers side"; column-gap: 32px; align-items: start; }
+.gp-body > .gp-top { grid-area: top; grid-template-columns: 340px minmax(0, 1fr); }
+.gp-body > .gp-side { grid-area: side; align-self: start; position: sticky; top: calc(var(--hdr-h, 126px) + 12px); margin-top: 6px; }
+.gp-body > .gp-offers { grid-area: offers; max-width: none !important; }
+@media (max-width: 1100px) {
+  .gp-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "side" "offers"; }
+  .gp-body > .gp-side { position: static; grid-template-columns: 1fr 1fr; margin-top: 18px; }
+}
+@media (max-width: 700px) { .gp-body > .gp-top { grid-template-columns: minmax(0, 1fr); } .gp-body > .gp-side { grid-template-columns: 1fr; } }
+/* Фон карточек отличается от фона страницы (светлая: серые карточки на белом; тёмная: светлее фона) */
+.gp-offers .of-row, .sr-hub .of-row { background: var(--surface-2) !important; box-shadow: none !important; }
+.gp-offers .of-row:hover, .sr-hub .of-row:hover { background: color-mix(in srgb, var(--text) 7%, var(--surface-2)) !important; }
+.gp-offers .of-buy, .sr-hub .of-buy, .gp-offers .of-row2:hover .of-buy { background: var(--text) !important; color: var(--surface) !important; }
+.gp-best { background: var(--surface-2) !important; border: 0 !important; }
+.gp-offers .of-kind, .gp-best .of-kind { background: var(--surface) !important; box-shadow: inset 0 0 0 1px var(--border); }
+.gp-chips + .gp-chips-h { margin-top: 18px; }
+/* Пополнение сервисов (разбор 10): у каждой вкладки свои поля, подпись над значением, как у GGSEL */
+.tp3-fields { display: grid; gap: 10px; }
+.tp3-row { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 10px; }
+.topup2[data-kind="amount"] .tp3-row:not(:has(.tp3-cur)) { grid-template-columns: minmax(0, 1fr); }
+.tp3-row3 { grid-template-columns: minmax(0, 1fr); }
+.tp3 .tp2-input { height: 52px !important; min-height: 52px !important; position: relative; padding: 0 12px; }
+.tp3-amt { flex-direction: column; align-items: flex-start !important; justify-content: center; gap: 0 !important; }
+.tp3-amt input { min-height: 0 !important; height: 22px; padding: 0; font-weight: 600 !important; }
+.tp3-cap { display: block; font-size: .72rem; font-weight: 500; color: var(--muted); line-height: 1.1; text-align: left; }
+.tp3-dd { padding: 0 !important; }
+.tp3-dd .cdd-btn { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; justify-content: stretch; align-content: center; column-gap: 8px; row-gap: 1px; padding: 0 12px; text-align: left; }
+.tp3-dd .tp3-cap { grid-column: 1; grid-row: 1; }
+.tp3-dd .tp3-val { grid-column: 1; grid-row: 2; display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.tp3-dd .cdd-btn:not(:has(.tp3-cap)) .tp3-val { grid-row: 1 / span 2; }
+.tp3-dd .cdd-chev { grid-column: 2; grid-row: 1 / span 2; }
+.tp3-dd .tp3-val .flag { width: 18px !important; height: 18px !important; border-radius: 50%; }
+.tp3-dd .cdd-pop { left: 0; right: auto; min-width: 100%; }
+.tp3 .tp2-chips { margin: -2px 0 0 !important; justify-content: flex-start; height: auto; }
+.tp3-login input { font-weight: 600 !important; }
+.tp3-help { position: relative; justify-self: start; margin-top: -4px; font-size: .8rem; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; cursor: help; }
+.tp3-tip { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 30; width: 260px; padding: 8px 10px; border-radius: 10px; background: var(--text); color: var(--surface); font-size: .78rem; line-height: 1.35; text-decoration: none; opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none; }
+.tp3-help:hover .tp3-tip, .tp3-help:focus .tp3-tip { opacity: 1; visibility: visible; }
+.tp3 .tp-note a { color: inherit; text-decoration: underline; }
+.tp3-amt input { height: 22px !important; min-height: 0 !important; line-height: 22px; }
+.tp3-help { margin: 0 0 0 auto; flex: none; white-space: nowrap; }
+.tp3-tip { left: auto; right: 0; }
+.tp3-fields { gap: 9px; }
+/* Заказ с выдачей по ссылке (разбор 10, п. 11.65) */
+.od-get { display: grid; gap: 10px; }
+.od-get-h { margin: 0; font-size: 1.15rem; }
+.od-get p { margin: 0; color: var(--muted); }
+.od-get-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.od-get-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 22px; }
+.od-get-copy { display: inline-flex; align-items: center; gap: 6px; min-height: 46px; }
+.od-get-url { color: var(--muted); overflow-wrap: anywhere; }
+.od-sum { display: grid; gap: 6px; }
+.od-sum-price { font-size: 1.6rem; font-weight: 800; letter-spacing: -.02em; }
+.od-sum-paid { justify-self: start; padding: 2px 10px; border-radius: 8px; font-size: .8rem; font-weight: 600; background: color-mix(in srgb, #2fbf3a 14%, transparent); color: color-mix(in srgb, #1d8a27 85%, var(--text)); }
+.od-sum small { color: var(--muted); }
+.od-sum p { margin: 4px 0 0; font-size: .86rem; color: var(--muted); }
+/* разбор 10: «Сообщить об ошибке» — окно в стиле .hw, кнопки неприметные */
+.bug-f { display: grid; gap: 10px; }
+.bug-f h2, .bug-f p { margin-bottom: 0 !important; }
+.bug-where { display: flex; gap: 8px; align-items: baseline; font-size: .84rem; color: var(--muted); min-width: 0; }
+.bug-where b { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.bug-f textarea { width: 100%; box-sizing: border-box; min-height: 110px; resize: vertical; padding: 10px 12px; border: 0; border-radius: 12px; font: inherit; font-size: .93rem; line-height: 1.45; color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); box-shadow: inset 0 0 0 1px transparent; outline: 0; }
+.bug-f textarea:focus { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent); }
+.bug-file { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--text) 22%, transparent); cursor: pointer; font-size: .9rem; font-weight: 500; }
+.bug-file:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.bug-file small { margin-left: auto; color: var(--muted); font-size: .8rem; font-weight: 400; }
+.bug-pv { position: relative; border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.bug-pv img { display: block; width: 100%; max-height: 200px; object-fit: contain; }
+.bug-pv .hw-ico { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; background: var(--surface); }
+.bug-err { color: #d14343; font-size: .86rem; }
+.bug-send { min-height: 44px; border: 0; border-radius: 12px; font: inherit; font-weight: 600; font-size: .95rem; cursor: pointer; color: var(--surface); background: var(--text); }
+.bug-send:disabled { opacity: .6; cursor: default; }
+.bug-ok { display: grid; gap: 10px; }
+.foot-bug { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-decoration: none; }
+.foot-bug:hover { text-decoration: underline; }
+.bug-w [hidden] { display: none !important; }

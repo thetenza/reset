@@ -1,131 +1,87 @@
 [
   {
     "name": "Steam",
-    "sub": "Баланс",
+    "short": "Steam",
     "brand": "steam",
-    "icon": "wallet",
+    "kind": "amount",
     "slug": null,
-    "rate": 1.0,
-    "currencies": [
-      "RUB",
-      "KZT",
-      "USD"
-    ],
-    "chips": [
-      500,
-      1000,
-      2000
-    ],
+    "amountLabel": "Получите",
+    "chips": [200, 500, 1000],
     "min": 100,
     "max": 50000,
+    "regions": [
+      { "code": "RU", "cur": "RUB", "label": "RU, ₽", "rate": 1.074 },
+      { "code": "KZ", "cur": "KZT", "label": "KZ, ₸", "rate": 0.205 },
+      { "code": "US", "cur": "USD", "label": "US, $", "rate": 104 }
+    ],
     "loginLabel": "Логин Steam",
-    "loginHelp": "Логин — имя, с которым вы входите в Steam (не никнейм в профиле)."
-  },
-  {
-    "name": "PlayStation",
-    "sub": "PSN",
-    "brand": "ps",
-    "icon": "card",
-    "slug": null,
-    "rate": 1.0,
-    "currencies": [
-      "TRY",
-      "INR",
-      "USD"
-    ],
-    "chips": [
-      500,
-      1000,
-      2000
-    ],
-    "min": 100,
-    "max": 20000,
-    "loginLabel": "Email PSN",
-    "loginHelp": "Email, к которому привязан аккаунт PlayStation.",
-    "balanceName": "PS"
+    "loginHelp": "Логин — имя, с которым вы входите в Steam (не никнейм в профиле).",
+    "loginLink": "Как узнать логин?"
   },
   {
     "name": "GTA VI",
-    "sub": "Игра",
+    "short": "GTA VI",
     "brand": "gta",
-    "icon": "gamepad",
+    "kind": "options",
     "slug": null,
-    "rate": 1.0,
-    "currencies": [
-      "RUB"
+    "base": 6990,
+    "fields": [
+      { "label": "Платформа", "options": [{ "text": "PlayStation", "add": 0 }, { "text": "Xbox", "add": 300 }] },
+      { "label": "Регион", "options": [{ "text": "Турция", "flag": "TR", "add": 0 }, { "text": "Индия", "flag": "IN", "add": 450 }, { "text": "США", "flag": "US", "add": 1900 }] },
+      { "label": "Издание", "options": [{ "text": "Standard", "add": 0 }, { "text": "Deluxe", "add": 2400 }] }
     ],
-    "chips": [
-      1000,
-      3000,
-      5000
-    ],
-    "min": 500,
-    "max": 50000,
-    "loginLabel": "Email аккаунта",
-    "loginHelp": "Email аккаунта, на который нужно пополнение."
+    "note": "Ключ для консоли, придёт сразу после оплаты",
+    "noteLink": "/c/gta",
+    "noteLinkText": "Все предложения"
+  },
+  {
+    "name": "PlayStation",
+    "short": "PlayStation",
+    "brand": "ps",
+    "kind": "nominal",
+    "slug": null,
+    "balanceName": "PS",
+    "regions": [
+      { "code": "TR", "cur": "TRY", "label": "TL, ₺", "nominals": [[250, 446], [500, 870], [1000, 1690], [1500, 2520]] },
+      { "code": "IN", "cur": "INR", "label": "IN, ₹", "nominals": [[1000, 1290], [2000, 2490], [4000, 4890]] },
+      { "code": "US", "cur": "USD", "label": "US, $", "nominals": [[10, 1090], [25, 2690], [50, 5290]] }
+    ]
   },
   {
     "name": "Xbox",
-    "sub": "Баланс",
+    "short": "Xbox",
     "brand": "xbox",
-    "icon": "gamepad",
+    "kind": "nominal",
     "slug": null,
-    "rate": 1.0,
-    "currencies": [
-      "USD",
-      "TRY"
-    ],
-    "chips": [
-      10,
-      25,
-      50
-    ],
-    "min": 5,
-    "max": 500,
-    "loginLabel": "Email Microsoft",
-    "loginHelp": "Email учётной записи Microsoft."
+    "regions": [
+      { "code": "US", "cur": "USD", "label": "USA, $", "nominals": [[1, 109], [5, 540], [10, 1070], [25, 2650]] },
+      { "code": "TR", "cur": "TRY", "label": "TL, ₺", "nominals": [[100, 290], [250, 690], [500, 1350]] }
+    ]
   },
   {
     "name": "Telegram Stars",
-    "sub": "Звёзды",
+    "short": "Telegram",
     "brand": "tg",
-    "icon": "send",
+    "kind": "amount",
     "slug": null,
-    "rate": 1.0,
-    "currencies": [
-      "RUB"
-    ],
-    "chips": [
-      100,
-      500,
-      1000
-    ],
+    "amountLabel": "Получите",
+    "unit": "★",
+    "chips": [100, 200, 500],
     "min": 50,
     "max": 10000,
+    "regions": [{ "code": "STAR", "cur": "STAR", "label": "★", "rate": 1.5 }],
     "loginLabel": "@username",
-    "loginHelp": "Имя пользователя Telegram, начинается с @.",
-    "short": "Telegram"
+    "loginHelp": "Имя пользователя в Telegram: Настройки → под фото, начинается с @."
   },
   {
     "name": "Apple Gift Card",
-    "sub": "Подарочная карта",
+    "short": "Apple",
     "brand": "apple",
-    "icon": "apple",
+    "kind": "nominal",
     "slug": null,
-    "rate": 1.0,
-    "currencies": [
-      "USD",
-      "TRY"
-    ],
-    "chips": [
-      10,
-      25,
-      50
-    ],
-    "min": 5,
-    "max": 500,
-    "loginLabel": "Apple ID",
-    "loginHelp": "Email вашего Apple ID.",
-    "short": "Apple"
+    "regions": [
+      { "code": "US", "cur": "USD", "label": "US, $", "nominals": [[2, 189], [5, 460], [10, 910], [25, 2250]] },
+      { "code": "TR", "cur": "TRY", "label": "TL, ₺", "nominals": [[50, 160], [100, 310], [250, 760]] }
+    ]
   }
 ]
