@@ -10,7 +10,7 @@ import { uploadsDir } from '../seller.js';
 import { lineChart } from '../seller-views.js';
 import * as AC from './core.js';
 import { adminV2, send, params, dateInputs } from './index.js';
-import { pageHead, tip, qs } from './ui.js';
+import { pageHead, tip, qs, bars as UIbars } from './ui.js';
 import { alertsSection } from './alerts.js';
 
 const MSK = 3 * 3_600_000; const DAY = 86_400_000; const HOUR = 3_600_000;
@@ -22,7 +22,16 @@ const upTxt = (s) => { const d = Math.floor(s / 86400); const h = Math.floor((s 
 const zone = (v, warn, crit) => (v >= crit ? 2 : v >= warn ? 1 : 0);
 const ZONE = [{ t: 'Спокойно', tone: 'green' }, { t: 'Пора готовиться', tone: 'orange' }, { t: 'Критично', tone: 'red' }];
 const WD = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-const PERIODS = { d1: ['24 часа', 1], d7: ['7 дней', 7], d30: ['30 дней', 30], d90: ['3 месяца', 91] };
+const PERIODS = { d1: ['24 часа', 1], d7: ['7 дней', 7], d30: ['30 дней', 30], d90: ['3 месяца', 91], d182: ['6 месяцев', 182], d365: ['Год', 365] };
+// Разбор 11.56–11.57: у каждого графика свой период, плюс прошлые отрезки — неделя назад и прошлый Новый год
+const PAST = { w1: 'Неделя назад', m1: 'Месяц назад', ny: 'Прошлый Новый год' };
+function rangeOf(k, now, fallback) {
+  if (PERIODS[k]) return [now - PERIODS[k][1] * DAY, now + 1, PERIODS[k][0].toLowerCase()];
+  if (k === 'w1') return [now - 14 * DAY, now - 7 * DAY, 'неделю назад'];
+  if (k === 'm1') return [now - 60 * DAY, now - 30 * DAY, 'месяц назад'];
+  if (k === 'ny') { const d = new Date(now + MSK); const yy = d.getUTCFullYear() - 1; const a2 = Date.UTC(yy, 11, 25) - MSK; return [a2, Math.min(now + 1, a2 + 15 * DAY), `Новый год ${yy}/${String(yy + 1).slice(2)} (25.12–08.01)`]; }
+  return fallback;
+}
 const one = (sql, ...a) => { try { return db.prepare(sql).get(...a)?.n || 0; } catch { return 0; } };
 
 function files(dir) {
@@ -35,6 +44,30 @@ function dbInfo() {
   try { file = fs.statSync(config.dbPath).size; for (const ext of ['-wal', '-shm']) { try { file += fs.statSync(config.dbPath + ext).size; } catch { /* нет файла */ } } } catch { /* база в памяти */ }
   try { const st = fs.statfsSync(path.dirname(config.dbPath)); free = st.bavail * st.bsize; total = st.blocks * st.bsize; } catch { /* нет statfs */ }
   return { file, free, total };
+}
+// Разбор 11.59: фото и файлы по местам — товары, чаты, споры, поддержка, логотипы, аватары, категории, главная, ошибки.
+// Файлы лежат в одной папке, поэтому смотрим, где в базе на них ссылки (/u/имя), и считаем их размер.
+const FILE_SRC = [
+  ['Фото товаров', 'SELECT image AS v FROM store_products WHERE image LIKE ?'],
+  ['Фото в чатах заказов', 'SELECT images AS v FROM order_messages WHERE images LIKE ?'],
+  ['Фото в спорах', 'SELECT images AS v FROM case_msgs WHERE images LIKE ?'],
+  ['Фото в поддержке продавцов', 'SELECT images AS v FROM store_support WHERE images LIKE ?'],
+  ['Логотипы магазинов', 'SELECT logo AS v FROM stores WHERE logo LIKE ?'],
+  ['Аватары', 'SELECT avatar AS v FROM users WHERE avatar LIKE ?'],
+  ['Обложки категорий', 'SELECT cover AS v FROM categories WHERE cover LIKE ?'],
+  ['Баннеры и плитки главной', 'SELECT value AS v FROM site_content WHERE value LIKE ?'],
+  ['Скриншоты ошибок', 'SELECT image AS v FROM bug_reports WHERE image LIKE ?'],
+];
+function filesByPlace() {
+  const seen = new Set(); const out = [];
+  for (const [label, sql] of FILE_SRC) {
+    let n = 0; let size = 0;
+    try { for (const r of db.prepare(sql).all('%/u/%')) for (const m of String(r.v).matchAll(/\/u\/([\w.-]+)/g)) { if (seen.has(m[1])) continue; seen.add(m[1]); n += 1; try { size += fs.statSync(path.join(uploadsDir, m[1])).size; } catch { /* файл в архиве */ } } } catch { /* таблицы нет */ }
+    out.push([label, n ? `${nf(n)} · ${sizeTxt(size)}` : '0']);
+  }
+  const arch = files(path.join(uploadsDir, 'archive'));
+  if (arch.n) out.push(['Старые фото чатов в архиве', `${nf(arch.n)} · ${sizeTxt(arch.size)}`]);
+  return out;
 }
 // Что хранится на сайте: группы показателей
 function inventory(a, b) {
@@ -52,7 +85,7 @@ function inventory(a, b) {
     ['Переписка', [['Диалогов по заказам', one('SELECT COUNT(DISTINCT order_id) AS n FROM order_messages')], ['Сообщений в чатах заказов', one('SELECT COUNT(*) AS n FROM order_messages')],
       ['Сообщений поддержки', one('SELECT COUNT(*) AS n FROM store_support') + one('SELECT COUNT(*) AS n FROM ticket_replies') + one('SELECT COUNT(*) AS n FROM case_msgs') + one('SELECT COUNT(*) AS n FROM tickets')],
       ['Сообщений за период', one('SELECT COUNT(*) AS n FROM order_messages WHERE created_at >= ? AND created_at < ?', a, b)]]],
-    ['Фото и файлы', [['Фото в чатах и товарах', up.n], ['Занимают места', sizeTxt(up.size)], ['Средний размер фото', up.n ? sizeTxt(up.size / up.n) : '—']]],
+    ['Фото и файлы', [['Всего файлов', up.n], ['Занимают места', sizeTxt(up.size)], ...filesByPlace(), ['Средний размер фото', up.n ? sizeTxt(up.size / up.n) : '—']]],
   ];
 }
 
@@ -103,6 +136,19 @@ adminV2.get('/load', (req, res) => {
   const wOrder = [1, 2, 3, 4, 5, 6, 0]; const wAvg = wOrder.map((w) => (byWd[w].n.size ? Math.round(byWd[w].req / byWd[w].n.size) : 0)); const wMax = Math.max(1, ...wAvg); const wPeak = wAvg.indexOf(Math.max(...wAvg));
   const peakDay = daySeries.reduce((m, x) => (x.users > (m?.users || 0) ? x : m), null);
   const hh = (h) => `${String(h).padStart(2, '0')}:00`;
+  // Свой период у графика: выпадающий список в шапке (параметр c_<имя>), по умолчанию — общий период страницы
+  const own = (name) => { const k = req.query[`c_${name}`]; return PERIODS[k] || PAST[k] ? k : ''; };
+  const pickFor = (name) => { const cur = own(name); const href = (k) => qs(base, { ...L, ...Object.fromEntries(Object.keys(req.query).filter((x) => x.startsWith('c_')).map((x) => [x, req.query[x]])), [`c_${name}`]: k });
+    return html`<select data-go class="ad-ch-per" aria-label="Период графика"><option value="${href('')}">Как у страницы</option>${Object.entries(PERIODS).map(([k, [t]]) => html`<option value="${href(k)}" ${cur === k ? 'selected' : ''}>${t}</option>`)}<optgroup label="Прошлое">${Object.entries(PAST).map(([k, t]) => html`<option value="${href(k)}" ${cur === k ? 'selected' : ''}>${t}</option>`)}</optgroup></select>`; };
+  const statFor = (name) => {
+    const [ca, cb, lbl] = own(name) ? rangeOf(own(name), now) : [a, b, custom ? 'выбранный период' : PERIODS[key][0].toLowerCase()];
+    const hs = AC.loadHours(Math.floor(ca / HOUR) * HOUR).filter((h) => h.hour < cb);
+    const bh = Array.from({ length: 24 }, () => ({ req: 0, users: 0, n: 0 })); const bw = Array.from({ length: 7 }, () => ({ req: 0, n: new Set() }));
+    hs.forEach((h) => { const dt = new Date(h.hour + MSK); const k = dt.getUTCHours(); bh[k].req += h.requests; bh[k].users = Math.max(bh[k].users, h.users); bh[k].n += 1; const w = dt.getUTCDay(); bw[w].req += h.requests; bw[w].n.add(Math.floor((h.hour + MSK) / DAY)); });
+    const dm = new Map(); hs.forEach((h) => { const k = Math.floor((h.hour + MSK) / DAY) * DAY - MSK; const x = dm.get(k) || { t: k, req: 0, users: 0, err: 0, ms: 0, mem: 0 }; x.req += h.requests; x.users = Math.max(x.users, h.users); x.err += h.errors; x.ms += h.ms_sum; x.mem = Math.max(x.mem, h.mem_mb); dm.set(k, x); });
+    const ds = []; for (let t = Math.floor((ca + MSK) / DAY) * DAY - MSK; t < cb; t += DAY) { const x = dm.get(t) || { t, req: 0, users: 0, err: 0, ms: 0, mem: 0 }; ds.push({ ...x, ms: x.req ? Math.round(x.ms / x.req) : 0 }); }
+    return { bh, bw, ds, lbl, n: hs.length };
+  };
   const bars = (vals, max, labels, tips, hot) => html`<div class="ad-chart ad-chart-${vals.length}">${vals.map((v, i) => html`<div class="ad-chart-c ${i === hot && v ? 'is-today' : ''}" data-tip="${tips[i]}"><i class="h-${v ? Math.max(1, Math.round((v / max) * 20)) * 5 : 0}"></i><small>${labels[i]}</small></div>`)}</div>`;
   const card = (title, value, sub, z, hint) => html`<div class="sz-card ad-load-k ${z != null ? `is-z${z}` : ''}"><div class="ad-load-t">${title}${hint ? tip(hint) : ''}${z != null ? html`<em class="ad-zone t-${ZONE[z].tone}">${ZONE[z].t}</em>` : ''}</div><b>${value}</b><span>${sub}</span></div>`;
   const inv = inventory(a, b);
@@ -128,21 +174,28 @@ adminV2.get('/load', (req, res) => {
       <form class="sz-filters" method="get" action="${base}">
         <div class="sz-seg">${Object.entries(PERIODS).map(([k, [t]]) => html`<a href="${qs(base, { p: k })}" class="${!custom && key === k ? 'is-on' : ''}">${t}</a>`)}</div>
         ${dateInputs(P)}${custom ? html`<a class="sz-btn sz-btn-ghost" href="${base}">Сбросить</a>` : ''}</form></div>
-    ${hours.length ? html`<div class="ad-dash">
-      <section class="sz-card ch-card"><div class="ch-head"><b>Люди на сайте по дням</b></div><div class="ch-body">${lineChart(daySeries, [{ key: 'users', label: 'Людей в пиковый час', color: 'c0', fill: true }], 'day')}</div>
-        <div class="ch-foot">${peakDay?.users ? html`Самый загруженный день: <b>${new Date(peakDay.t + MSK).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' })}</b>, до ${nf(peakDay.users)} человек в час` : 'Сколько людей было на сайте в самый загруженный час дня'}</div></section>
-      <section class="sz-card ch-card"><div class="ch-head"><b>Запросы по дням</b></div><div class="ch-body">${lineChart(daySeries, [{ key: 'req', label: 'Запросов', color: 'c2', fill: true }], 'day')}</div>
-        <div class="ch-foot">Всего за период: <b>${nf(daySeries.reduce((t, x) => t + x.req, 0))}</b></div></section>
-      <section class="sz-card ch-card"><div class="ch-head"><b>Скорость ответа по дням</b></div><div class="ch-body">${lineChart(daySeries, [{ key: 'ms', label: 'Средний ответ', color: 'c1', unit: ' мс' }], 'day')}</div>
-        <div class="ch-foot">Ошибок сервера за период: <b>${nf(daySeries.reduce((t, x) => t + x.err, 0))}</b></div></section>
-      <section class="sz-card ch-card"><div class="ch-head"><b>Память по дням</b></div><div class="ch-body">${lineChart(daySeries, [{ key: 'mem', label: 'Пик памяти', color: 'c0', unit: ' МБ' }], 'day')}</div>
+    ${hours.length ? (() => { const su = statFor('u'); const sr = statFor('r'); const sm = statFor('m'); const se = statFor('e'); const sp = statFor('p'); const sw = statFor('w');
+      const pd = su.ds.reduce((m, x) => (x.users > (m?.users || 0) ? x : m), null);
+      const hAv = sp.bh.map((x) => (x.n ? Math.round(x.req / x.n) : 0)); const pk = hAv.indexOf(Math.max(...hAv));
+      const wAv = wOrder.map((w) => (sw.bw[w].n.size ? Math.round(sw.bw[w].req / sw.bw[w].n.size) : 0)); const wPk = wAv.indexOf(Math.max(...wAv));
+      const head = (t, name, s) => html`<div class="ch-head"><b>${t}</b><span class="ad-ch-r"><small class="sz-muted">${s.lbl}</small>${pickFor(name)}</span></div>`;
+      const fmtK = (v) => (v >= 10000 ? `${Math.round(v / 1000)}к` : v >= 1000 ? `${(v / 1000).toFixed(1).replace('.', ',')}к` : nf(v));
+      return html`<div class="ad-dash">
+      <section class="sz-card ch-card">${head('Люди на сайте по дням', 'u', su)}<div class="ch-body">${lineChart(su.ds, [{ key: 'users', label: 'Людей в пиковый час', color: 'c0', fill: true }], 'day')}</div>
+        <div class="ch-foot">${pd?.users ? html`Самый загруженный день: <b>${new Date(pd.t + MSK).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</b>, до ${nf(pd.users)} человек в час` : 'Данных за этот период нет'}</div></section>
+      <section class="sz-card ch-card">${head('Запросы по дням', 'r', sr)}<div class="ch-body">${lineChart(sr.ds, [{ key: 'req', label: 'Запросов', color: 'c2', fill: true }], 'day')}</div>
+        <div class="ch-foot">Всего за период: <b>${nf(sr.ds.reduce((t, x) => t + x.req, 0))}</b></div></section>
+      <section class="sz-card ch-card">${head('Скорость ответа по дням', 'e', se)}<div class="ch-body">${lineChart(se.ds, [{ key: 'ms', label: 'Средний ответ', color: 'c1', unit: ' мс' }], 'day')}</div>
+        <div class="ch-foot">Ошибок сервера за период: <b>${nf(se.ds.reduce((t, x) => t + x.err, 0))}</b></div></section>
+      <section class="sz-card ch-card">${head('Память по дням', 'm', sm)}<div class="ch-body">${lineChart(sm.ds, [{ key: 'mem', label: 'Пик памяти', color: 'c0', unit: ' МБ' }], 'day')}</div>
         <div class="ch-foot">Предел тарифа: <b>${MEM_LIMIT} МБ</b>. Выше 70% (${Math.round(MEM_LIMIT * 0.7)} МБ) — пора расширять</div></section>
-      <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Часы пик</h2><span class="sz-muted">пик ${hh(peak)}–${hh((peak + 1) % 24)}, по Москве</span></div>
-        ${bars(hAvg, hMax, hAvg.map((_, h) => (h % 3 === 0 ? h : '')), hAvg.map((v, h) => `${hh(h)}–${hh((h + 1) % 24)}: в среднем ${nf(v)} запросов, до ${nf(byHour[h].users)} человек`), peak)}
-        <p class="sz-muted ad-note">В часы пик не выкладываем обновления сайта и не делаем тяжёлых операций (импорт, массовые правки).</p></section>
-      <section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Дни недели</h2><span class="sz-muted">больше всего: ${WD[wOrder[wPeak]]}</span></div>
-        ${bars(wAvg, wMax, wOrder.map((w) => WD[w]), wAvg.map((v, i) => `${WD[wOrder[i]]}: в среднем ${nf(v)} запросов за день`), wPeak)}</section>
-    </div>` : html`<section class="sz-card"><p class="sz-muted">За этот период данных нет. История копится по часам с момента запуска сервера.</p></section>`}
+      <section class="sz-card ch-card">${head('Часы пик', 'p', sp)}<div class="ch-body">
+        ${UIbars(hAv.map((v, h) => ({ v, label: h % 3 === 0 ? hh(h) : '', tip: `${hh(h)}–${hh((h + 1) % 24)}: в среднем ${nf(v)} запросов в час, до ${nf(sp.bh[h].users)} человек`, hot: h === pk && v })), { fmt: fmtK })}</div>
+        <div class="ch-foot">${sp.n ? html`Пик: <b>${hh(pk)}–${hh((pk + 1) % 24)}</b> по Москве. В это время не выкладываем обновления и не делаем импорт.` : 'Данных за этот период нет'}</div></section>
+      <section class="sz-card ch-card">${head('Дни недели', 'w', sw)}<div class="ch-body">
+        ${UIbars(wAv.map((v, i) => ({ v, label: WD[wOrder[i]], tip: `${WD[wOrder[i]]}: в среднем ${nf(v)} запросов за день (${sw.lbl})`, hot: i === wPk && v })), { fmt: fmtK })}</div>
+        <div class="ch-foot">${sw.n ? html`Среднее за один день недели ${sw.lbl}. Больше всего: <b>${WD[wOrder[wPk]]}</b>` : 'Данных за этот период нет'}</div></section>
+    </div>`; })() : html`<section class="sz-card"><p class="sz-muted">За этот период данных нет. История копится по часам с момента запуска сервера.</p></section>`}
 
     <h2 class="sz-h2 ad-h2">Что хранится на сайте</h2>
     <div class="ad-inv">${inv.map(([title, list]) => html`<section class="sz-card"><h3 class="ad-inv-h">${title}</h3><ul class="ad-kvlist">${list.map(([t, v]) => html`<li><span>${t}</span><b>${typeof v === 'number' ? nf(v) : v}</b></li>`)}</ul></section>`)}</div>

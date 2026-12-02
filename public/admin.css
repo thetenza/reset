@@ -727,3 +727,16 @@ html.sz-themeanim body.ad-body *:not(.ec-track):not(.ec-sun):not(.ec-moon), html
 @media (max-width: 640px) { .ad-pin-row { grid-template-columns: 1fr; } .ad-pin-n { display: none; } }
 .ad-set:has(.ad-pinned) .ad-set-c { grid-column: 1 / -1; }
 .ad-set:has(.ad-pinned) .ad-pinned { min-width: 0; }
+.ad-audit-ba { color: var(--fg, inherit); font-weight: 500; }
+.ad-audit-row summary .ad-btn-xs { flex: none; }
+/* Разбор 11.55: свёрнутая палитра */
+.ad-sw-wrap > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; padding: 4px 0; font-weight: 600; }
+.ad-sw-wrap > summary::-webkit-details-marker { display: none; }
+.ad-sw-wrap > summary small { color: var(--muted); font-weight: 500; margin-left: auto; text-decoration: underline; text-underline-offset: 3px; }
+.ad-sw-wrap[open] > summary small { visibility: hidden; }
+.ad-sw-wrap .ad-sw { margin-top: 8px; }
+/* Разбор 11.60: лента маячка — старые растворяются */
+.ad-feed li { transition: opacity .2s; } .ad-feed .f-1 { opacity: .85; } .ad-feed .f-2 { opacity: .68; } .ad-feed .f-3 { opacity: .5; } .ad-feed .f-4 { opacity: .35; }
+.ad-t-alerts .sz-tr { grid-template-columns: 150px 1.5fr 100px 100px 130px; }
+.ad-ch-r { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; }
+.ad-ch-per { min-width: 160px; }

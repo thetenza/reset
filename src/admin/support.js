@@ -185,7 +185,7 @@ function caseView(req, x, base, L) {
     const ss = o.store_id ? db.prepare(`SELECT COUNT(*) AS orders, SUM(CASE WHEN status IN ('dispute','refunding','refunded') THEN 1 ELSE 0 END) AS disp FROM orders WHERE store_id = ? AND paid_at IS NOT NULL`).get(o.store_id) : {};
     const sLost = o.store_id ? db.prepare("SELECT COUNT(*) AS n FROM order_disputes d JOIN orders o ON o.id = d.order_id WHERE o.store_id = ? AND d.status = 'buyer'").get(o.store_id).n : 0;
     const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
-    const hist = db.prepare("SELECT * FROM admin_audit WHERE target_id = ? ORDER BY id DESC LIMIT 8").all(o.id);
+    const hist = db.prepare("SELECT * FROM admin_audit WHERE target_id = ? ORDER BY created_at DESC, id DESC LIMIT 8").all(o.id);
     ctx = html`<section class="ad-ws-box"><h3>Стороны ${tip('Помогает решить быстрее: часто ли покупатель спорит и часто ли у продавца проблемы.')}</h3>
         <div class="ad-sides2"><a href="/admin/users/${o.user_id}"><small>Покупатель</small><b>${bs.orders || 0} заказов</b><span>споров ${bs.disp || 0} (${pct(bs.disp || 0, bs.orders)}), выиграл ${bWon}</span></a>
           ${o.store_id ? html`<a href="/admin/sellers/${o.store_id}"><small>Продавец</small><b>${ss.orders || 0} продаж</b><span>споров ${ss.disp || 0} (${pct(ss.disp || 0, ss.orders)}), проиграл ${sLost}</span></a>` : ''}</div></section>

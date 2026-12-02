@@ -160,7 +160,7 @@ adminV2.get('/', (req, res) => {
     ['Товары на ручной проверке', c.moderation, '/admin/moderation', A.shield],
     ['Заявки на вывод', c.finance, '/admin/finance?tab=payouts', I.wallet],
   ];
-  const last = db.prepare('SELECT * FROM admin_audit ORDER BY id DESC LIMIT 10').all();
+  const last = db.prepare('SELECT * FROM admin_audit ORDER BY created_at DESC, id DESC LIMIT 10').all();
   const TOPS = { gmv: ['оборот', 'Сумма оплаченных заказов магазина за период'], fee: ['комиссия', 'Сколько заработала площадка на комиссии с этого магазина'], n: ['заказы', 'Число оплаченных заказов'] };
   const topBy = TOPS[req.query.top] ? req.query.top : 'gmv';
   const agg = (keyOf, labelOf) => { const m = new Map(); cur.orders.filter((o) => o.store_id).forEach((o) => { const k = keyOf(o); if (!k) return; const x = m.get(k) || { id: k, title: labelOf(o), n: 0, gmv: 0, fee: 0 }; x.n += 1; x.gmv += o.amount || 0; x.fee += cur.feeOf(o); m.set(k, x); }); return [...m.values()].sort((x, y) => y[topBy] - x[topBy]).slice(0, 5); };
@@ -283,7 +283,7 @@ adminV2.get('/users/:id', (req, res) => {
   if (!c) return res.status(404).send('Не найдено');
   const { u } = c; const tab = ['orders', 'devices', 'linked', 'log'].includes(req.query.tab) ? req.query.tab : 'orders';
   const base = `/admin/users/${u.id}`;
-  const log = db.prepare("SELECT * FROM admin_audit WHERE target_type = 'user' AND target_id = ? ORDER BY id DESC LIMIT 50").all(u.id);
+  const log = db.prepare("SELECT * FROM admin_audit WHERE target_type = 'user' AND target_id = ? ORDER BY created_at DESC, id DESC LIMIT 50").all(u.id);
   const active = c.sessions.filter((s) => !s.revoked_at && s.expires_at > now());
   const body = tab === 'orders' ? (c.orders.length ? html`<div class="sz-card sz-table ad-t-mini"><div class="sz-tr sz-th"><span>Заказ</span><span>Дата</span><span class="sz-num">Сумма</span><span>Статус</span></div>${c.orders.map((o) => orderRow(o))}</div>` : empty(I.bag, 'Покупок нет', ''))
     : tab === 'devices' ? html`<div class="ad-cols2">
@@ -386,11 +386,21 @@ adminV2.post('/users/:id/do', form, (req, res) => {
   back(res, base, 'saved');
 });
 
+// Разбор 11.53: ссылка «Открыть» на то, что изменили (товар, магазин, заказ, категория, настройка…)
+export function auditHref(a) {
+  const id = encodeURIComponent(a.target_id || '');
+  if (!a.target_id && !['settings'].includes(a.target_type)) return '';
+  return ({ product: `/admin/products/s/${id}`, store: `/admin/sellers/${id}`, user: `/admin/users/${id}`, order: `/admin/orders/${id}`, category: `/admin/categories?c=${id}`,
+    setting: `/admin/settings?area=tz&q=${id}`, settings: a.area === 'ads' ? '/admin/ads?tab=set' : '/admin/settings', template: '/admin/templates', staff: '/admin/team', word: '/admin/moderation?tab=words',
+    case: `/admin/support?c=${id}`, content: '/admin/content', ip: `/admin/users?q=${id}` })[a.target_type] || '';
+}
+const short1 = (s) => { try { const v = JSON.parse(s); return typeof v === 'object' && v ? null : String(v); } catch { return s; } };
 export function auditList(rows) {
   if (!rows.length) return empty(A.log, 'Действий пока не было', '');
-  return html`<div class="sz-card ad-audit">${rows.map((a) => html`<details class="ad-audit-row"><summary>${staffChip(a.actor)}<span class="ad-audit-t">${a.action}${a.target_label ? html` · <b>${a.target_label}</b>` : ''}${a.reason ? html`<small>«${a.reason}»</small>` : ''}</span><time>${fmtDT(a.created_at)}</time></summary>
+  return html`<div class="sz-card ad-audit">${rows.map((a) => { const href = auditHref(a); const b1 = a.before != null ? short1(a.before) : null; const a1 = a.after != null ? short1(a.after) : null;
+    return html`<details class="ad-audit-row"><summary>${staffChip(a.actor)}<span class="ad-audit-t">${a.action}${a.target_label ? html` · <b>${a.target_label}</b>` : ''}${b1 != null && a1 != null && (b1 + a1).length < 120 ? html`<small class="ad-audit-ba">${b1 || '—'} → ${a1 || '—'}</small>` : ''}${a.reason ? html`<small>«${a.reason}»</small>` : ''}</span>${href ? html`<a class="sz-btn sz-btn-line ad-btn-xs" href="${href}" data-tip="Перейти к тому, что изменили">Открыть</a>` : html`<span></span>`}<time>${fmtDT(a.created_at)}</time></summary>
     ${a.before || a.after ? html`<div class="ad-diff">${a.before ? html`<div><small>Было</small><pre>${pretty(a.before)}</pre></div>` : ''}${a.after ? html`<div><small>Стало</small><pre>${pretty(a.after)}</pre></div>` : ''}</div>` : ''}
-    <p class="sz-muted ad-audit-ip">IP ${a.ip || '—'} · ${a.actor}</p></details>`)}</div>`;
+    <p class="sz-muted ad-audit-ip">IP ${a.ip || '—'} · ${a.actor}</p></details>`; })}</div>`;
 }
 const pretty = (s) => { try { const v = JSON.parse(s); return typeof v === 'object' && v ? JSON.stringify(v, null, 2) : String(v); } catch { return s; } };
 
@@ -521,7 +531,7 @@ adminV2.get('/sellers/:id', (req, res) => {
       ${pays.length ? html`<h3 class="ad-h3">Выводы</h3><div class="sz-card sz-table ad-t-mini">${pays.map((p) => html`<div class="sz-tr"><span>${fmtDT(p.created_at)}</span><span>${p.details}</span><b class="sz-num">${rub(p.amount)}</b><span>${pill({ pending: { label: 'Ждёт выплаты', tone: 'orange' }, paid: { label: 'Выплачено', tone: 'green' }, rejected: { label: 'Отклонено', tone: 'red' } }[p.status])}</span></div>`)}</div>` : ''}
       <h3 class="ad-h3">Операции</h3>
       ${led.length ? html`<div class="sz-card sz-table ad-t-ledger">${led.map((e) => html`<div class="sz-tr"><span>${fmtDT(e.created_at)}</span><span>${S.LEDGER_KIND[e.type] || e.type}</span><span class="sz-muted">${e.note || ''}${e.order_id ? html` · <a href="/admin/orders/${e.order_id}">№ ${orderNo(e.order_id)}</a>` : ''}</span><b class="sz-num ${e.amount < 0 ? 'ad-neg' : ''}">${e.amount > 0 ? '+' : ''}${rub(e.amount)}</b></div>`)}</div>` : empty(I.wallet, 'Операций нет', '')}`;
-  } else body = auditList(db.prepare("SELECT * FROM admin_audit WHERE (target_type = 'store' AND target_id = ?) OR (target_type = 'user' AND target_id = ?) ORDER BY id DESC LIMIT 50").all(s.id, s.user_id));
+  } else body = auditList(db.prepare("SELECT * FROM admin_audit WHERE (target_type = 'store' AND target_id = ?) OR (target_type = 'user' AND target_id = ?) ORDER BY created_at DESC, id DESC LIMIT 50").all(s.id, s.user_id));
   const custom = CAB_KEYS().filter((k) => SETTINGS.storeOverride(s.id, k.key) !== undefined).length;
   send(req, res, { title: s.name, active: 'sellers', body: html`
     <a class="ad-back" href="/admin/sellers">${I.back} Продавцы</a>

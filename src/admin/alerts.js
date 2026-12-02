@@ -8,8 +8,8 @@ import { html } from '../html.js';
 import { config } from '../config.js';
 import { setting } from '../settings.js';
 import * as AC from './core.js';
-import { adminV2, form, back, str } from './index.js';
-import { fmtDT, tip } from './ui.js';
+import { adminV2, form, back, str, send, params, paginate } from './index.js';
+import { fmtDT, tip, pageHead, I, qs, pager } from './ui.js';
 import { ctl } from './platform.js';
 import { REGISTRY } from '../settings.js';
 
@@ -80,7 +80,9 @@ export const recentAlerts = (ms = HOUR) => { try { return db.prepare('SELECT COU
 
 // Блок на странице «Нагрузка сервера»
 export function alertsSection() {
-  const list = db.prepare('SELECT * FROM load_alerts ORDER BY id DESC LIMIT 6').all();
+  const lim = Math.max(1, Number(setting('admin_beacon_feed')) || 5);
+  const list = db.prepare('SELECT * FROM load_alerts ORDER BY created_at DESC, id DESC LIMIT ?').all(lim);
+  const total = db.prepare('SELECT COUNT(*) AS n FROM load_alerts').get().n;
   const linked = Boolean(token() && chat());
   const keys = ['alert_enabled', ...Object.values(METRICS).map((m) => m[1])];
   return html`<section class="sz-card ad-alerts" id="alerts">
@@ -100,11 +102,24 @@ export function alertsSection() {
           <form method="post" action="/admin/load/alerts/token" class="ad-tg-f"><input name="token" placeholder="${token() ? 'Токен сохранён. Вставьте новый, чтобы заменить' : '123456789:AAH… токен бота'}" autocomplete="off" aria-label="Токен бота"><button class="sz-btn sz-btn-ink">Сохранить</button></form>
           ${token() ? html`<form method="post" action="/admin/load/alerts/link"><button class="sz-btn sz-btn-line">Найти мой чат</button></form>` : ''}`}
         <h3 class="ad-inv-h">Последние срабатывания</h3>
-        ${list.length ? html`<ul class="ad-kvlist">${list.map((a) => html`<li><span>${METRICS[a.metric]?.[0] || a.metric}: ${a.value}${METRICS[a.metric]?.[2] || ''} при пороге ${a.lim}${METRICS[a.metric]?.[2] || ''}${a.note ? html` <small class="sz-muted">(${a.note})</small>` : ''}</span><b>${fmtDT(a.created_at)}</b></li>`)}</ul>`
+        ${list.length ? html`<ul class="ad-kvlist ad-feed">${list.map((a, i) => html`<li class="f-${Math.min(4, Math.floor((i * 5) / lim))}"><span>${METRICS[a.metric]?.[0] || a.metric}: ${a.value}${METRICS[a.metric]?.[2] || ''} при пороге ${a.lim}${METRICS[a.metric]?.[2] || ''}${a.note ? html` <small class="sz-muted">(${a.note})</small>` : ''}</span><b>${fmtDT(a.created_at)}</b></li>`)}</ul>
+          ${total > list.length ? html`<a class="sz-btn sz-btn-line ad-btn-xs" href="/admin/load/alerts">Показать все (${total})</a>` : ''}`
           : html`<p class="sz-muted">Пока не срабатывал.</p>`}
       </div></div></section>`;
 }
 
+// Разбор 11.60: журнал всех срабатываний маячка
+adminV2.get('/load/alerts', (req, res) => {
+  const P = params(req.query, ['m', 'page', 'size']); const base = '/admin/load/alerts';
+  let list = db.prepare('SELECT * FROM load_alerts ORDER BY created_at DESC, id DESC LIMIT 5000').all();
+  if (METRICS[P.m]) list = list.filter((a) => a.metric === P.m);
+  const d = paginate(list, P, [50, 100]);
+  send(req, res, { title: 'Журнал маячка', active: 'load', body: html`${pageHead('Журнал маячка', html`<a class="sz-btn sz-btn-line" href="/admin/load#alerts">${I.chevL} Нагрузка сервера</a>`, 'Каждое срабатывание: что превысило порог, когда, и ушло ли сообщение в Telegram.')}
+    <nav class="ad-chips ad-chips-lg"><a class="ad-chip-f ${!P.m ? 'is-on' : ''}" href="${base}">Все</a>${Object.entries(METRICS).map(([k, [t]]) => html`<a class="ad-chip-f ${P.m === k ? 'is-on' : ''}" href="${qs(base, { m: k })}">${t}</a>`)}</nav>
+    ${d.list.length ? html`<div class="sz-card sz-table ad-t-alerts"><div class="sz-tr sz-th"><span>Когда</span><span>Что</span><span class="sz-num">Было</span><span class="sz-num">Порог</span><span>Telegram</span></div>
+      ${d.list.map((a) => html`<div class="sz-tr"><span>${fmtDT(a.created_at)}</span><span>${METRICS[a.metric]?.[0] || a.metric}${a.note ? html`<small class="sz-muted ad-block">${a.note}</small>` : ''}</span><b class="sz-num">${a.value}${METRICS[a.metric]?.[2] || ''}</b><span class="sz-num">${a.lim}${METRICS[a.metric]?.[2] || ''}</span><span>${a.sent ? 'Отправлено' : html`<span class="sz-muted">Не отправлено</span>`}</span></div>`)}</div>${pager(base, { ...P, page: '' }, d, [50, 100])}`
+      : html`<section class="sz-card"><p class="sz-muted">Срабатываний нет.</p></section>`}` });
+});
 adminV2.post('/load/alerts/token', form, (req, res) => {
   const t = str(req.body.token, 120).trim();
   if (!/^\d{5,}:[\w-]{20,}$/.test(t)) return back(res, '/admin/load#alerts', null, 'Это не похоже на токен. Он выглядит так: 123456789:AAH…');

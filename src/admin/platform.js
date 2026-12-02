@@ -344,7 +344,7 @@ adminV2.post('/settings/import', json, (req, res) => {
 const AREA_NAMES = { users: 'Пользователи', sellers: 'Продавцы', products: 'Товары', categories: 'Категории', moderation: 'Модерация', refunds: 'Возвраты', disputes: 'Споры', support: 'Поддержка', finance: 'Финансы', ads: 'Реклама', content: 'Главная', settings: 'Настройки', team: 'Команда' };
 adminV2.get('/audit', (req, res) => {
   const P = params(req.query, ['who', 'area', 'q', 'from', 'to', 'page', 'size']); const base = '/admin/audit'; const [a, b] = dateRange(P);
-  let list = db.prepare('SELECT * FROM admin_audit WHERE created_at >= ? AND created_at <= ? ORDER BY id DESC LIMIT 5000').all(a, Number.isFinite(b) ? b : 8.64e15);
+  let list = db.prepare('SELECT * FROM admin_audit WHERE created_at >= ? AND created_at <= ? ORDER BY created_at DESC, id DESC LIMIT 5000').all(a, Number.isFinite(b) ? b : 8.64e15);
   if (P.who) list = list.filter((x) => x.actor === P.who); if (P.area) list = list.filter((x) => x.area === P.area);
   const q = P.q.toLowerCase(); if (q) list = list.filter((x) => `${x.action} ${x.target_label || ''} ${x.reason || ''} ${x.target_id || ''}`.toLowerCase().includes(q));
   const d = paginate(list, P, [50, 100]); const staff = AC.staffList();
@@ -360,7 +360,9 @@ adminV2.get('/audit', (req, res) => {
 // ---------- Команда: ник и цвет сотрудника для журнала ----------
 adminV2.get('/team', (req, res) => {
   const staff = AC.staffList(); const me = AC.staffOf(req.user.email); const owner = config.adminEmails.includes(req.user.email) || AC.demoAdmin();
-  const swatches = (cur) => html`<div class="ad-sw">${Object.entries(AC.COLORS).map(([k, t]) => html`<label class="ad-sw-i c-${k}" data-tip="${t}"><input type="radio" name="color" value="${k}" ${cur === k ? 'checked' : ''}><i></i></label>`)}</div>`;
+  // Разбор 11.55: палитра свёрнута — видно текущий цвет, остальные по кнопке «Сменить цвет»
+  const swatches = (cur) => html`<details class="ad-sw-wrap"><summary><span class="ad-sw-i c-${cur}"><i></i></span><span>${AC.COLORS[cur] || 'Цвет'}</span><small>Сменить цвет</small></summary>
+    <div class="ad-sw">${Object.entries(AC.COLORS).map(([k, t]) => html`<label class="ad-sw-i c-${k}" data-tip="${t}"><input type="radio" name="color" value="${k}" ${cur === k ? 'checked' : ''}><i></i></label>`)}</div></details>`;
   send(req, res, { title: 'Команда', active: 'team', body: html`${pageHead('Команда', '', 'Сотрудники, у которых есть доступ к админке. Ник и цвет видны в журнале действий и в обращениях.')}
     <div class="ad-team">${staff.map((s) => html`<form class="sz-card ad-mate" method="post" action="/admin/team/save"><input type="hidden" name="email" value="${s.email}">
       <div class="ad-mate-h"><span class="sz-ava ad-ava c-${s.color}">${s.nick.slice(0, 1).toUpperCase()}</span><span><b>${s.nick}</b><small>${s.email} · ${s.owner ? 'владелец' : 'сотрудник'}</small></span></div>

@@ -197,5 +197,13 @@ export function demoLoadYear() {
     const ms = 60 + curve * 2 + (k > 2 ? 90 : 0);
     ins.run(h, req, rnd() < 0.01 ? int(1, 4) : 0, Math.round(req * ms), Math.round(300 + curve * 8 * k), Math.round(req / 38), Math.round(95 + curve * 2 * k), users);
   }
+  // Срабатывания маячка: наплыв на Новый год, «Чёрная пятница», редкие ошибки и всплески памяти
+  try {
+    if (!db.prepare('SELECT COUNT(*) AS n FROM load_alerts').get().n) {
+      const insA = db.prepare('INSERT INTO load_alerts (metric, value, lim, sent, note, created_at) VALUES (?,?,?,?,?,?)');
+      const EV = [['online', 312, 300, 'наплыв в праздники'], ['ms', 1640, 1500, ''], ['mem', 88, 85, ''], ['err', 14, 10, 'после обновления сайта'], ['cpu', 91, 85, ''], ['online', 340, 300, 'распродажа'], ['disk', 86, 85, '']];
+      for (let i = 0; i < 28; i += 1) { const e = EV[i % EV.length]; const at = h0 - int(2, 395) * DAY + int(10, 23) * H; insA.run(e[0], e[1] + int(-5, 12), e[2], 1, e[3] || null, at); }
+    }
+  } catch (e) { console.error('[admin demo] alerts', e.message); }
   db.exec('COMMIT');
 }

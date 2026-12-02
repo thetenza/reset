@@ -72,7 +72,7 @@ adminV2.get('/products/s/:id', (req, res) => {
   const sold = db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount),0) AS s FROM orders WHERE store_product_id = ? AND paid_at IS NOT NULL").get(p.id);
   const prices = db.prepare('SELECT * FROM store_price_history WHERE product_id = ? ORDER BY id DESC LIMIT 20').all(p.id);
   const hits = AC.findWords(`${p.title} ${p.description || ''} ${p.instruction || ''}`);
-  const log = db.prepare("SELECT * FROM admin_audit WHERE target_type = 'product' AND target_id = ? ORDER BY id DESC LIMIT 30").all(p.id);
+  const log = db.prepare("SELECT * FROM admin_audit WHERE target_type = 'product' AND target_id = ? ORDER BY created_at DESC, id DESC LIMIT 30").all(p.id);
   send(req, res, { title: p.title, active: 'products', body: html`
     <a class="ad-back" href="/admin/products">${I.back} Товары</a>
     <div class="ad-hero sz-card">${thumb(p.image, 'sz-thumb ad-thumb-lg')}
@@ -117,7 +117,9 @@ adminV2.post('/products/s/:id/:act', form, (req, res, next) => {
   }
   const cat = req.body.cat ? db.prepare('SELECT * FROM categories WHERE id = ?').get(req.body.cat) : null;
   db.prepare('UPDATE store_products SET category_id = ? WHERE id = ?').run(cat?.id || null, p.id);
-  AC.audit(req, 'Сменил категорию товара', { area: 'products', type: 'product', id: p.id, label: p.title, reason, before: p.category_id, after: cat?.id || null });
+  // Разбор 11.41: в журнале — названия категорий «было → стало», а не внутренние номера
+  const catPath = (id) => { const c = id ? db.prepare('SELECT c.name, p.name AS parent FROM categories c LEFT JOIN categories p ON p.id = c.parent_id WHERE c.id = ?').get(id) : null; return c ? (c.parent ? `${c.parent} → ${c.name}` : c.name) : 'Без категории'; };
+  AC.audit(req, 'Сменил категорию товара', { area: 'products', type: 'product', id: p.id, label: p.title, reason, before: catPath(p.category_id), after: catPath(cat?.id) });
   back(res, ret, 'saved');
 });
 
