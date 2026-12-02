@@ -93,6 +93,10 @@ export function ensureDemoStore(user) {
       S.onBuyerMessage(o3);
     }
     try { demoMoney(store, { b1, b2, P1, P3: S.publicProduct(S.productFor(store, p3.id).product.slug), id, o2 }); } catch (e) { console.error('[demo] деньги:', e.message); }
+    // разбор 9: у каждого спора в демо есть непрочитанное сообщение поддержки продавцу — видно маячок и в варианте с весами на аватарке
+    try { for (const r of db.prepare("SELECT d.order_id FROM order_disputes d JOIN orders o ON o.id = d.order_id WHERE o.store_id = ? AND d.kind <> 'refund'").all(store.id)) {
+      if (!db.prepare("SELECT 1 FROM case_msgs WHERE order_id = ? AND side = 'seller' AND sender = 'support'").get(r.order_id)) caseTalk(r.order_id, [['seller', 'support', 'Здравствуйте! Покупатель пишет, что ключ уже нашёл. Подтвердите, пожалуйста, что выдача прошла на странице заказа, и спор закроем.', 1]], Date.now() - 20 * 60_000);
+    } } catch (e) { console.error('[demo] спор:', e.message); }
     try { demoAds(store, [p1.id, p2.id, p3.id]); } catch (e) { console.error('[demo] реклама:', e.message); }
     // Просмотры и переходы к оплате за 90 дней: просмотров всегда больше, чем переходов, переходов больше, чем заказов
     try {

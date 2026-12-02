@@ -81,7 +81,7 @@ function planTab({ plan, templates, balance, nav = '' }) {
       <p>Ставка — за товар на сутки, от ${rub(AD.minBid)}. Чем больше ставка, тем выше товар. Чужие ставки не видны.</p>
       <p><b>Ставка в подкатегории помогает и в категории выше.</b> Например, товар стоит в подкатегории «Ключи», а она входит в категорию «Игры». Ставка в «Ключах» поднимает товар в «Ключах» на полную сумму, а в «Играх» добавляет 10% от ставки. Если у магазина таких ставок несколько, вторая добавляет 5%, третья 2,5%, и дальше каждая вдвое меньше.</p>
       <p><b>Пример</b>: категория «Игры», в ней подкатегория «Ключи».</p>
-      <ol class="rk-steps"><li>Продавец 1 ставит 100 ₽ прямо в «Игры». Его вес в «Играх» — 100 ₽.</li><li>Продавец 2 ставит 100 ₽ в «Ключи». Это первая ставка его магазина в подкатегории, поэтому в «Игры» идёт добавка 10%: 10 ₽.</li><li>Ещё Продавец 2 ставит 20 ₽ прямо в «Игры». Его вес в «Играх»: 20 + 10 = 30 ₽.</li><li>Итог в «Играх»: Продавец 1 (100 ₽) на месте выше, Продавец 2 (30 ₽) — ниже. В «Ключах» Продавец 2 стоит со своими 100 ₽.</li></ol>
+      <ol class="rk-steps"><li>Продавец 1 ставит 100 ₽ прямо в «Игры». Он получает в «Играх» вес 100 (1 ₽ ставки = 1 очко веса).</li><li>Продавец 2 ставит 100 ₽ в «Ключи». Это первая ставка его магазина в подкатегории, поэтому в «Игры» ему добавляется коэффициент 10% от этой ставки: +10 к весу.</li><li>Ещё Продавец 2 ставит 20 ₽ прямо в «Игры». Его вес в «Играх»: 20 + 10 = 30.</li><li>Итог в «Играх»: у Продавца 1 вес 100, он выше; у Продавца 2 вес 30, он ниже. В «Ключах» у Продавца 2 вес 100.</li></ol>
     </details>
   </div>`;
 }
@@ -117,12 +117,12 @@ function marketTab({ tree, mcat, market }) {
     </div>
     ${market.length && !mine ? html`<p class="rk-mk-none">Вашего товара здесь сегодня нет: на сегодня у него нет ставки в этой категории.</p>` : ''}
     ${market.length ? html`<div class="sz-card rk-list"><table class="rk-lt">
-      <thead><tr><th>Место</th><th>Товар</th><th class="n">Ставка в категории</th><th class="n">Добавка из подкатегорий ${tip('Небольшая доля от ставок товара в подкатегориях этой категории')}</th><th class="n">Итого</th></tr></thead>
+      <thead><tr><th>Место</th><th>Товар</th><th class="n">Вес от ставки ${tip('1 ₽ ставки прямо в этой категории = 1 очко веса')}</th><th class="n">Вес из подкатегорий ${tip('Коэффициент от ставок в подкатегориях: первая ставка магазина +10% её веса, вторая +5%, дальше вдвое меньше')}</th><th class="n">Итоговый вес</th></tr></thead>
       <tbody>${market.map((m) => html`<tr class="${m.mine ? 'is-mine' : ''}"><td><b>${m.place}</b></td>
         <td>${m.mine ? html`<b>${m.title}</b> <span class="rk-mine">Ваш</span>` : html`<span class="sz-muted">Товар другого продавца</span>`}</td>
-        <td class="n">${m.weight - m.cascade > 0.004 ? rub(Math.round((m.weight - m.cascade) * 100) / 100) : html`<span class="sz-muted">—</span>`}</td>
-        <td class="n">${m.cascade ? rub(m.cascade) : html`<span class="sz-muted">—</span>`}</td>
-        <td class="n"><b>${rub(m.weight)}</b></td></tr>`)}</tbody>
+        <td class="n">${m.weight - m.cascade > 0.004 ? wt(m.weight - m.cascade) : html`<span class="sz-muted">—</span>`}</td>
+        <td class="n">${m.cascade ? `+${wt(m.cascade)}` : html`<span class="sz-muted">—</span>`}</td>
+        <td class="n"><b>${wt(m.weight)}</b></td></tr>`)}</tbody>
     </table></div>` : empty(I.chart || I.bolt, 'Сегодня здесь нет рекламы', 'Поставьте ставку на завтра — и завтра ваш товар будет на первом месте, если никто не поставит больше.')}
   </div>`;
 }
@@ -156,6 +156,7 @@ function templatesTab({ templates, products = [] }) {
 }
 
 const round2 = (n) => Math.round(n * 100) / 100;
+const wt = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
 export function adsPage({ user, store, counts, tab, plan, list, summary, daily, templates, tree, mcat, market, balance, canTopup, flash: f }) {
   const tabs = [['plan', 'Ставки по дням'], ['list', 'Мои рекламы'], ['market', 'Места в категориях'], ['templates', 'Шаблоны']];
   const short = round2(summary.tomorrow - balance);

@@ -2223,3 +2223,18 @@ tr.rk-tpl-p td { padding: 9px 12px !important; border-bottom: 1px solid var(--sz
 .sz-cat2-pill:focus-visible { outline: 2px solid var(--pay-s, #6d5bd0); outline-offset: 2px; }
 .sz-cat2-fee { display: block; margin-top: 10px; font-size: 13px; color: var(--muted); }
 .sz-cat2-fee b { color: var(--text); }
+
+/* разбор 9, 09:02: весы спора — тёмная стойка, чаши с переливом; маячок «поддержка написала» на аватарке; «В споре» светлее в светлой теме */
+.sz-pan { fill: url(#szPanGrad); }
+.sz-disp-scales, .sc-ava-disp, .sc-dispute summary .sz-disp-scales { color: #2b2c33 !important; }
+:root[data-theme="dark"] .sz-disp-scales, :root[data-theme="dark"] .sc-ava-disp { color: #d9d9e0 !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sz-disp-scales, :root:not([data-theme="light"]) .sc-ava-disp { color: #d9d9e0 !important; } }
+.sc-ava-disp { width: 20px !important; height: 20px !important; top: -6px !important; right: -7px !important; }
+.sc-ava-disp svg { width: 15px !important; height: 15px !important; }
+.sc-ava-disp.has-new::after { content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 2px var(--sz-panel, var(--bg)); animation: szPing 1.6s ease-out infinite; }
+@keyframes szPing { 0% { box-shadow: 0 0 0 2px var(--sz-panel, var(--bg)), 0 0 0 2px rgba(229,72,77,.5); } 70% { box-shadow: 0 0 0 2px var(--sz-panel, var(--bg)), 0 0 0 7px rgba(229,72,77,0); } 100% { box-shadow: 0 0 0 2px var(--sz-panel, var(--bg)), 0 0 0 7px rgba(229,72,77,0); } }
+@media (prefers-reduced-motion: reduce) { .sc-ava-disp.has-new::after { animation: none; } }
+:root[data-theme="light"] .sc-ord-top .st-red { color: #c4565e !important; background: #fdeeee !important; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .sc-ord-top .st-red { color: #c4565e !important; background: #fdeeee !important; } }
+.sc-ava-disp { width: 22px !important; height: 22px !important; top: -7px !important; right: -8px !important; }
+.sc-ava-disp svg { width: 17px !important; height: 17px !important; }

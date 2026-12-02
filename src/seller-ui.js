@@ -190,6 +190,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
   <div class="sz-toast" data-toast role="status" aria-live="polite" hidden></div>
 </div>
 <div class="sz-modal" data-modal hidden><div class="sz-modal-card" role="dialog" aria-modal="true"><button type="button" class="sz-ibtn sz-modal-x" data-modal-close aria-label="Закрыть">${I.x}</button><div data-modal-body></div></div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="szPanGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa24c"/><stop offset=".55" stop-color="#ff6a13"/><stop offset="1" stop-color="#e5484d"/></linearGradient></defs></svg>
 <script src="/static/copytip.js" defer></script>
 <script src="/static/seller.js" defer></script>
 <script src="/static/seller-select.js" defer></script>

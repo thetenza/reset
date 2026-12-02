@@ -1134,3 +1134,10 @@ document.addEventListener('click', (e) => {
   document.addEventListener('change', (e) => { const b = e.target; if (b.matches?.('[data-tpl-all]')) { b.closest('table').querySelectorAll('.rk-tpl-p:not([hidden]) input').forEach((i) => { i.checked = b.checked; }); return; }
     if (b.matches?.('.rk-tpl-p input')) { const t = b.closest('table'); const all = [...t.querySelectorAll('.rk-tpl-p input')]; const h = t.querySelector('[data-tpl-all]'); h.checked = all.every((i) => i.checked); h.indeterminate = !h.checked && all.some((i) => i.checked); } });
 })();
+
+// Чат: «Вид по умолчанию» — сбросить размеры и раскрытие блоков в деталях заказа (разбор 9)
+document.addEventListener('click', (e) => {
+  if (!e.target.closest?.('[data-sc-reset]')) return;
+  try { Object.keys(localStorage).filter((k) => k === 'sz-case-h' || k === 'sz-case-open' || k.startsWith('reset:w-side') || k.startsWith('reset:acc:')).forEach((k) => localStorage.removeItem(k)); } catch {}
+  location.reload();
+});
