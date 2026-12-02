@@ -1,4 +1,6 @@
 // Админка: товары, категории, заказы, финансы, реклама.
+import express from 'express';
+import { saveChatImage } from '../buyer.js';
 import { db, now, orderNo, newId, tx } from '../db.js';
 import { html } from '../html.js';
 import * as S from '../seller.js';
@@ -134,10 +136,16 @@ adminV2.get('/categories', (req, res) => {
   const q = str(req.query.q, 60).toLowerCase();
   const found = q ? all.filter((c) => `${c.name} ${c.slug} ${c.aliases || ''}`.toLowerCase().includes(q)) : [];
   const col = (parent, items, level) => html`<section class="ad-col"><div class="ad-col-h"><span class="ad-col-ht"><small>${level === 1 ? 'Уровень 1 · главные разделы' : `Уровень ${level} · подкатегории в`}</small><b>${parent ? `«${parent.name}»` : 'Разделы каталога'}</b></span><span class="sz-muted">${items.length}</span>
-      ${level < 3 ? html`<a class="sz-ibtn" href="/admin/categories?new=${parent ? parent.id : ''}" data-tip="${parent ? 'Добавить подкатегорию' : 'Добавить категорию'}" aria-label="Добавить">${I.plus}</a>` : ''}</div>
+      <button type="button" class="sz-ibtn" data-modal-open="newcat-${parent ? parent.id : 'root'}" data-tip="${parent ? `Добавить подкатегорию в «${parent.name}»` : 'Добавить главный раздел'}" aria-label="Добавить">${I.plus}</button></div>
     <div class="ad-col-list">${items.length ? items.map((c) => html`<a class="ad-col-i ${path.some((p) => p.id === c.id) ? 'is-on' : ''} ${c.visibility === 'hidden' ? 'is-off' : ''}" href="/admin/categories?c=${c.id}">
       <span class="ad-col-n">${c.name}${kids(c.id).length ? html`<small class="sz-muted">${kids(c.id).length} подкат.</small>` : ''}</span>${c.visibility === 'hidden' ? html`<span class="ad-chip">скрыта</span>` : ''}<span class="sz-muted" data-tip="Товаров">${n[c.id] || 0}</span>${kids(c.id).length ? I.chevR : html`<i class="ad-col-sp"></i>`}</a>`)
-      : html`<p class="sz-muted ad-col-empty">Пусто. Нажмите «+».</p>`}</div></section>`;
+      : html`<p class="sz-muted ad-col-empty">Подкатегорий нет. Нажмите «+» сверху, чтобы добавить.</p>`}</div></section>
+    ${newCatTpl(parent)}`;
+  // Окно «Новая категория»: название и адрес, остальное — после создания в карточке справа. Закрывается крестиком, Esc и кликом мимо.
+  function newCatTpl(parent) { return modalTpl(`newcat-${parent ? parent.id : 'root'}`, parent ? `Новая подкатегория в «${parent.name}»` : 'Новый главный раздел', html`<input type="hidden" name="parent" value="${parent?.id || ''}">
+      <label class="sz-field"><span>Название</span><input name="name" required maxlength="60" placeholder="${parent ? 'Например: Ключи Steam' : 'Например: Игры на ПК'}" data-slug-src></label>
+      <label class="sz-field"><span>Адрес страницы ${tip('Заполняется сам из названия. Латиница, цифры и дефис: reset…/c/адрес.')}</span><input name="slug" required pattern="[a-z0-9][a-z0-9-]{1,60}" maxlength="61" placeholder="steam-keys" data-slug-dst></label>
+      <label class="ad-tgl-row"><span><b>Сразу показывать на сайте</b><small>Выключите, если хотите сначала заполнить категорию.</small></span>${toggle('visible', true)}</label>`, '/admin/categories/new', 'Создать', 'sz-btn-ink'); }
   const c = isNew ? { name: '', slug: '', short: '', visibility: 'visible', theme: 'default', fee_pct: null, parent_id: newParent?.id || null } : sel;
   const children = sel ? kids(sel.id) : [];
   const editor = c ? html`<form class="sz-card ad-cat-ed" method="post" action="${isNew ? '/admin/categories/new' : `/admin/categories/${c.id}`}">
@@ -145,16 +153,19 @@ adminV2.get('/categories', (req, res) => {
       <input type="hidden" name="parent" value="${c.parent_id || ''}">
       <div class="sz-row2"><label class="sz-field"><span>Название</span><input name="name" value="${c.name}" required maxlength="60" placeholder="${newParent || c.parent_id ? 'Например: Ключи Steam' : 'Например: Игры'}"></label>
         <label class="sz-field"><span>Адрес ${tip('Латиница, цифры и дефис. Страница будет reset…/c/адрес.')}</span><input name="slug" value="${c.slug}" required pattern="[a-z0-9][a-z0-9-]{1,60}" maxlength="61" placeholder="${newParent || c.parent_id ? 'steam-keys' : 'games'}"></label></div>
-      <label class="sz-field"><span>Коротко о категории</span><input name="short" value="${c.short || ''}" maxlength="140" placeholder="Например: Ключи активации для Steam, мгновенная выдача"></label>
-      <div class="sz-field"><span>Комиссия ${tip('Берётся с продаж в этой категории, если у магазина нет своей. Пусто — по умолчанию из настроек.')}</span>
+      <label class="sz-field"><span>Коротко о категории ${tip('Одна строка. Видна в меню «Каталог» под названием и в описании страницы для поиска Google/Яндекс. Пример для GTA: «Ключи GTA VI, деньги и прокачка GTA Online».')}</span><input name="short" value="${c.short || ''}" maxlength="140" placeholder="Например: Ключи активации для Steam, мгновенная выдача"></label>
+      <div class="sz-field"><span>Комиссия ${tip('Сколько площадка берёт с продаж в этой категории. Сетка 02.12: ключи и пополнения 2%, подписки и скины 4%, живой буст 5%, аккаунты и услуги 10%. «Как у родителя» — берётся у категории выше.')}</span>
         <div class="ad-fees"><label class="ad-fee"><input type="radio" name="fee" value="" ${c.fee_pct == null ? 'checked' : ''}><span>${c.parent_id ? 'Как у родителя' : 'По умолчанию'}</span></label>${FEES.map((f) => html`<label class="ad-fee"><input type="radio" name="fee" value="${f}" ${c.fee_pct === f ? 'checked' : ''}><span>${f}%</span></label>`)}</div></div>
       <label class="sz-field"><span>Другие названия для поиска ${tip('Через запятую: гта, gta5, гта 6. Покупатель найдёт категорию по любому из них.')}</span><input name="aliases" value="${c.aliases || ''}" maxlength="400" placeholder="гта, gta 6, вайс сити"></label>
-      <div class="sz-row2"><label class="sz-field"><span>Кнопки-фильтры над товарами ${tip('Над списком товаров появятся кнопки для быстрого выбора. Напишите название характеристики товара, например «Платформа» — будут кнопки PS5, Xbox, PC. Пусто — без кнопок.')}</span><input name="chip_attr" value="${c.chip_attr || ''}" maxlength="40" placeholder="Например: Платформа"></label>
+      <div class="sz-row2"><label class="sz-field"><span>Фильтр по параметру товара ${tip('Пример: у товаров GTA есть параметр «Платформа» (PS5, Xbox, PC). Впишите «Платформа» — над товарами появятся кнопки PS5 · Xbox · PC, и покупатель отфильтрует одним нажатием. Пусто — без этих кнопок.')}</span><input name="chip_attr" value="${c.chip_attr || ''}" maxlength="40" placeholder="Например: Платформа"></label>
         <div class="sz-field"><span>Фон страницы ${tip('«GTA (закат)» — особый тёмно-оранжевый фон, только для раздела GTA. Остальным — обычный.')}</span><div class="sz-seg">${[['default', 'Обычное'], ['vice', 'GTA (закат)']].map(([k, t]) => html`<label class="ad-seg-i"><input type="radio" name="theme" value="${k}" ${c.theme === k ? 'checked' : ''}><span>${t}</span></label>`)}</div></div></div>
-      <label class="sz-field"><span>Быстрые подборки (чипы) ${tip('Кнопки над товарами раздела. По одной в строке. «Название» ищет это слово, «Название = запрос» ищет запрос. Например: «Дешёвые ключи = ключ до 1000».')}</span><textarea name="chips" rows="3" maxlength="1500" placeholder="${'Standard\nDeluxe\nPS5 = playstation 5'}">${c.chips || ''}</textarea></label>
+      <label class="sz-field"><span>Кнопки-подборки над товарами ${tip('Свои кнопки поиска внутри категории, по одной в строке. Пример для GTA: строка «Deluxe» — кнопка «Deluxe» покажет товары со словом Deluxe; строка «Для PS5 = playstation 5» — кнопка «Для PS5» ищет «playstation 5». Подкатегории показываются кнопками сами, их сюда писать не нужно.')}</span><textarea name="chips" rows="3" maxlength="1500" placeholder="${'Standard\nDeluxe\nPS5 = playstation 5'}">${c.chips || ''}</textarea></label>
       <details class="cp-help ad-seo" ${c.layout || c.cover || c.about || c.cross_sell || c.leaders || c.also_in ? 'open' : ''}><summary>Вид страницы: игра или раздел, обложка, лидеры</summary>
         <div class="sz-field"><span>Вид ${tip('«Страница игры» — как у GGSEL: обложка, описание, типы товара кнопками и список «Все предложения». Подкатегории такой категории — это типы товара (Ключи, Деньги, Прокачка). «Раздел» — плитки подкатегорий и сетка товаров.')}</span><div class="sz-seg">${[['', 'Раздел'], ['game', 'Страница игры']].map(([k, t]) => html`<label class="ad-seg-i"><input type="radio" name="layout" value="${k}" ${(c.layout || '') === k ? 'checked' : ''}><span>${t}</span></label>`)}</div></div>
-        <label class="sz-field"><span>Обложка ${tip('Адрес картинки: плитка в разделе и обложка на странице игры. Например /static/img/tiles/gta.webp')}</span><input name="cover" value="${c.cover || ''}" maxlength="300" placeholder="/static/img/tiles/gta.webp"></label>
+        <div class="sz-field"><span>Обложка ${tip('Плитка в разделе и большая картинка на странице игры. JPG, PNG или WebP до 8 МБ, лучше квадрат от 600×600. Сайт сам уменьшит.')}</span>
+          <div class="ad-img is-cover" data-img><img src="${c.cover || ''}" alt="" ${c.cover ? '' : 'hidden'}><input type="hidden" name="cover" value="${c.cover || ''}">
+            <label class="ad-img-up">${A.upload}<span>${c.cover ? 'Заменить картинку' : 'Загрузить картинку'}</span><input type="file" accept="image/png,image/jpeg,image/webp" data-img-file></label></div>
+          <small class="sz-muted">JPG, PNG или WebP до 8 МБ, квадрат от 600×600</small></div>
         <label class="sz-field"><span>Описание игры ${tip('Показывается под обложкой, свёрнуто до двух строк с «Подробнее».')}</span><textarea name="about" rows="3" maxlength="3000">${c.about || ''}</textarea></label>
         <label class="sz-field"><span>Подсказка «что ещё нужно» ${tip('Одна строка: «Текст | ссылка | Кнопка». Например: «Без аккаунта не поиграть | /c/gta-accounts | Купить».')}</span><input name="cross_sell" value="${c.cross_sell || ''}" maxlength="200" placeholder="Без ключа не поиграть | /c/gta-keys | Купить"></label>
         <label class="sz-field"><span>Лидеры (до 3 товаров) ${tip('Адреса товаров по строке (то, что после /p/). Они показываются крупно над списком.')}</span><textarea name="leaders" rows="2" maxlength="400">${c.leaders || ''}</textarea></label>
@@ -168,23 +179,25 @@ adminV2.get('/categories', (req, res) => {
         ${isNew ? html`<a class="sz-btn sz-btn-ghost" href="/admin/categories${newParent ? `?c=${newParent.id}` : ''}">Отмена</a>` : ''}<button class="sz-btn sz-btn-main">${isNew ? 'Создать' : 'Сохранить'}</button></div>
     </form>
     ${!isNew ? html`<div class="sz-card ad-cat-more">
-      <div class="ad-cat-stat"><span><b>${n[c.id] || 0}</b> товаров</span><span><b>${children.length}</b> подкатегорий</span></div>
+      <div class="ad-cat-stat"><span><b>${n[c.id] || 0}</b> товаров</span><span><b>${children.length}</b> подкатегорий</span>${path.length >= 3 ? html`<button type="button" class="sz-btn sz-btn-line" data-modal-open="newcat-${c.id}">${I.plus} Подкатегория</button>` : ''}</div>
+      ${path.length >= 3 && children.length ? html`<div class="ad-found">${children.map((x) => html`<a href="/admin/categories?c=${x.id}">${x.name}</a>`)}</div>` : ''}${path.length >= 3 ? newCatTpl(c) : ''}
       ${n[c.id] ? html`<form method="post" action="/admin/categories/${c.id}/products" class="ad-row-form"><select name="to" aria-label="Куда перенести">${catOptions(all.filter((x) => x.id !== c.id), '', 'Перенести товары в…')}</select><button class="sz-btn sz-btn-line">Перенести</button></form>` : ''}
       ${!n[c.id] && !children.length ? html`<form method="post" action="/admin/categories/${c.id}/delete" data-confirm="Удалить категорию «${c.name}»?"><button class="sz-btn sz-btn-ghost ad-danger">${I.trash} Удалить категорию</button></form>` : html`<p class="sz-muted">Удалить можно пустую категорию без подкатегорий.</p>`}
     </div>` : ''}` : html`<div class="sz-card ad-cat-hint">${A.tree}<b>Выберите категорию слева</b><p>Нажмите на категорию, чтобы увидеть её подкатегории и настройки. «+» над колонкой добавляет новую.</p></div>`;
   send(req, res, { title: 'Категории', active: 'categories', body: html`
-    ${pageHead('Категории', html`<a class="sz-btn sz-btn-line" href="/admin/categories/export" data-no-spa download>${A.download} Скачать</a><button type="button" class="sz-btn sz-btn-line" data-import="/admin/categories/import">${A.upload} Загрузить из файла</button><a class="sz-btn sz-btn-main" href="/admin/categories?new=">${I.plus} Категория</a>`)}
+    ${pageHead('Категории', html`<a class="sz-btn sz-btn-line" href="/admin/categories/export" data-no-spa download>${A.download} Скачать</a><button type="button" class="sz-btn sz-btn-line" data-import="/admin/categories/import">${A.upload} Загрузить из файла</button><button type="button" class="sz-btn sz-btn-main" data-modal-open="newcat-root">${I.plus} Раздел</button>`)}
     <form class="sz-filters" method="get" action="/admin/categories"><label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${q}" placeholder="Найти категорию по названию или другому названию" data-debounce aria-label="Поиск"></label></form>
     ${q ? html`<div class="sz-card ad-found">${found.length ? found.map((x) => html`<a href="/admin/categories?c=${x.id}">${catName(all, x.id)}</a>`) : html`<span class="sz-muted">Ничего не нашли</span>`}</div>` : ''}
     <div class="ad-cats">
-      <div class="ad-cols">${col(null, kids(null), 1)}${path[0] || newParent ? col(path[0] || newParent, kids((path[0] || newParent).id), 2) : ''}${path[1] && kids(path[1].id).length ? col(path[1], kids(path[1].id), 3) : ''}</div>
+      <div class="ad-cols">${col(null, kids(null), 1)}${path[0] || newParent ? col(path[0] || newParent, kids((path[0] || newParent).id), 2) : ''}${path[1] ? col(path[1], kids(path[1].id), 3) : ''}</div>
       <div class="ad-cat-side">${editor}</div>
     </div>` });
 });
 // Вид страницы категории: игра/раздел, обложка, описание, кросс-продажа, лидеры, где ещё показывать
 function catView(id, b) {
   const lines = (x, n) => String(x ?? '').split('\n').map((l) => l.trim().slice(0, 80)).filter((l) => /^[a-z0-9-]{2,80}$/.test(l)).slice(0, n).join('\n') || null;
-  const cover = str(b.cover, 300); const okCover = /^(\/[\w./-]+|https:\/\/[^\s"'<>]+)$/.test(cover) ? cover : null;
+  const raw = String(b.cover || ''); const cover = raw.startsWith('data:image/') ? saveChatImage(raw, 5_000_000) : str(raw, 300);
+  const okCover = cover && /^(\/[\w./-]+|https:\/\/[^\s"'<>]+)$/.test(cover) ? cover : null;
   db.prepare('UPDATE categories SET layout = ?, cover = ?, about = ?, cross_sell = ?, leaders = ?, also_in = ? WHERE id = ?')
     .run(b.layout === 'game' ? 'game' : null, okCover, str(b.about, 3000) || null, str(b.cross_sell, 200) || null, lines(b.leaders, 3), lines(b.also_in, 10), id);
 }
@@ -195,7 +208,8 @@ function readCat(b) {
 }
 const catErr = (v, id) => (!v.name ? 'Укажите название.' : !/^[a-z0-9][a-z0-9-]{1,60}$/.test(v.slug) ? 'Адрес — латиница, цифры и дефис, от 2 символов.'
   : db.prepare('SELECT 1 FROM categories WHERE slug = ? AND id != ?').get(v.slug, id || '') ? 'Такой адрес уже занят.' : null);
-adminV2.post('/categories/new', form, (req, res) => {
+const catForm = express.urlencoded({ extended: false, limit: '16mb' });
+adminV2.post('/categories/new', catForm, (req, res) => {
   const v = readCat(req.body); const parent = req.body.parent ? db.prepare('SELECT * FROM categories WHERE id = ?').get(req.body.parent) : null;
   const e = catErr(v); if (e) return back(res, `/admin/categories?new=${parent?.id || ''}`, null, e);
   const id = newId('cat'); const sort = (db.prepare('SELECT MAX(sort) AS m FROM categories WHERE parent_id IS ?').get(parent?.id || null).m || 0) + 1;
@@ -205,7 +219,7 @@ adminV2.post('/categories/new', form, (req, res) => {
   AC.audit(req, 'Создал категорию', { area: 'categories', type: 'category', id, label: v.name, after: v });
   back(res, `/admin/categories?c=${id}`, 'added');
 });
-adminV2.post('/categories/:id', form, (req, res, next) => {
+adminV2.post('/categories/:id', catForm, (req, res, next) => {
   if (req.params.id === 'import') return next();
   const c = db.prepare('SELECT * FROM categories WHERE id = ?').get(req.params.id); if (!c) return res.redirect('/admin/categories');
   const v = readCat(req.body); const e = catErr(v, c.id); if (e) return back(res, `/admin/categories?c=${c.id}`, null, e);

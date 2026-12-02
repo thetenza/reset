@@ -165,7 +165,7 @@
     if (f.size > 8 * 1024 * 1024) { toast('Картинка больше 8 МБ', false); return; }
     const img = new Image(); const url = URL.createObjectURL(f);
     img.onload = () => {
-      const max = box.classList.contains('is-tile') ? 512 : 1920; const k = Math.min(1, max / Math.max(img.width, img.height));
+      const max = box.classList.contains('is-tile') ? 512 : box.classList.contains('is-cover') ? 900 : 1920; const k = Math.min(1, max / Math.max(img.width, img.height));
       const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
       const data = c.toDataURL(f.type === 'image/png' ? 'image/png' : 'image/webp', .88);
@@ -190,4 +190,15 @@ document.addEventListener('change', (e) => { const s = e.target.closest?.('selec
     if (e.target.matches('[data-ab-all], [data-ab-one]')) upd(f);
   });
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-ab-clear]'); if (!b) return; const f = b.closest('form'); f.querySelectorAll('[data-ab-one], [data-ab-all]').forEach((c) => { c.checked = false; }); upd(f); });
+})();
+
+// Адрес категории из названия: «Ключи Steam» → «klyuchi-steam» (пока адрес не трогали руками)
+(() => {
+  const T = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' };
+  const slug = (v) => v.toLowerCase().split('').map((c) => (c in T ? T[c] : c)).join('').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  document.addEventListener('input', (e) => {
+    if (e.target.matches('[data-slug-dst]')) { e.target.dataset.touched = '1'; return; }
+    if (!e.target.matches('[data-slug-src]')) return;
+    const dst = e.target.form?.querySelector('[data-slug-dst]'); if (dst && !dst.dataset.touched) dst.value = slug(e.target.value);
+  });
 })();

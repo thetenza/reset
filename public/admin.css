@@ -691,3 +691,6 @@ html.sz-themeanim body.ad-body *:not(.ec-track):not(.ec-sun):not(.ec-moon), html
 .ad-cab-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--sz-line); }
 .ad-cab-row b { display: block; font-weight: 600; } .ad-cab-row small { color: var(--muted); font-size: .82rem; }
 .ad-cab .sz-form-foot { align-items: center; margin-top: 14px; } .ad-cab .sz-form-foot input { flex: 1; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--sz-line); background: var(--sz-hover); font: inherit; color: var(--text); }
+/* Категории: обложка файлом */
+.ad-img.is-cover { width: 220px; aspect-ratio: 1; }
+.ad-img.is-cover:not(:has(img:not([hidden]))) .ad-img-up { inset: 0; justify-content: center; width: auto; height: auto; color: var(--muted); background: none; border: 1.5px dashed var(--sz-line); border-radius: 14px; }
