@@ -74,7 +74,7 @@ adminV2.get('/products/s/:id', (req, res) => {
   const hits = AC.findWords(`${p.title} ${p.description || ''} ${p.instruction || ''}`);
   const log = db.prepare("SELECT * FROM admin_audit WHERE target_type = 'product' AND target_id = ? ORDER BY created_at DESC, id DESC LIMIT 30").all(p.id);
   send(req, res, { title: p.title, active: 'products', body: html`
-    <a class="ad-back" href="/admin/products">${I.back} Товары</a>
+    ${req.query.back === 'mod' ? html`<a class="ad-back" href="/admin/moderation">${I.back} Модерация</a>` : html`<a class="ad-back" href="/admin/products">${I.back} Товары</a>`}
     <div class="ad-hero sz-card">${thumb(p.image, 'sz-thumb ad-thumb-lg')}
       <div class="ad-hero-t"><h1 class="sz-h1">${p.title}</h1><div class="ad-hero-m">${pill(prodState(p))}${copyId(p.id)}<a href="/admin/sellers/${p.store_id}">${I.store} ${p.store_name}</a><a href="/p/${p.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext} На сайте</a></div>
         ${p.mod_status === 'blocked' ? html`<p class="ad-warn">Снят: ${S.MOD_REASONS[p.mod_reason] || p.mod_reason}${p.mod_note ? `. ${p.mod_note}` : ''}</p>` : ''}</div>
@@ -83,7 +83,7 @@ adminV2.get('/products/s/:id', (req, res) => {
     <div class="ad-cols2">
       <section class="sz-card">${kv([['Цена', rub(p.price)], ['Категория', catName(all, p.category_id)], ['Выдача', S.DELIVERY[p.delivery_type]], ['Ключей на складе', p.delivery_type === 'auto' ? stock : '—'], ['Продано', `${sold.n} шт. на ${rub(sold.s)}`], ['Создан', fmtDT(p.created_at)], ['Изменён', fmtDT(p.updated_at)]])}
         ${hits.length ? html`<p class="ad-warn">Запрещённые слова: ${hits.map((w) => w.word).join(', ')}</p>` : ''}
-        <form method="post" action="${base}/category" class="ad-row-form"><select name="cat" aria-label="Категория">${catOptions(all, p.category_id, 'Без категории')}</select><input name="reason" placeholder="Причина" maxlength="200" required><button class="sz-btn sz-btn-line">Сменить категорию</button></form></section>
+        <form method="post" action="${base}/category" class="ad-row-form"><select name="cat" aria-label="Категория">${catOptions(all, p.category_id, 'Без категории')}</select><input name="reason" placeholder="Причина (необязательно)" maxlength="200"><button class="sz-btn sz-btn-line">Сменить категорию</button></form></section>
       <section class="sz-card"><h2 class="sz-h2">Описание</h2><div class="ad-text">${p.description || '—'}</div>${p.instruction ? html`<h2 class="sz-h2">Инструкция покупателю</h2><div class="ad-text">${p.instruction}</div>` : ''}</section>
     </div>
     <div class="ad-cols2">
@@ -92,7 +92,7 @@ adminV2.get('/products/s/:id', (req, res) => {
       <section><h2 class="sz-h2">Действия команды</h2>${auditList(log)}</section>
     </div>
     ${modalTpl('reject', 'Снять товар с продажи', html`<label class="sz-field"><span>Причина для продавца</span><select name="why">${Object.entries(S.MOD_REASONS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select></label>
-      <label class="sz-field"><span>Комментарий продавцу</span><textarea name="reason" rows="3" maxlength="300" required placeholder="Что исправить, чтобы товар вернулся"></textarea></label>`, `${base}/reject`, 'Снять с продажи')}` });
+      <label class="sz-field"><span>Комментарий продавцу (необязательно)</span><textarea name="reason" rows="3" maxlength="300" placeholder="Что исправить, чтобы товар вернулся"></textarea></label>${req.query.back === 'mod' ? html`<input type="hidden" name="ret" value="/admin/moderation">` : ''}`, `${base}/reject`, 'Снять с продажи')}` });
 });
 adminV2.post('/products/s/:id/:act', form, (req, res, next) => {
   if (!['approve', 'reject', 'category'].includes(req.params.act)) return next();
@@ -107,7 +107,7 @@ adminV2.post('/products/s/:id/:act', form, (req, res, next) => {
     AC.audit(req, p.mod_status === 'blocked' ? 'Вернул товар в продажу' : 'Одобрил товар', { area: 'moderation', type: 'product', id: p.id, label: p.title, reason });
     return back(res, ret, 'approved');
   }
-  if (!reason) return back(res, ret, null, 'Укажите причину.');
+  // Разбор 11.40: комментарий необязателен — продавец увидит выбранную причину
   if (req.params.act === 'reject') {
     S.moderate(p.id, 'block', req.body.why, reason);
     db.prepare('UPDATE store_products SET mod_checked_at = ?, mod_auto_at = NULL WHERE id = ?').run(now(), p.id);

@@ -57,6 +57,14 @@ if (!db.prepare('SELECT 1 FROM forbidden_words LIMIT 1').get()) {
   const ins = db.prepare('INSERT OR IGNORE INTO forbidden_words (word, action, created_at) VALUES (?,?,?)');
   [['telegram', 'review'], ['t.me', 'review'], ['whatsapp', 'review'], ['discord.gg', 'review'], ['вне площадки', 'review'], ['кардинг', 'block'], ['взлом', 'review']].forEach(([w, a]) => ins.run(w, a, now()));
 }
+// Разбор 11.43: расширенный список — наркотики, документы, обнал, вредоносные программы (добавляется один раз).
+// Слова из игр («оружие», «казино», «патроны» — скины и GTA) не берём, иначе будут ложные снятия.
+if (!db.prepare("SELECT 1 FROM forbidden_words WHERE word = 'наркотик'").get()) {
+  const ins = db.prepare('INSERT OR IGNORE INTO forbidden_words (word, action, created_at) VALUES (?,?,?)');
+  const BLOCK = ['наркотик', 'закладк', 'мефедрон', 'амфетамин', 'кокаин', 'героин', 'марихуан', 'гашиш', 'экстази', 'спайс', 'альфа-pvp', 'психотроп', 'взрывчат', 'водительские права', 'обнал', 'дропы', 'отмыв', 'стиллер', 'стилер', 'малварь', 'троян', 'фишинг', 'ддос', 'ddos', 'ботнет', 'база данных клиентов', 'слив базы', 'детск порн'];
+  const REVIEW = ['instagram.com', 'vk.com', 'vk.me', 'wa.me', '@gmail', '@mail.ru', 'перевод на карту', 'оплата напрямую', 'пишите в лс', 'краден', 'поддельн', 'фальшив', 'паспорт', 'боевое оружие', 'aimbot', 'wallhack', 'бан не будет', 'гарантия от бана'];
+  BLOCK.forEach((w) => ins.run(w, 'block', now())); REVIEW.forEach((w) => ins.run(w, 'review', now()));
+}
 
 // ---------- Сотрудники ----------
 export const COLORS = { orange: 'Оранжевый', violet: 'Фиолетовый', blue: 'Синий', sky: 'Голубой', teal: 'Бирюзовый', green: 'Зелёный', lime: 'Салатовый', yellow: 'Жёлтый', amber: 'Янтарный', pink: 'Розовый', magenta: 'Пурпурный', red: 'Красный', brown: 'Коричневый', indigo: 'Индиго', mint: 'Мятный', graphite: 'Графит' };

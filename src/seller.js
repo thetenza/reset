@@ -233,7 +233,9 @@ addCol('store_products', 'mod_reason', 'TEXT');
 addCol('store_products', 'mod_note', 'TEXT');
 addCol('store_products', 'mod_at', 'INTEGER');
 export const MOD_REASONS = { forbidden: 'Товар запрещён правилами площадки', contacts: 'Контакты или ссылки на сторонние сайты', mismatch: 'Описание не соответствует товару',
-  category: 'Неверная категория', price: 'Цена или условия вводят в заблуждение', image: 'Картинка нарушает правила', other: 'Другое' };
+  category: 'Неверная категория', price: 'Цена или условия вводят в заблуждение', image: 'Картинка нарушает правила',
+  drugs: 'Наркотики и запрещённые вещества', weapons: 'Оружие и опасные предметы', docs: 'Документы и подделки', fraud: 'Мошенничество, обман покупателей', stolen: 'Краденые аккаунты, ключи или карты',
+  cheats: 'Читы и программы для взлома', malware: 'Вирусы, стилеры, фишинг', copyright: 'Нарушение авторских прав', duplicate: 'Дубликат товара', other: 'Другое' };
 export const MOD_STATUS = { blocked: { label: 'Отклонён', tone: 'red' }, review: { label: 'На проверке', tone: 'blue' } };
 export function moderate(productId, action, reason, note) {
   const p = db.prepare('SELECT * FROM store_products WHERE id = ?').get(String(productId || ''));
