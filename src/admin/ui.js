@@ -105,6 +105,7 @@ export function shell(req, { title, active, body, counts = {}, bare = false, wid
 <script src="/static/seller.js" defer></script>
 <script src="/static/seller-select.js" defer></script>
 <script src="/static/admin.js" defer></script>
+<script src="/static/bug.js" defer></script>
 </body>
 </html>`;
 }

@@ -1073,7 +1073,7 @@ body.sz-body { zoom: 1; }
   :root:not([data-side="mini"]) .sz-body { --sz-side: var(--sz-side-user, 236px); }
 }
 @media (min-width: 1101px) {
-  .sc { position: relative; grid-template-columns: var(--sc-list-w, 290px) minmax(0, 1fr) var(--sc-side-w, 300px); }
+  .sc { position: relative; grid-template-columns: var(--sc-list-w, 290px) minmax(0, 1fr) var(--sc-side-w, 360px); }
   .sc:not(.has-side) { grid-template-columns: var(--sc-list-w, 290px) minmax(0, 1fr); }
   .sc.side-off { grid-template-columns: var(--sc-list-w, 290px) minmax(0, 1fr) 0; }
 }
@@ -1081,7 +1081,7 @@ body.sz-body { zoom: 1; }
 .sz-rz::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; border-radius: 2px; background: transparent; transition: background .15s; }
 .sz-rz:hover::after, .sz-rz.is-drag::after { background: color-mix(in srgb, var(--accent) 70%, transparent); }
 .sz-rz[data-rz="list"] { left: calc(var(--sc-list-w, 290px) - 5px); }
-.sz-rz[data-rz="side"] { right: calc(var(--sc-side-w, 300px) - 5px); }
+.sz-rz[data-rz="side"] { right: calc(var(--sc-side-w, 360px) - 5px); }
 .sz-rz[data-rz="menu"] { right: -9px; }
 .sc:not(.has-side) .sz-rz[data-rz="side"], .sc.side-off .sz-rz[data-rz="side"] { display: none; }
 :root[data-side="mini"] .sz-rz[data-rz="menu"] { display: none; }
@@ -1524,9 +1524,9 @@ form.is-off .sz-nrest{opacity:.45;pointer-events:none}
 .sz-prog button:hover .sz-pb { background: var(--sz-panel); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent); }
 .sz-prog button.is-on .sz-pb { background: var(--sz-panel); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent), 0 2px 8px rgba(0, 0, 0, .06); }
 .sz-prog button.is-on .sz-pn { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 30%, transparent); }
-.sz-prog button.is-done .sz-pn { background: var(--text) !important; color: var(--sz-panel); }
+.sz-prog button.is-done .sz-pn { background: #ff6a13 !important; color: #fff; }
 .sz-prog button.is-done.is-on .sz-pn { box-shadow: none; }
-.sz-prog button.is-line .sz-pl::after { background: color-mix(in srgb, var(--text) 35%, transparent); }
+.sz-prog button.is-line .sz-pl::after { background: #ff6a13; } /* разбор 10: шаги и полоска снова оранжевые */
 /* категория и комиссия в одну линию, комиссия появляется после выбора */
 .sz-row2 { align-items: stretch; }
 .sz-row2 > select { min-height: 42px; }
@@ -1988,7 +1988,7 @@ details.case-fold:not([open]) .case-align { display: none; }
 .case-edge:hover::after, .case-edge.is-drag::after { background: color-mix(in srgb, var(--accent) 70%, transparent); }
 details.case-fold:not([open]) .case-edge { display: none; }
 body.sz-resizing-y { cursor: ns-resize; user-select: none; }
-.sc.is-disp { --sc-side-w: var(--sc-side-w-d, 300px); }
+.sc.is-disp { --sc-side-w: var(--sc-side-w-d, 360px); }
 
 /* разбор 8: отзыв покупателя компактно — звёзды крупнее, 1–2 строки, маленькая «Ответить» (ответ в окне) */
 .sc-rev-top { gap: 6px !important; padding: 12px 14px !important; }
@@ -2251,3 +2251,56 @@ tr.rk-tpl-p td { padding: 9px 12px !important; border-bottom: 1px solid var(--sz
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .sc-ord-top .st-red { color: #c4565e !important; background: #fdeeee !important; } }
 .sc-ava-disp { width: 22px !important; height: 22px !important; top: -7px !important; right: -8px !important; }
 .sc-ava-disp svg { width: 17px !important; height: 17px !important; }
+
+/* разбор 10: «Вид по умолчанию» — плавный возврат без перезагрузки; детали заказа по умолчанию шире (не переносить заголовки) */
+.sc.is-resetting { transition: grid-template-columns .3s ease; }
+.sc.is-resetting .sz-rz[data-rz="side"] { transition: right .3s ease; }
+.sc.is-resetting .case-list { transition: height .3s ease; }
+.case-new { transition: opacity .25s, transform .25s; } .case-new.is-gone { opacity: 0; transform: scale(.4); }
+
+/* разбор 10: весы — чаши красные; стойка тёмная в светлой теме и белая в тёмной */
+.sz-pan { fill: #e5484d !important; }
+.sz-disp-scales, .sc-ava-disp, .sc-dispute summary .sz-disp-scales { color: #2b2c33 !important; }
+:root[data-theme="dark"] .sz-disp-scales, :root[data-theme="dark"] .sc-ava-disp, :root[data-theme="dark"] .sc-dispute summary .sz-disp-scales { color: #f4f4f7 !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sz-disp-scales, :root:not([data-theme="light"]) .sc-ava-disp, :root:not([data-theme="light"]) .sc-dispute summary .sz-disp-scales { color: #f4f4f7 !important; } }
+
+/* разбор 10: «В споре» в тёмной теме — видна обводка */
+:root[data-theme="dark"] .sc-ord-top .st-red { color: #ff9a9f !important; background: color-mix(in srgb, #e5484d 16%, transparent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, #e5484d 55%, transparent) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sc-ord-top .st-red { color: #ff9a9f !important; background: color-mix(in srgb, #e5484d 16%, transparent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, #e5484d 55%, transparent) !important; } }
+
+/* разбор 10: чат поддержки по спору в тёмной теме — спокойный серый, как основной чат (без фиолетового фона) */
+:root[data-theme="dark"] .sz-body .sc-side .case-box { background: color-mix(in srgb, var(--text) 3%, var(--sz-panel)) !important; box-shadow: inset 0 0 0 1px var(--sz-line) !important; }
+:root[data-theme="dark"] .sz-body .sc-side .case-list { border-color: var(--sz-line) !important; }
+:root[data-theme="dark"] .sz-body .sc-side .case-m { background: #34363e !important; box-shadow: none !important; color: #ececf1; }
+:root[data-theme="dark"] .sz-body .sc-side .case-m.is-me { background: #434a5a !important; color: #f1f3f7; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sz-body .sc-side .case-box { background: color-mix(in srgb, var(--text) 3%, var(--sz-panel)) !important; box-shadow: inset 0 0 0 1px var(--sz-line) !important; }
+  :root:not([data-theme="light"]) .sz-body .sc-side .case-list { border-color: var(--sz-line) !important; }
+  :root:not([data-theme="light"]) .sz-body .sc-side .case-m { background: #34363e !important; box-shadow: none !important; color: #ececf1; }
+  :root:not([data-theme="light"]) .sz-body .sc-side .case-m.is-me { background: #434a5a !important; color: #f1f3f7; }
+}
+/* «Поддержка RESET» — как имя отправителя: отдельная строка, мельче текста */
+.sz-body .case-m > i { display: block; width: fit-content; font-size: 11.5px !important; font-weight: 700; letter-spacing: .01em; line-height: 1.3; margin-bottom: 4px; }
+
+/* разбор 10: «Показать инструкцию» у продавца — не кнопка, а пометка: полупрозрачная, без рамки */
+.sc-instr-echo { color: var(--muted) !important; background: color-mix(in srgb, var(--text) 5%, transparent) !important; box-shadow: none !important; opacity: .7; cursor: default; }
+:root[data-theme="dark"] .sc-instr-echo { color: var(--muted) !important; }
+
+/* разбор 10: «Места в категориях» — номер места по центру колонки */
+.rk-lt .c { text-align: center; width: 72px; }
+.rk-flt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.rk-flt .sz-search-in { flex: 0 1 320px; }
+.rk-flt .sz-seg button i { font-style: normal; margin-left: 6px; color: var(--muted); font-weight: 500; }
+.rk-lt tr[hidden] { display: none; }
+
+/* разбор 10: единый вид таблиц кабинета — как «Заказы»: тонкие линии между строками и между колонками, заголовок тем же шрифтом */
+@media (min-width: 1101px) {
+  .sz-t-fin .sz-tr > :nth-child(n+2):not(:last-child), .sz-t-pay .sz-tr > :nth-child(n+2):not(:last-child), .sz-t-tpl .sz-tr > :nth-child(n+2):not(:last-child) { position: relative; }
+  .sz-t-fin .sz-tr > :nth-child(n+2):not(:last-child)::before, .sz-t-pay .sz-tr > :nth-child(n+2):not(:last-child)::before, .sz-t-tpl .sz-tr > :nth-child(n+2):not(:last-child)::before { content: ""; position: absolute; left: -6px; top: -10px; bottom: -10px; width: 1px; background: var(--sz-line); }
+  .rk-lt th:not(:first-child):not(:empty), .rk-lt td:not(:first-child):not(.acts), .sl-atable th:not(:first-child), .sl-atable td:not(:first-child) { border-left: 1px solid var(--sz-line); }
+}
+.rk-lt th, .sl-atable th { font-size: .78rem !important; font-weight: 600; color: var(--text) !important; }
+.rk-lt td, .rk-lt th { padding-top: 10px !important; padding-bottom: 10px !important; }
+/* разбор 10: меню профиля — переходы между кабинетами */
+.sz-acc-pop .sz-acc-sep { display: block; height: 1px; margin: 4px 8px; background: var(--sz-line); }
+.sz-bug-btn { color: var(--muted); } .sz-bug-btn:hover { color: var(--text); }

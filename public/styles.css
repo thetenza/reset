@@ -3257,3 +3257,24 @@ button.footer-chat { border: 0; padding: 0; cursor: pointer; font: inherit; bord
 .gp-safe-card span { font-size: .84rem; color: var(--muted); line-height: 1.45; }
 .sr-chips { margin: 0 0 14px; }
 .sr-chips .gp-chip.is-on { cursor: default; }
+
+/* разбор 10: «Сообщить об ошибке» — окно в стиле .hw, кнопки неприметные */
+.bug-f { display: grid; gap: 10px; }
+.bug-f h2, .bug-f p { margin-bottom: 0 !important; }
+.bug-where { display: flex; gap: 8px; align-items: baseline; font-size: .84rem; color: var(--muted); min-width: 0; }
+.bug-where b { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.bug-f textarea { width: 100%; box-sizing: border-box; min-height: 110px; resize: vertical; padding: 10px 12px; border: 0; border-radius: 12px; font: inherit; font-size: .93rem; line-height: 1.45; color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); box-shadow: inset 0 0 0 1px transparent; outline: 0; }
+.bug-f textarea:focus { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent); }
+.bug-file { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--text) 22%, transparent); cursor: pointer; font-size: .9rem; font-weight: 500; }
+.bug-file:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.bug-file small { margin-left: auto; color: var(--muted); font-size: .8rem; font-weight: 400; }
+.bug-pv { position: relative; border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.bug-pv img { display: block; width: 100%; max-height: 200px; object-fit: contain; }
+.bug-pv .hw-ico { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; background: var(--surface); }
+.bug-err { color: #d14343; font-size: .86rem; }
+.bug-send { min-height: 44px; border: 0; border-radius: 12px; font: inherit; font-weight: 600; font-size: .95rem; cursor: pointer; color: var(--surface); background: var(--text); }
+.bug-send:disabled { opacity: .6; cursor: default; }
+.bug-ok { display: grid; gap: 10px; }
+.foot-bug { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-decoration: none; }
+.foot-bug:hover { text-decoration: underline; }
+.bug-w [hidden] { display: none !important; }

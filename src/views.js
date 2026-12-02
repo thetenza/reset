@@ -201,13 +201,13 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
   </div>
   <div class="wrap footer-bottom muted small">
     <span>© ${new Date().getFullYear()} ${config.brand}. Оплата и выдача товаров — через Digiseller.</span>
-    <span><button type="button" class="accent-dot" data-accent-toggle aria-label="Переключить цвет оформления (оранжевый / зелёный)" title="Оранжевый / зелёный стиль"></button> <a href="/docs/offer">Оферта</a> · <a href="/docs/privacy">Конфиденциальность</a>${S.email ? html` · <a href="mailto:${S.email}">${S.email}</a>` : ''}</span>
+    <span><button type="button" class="accent-dot" data-accent-toggle aria-label="Переключить цвет оформления (оранжевый / зелёный)" title="Оранжевый / зелёный стиль"></button> <a href="/docs/offer">Оферта</a> · <a href="/docs/privacy">Конфиденциальность</a> · <button type="button" class="foot-bug" data-bug-open>Сообщить об ошибке</button>${S.email ? html` · <a href="mailto:${S.email}">${S.email}</a>` : ''}</span>
   </div>
 </footer>
 ${user ? '' : authModal()}
 ${reviewModal()}
 ${support ? supportWidget(user, support !== 'menu') : ''}
-${['/static/copytip.js', '/static/site.js', '/static/buyer.js', '/static/tips.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
+${['/static/copytip.js', '/static/site.js', '/static/buyer.js', '/static/tips.js', '/static/bug.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
 </body>
 </html>`;
 }
@@ -902,6 +902,7 @@ function accountMenu(user) {
       <nav class="am-list">
         ${row('/support', icoSupport, 'Поддержка')}
         ${user ? row('/account/settings', icon.gear, 'Настройки') : ''}
+        <button type="button" class="am-row" role="menuitem" data-bug-open>${raw('<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7.5V6a3 3 0 0 1 6 0v1.5"/><rect x="7" y="7.5" width="10" height="12" rx="5"/><path d="M12 11v8.5M7 12H4M20 12h-3M7.5 16.5 5 18.5M16.5 16.5l2.5 2M7.5 9.5 5 7.5M16.5 9.5 19 7.5"/></svg>')}<span>Сообщить об ошибке</span></button>
         ${user?.isAdmin ? row('/admin', icon.admin, 'Админка') : ''}
         ${user?.store ? row('/seller', icoStore, 'Кабинет продавца', 'am-sell') : row('/sell', icoStore, 'Стать продавцом', 'am-sell')}
       </nav>

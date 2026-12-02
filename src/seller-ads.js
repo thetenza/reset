@@ -60,7 +60,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 const ddmm = (k) => k.split('-').reverse().slice(0, 2).join('.');
 
 // Разбор 9 (Arthur 02.12): ставка — бронь. Деньги списываются каждый день в 00:00 МСК перед стартом дня; отмена брони — без возвратов.
-export const DAY_STATUS = { paid: 'Забронирован', running: 'Идёт', done: 'Завершён', refunded: 'Не запущен', cancelled: 'Отменён' };
+export const DAY_STATUS = { paid: 'Запланирован', running: 'Идёт', done: 'Завершён', refunded: 'Не запущен', cancelled: 'Отменён' };
 let balanceOf = () => Infinity;
 export const setBalanceFn = (f) => { balanceOf = f; };
 
@@ -105,7 +105,7 @@ function weights(catId, day, statuses = ['running']) {
   // не обгонит такую же ставку прямо в категории, а много мелких ставок не «зальют» родительскую категорию.
   const byStore = new Map();
   for (const r of rows) if (r.category_id !== catId) byStore.set(r.store_id, [...(byStore.get(r.store_id) || []), r]);
-  for (const list of byStore.values()) list.sort((a, b) => b.bid - a.bid).forEach((r, i) => { get(r).cascade += r.bid * AD.k / 2 ** i; });
+  for (const list of byStore.values()) list.sort((a, b) => b.bid - a.bid).forEach((r, i) => { const w = get(r); w.cascade += r.bid * AD.k / 2 ** i; w.coef = (w.coef || 0) + AD.k / 2 ** i; });
   return [...m.values()].map((w) => ({ ...w, weight: round2(w.direct + w.cascade) }));
 }
 const sortRank = (list, t = Date.now()) => {
@@ -130,7 +130,9 @@ export function promotedHome(limit = AD.homeSlots) {
 export function market(catId, storeId) {
   const r = ranking(catId);
   const title = (id) => db.prepare('SELECT title FROM store_products WHERE id = ?').get(id)?.title || 'Ваш товар';
-  return r.map((x, i) => ({ place: i + 1, weight: x.weight, cascade: round2(x.cascade), mine: x.store_id === storeId, title: x.store_id === storeId ? title(x.product_id) : null }));
+  // разбор 10: вес продавцу — без рублей: коэффициент из подкатегорий (×1,10…) и индекс, где лидер = 100
+  const top = r[0]?.weight || 1;
+  return r.map((x, i) => ({ place: i + 1, weight: x.weight, index: Math.max(1, Math.round(x.weight / top * 100)), coef: Math.round((1 + (x.coef || 0)) * 1000) / 1000, cascade: round2(x.cascade), mine: x.store_id === storeId, title: x.store_id === storeId ? title(x.product_id) : null }));
 }
 // Категории, где есть товары магазина, и их родители — только их показываем в «Местах в категориях» (разбор 9)
 export function storeCats(storeId) {
@@ -249,7 +251,7 @@ export function savePlan(store, changes, available) {
 // Снять бронь со всех будущих дней строки (товар × контекст)
 export function cancelFuture(store, productId, ctx) {
   const days = db.prepare("SELECT * FROM ad_days WHERE store_id = ? AND product_id = ? AND ctx = ? AND status = 'paid' AND day > ?").all(store.id, String(productId), String(ctx), dayKey());
-  if (!days.length) return { ok: false, error: 'Будущих забронированных дней нет.' };
+  if (!days.length) return { ok: false, error: 'Запланированных дней нет.' };
   return savePlan(store, days.map((d) => ({ product: d.product_id, ctx: d.ctx, day: d.day, bid: 0 })), Infinity);
 }
 

@@ -30,6 +30,7 @@ import { ensureDemoMarket } from './seller-demo.js';
 import { startScheduler } from './sync.js';
 import { formatPrice } from './html.js';
 import { limit, clientIp } from './ratelimit.js';
+import { saveBug } from './bugs.js';
 
 seedProducts();
 money.initFees(); // товары 3%, услуги 10% — до демо-магазинов
@@ -389,6 +390,9 @@ app.get('/login', (req, res) => {
   if (req.user) return res.redirect(next);
   res.send(String(views.authGatePage({ user: null, next, categories: req.cats })));
 });
+
+// Разбор 10: «Сообщить об ошибке» — из любого кабинета и с сайта (заявки смотрит админка)
+app.post('/api/bug', limit('bug', 10 * 60_000, 10), express.json({ limit: '4mb' }), (req, res) => res.json(saveBug(req.user, req.body || {}, req.get('user-agent'))));
 
 app.post('/api/auth/request', limit('auth-req', 10 * 60_000, 10), express.json({ limit: '2kb' }), async (req, res) => {
   res.json(await auth.requestCode(req.body?.email));

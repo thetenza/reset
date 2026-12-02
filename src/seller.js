@@ -173,7 +173,7 @@ addCol('store_products', 'stock_mode', "TEXT NOT NULL DEFAULT 'unlimited'");
 addCol('store_products', 'stock_limit', 'INTEGER');
 addCol('store_products', 'low_stock_on', 'INTEGER NOT NULL DEFAULT 1');
 addCol('store_products', 'low_stock_n', 'INTEGER NOT NULL DEFAULT 10');
-addCol('store_products', 'pay_seller_pct', 'REAL NOT NULL DEFAULT 0'); // доля комиссии платёжной системы на продавце, 0–100% (остальное платит покупатель)
+addCol('store_products', 'pay_seller_pct', 'REAL NOT NULL DEFAULT 50'); // доля комиссии платёжной системы на продавце, 0–100% (остальное платит покупатель)
 addCol('store_automsgs', 'time_rule', "TEXT NOT NULL DEFAULT 'any'"); // any | in (в указанные часы) | out (вне указанных часов); старые night/offhours
 addCol('store_automsgs', 'work_from', "TEXT NOT NULL DEFAULT '10:00'"); // часы задаёт сам продавец (решение 30.11)
 addCol('store_automsgs', 'work_to', "TEXT NOT NULL DEFAULT '19:00'");

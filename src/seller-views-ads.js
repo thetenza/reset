@@ -2,6 +2,7 @@
 // вверху сводка (баланс, запланировано на завтра, статус запуска, таймер до 00:00 МСК);
 // вкладки: «Ставки» (таблица товары × дни), «Мои рекламы», «Ставки в категориях», «Шаблоны ставок».
 import { html, raw } from './html.js';
+import { setting } from './settings.js';
 import { qtip } from './views.js';
 import { I, rub, pill, thumb, flash, shell, pageHead, empty, tip, toCur, curSym } from './seller-ui.js';
 import { AD, DAY_STATUS, addDays, TOPUP } from './seller-ads.js';
@@ -70,18 +71,18 @@ function planTab({ plan, templates, balance, nav = '' }) {
     </div>
     <div class="rk-foot sz-card" data-ad-foot>
       <div class="rk-foot-l"><span data-ad-changed>Изменений нет</span><small class="rk-err" data-ad-err hidden></small></div>
-      <div class="rk-foot-r"><span class="rk-sum"><small data-ad-sumlabel>Бронь в день</small><b data-ad-sum>0 ₽</b></span>
+      <div class="rk-foot-r"><span class="rk-sum"><small data-ad-sumlabel>Запланировано в день</small><b data-ad-sum>0 ₽</b></span>
         <button type="button" class="sz-btn sz-btn-ghost" data-ad-reset disabled>Сбросить</button>
         <button type="button" class="sz-btn sz-btn-main" data-ad-save disabled>Сохранить</button></div>
     </div>
     <details class="rk-rule"><summary>Как это работает</summary>
-      <ol class="rk-steps"><li>Впишите ставку в клетку дня или нажмите «Заполнить» у товара.</li><li>Нажмите «Сохранить» — дни забронируются, деньги сейчас не спишутся.</li><li>Каждый день в 00:00 МСК с баланса спишется ставка за этот день, и реклама начнётся.</li></ol>
-      <div class="rk-legend"><span><i class="rk-lg rk-lg-paid"></i>Забронировано</span><span><i class="rk-lg rk-lg-new"></i>Новая ставка, ещё не сохранена</span><span><i class="rk-lg rk-lg-del"></i>Вы стёрли ставку — после сохранения бронь снимется</span></div>
-      <p>Если в 00:00 денег на балансе не хватит или товар закончится, день не начнётся и ничего не спишется. Если товар закончится днём, за часы без показа деньги вернутся. Бронь можно снять или изменить до начала дня.</p>
+      <ol class="rk-steps"><li>Впишите ставку в клетку дня или нажмите «Заполнить» у товара.</li><li>Нажмите «Сохранить» — показ запланируется, деньги сейчас не спишутся.</li><li>Каждый день в 00:00 МСК с баланса спишется ставка за этот день, и реклама начнётся.</li></ol>
+      <div class="rk-legend"><span><i class="rk-lg rk-lg-paid"></i>Запланировано</span><span><i class="rk-lg rk-lg-new"></i>Новая ставка, ещё не сохранена</span><span><i class="rk-lg rk-lg-del"></i>Вы стёрли ставку — после сохранения запланированный показ отменится</span></div>
+      <p>Если в 00:00 денег на балансе не хватит или товар закончится, день не начнётся и ничего не спишется. Если товар закончится днём, за часы без показа деньги вернутся. Запланированный показ можно отменить или изменить до начала дня.</p>
       <p>Ставка — за товар на сутки, от ${rub(AD.minBid)}. Чем больше ставка, тем выше товар. Чужие ставки не видны.</p>
       <p><b>Ставка в подкатегории помогает и в категории выше.</b> Например, товар стоит в подкатегории «Ключи», а она входит в категорию «Игры». Ставка в «Ключах» поднимает товар в «Ключах» на полную сумму, а в «Играх» добавляет 10% от ставки. Если у магазина таких ставок несколько, вторая добавляет 5%, третья 2,5%, и дальше каждая вдвое меньше.</p>
       <p><b>Пример</b>: категория «Игры», в ней подкатегория «Ключи».</p>
-      <ol class="rk-steps"><li>Продавец 1 ставит 100 ₽ прямо в «Игры». Он получает в «Играх» вес 100 (1 ₽ ставки = 1 очко веса).</li><li>Продавец 2 ставит 100 ₽ в «Ключи». Это первая ставка его магазина в подкатегории, поэтому в «Игры» ему добавляется коэффициент 10% от этой ставки: +10 к весу.</li><li>Ещё Продавец 2 ставит 20 ₽ прямо в «Игры». Его вес в «Играх»: 20 + 10 = 30.</li><li>Итог в «Играх»: у Продавца 1 вес 100, он выше; у Продавца 2 вес 30, он ниже. В «Ключах» у Продавца 2 вес 100.</li></ol>
+      <ol class="rk-steps"><li>Продавец 1 ставит 100 ₽ прямо в «Игры».</li><li>Продавец 2 ставит 100 ₽ в «Ключи». В «Играх» его товар получает коэффициент ×1,10: засчитывается 10% этой ставки.</li><li>Ещё Продавец 2 ставит 20 ₽ прямо в «Игры». Вместе с коэффициентом это слабее, чем 100 ₽ Продавца 1.</li><li>Итог в «Играх»: Продавец 1 выше, Продавец 2 ниже. В «Ключах» Продавец 2 первый.</li></ol>
     </details>
   </div>`;
 }
@@ -90,23 +91,31 @@ function listTab({ list }) {
   if (!list.length) return empty(I.bolt, 'Рекламы пока нет', 'Откройте вкладку «Ставки по дням» и впишите ставку у товара на нужный день.', html`<a class="sz-btn sz-btn-ink" href="/seller/ads">Поставить ставки</a>`);
   const day = (x) => (x ? html`<b>${rub(x.bid)}</b>` : html`<span class="sz-muted">—</span>`);
   const st = (c) => html`<span class="rk-st rk-st-${c.running ? 'on' : c.futureDays ? 'plan' : 'off'}">${c.status.label}</span>`;
-  return html`<div class="sz-card rk-list">
+  const kind = (c) => (c.running ? 'on' : c.futureDays ? 'plan' : 'off');
+  // разбор 10: сводка с поиском и фильтром по статусу (без перезагрузки)
+  return html`<div class="rk-flt" data-rk-flt>
+    <label class="sz-search-in">${I.search}<input type="search" placeholder="Поиск по товару" data-rk-find aria-label="Поиск по товару"></label>
+    <div class="sz-seg sz-seg-sm">${[['', 'Все'], ['on', 'Идёт'], ['plan', 'Запланировано'], ['off', 'Завершено']].map(([k, t]) => html`<button type="button" class="${k ? '' : 'is-on'}" data-rk-st="${k}">${t}<i>${k ? list.filter((c) => kind(c) === k).length : list.length}</i></button>`)}</div>
+  </div>
+  <div class="sz-card rk-list">
     <table class="rk-lt">
-      <thead><tr><th>Товар</th><th class="n">Место</th><th class="n">Сегодня</th><th class="n">Завтра</th><th class="n">Потрачено</th><th class="n">Забронировано</th><th>Статус</th><th></th></tr></thead>
-      <tbody>${list.map((c) => html`<tr>
+      <thead><tr><th>Товар</th><th class="c">Место</th><th class="n">Сегодня</th><th class="n">Завтра</th><th class="n">Потрачено</th><th class="n">Запланировано</th><th>Статус</th><th></th></tr></thead>
+      <tbody>${list.map((c) => html`<tr data-rk-row="${kind(c)}" data-title="${(c.title || '').toLowerCase()}">
         <td><div class="rk-lt-p">${thumb(c.image)}<span><b>${c.title || 'Товар удалён'}</b><small>${c.where} · ${dd(c.first)}–${dd(c.last)}</small>${c.issue ? html`<small class="rk-issue">${c.issue}</small>` : ''}${c.problems.length ? html`<small class="rk-issue" data-tip="${c.problems.map((d) => `${dd(d.day)}: ${d.reason}`).join('; ')}">${c.problems.length} дн. не запущено</small>` : ''}</span></div></td>
-        <td class="n">${c.running ? (c.place ? html`<b>${c.place}</b>` : html`<span class="sz-muted">не показывается</span>`) : html`<span class="sz-muted">—</span>`}</td>
+        <td class="c">${c.running ? (c.place ? html`<b>${c.place}</b>` : html`<span class="sz-muted">не показывается</span>`) : html`<span class="sz-muted">—</span>`}</td>
         <td class="n">${day(c.today)}</td><td class="n">${day(c.t1)}</td>
         <td class="n">${rub(c.spent)}</td>
         <td class="n">${c.reserved ? html`${rub(c.reserved)}<small class="sz-muted">${c.futureDays} дн.</small>` : html`<span class="sz-muted">—</span>`}</td>
         <td>${st(c)}</td>
-        <td class="acts"><a class="sz-btn sz-btn-ghost" href="/seller/ads?focus=${c.product_id}#p-${c.product_id}">Изменить</a>${c.futureDays ? html`<form method="post" action="/seller/ads/cancel" data-confirm="Снять бронь с будущих дней (${c.futureDays} дн.)? Сегодняшний день, если идёт, продолжится."><input type="hidden" name="product" value="${c.product_id}"><input type="hidden" name="ctx" value="${c.ctx}"><button class="sz-btn sz-btn-ghost" type="submit">Снять бронь</button></form>` : ''}</td>
+        <td class="acts"><a class="sz-btn sz-btn-ghost" href="/seller/ads?focus=${c.product_id}#p-${c.product_id}">Изменить</a>${c.futureDays ? html`<form method="post" action="/seller/ads/cancel" data-confirm="Отменить запланированные дни (${c.futureDays} дн.)? Сегодняшний день, если идёт, продолжится."><input type="hidden" name="product" value="${c.product_id}"><input type="hidden" name="ctx" value="${c.ctx}"><button class="sz-btn sz-btn-ghost" type="submit">Отменить план</button></form>` : ''}</td>
       </tr>`)}</tbody>
     </table>
+    <p class="sz-muted sz-pad" data-rk-none hidden>Ничего не найдено.</p>
   </div>`;
 }
 
 function marketTab({ tree, mcat, market }) {
+  const showW = setting('cab_seller_ads_weights') === true; // разбор 10: вес продавцу показываем только по флагу в админке
   if (!tree.length) return empty(I.bolt, 'Пока нечего показать', 'Здесь появятся категории, где продаются ваши товары.');
   const mine = market.some((m) => m.mine);
   return html`<div class="rk-mk">
@@ -117,12 +126,11 @@ function marketTab({ tree, mcat, market }) {
     </div>
     ${market.length && !mine ? html`<p class="rk-mk-none">Вашего товара здесь сегодня нет: на сегодня у него нет ставки в этой категории.</p>` : ''}
     ${market.length ? html`<div class="sz-card rk-list"><table class="rk-lt">
-      <thead><tr><th>Место</th><th>Товар</th><th class="n">Вес от ставки ${tip('1 ₽ ставки прямо в этой категории = 1 очко веса')}</th><th class="n">Вес из подкатегорий ${tip('Коэффициент от ставок в подкатегориях: первая ставка магазина +10% её веса, вторая +5%, дальше вдвое меньше')}</th><th class="n">Итоговый вес</th></tr></thead>
-      <tbody>${market.map((m) => html`<tr class="${m.mine ? 'is-mine' : ''}"><td><b>${m.place}</b></td>
+      <thead><tr><th class="c">Место</th><th>Товар</th>${showW ? html`<th class="n">Коэффициент из подкатегорий ${tip('Ставки товара в подкатегориях этой категории: первая даёт ×1,10, вторая ещё +5% (×1,15), дальше вдвое меньше')}</th><th class="n">Индекс веса ${tip('Вес товара относительно первого места: у первого места 100. Рубли и чужие ставки не видны')}</th>` : ''}</tr></thead>
+      <tbody>${market.map((m) => html`<tr class="${m.mine ? 'is-mine' : ''}"><td class="c"><b>${m.place}</b></td>
         <td>${m.mine ? html`<b>${m.title}</b> <span class="rk-mine">Ваш</span>` : html`<span class="sz-muted">Товар другого продавца</span>`}</td>
-        <td class="n">${m.weight - m.cascade > 0.004 ? wt(m.weight - m.cascade) : html`<span class="sz-muted">—</span>`}</td>
-        <td class="n">${m.cascade ? `+${wt(m.cascade)}` : html`<span class="sz-muted">—</span>`}</td>
-        <td class="n"><b>${wt(m.weight)}</b></td></tr>`)}</tbody>
+        ${showW ? html`<td class="n">${m.coef > 1.0001 ? `×${String(m.coef).replace('.', ',')}` : html`<span class="sz-muted">—</span>`}</td>
+        <td class="n"><b>${m.index}</b></td>` : ''}</tr>`)}</tbody>
     </table></div>` : empty(I.chart || I.bolt, 'Сегодня здесь нет рекламы', 'Поставьте ставку на завтра — и завтра ваш товар будет на первом месте, если никто не поставит больше.')}
   </div>`;
 }

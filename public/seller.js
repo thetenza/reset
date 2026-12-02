@@ -5,7 +5,8 @@
   const root = document.documentElement;
   // Смена темы без плавных переходов: иначе иконки меню на долю секунды «мигают» старым цветом.
   // плавная смена темы, как на сайте: все цвета меняются одновременно за 0,35 с
-  const noFlash = () => { root.classList.add('sz-themeanim'); clearTimeout(noFlash.t); noFlash.t = setTimeout(() => root.classList.remove('sz-themeanim'), 260); };
+  // разбор 10: тема переключается как на витрине — мгновенно, анимируется только сам переключатель (без перекраски всех элементов)
+  const noFlash = () => {};
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rub = (n) => `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(Math.round(n * 100) / 100)} ₽`;
@@ -860,9 +861,9 @@
     const tov = (k) => form3(k, 'товар', 'товара', 'товаров'); const st = (k) => form3(k, 'ставка', 'ставки', 'ставок');
     const parts = [];
     if (nNew) parts.push(`Новые ставки: ${tov(pNew.size)}, ${st(nNew)}. Каждая спишется в 00:00 своего дня`);
-    if (nDel) parts.push(`Снимаете бронь: ${tov(pDel.size)}, ${st(nDel)}`);
+    if (nDel) parts.push(`Отменяете план: ${tov(pDel.size)}, ${st(nDel)}`);
     $('[data-ad-changed]', R).textContent = n ? parts.join(' · ') : 'Изменений нет';
-    $('[data-ad-sumlabel]', R).textContent = !n ? '' : sum < 0 ? 'Освободится' : 'Бронь больше на'; $('[data-ad-sum]', R).hidden = !n;
+    $('[data-ad-sumlabel]', R).textContent = !n ? '' : sum < 0 ? 'Освободится' : 'Запланировано больше на'; $('[data-ad-sum]', R).hidden = !n;
     $('[data-ad-sum]', R).textContent = rub(Math.abs(sum));
     const err = $('[data-ad-err]', R); const low = false;
     err.hidden = !(bad || low); err.textContent = bad ? `Ставка — от ${rub(min)} за день. Исправьте ячейки, выделенные красным.` : low ? `Не хватает ${rub(sum - bal)}. Пополните баланс.` : '';
@@ -935,7 +936,7 @@
       const days = +(box.dataset.days || $('input[type=radio]:checked', pop)?.value || 7);
       const paid = clear ? $$('.rk-cell', tr).filter((c) => +c.dataset.orig > 0 && !c.disabled) : [];
       adFillRow(tr, b, days); box.open = false;
-      if (clear) toast(paid.length ? `Строка очищена. После «Сохранить» снимется бронь с ${paid.length} дн.` : 'Строка очищена', true);
+      if (clear) toast(paid.length ? `Строка очищена. После «Сохранить» отменится план на ${paid.length} дн.` : 'Строка очищена', true);
       return;
     }
     if (t.matches('[data-tpl-apply]')) {
@@ -951,7 +952,7 @@
       // разбор 8: списание денег — только после подтверждения
       const sum = $('[data-ad-sum]', R)?.textContent || ''; const lbl = $('[data-ad-sumlabel]', R)?.textContent || 'К оплате';
       const onlyDel = !$$('.rk-cell.is-changed', R).length;
-      if (!(await confirmBox(onlyDel ? 'Снять бронь с выбранных дней? Деньги за них не спишутся.' : 'Сохранить ставки? Сейчас ничего не спишется: ставка за каждый день спишется с баланса в 00:00 МСК этого дня.'))) return;
+      if (!(await confirmBox(onlyDel ? 'Отменить выбранные запланированные дни? Деньги за них не спишутся.' : 'Сохранить ставки? Сейчас ничего не спишется: ставка за каждый день спишется с баланса в 00:00 МСК этого дня.'))) return;
       t.disabled = true; t.textContent = 'Сохраняем…';
       try {
         const r = await fetch('/seller/ads/plan', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ changes }) });
@@ -972,7 +973,7 @@
 
   function init() {
     $$('.sz-search-in input[type=search]').forEach((i) => { if (!i.parentNode.querySelector('.sz-clear')) i.insertAdjacentHTML('afterend', '<button type="button" class="sz-clear" aria-label="Очистить" data-tip="Очистить"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'); });
-    $$('details[data-keep]').forEach((d) => { if (store.get(`reset:acc:${d.dataset.keep}`) === '1') d.open = true; });
+    $$('details[data-keep]').forEach((d) => { if (!d.dataset.def) d.dataset.def = d.open ? '1' : '0'; if (store.get(`reset:acc:${d.dataset.keep}`) === '1') d.open = true; });
     syncSegs(); syncDash(); fit(); charts(); initEditor(); initChat(); syncBulk(); adInit(); amInit();
     // отзыв (ТЗ 7.7.4 п.5): до 2 строк — целиком, длиннее — 1 строка и «Показать полностью»
     $$('[data-rev-clamp]').forEach((w) => { const p = w.querySelector('p'); const lh = parseFloat(getComputedStyle(p).lineHeight) || 20; if (p.scrollHeight > lh * 2 + 4) { w.classList.add('is-long'); w.querySelector('[data-rev-more]').hidden = false; } });
@@ -1075,10 +1076,15 @@ document.addEventListener('click', (e) => {
   }
   const m = e.target.closest?.('.msg-b, .case-m'); if (!m) return;
   const sel = getSelection(); if (!sel) return;
+  // разбор 10: подпись («Поддержка RESET», «Автосообщение», цитата) — отдельное поле: тройной клик выделяет только её,
+  // а тройной клик по тексту не захватывает подпись
+  const LBL = ':scope > i, :scope > .sc-auto-tag, :scope > .sc-quote, :scope > .sc-imgs, :scope > .case-imgs';
+  const lbl = e.target.closest?.('.case-m > i, .sc-auto-tag, .sc-quote');
+  if (e.detail === 3 && lbl) { const r = document.createRange(); r.selectNodeContents(lbl); sel.removeAllRanges(); sel.addRange(r); return; }
   if (e.detail === 3) {
     const r = document.createRange(); r.selectNodeContents(m);
     const t = m.querySelector(':scope > .msg-t, :scope > time'); if (t) r.setEndBefore(t);
-    const who = m.querySelector(':scope > i'); if (who) r.setStartAfter(who);
+    const heads = m.querySelectorAll(LBL); if (heads.length) r.setStartAfter(heads[heads.length - 1]);
     sel.removeAllRanges(); sel.addRange(r); return;
   }
   if (sel.modify) { sel.collapseToStart(); sel.modify('move', 'backward', 'lineboundary'); sel.modify('extend', 'forward', 'lineboundary'); }
@@ -1145,5 +1151,44 @@ document.addEventListener('click', (e) => {
 document.addEventListener('click', (e) => {
   if (!e.target.closest?.('[data-sc-reset]')) return;
   try { Object.keys(localStorage).filter((k) => k === 'sz-case-h' || k === 'sz-case-open' || k.startsWith('reset:w-side') || k.startsWith('reset:acc:')).forEach((k) => localStorage.removeItem(k)); } catch {}
-  location.reload();
+  // разбор 10: без перезагрузки — плавно возвращаем ширину, высоту окна поддержки и раскрытие блоков
+  const sc = document.querySelector('.sc'); sc?.classList.add('is-resetting');
+  const root = document.documentElement; root.style.removeProperty('--sc-side-w'); root.style.removeProperty('--sc-side-w-d');
+  document.querySelectorAll('.sc-side [data-case-list]').forEach((l) => l.style.removeProperty('--case-h'));
+  document.querySelectorAll('.sc-side details[data-case]').forEach((d) => { d.open = true; });
+  document.querySelectorAll('.sc-side details[data-keep]').forEach((d) => { if (d.dataset.def) d.open = d.dataset.def === '1'; });
+  document.querySelector('.sc-side')?.scrollTo({ top: 0, behavior: 'smooth' });
+  setTimeout(() => sc?.classList.remove('is-resetting'), 400);
 });
+
+// Разбор 10: маячок «поддержка написала» гаснет, как только сообщение поддержки видно на экране (окно раскрыто)
+(() => {
+  const seen = (box) => {
+    box.querySelectorAll('.case-new').forEach((d) => { d.classList.add('is-gone'); setTimeout(() => d.remove(), 250); });
+    document.querySelectorAll('.sc-dlg.is-on .sc-ava-disp.has-new').forEach((x) => { x.classList.remove('has-new'); x.dataset.tip = 'Заказ в споре'; });
+  };
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return; const box = e.target.closest('details[data-case]');
+    if (box?.open) { io.unobserve(e.target); seen(box); }
+  }), { threshold: 0.6 }) : null;
+  const hook = () => document.querySelectorAll('.sc-side details[data-case]').forEach((box) => {
+    if (box.dataset.seenOk || !box.querySelector('.case-new')) return; box.dataset.seenOk = '1';
+    const m = box.querySelector('.case-m:not(.is-me)');
+    if (m && io) io.observe(m); else if (box.open) seen(box);
+    box.addEventListener('toggle', () => { if (box.open && m && io) { io.unobserve(m); io.observe(m); } });
+  });
+  let q = 0; hook(); new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; hook(); }); }).observe(document.body, { childList: true, subtree: true });
+})();
+
+// Разбор 10: «Мои рекламы» — поиск по товару и фильтр по статусу без перезагрузки
+(() => {
+  const run = (box) => {
+    const q = (box.querySelector('[data-rk-find]')?.value || '').trim().toLowerCase();
+    const st = box.querySelector('[data-rk-st].is-on')?.dataset.rkSt || '';
+    const card = box.nextElementSibling; let n = 0;
+    card?.querySelectorAll('[data-rk-row]').forEach((tr) => { const ok = (!st || tr.dataset.rkRow === st) && (!q || tr.dataset.title.includes(q)); tr.hidden = !ok; if (ok) n += 1; });
+    const none = card?.querySelector('[data-rk-none]'); if (none) none.hidden = n > 0;
+  };
+  document.addEventListener('input', (e) => { const i = e.target.closest?.('[data-rk-find]'); if (i) run(i.closest('[data-rk-flt]')); });
+  document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-rk-st]'); if (!b) return; const box = b.closest('[data-rk-flt]'); box.querySelectorAll('[data-rk-st]').forEach((x) => x.classList.toggle('is-on', x === b)); run(box); });
+})();
