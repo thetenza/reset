@@ -399,6 +399,10 @@ function demoAds(store, [p1, p2, p3]) {
   const others = db.prepare("SELECT id, store_id, category_id FROM store_products WHERE store_id != ? AND status = 'active' AND category_id IN (?, ?, ?)").all(store.id, cat(p1), cat(p2), cat(p3));
   const bids = [260, 90, 75, 55, 35, 25, 15];
   others.forEach((o, i) => run.run(o.store_id, o.id, o.category_id, today, bids[i % bids.length], ADS.AD.k));
+  // и прямые ставки других продавцов в родительской категории — чтобы в «Местах» было видно и прямую ставку, и добавку
+  const parentOf = (cid) => db.prepare('SELECT parent_id FROM categories WHERE id = ?').get(cid)?.parent_id;
+  const runL2 = db.prepare("INSERT INTO ad_days (campaign_id, store_id, product_id, category_id, ctx, day, bid, status, k) VALUES ('',?,?,?,'l2',?,?,'running',?)");
+  others.slice(0, 3).forEach((o, i) => { const pc = parentOf(o.category_id); if (pc) runL2.run(o.store_id, o.id, pc, today, [60, 30, 20][i], ADS.AD.k); });
   // план вперёд: главный товар — 150 ₽ на 7 дней, второстепенные — 30 ₽ на 3 дня
   const ch = [];
   for (let d = 1; d <= 7; d += 1) ch.push({ product: p1, ctx: 'l3', day: ADS.addDays(today, d), bid: 150 });

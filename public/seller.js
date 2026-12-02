@@ -1114,6 +1114,6 @@ document.addEventListener('click', (e) => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
   document.addEventListener('input', (e) => { if (!e.target.matches?.('[data-tpl-find]')) return; const q = e.target.value.trim().toLowerCase();
     e.target.closest('.sz-field').querySelectorAll('.rk-tpl-p').forEach((l) => { l.hidden = Boolean(q) && !l.dataset.title.includes(q); }); });
-  document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-tpl-all]'); if (!b) return;
-    b.closest('.sz-field').querySelectorAll('.rk-tpl-p:not([hidden]) input').forEach((i) => { i.checked = Boolean(b.dataset.tplAll); }); });
+  document.addEventListener('change', (e) => { const b = e.target; if (b.matches?.('[data-tpl-all]')) { b.closest('table').querySelectorAll('.rk-tpl-p:not([hidden]) input').forEach((i) => { i.checked = b.checked; }); return; }
+    if (b.matches?.('.rk-tpl-p input')) { const t = b.closest('table'); const all = [...t.querySelectorAll('.rk-tpl-p input')]; const h = t.querySelector('[data-tpl-all]'); h.checked = all.every((i) => i.checked); h.indeterminate = !h.checked && all.some((i) => i.checked); } });
 })();
