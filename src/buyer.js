@@ -347,6 +347,9 @@ export function seedDemoOrders(userId) {
       delivery: { kind: 'text', value: 'Продавец отметил заказ выполненным. Проверьте аккаунт Clash Royale — если что-то не так, напишите продавцу в чат.' } },
     { slug: 'demo-13', amount: 990, status: 'completed', paid: t - 14 * day, delivered: t - 14 * day + 60_000, completed: t - 13 * day, store: 'GiftHub',
       delivery: { kind: 'key', value: 'XQ7M-2KLP-99RT-4ZWN' }, instruction: 'App Store → аватар → «Погасить подарочную карту».' },
+    // разбор 10: выдача по ссылке — на странице заказа карточка «Получить товар»
+    { slug: 'demo-10', amount: 490, status: 'delivered', paid: t - 2 * 3600_000, delivered: t - 2 * 3600_000 + 5000, store: 'GiftHub',
+      delivery: { kind: 'link', value: 'https://www.spotify.com/redeem/?code=DEMO-RESET-PREMIUM' }, instruction: 'Откройте ссылку, войдите в Spotify и нажмите «Активировать». Premium подключится сразу.' },
   ];
   const fresh = !db.prepare("SELECT 1 FROM orders WHERE user_id = ? AND source = 'demo' LIMIT 1").get(userId);
   // DEMO (убрать перед запуском, см. docs/spec/LAUNCH-TODO.md): новому аккаунту сразу 3 товара в избранном

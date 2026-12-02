@@ -167,7 +167,7 @@ app.get('/favorites', async (req, res) => {
   // Избранное гостя хранится в браузере, а смотреть его — после входа (перенесётся в аккаунт)
   if (!req.query.s) return res.send(String(views.authGatePage({ user: null, next: '/account/favorites', categories: req.cats })));
   const slugs = typeof req.query.s === 'string' ? req.query.s.split(',').filter((x) => /^[a-z0-9-]{1,64}$/.test(x)).slice(0, 60) : null;
-  const all = slugs ? (await catalog.categoryProducts(null)).list.filter((p) => slugs.includes(p.row.slug)) : [];
+  const all = slugs ? (await catalog.categoryProducts(null, { withOut: true })).list.filter((p) => slugs.includes(p.row.slug)) : [];
   res.send(String(views.favoritesPage({ user: req.user, categories: req.cats, list: all, loaded: Boolean(slugs) })));
 });
 
@@ -196,13 +196,21 @@ app.get('/c/:slug', async (req, res) => {
   const parentCat = cat.parent_id ? catalog.getCategoryById(cat.parent_id) : null;
   const game = cat.layout === 'game' ? cat : parentCat?.layout === 'game' ? parentCat : null;
   if (game) {
-    const { list } = await catalog.categoryProducts(cat, { sort });
+    // разбор 10: платформы — кнопками, только если игра продаётся на нескольких платформах
+    const gameAll = (await catalog.categoryProducts(game)).list;
+    const platforms = [...new Set(gameAll.map((p) => p.row.attrs?.['Платформа']).filter(Boolean))].sort();
+    const platform = platforms.length > 1 && platforms.includes(req.query.platform) ? req.query.platform : '';
+    const onPlat = (p) => !platform || p.row.attrs?.['Платформа'] === platform;
+    const list = (await catalog.categoryProducts(cat, { sort })).list.filter(onPlat);
     const gsubs = catalog.subcategories(game.id);
     const names = new Map(gsubs.map((c) => [c.id, c.name]));
     const kindOf = (p) => names.get(p.row.category_id) || p.row.kind || '';
     const statOf = statCache();
-    const best = (await catalog.categoryProducts(cat, { sort: 'popular' })).list.find((p) => p.state === 'available') || null;
-    return res.send(String(views.gamePage({ user: req.user, categories: req.cats, game, cat, subs: gsubs, list, leaders: pickLeaders(game.id === cat.id ? game : cat, list), best, sort, statOf, kindOf })));
+    // Лидер-блок свой у игры, у каждого типа товара и платформы: оплаченное продвижение → лидер из админки → самый продаваемый
+    const popular = [...list].sort((a, b) => (b.sales ?? -1) - (a.sales ?? -1));
+    const adSlugs = ADS.promoted(cat.id).map((id) => db.prepare('SELECT slug FROM store_products WHERE id = ?').get(id)?.slug).filter(Boolean);
+    const best = adSlugs.map((sl) => list.find((p) => p.row.slug === sl)).find(Boolean) || pickLeaders(cat, list)[0] || popular[0] || null;
+    return res.send(String(views.gamePage({ user: req.user, categories: req.cats, game, cat, subs: gsubs, list, best, sort, statOf, kindOf, platforms, platform })));
   }
   const { list, facets } = await catalog.categoryProducts(cat, { attrs: filters, sort, q: pick });
   // Продвижение: оплаченные товары продавцов — первыми, без метки (ТЗ 9.5.7, решение Arthur 30.11)
@@ -214,20 +222,15 @@ app.get('/c/:slug', async (req, res) => {
     for (let i = list.length - 1; i >= 0; i--) if (adSlugs.has(list[i].row.slug)) list.splice(i, 1);
     list.unshift(...ads);
   }
-  // Быстрый выбор: если у товаров раздела есть характеристики, подбираем лучшее предложение на клиенте
+  // разбор 10: «Быстрый выбор» убран — он собирал несуществующие сочетания (игра на ПК с платформой Xbox)
   const all = Object.keys(filters).length || pick ? (await catalog.categoryProducts(cat)).list : list;
   const pickAll = pick ? (await catalog.categoryProducts(cat, { attrs: filters, sort })).list : list;
-  const attrKeys = Object.keys(facets).slice(0, 3);
-  const quick = attrKeys.length >= 2 ? {
-    attrs: attrKeys,
-    items: all.filter((p) => p.live).map((p) => ({ slug: p.row.slug, price: p.live.price, currency: p.live.currency, available: p.state === 'available', attrs: p.row.attrs })),
-  } : null;
   const parent = cat.parent_id ? catalog.getCategoryById(cat.parent_id) : null;
   const subs = catalog.subcategories(parent ? parent.id : cat.id);
   // Плитки раздела: свои подкатегории и категории, которые показаны «ещё и здесь» (одна игра — в нескольких разделах)
   const tiles = parent ? [] : [...subs, ...db.prepare("SELECT * FROM categories WHERE visibility = 'visible' AND also_in IS NOT NULL").all().filter((c) => c.id !== cat.id && c.also_in.split('\n').includes(cat.slug))];
   const leaders = pickLeaders(cat, all);
-  res.send(String(views.categoryPage({ user: req.user, categories: req.cats, cat, list, facets, filters, sort, quick, subs, parent, pick, all: pickAll, tiles, leaders, demo: catalog.isDemoStorefront() })));
+  res.send(String(views.categoryPage({ user: req.user, categories: req.cats, cat, list, facets, filters, sort, subs, parent, pick, all: pickAll, tiles, leaders, demo: catalog.isDemoStorefront() })));
 });
 
 // Поиск (разбор 8, решение Arthur): ведёт только в раздел или узкую подкатегорию, не на конкретный товар —
@@ -496,7 +499,7 @@ app.post('/account/orders/:id/review', buyerOnly, express.urlencoded({ extended:
 app.get('/account/payments', buyerOnly, (req, res) => res.send(String(views.accountPaymentsPage({ user: req.user, categories: req.cats, body: buyerPayments(req.user) }))));
 app.get('/account/favorites', buyerOnly, async (req, res) => {
   const slugs = req.user.favs;
-  const all = slugs.length ? (await catalog.categoryProducts(null)).list : [];
+  const all = slugs.length ? (await catalog.categoryProducts(null, { withOut: true })).list : [];
   const list = slugs.map((s) => all.find((p) => p.row.slug === s)).filter(Boolean);
   res.send(String(views.accountFavoritesPage({ user: req.user, categories: req.cats, list })));
 });

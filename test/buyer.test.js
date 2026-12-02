@@ -26,7 +26,7 @@ test('заказ: чужой → 403, нет → 404, свой открывае�
   const a = user('a@x.ru'); const b = user('b@x.ru');
   buyer.seedDemoOrders(a);
   const own = buyer.purchases(a);
-  assert.equal(own.length, 14);
+  assert.equal(own.length, 15);
   assert.ok(buyer.orderFor(a, own[0].id).order);
   assert.equal(buyer.orderFor(b, own[0].id).error, 403);
   assert.equal(buyer.orderFor(a, 'ord_missing').error, 404);
