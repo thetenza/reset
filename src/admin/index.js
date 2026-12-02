@@ -6,6 +6,7 @@ import * as S from '../seller.js';
 import { lineChart as S_line, pieChart as S_pie } from '../seller-views.js';
 import { messagePage } from '../views.js';
 import { banEmail } from '../auth.js';
+import * as SETTINGS from '../settings.js';
 import * as AC from './core.js';
 import { shell, pageHead, A, I, rub, fmtDT, fmtD, pill, copyId, empty, qs, pager, sortTh, tabs, kv, modalTpl, reasonField, staffChip, flash, tip, thumb, bars, dropdownLinks } from './ui.js';
 
@@ -388,105 +389,159 @@ export function auditList(rows) {
 const pretty = (s) => { try { const v = JSON.parse(s); return typeof v === 'object' && v ? JSON.stringify(v, null, 2) : String(v); } catch { return s; } };
 
 // ---------- Продавцы и магазины (12.8) ----------
-const SELL_P = ['q', 'status', 'from', 'to', 'sort', 'dir', 'page', 'size'];
+const SELL_P = ['q', 'status', 'sec', 'from', 'to', 'sort', 'dir', 'page', 'size'];
 function storesList() {
-  return db.prepare(`SELECT s.*, u.email, u.id AS user_id, u.blocked_at AS user_blocked,
+  return db.prepare(`SELECT s.*, u.email, u.id AS user_id, u.nickname, u.blocked_at AS user_blocked,
       (SELECT COUNT(*) FROM store_products p WHERE p.store_id = s.id AND p.status = 'active') AS products_n,
       (SELECT COUNT(*) FROM orders o WHERE o.store_id = s.id AND o.paid_at IS NOT NULL) AS orders_n,
       (SELECT COALESCE(SUM(amount),0) FROM orders o WHERE o.store_id = s.id AND o.paid_at IS NOT NULL) AS turnover,
       (SELECT COUNT(*) FROM orders o WHERE o.store_id = s.id AND o.status = 'dispute') AS disputes_n
     FROM stores s JOIN users u ON u.id = s.owner_user_id ORDER BY s.created_at DESC`).all();
 }
+// Раздел магазина: где больше всего его товаров и заказов (для фильтра «сузить по разделу»)
+let secCache = null; let secAt = 0;
+export function storeSections() {
+  if (secCache && Date.now() - secAt < 60_000) return secCache;
+  const cnt = {}; const add = (sid, cat, w) => { const sec = topSec(cat); if (!sec) return; (cnt[sid] ||= {}); cnt[sid][sec] = (cnt[sid][sec] || 0) + w; };
+  db.prepare('SELECT store_id, category_id FROM store_products').all().forEach((p) => add(p.store_id, p.category_id, 5));
+  db.prepare('SELECT store_id, raw FROM orders WHERE store_id IS NOT NULL ORDER BY created_at DESC LIMIT 20000').all().forEach((o) => add(o.store_id, parseJ(o.raw).snapshot?.category_id, 1));
+  secCache = Object.fromEntries(Object.entries(cnt).map(([sid, m]) => [sid, Object.entries(m).sort((x, y) => y[1] - x[1]).map((x) => x[0])]));
+  secAt = Date.now(); return secCache;
+}
+// Функции кабинета продавца, которые можно выключить отдельным магазинам (как в «Настройки → Кабинеты»)
+export const CAB_KEYS = () => Object.values(SETTINGS.REGISTRY).filter((r) => r.key.startsWith('cab_seller_'));
+const BULK = [['limit', 'Ограничить продажи'], ['active', 'Вернуть в работу']];
 adminV2.get('/sellers', (req, res) => {
   const P = params(req.query, SELL_P); const base = '/admin/sellers'; const [a, b] = dateRange(P);
+  const secs = storeSections(); const sections = db.prepare('SELECT id, name FROM categories WHERE parent_id IS NULL ORDER BY sort, name').all();
   let list = storesList().filter((s) => s.created_at >= a && s.created_at <= b);
   if (STORE_ST[P.status]) list = list.filter((s) => storeState(s) === P.status);
   if (P.status === 'disputes') list = list.filter((s) => s.disputes_n);
+  if (P.status === 'custom') list = list.filter((s) => CAB_KEYS().some((k) => SETTINGS.storeOverride(s.id, k.key) !== undefined));
+  if (P.sec) list = list.filter((s) => (secs[s.id] || []).includes(P.sec));
   const q = P.q.toLowerCase();
-  if (q) list = list.filter((s) => `${s.name} ${s.slug} ${s.email} ${s.id}`.toLowerCase().includes(q));
+  if (q) list = list.filter((s) => `${s.name} ${s.slug} ${s.email} ${s.nickname || ''} ${s.id}`.toLowerCase().includes(q));
   const key = { turnover: 'turnover', orders: 'orders_n', products: 'products_n' }[P.sort];
   if (key) list.sort((x, y) => (P.dir === 'asc' ? x[key] - y[key] : y[key] - x[key]));
   const d = paginate(list, P); const Q = { ...P, page: '' };
-  const filtered = Boolean(P.q || P.status || P.from || P.to);
+  const filtered = Boolean(P.q || P.status || P.from || P.to || P.sec);
+  const secName = Object.fromEntries(sections.map((x) => [x.id, x.name]));
   send(req, res, { title: 'Продавцы', active: 'sellers', body: html`
-    ${pageHead('Продавцы', '', 'Каждый продавец — это аккаунт покупателя и его магазин. Откройте строку, чтобы увидеть обе части.')}
+    ${pageHead('Продавцы', '', `Всего ${list.length}. Отметьте магазины галочкой, чтобы изменить их сразу.`)}
     <form class="sz-filters" method="get" action="${base}">
-      <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Магазин, почта владельца или ID" data-debounce aria-label="Поиск"></label>
-      <select name="status" data-autosubmit aria-label="Статус"><option value="">Все магазины</option><option value="active" ${P.status === 'active' ? 'selected' : ''}>Работают</option><option value="blocked" ${P.status === 'blocked' ? 'selected' : ''}>Заблокированы</option><option value="disputes" ${P.status === 'disputes' ? 'selected' : ''}>Есть открытые споры</option></select>
+      <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Магазин, почта или ник владельца, ID" data-debounce aria-label="Поиск"></label>
+      <select name="sec" data-autosubmit aria-label="Раздел"><option value="">Все разделы</option>${sections.map((x) => html`<option value="${x.id}" ${P.sec === x.id ? 'selected' : ''}>${x.name}</option>`)}</select>
+      <select name="status" data-autosubmit aria-label="Статус"><option value="">Все статусы</option>${[['active', 'Работают'], ['limited', 'Продажи ограничены'], ['blocked', 'Заблокированы'], ['closed', 'Закрыты'], ['disputes', 'Есть открытые споры'], ['custom', 'Свои настройки кабинета']].map(([v, t]) => html`<option value="${v}" ${P.status === v ? 'selected' : ''}>${t}</option>`)}</select>
       ${dateInputs(P)}<input type="hidden" name="sort" value="${P.sort}"><input type="hidden" name="dir" value="${P.dir}">${resetLink(base, filtered)}
     </form>
-    ${d.list.length ? html`<div class="sz-card sz-table ad-t-sellers">
-      <div class="sz-tr sz-th"><span>Магазин</span><span>Владелец</span>${sortTh(base, Q, 'products', 'Товаров', 'sz-num')}${sortTh(base, Q, 'orders', 'Заказов', 'sz-num')}${sortTh(base, Q, 'turnover', 'Оборот', 'sz-num')}<span>Комиссия</span><span>Статус</span></div>
+    ${d.list.length ? html`<form method="post" action="${base}/bulk" data-ab>
+      <div class="ad-bulk" data-ab-bar hidden><b data-ab-n>0</b><span>выбрано</span>
+        <select name="act" aria-label="Что сделать" required><option value="">Что сделать…</option>
+          ${BULK.map(([k, t]) => html`<option value="${k}">${t}</option>`)}
+          ${CAB_KEYS().map((r) => html`<option value="off:${r.key}">Выключить: ${r.group ? `${r.group.replace('Продавец: ', '')} → ` : ''}${r.label}</option><option value="on:${r.key}">Включить: ${r.group ? `${r.group.replace('Продавец: ', '')} → ` : ''}${r.label}</option><option value="def:${r.key}">Как у всех: ${r.label}</option>`)}
+        </select>
+        <input name="reason" maxlength="300" required placeholder="Причина (видно в журнале)" aria-label="Причина">
+        <button class="sz-btn sz-btn-ink">Применить</button><button type="button" class="sz-btn sz-btn-ghost" data-ab-clear>Снять выбор</button>
+      </div>
+      <div class="sz-card sz-table ad-t-sellers">
+      <div class="sz-tr sz-th"><label class="ad-chk" data-tip="Выбрать все на странице"><input type="checkbox" data-ab-all><i></i></label><span>Магазин</span><span>Владелец</span><span>Раздел</span>${sortTh(base, Q, 'products', 'Товаров', 'sz-num')}${sortTh(base, Q, 'orders', 'Заказов', 'sz-num')}${sortTh(base, Q, 'turnover', 'Оборот', 'sz-num')}<span>Статус</span></div>
       ${d.list.map((s) => html`<div class="sz-tr sz-click" data-href="/admin/sellers/${s.id}">
+        <label class="ad-chk"><input type="checkbox" name="ids" value="${s.id}" data-ab-one><i></i></label>
         <a class="ad-user" href="/admin/sellers/${s.id}"><span class="sz-ava">${s.name.slice(0, 1).toUpperCase()}</span><span><b>${s.name}</b><small>с ${fmtD(s.created_at)}</small></span></a>
-        <a data-label="Владелец" href="/admin/users/${s.user_id}">${s.email}</a>
+        <a data-label="Владелец" class="ad-clip" href="/admin/users/${s.user_id}">${s.nickname || s.email}</a>
+        <span data-label="Раздел" class="ad-clip">${secName[(secs[s.id] || [])[0]] || html`<span class="sz-muted">—</span>`}</span>
         <span class="sz-num" data-label="Товаров">${s.products_n}</span><span class="sz-num" data-label="Заказов">${s.orders_n}</span><span class="sz-num" data-label="Оборот"><b>${rub(s.turnover)}</b></span>
-        <span data-label="Комиссия">${s.fee_pct != null ? `${s.fee_pct}%` : html`<span class="sz-muted">по категории</span>`}</span>
         <span data-label="Статус">${pill(STORE_ST[storeState(s)])}${s.disputes_n ? html` <span class="sz-n" data-tip="Открытые споры">${s.disputes_n}</span>` : ''}</span>
-      </div>`)}</div>${pager(base, Q, d, [20, 50, 100])}`
+      </div>`)}</div></form>${pager(base, Q, d, [20, 50, 100])}`
     : empty(I.store, filtered ? 'Никого не нашли' : 'Продавцов пока нет', filtered ? 'Измените поиск.' : 'Продавцом становятся из аккаунта покупателя: кнопка «Стать продавцом».')}` });
+});
+adminV2.post('/sellers/bulk', form, (req, res) => {
+  const ids = [].concat(req.body.ids || []).map(String).slice(0, 500); const act = str(req.body.act, 80); const reason = str(req.body.reason, 300);
+  if (!ids.length) return back(res, '/admin/sellers', null, 'Отметьте магазины галочкой.');
+  if (!reason) return back(res, '/admin/sellers', null, 'Укажите причину.');
+  const [mode, key] = act.split(':'); let n = 0;
+  for (const id of ids) {
+    const s = db.prepare('SELECT * FROM stores WHERE id = ?').get(id); if (!s) continue;
+    if (act === 'limit' && storeState(s) === 'active') { db.prepare('UPDATE stores SET limited_at = ?, limit_reason = ?, block_reason = ? WHERE id = ?').run(now(), reason, reason, s.id); AC.audit(req, 'Ограничил продажи магазина', { area: 'sellers', type: 'store', id: s.id, label: s.name, reason, before: 'Работает', after: 'Продажи ограничены' }); n += 1; }
+    else if (act === 'active' && storeState(s) !== 'active' && storeState(s) !== 'closed') { db.prepare("UPDATE stores SET status = 'active', limited_at = NULL, block_reason = NULL WHERE id = ?").run(s.id); AC.audit(req, 'Вернул магазин в работу', { area: 'sellers', type: 'store', id: s.id, label: s.name, reason, before: STORE_ST[storeState(s)].label, after: 'Работает' }); n += 1; }
+    else if (['on', 'off', 'def'].includes(mode) && SETTINGS.REGISTRY[key] && key.startsWith('cab_seller_')) {
+      const before = SETTINGS.storeOverride(s.id, key); const v = mode === 'def' ? null : mode === 'on';
+      SETTINGS.setStoreOverride(s.id, key, v, req.user.email);
+      AC.audit(req, `Кабинет продавца: ${SETTINGS.REGISTRY[key].label}`, { area: 'sellers', type: 'store', id: s.id, label: s.name, reason, before: before === undefined ? 'как у всех' : before ? 'включено' : 'выключено', after: v === null ? 'как у всех' : v ? 'включено' : 'выключено' }); n += 1;
+    }
+  }
+  back(res, '/admin/sellers', n ? 'saved' : null, n ? null : 'Ничего не изменилось: действие не подходит выбранным магазинам.');
 });
 
 adminV2.get('/sellers/:id', (req, res) => {
   const s = storesList().find((x) => x.id === req.params.id);
   if (!s) return res.status(404).send('Не найдено');
-  const tab = ['owner', 'products', 'orders', 'money', 'log'].includes(req.query.tab) ? req.query.tab : 'store';
+  const tab = ['store', 'cabinet', 'products', 'orders', 'money', 'log'].includes(req.query.tab) ? req.query.tab : 'user';
   const base = `/admin/sellers/${s.id}`;
   const bal = S.balance(s);
-  const owner = userCard(s.user_id);
+  const owner = userCard(s.user_id); const { u } = owner;
   let body;
-  if (tab === 'store') {
-    body = html`<div class="ad-cols2">
-      <form class="sz-card ad-form" method="post" action="${base}/fee"><h2 class="sz-h2">Комиссия магазина ${tip('Если задана, берётся вместо комиссии категории. Шкала: 0, 1, 3, 5, 7, 8, 10, 15, 20%.')}</h2>
-        <div class="ad-fees">${html`<label class="ad-fee"><input type="radio" name="fee" value="" ${s.fee_pct == null ? 'checked' : ''}><span>По категории</span></label>`}${[0, 1, 3, 5, 7, 8, 10, 15, 20].map((f) => html`<label class="ad-fee"><input type="radio" name="fee" value="${f}" ${s.fee_pct === f ? 'checked' : ''}><span>${f}%</span></label>`)}</div>
-        <label class="sz-field"><span>Причина</span><input name="reason" maxlength="300" required placeholder="Например: крупный партнёр, договорились о 5%"></label>
-        <div class="sz-form-foot"><button class="sz-btn sz-btn-ink">Сохранить комиссию</button></div></form>
-      <section class="sz-card"><h2 class="sz-h2">Магазин</h2>${kv([['Название', s.name], ['Адрес', html`<a href="/store/${s.slug}" target="_blank" rel="noopener" data-no-spa>/store/${s.slug}</a>`], ['Открыт', fmtDT(s.created_at)], ['О магазине', s.about], ['Статус', pill(STORE_ST[storeState(s)])], s.block_reason ? ['Причина блокировки', s.block_reason] : null])}</section>
-    </div>`;
-  } else if (tab === 'owner') {
-    const { u } = owner;
-    body = html`<div class="ad-cols2"><section class="sz-card"><h2 class="sz-h2">Аккаунт продавца</h2>${kv([['Почта', html`<a href="/admin/users/${u.id}">${u.email}</a>`], ['Ник', u.nickname], ['Регистрация', fmtDT(u.created_at)], ['Аккаунт', pill(u.blocked_at ? { label: 'Заблокирован', tone: 'red' } : { label: 'Активен', tone: 'green' })], ['Покупок как покупатель', owner.orders.length]])}
-        <a class="sz-btn sz-btn-line" href="/admin/users/${u.id}">Открыть карточку пользователя</a></section>
+  if (tab === 'user') {
+    // Пользователь — аккаунт покупателя, из которого открыт магазин (правила аккаунта и магазина раздельные)
+    const st = userSt(u);
+    body = html`<div class="ad-cols2"><section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Аккаунт пользователя</h2><a class="sz-muted" href="/admin/users/${u.id}">Открыть полностью</a></div>
+        ${kv([['Почта', html`<a href="/admin/users/${u.id}">${u.email}</a>`], ['Ник', u.nickname], ['Регистрация', fmtDT(u.created_at)],
+          ['Состояние', html`${pill(st)} ${tip('«Активен» — аккаунт не заблокирован и не удалён: можно входить и покупать. Блокировка аккаунта не закрывает магазин и наоборот.')}`],
+          ['Покупок', owner.orders.length], ['Последний вход', owner.logins[0] ? fmtDT(owner.logins[0].last_at || owner.logins[0].created_at) : '—']])}</section>
       <section class="sz-card"><h2 class="sz-h2">Входы в кабинет продавца ${tip('IP и устройство при заявке и входах. Помогает при спорах и взломах.')}</h2>${owner.sellerLog.length ? html`<div class="sz-table ad-t-log">${owner.sellerLog.slice(0, 30).map((l) => html`<div class="sz-tr"><span>${fmtDT(l.created_at)}</span><span>${{ apply: 'Открыл магазин', enter: 'Вход', apply_failed: 'Заявка с ошибкой' }[l.event] || l.event}</span><a class="sz-mono" href="/admin/users?q=${encodeURIComponent(l.ip || '')}">${l.ip}</a><span class="sz-muted">${device(l.user_agent)}</span></div>`)}</div>` : html`<p class="sz-muted">Записей нет.</p>`}
         ${owner.linked.length ? html`<p class="ad-warn">С тех же IP входили ещё ${owner.linked.length} акк. <a href="/admin/users/${u.id}?tab=linked">Посмотреть</a></p>` : ''}</section></div>`;
+  } else if (tab === 'store') {
+    body = html`<div class="ad-cols2"><section class="sz-card"><h2 class="sz-h2">Магазин</h2>${kv([['Название', s.name], ['Адрес', html`<a href="/store/${s.slug}" target="_blank" rel="noopener" data-no-spa>/store/${s.slug}</a>`], ['Открыт', fmtDT(s.created_at)], ['О магазине', s.about], ['Статус', pill(STORE_ST[storeState(s)])], s.block_reason ? ['Причина', s.block_reason] : null])}</section>
+      <section class="sz-card"><h2 class="sz-h2">Комиссия ${tip('Комиссия зависит от типа товара (решение 02.12): ключи и пополнения 2%, подписки и скины 4%, живой буст 5%, аккаунты и услуги 10%. Отдельной комиссии у магазина нет.')}</h2>
+        <p class="sz-muted">Берётся по категории товара. Сетка — в разделе <a href="/admin/categories">Категории</a>.</p></section></div>`;
+  } else if (tab === 'cabinet') {
+    const rows = CAB_KEYS();
+    body = html`<section class="sz-card"><div class="sz-card-h"><h2 class="sz-h2">Что видит продавец в кабинете ${tip('Отдельно для этого магазина. «Как у всех» — значение из «Настройки → Кабинеты». Массово для многих магазинов — галочками в списке продавцов.')}</h2></div>
+      <form method="post" action="${base}/cabinet" class="ad-cab">
+        ${[...new Set(rows.map((r) => r.group))].map((g) => html`<h3 class="ad-h3">${g}</h3>${rows.filter((r) => r.group === g).map((r) => { const o = SETTINGS.storeOverride(s.id, r.key); const all = SETTINGS.setting(r.key); return html`<div class="ad-cab-row"><span><b>${r.label}</b>${r.hint ? html`<small>${r.hint}</small>` : ''}</span>
+          <div class="sz-seg sz-seg-sm">${[['', `Как у всех (${all ? 'вкл.' : 'выкл.'})`], ['1', 'Включено'], ['0', 'Выключено']].map(([v, t]) => html`<label><input type="radio" name="${r.key}" value="${v}" ${(o === undefined ? '' : o ? '1' : '0') === v ? 'checked' : ''}><span>${t}</span></label>`)}</div></div>`; })}`)}
+        <div class="sz-form-foot"><input name="reason" maxlength="300" placeholder="Причина (видно в журнале)" required aria-label="Причина"><button class="sz-btn sz-btn-ink">Сохранить</button></div>
+      </form></section>`;
   } else if (tab === 'products') {
     const ps = db.prepare('SELECT p.*, c.name AS cat FROM store_products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.store_id = ? ORDER BY p.updated_at DESC LIMIT 300').all(s.id);
     body = ps.length ? html`<div class="sz-card sz-table ad-t-prods">${ps.map((p) => prodRow(p))}</div>` : empty(I.box, 'Товаров нет', '');
   } else if (tab === 'orders') {
     const os = db.prepare('SELECT * FROM orders WHERE store_id = ? ORDER BY created_at DESC LIMIT 100').all(s.id);
-    body = os.length ? html`<div class="sz-card sz-table ad-t-mini"><div class="sz-tr sz-th"><span>Заказ</span><span>Дата</span><span class="sz-num">Сумма</span><span>Статус</span></div>${os.map((o) => orderRow(o))}</div>` : empty(I.bag, 'Заказов нет', '');
+    body = os.length ? html`<div class="sz-card sz-table ad-t-mini"><div class="sz-tr sz-th"><span>Заказ</span><span>Дата</span><span class="sz-num">Сумма</span><span>Статус</span></div>${os.map((o) => orderRow(o))}</div><a class="sz-btn sz-btn-line" href="/admin/orders?store=${s.id}">Все заказы магазина</a>` : empty(I.bag, 'Заказов нет', '');
   } else if (tab === 'money') {
     const led = S.ledger(s, {}).slice(0, 100);
-    body = html`<div class="ad-stats ad-stats-4">${[['Доступно', bal.available], ['Ждёт зачисления', bal.pending], ['Заморожено спорами', bal.frozen], ['Выведено', bal.withdrawn]].map(([t, v]) => html`<div class="sz-card ad-kpi"><small>${t}</small><b>${rub(v)}</b></div>`)}</div>
+    const pays = db.prepare('SELECT * FROM store_payouts WHERE store_id = ? ORDER BY created_at DESC LIMIT 20').all(s.id);
+    body = html`<div class="ad-stats ad-stats-4">${[['Баланс', bal.available], ['Ждёт зачисления', bal.pending], ['Заморожено спорами', bal.frozen], ['Выведено', bal.withdrawn]].map(([t, v]) => html`<div class="sz-card ad-kpi"><small>${t}</small><b>${rub(v)}</b></div>`)}</div>
+      ${pays.length ? html`<h3 class="ad-h3">Выводы</h3><div class="sz-card sz-table ad-t-mini">${pays.map((p) => html`<div class="sz-tr"><span>${fmtDT(p.created_at)}</span><span>${p.details}</span><b class="sz-num">${rub(p.amount)}</b><span>${pill({ pending: { label: 'Ждёт выплаты', tone: 'orange' }, paid: { label: 'Выплачено', tone: 'green' }, rejected: { label: 'Отклонено', tone: 'red' } }[p.status])}</span></div>`)}</div>` : ''}
+      <h3 class="ad-h3">Операции</h3>
       ${led.length ? html`<div class="sz-card sz-table ad-t-ledger">${led.map((e) => html`<div class="sz-tr"><span>${fmtDT(e.created_at)}</span><span>${S.LEDGER_KIND[e.type] || e.type}</span><span class="sz-muted">${e.note || ''}${e.order_id ? html` · <a href="/admin/orders/${e.order_id}">№ ${orderNo(e.order_id)}</a>` : ''}</span><b class="sz-num ${e.amount < 0 ? 'ad-neg' : ''}">${e.amount > 0 ? '+' : ''}${rub(e.amount)}</b></div>`)}</div>` : empty(I.wallet, 'Операций нет', '')}`;
   } else body = auditList(db.prepare("SELECT * FROM admin_audit WHERE (target_type = 'store' AND target_id = ?) OR (target_type = 'user' AND target_id = ?) ORDER BY id DESC LIMIT 50").all(s.id, s.user_id));
+  const custom = CAB_KEYS().filter((k) => SETTINGS.storeOverride(s.id, k.key) !== undefined).length;
   send(req, res, { title: s.name, active: 'sellers', body: html`
     <a class="ad-back" href="/admin/sellers">${I.back} Продавцы</a>
     <div class="ad-hero sz-card">
       <span class="sz-ava ad-ava-lg">${s.name.slice(0, 1).toUpperCase()}</span>
-      <div class="ad-hero-t"><h1 class="sz-h1">${s.name}</h1><div class="ad-hero-m">${pill(STORE_ST[storeState(s)])}${copyId(s.id)}<a href="/admin/users/${s.user_id}">${A.users} ${s.email}</a></div>${storeState(s) !== 'active' && s.block_reason ? html`<p class="ad-warn">${s.block_reason}</p>` : ''}</div>
+      <div class="ad-hero-t"><h1 class="sz-h1">${s.name}</h1><div class="ad-hero-m">${pill(STORE_ST[storeState(s)])}${copyId(s.id)}<a href="/admin/users/${s.user_id}">${A.users} ${u.nickname || s.email}</a></div>${storeState(s) !== 'active' && s.block_reason ? html`<p class="ad-warn">${s.block_reason}</p>` : ''}</div>
       <div class="ad-hero-acts"><button type="button" class="sz-btn ${storeState(s) === 'active' ? 'sz-btn-line' : 'sz-btn-ink'}" data-modal-open="sact">${A.shield} Ограничения и блокировка</button></div>
     </div>
     <div class="ad-stats ad-stats-5">${[['Товаров в продаже', s.products_n], ['Заказов', s.orders_n], ['Оборот', rub(s.turnover)], ['Баланс', rub(bal.available)], ['Открытых споров', s.disputes_n]].map(([t, v]) => html`<div class="sz-card ad-kpi"><small>${t}</small><b>${v}</b></div>`)}</div>
-    ${tabs(base, [['store', 'Магазин'], ['owner', 'Продавец'], ['products', 'Товары', s.products_n], ['orders', 'Заказы', s.orders_n], ['money', 'Деньги'], ['log', 'Журнал']], tab)}
+    ${tabs(base, [['user', 'Пользователь'], ['store', 'Магазин'], ['cabinet', 'Кабинет', custom || null], ['products', 'Товары', s.products_n], ['orders', 'Заказы', s.orders_n], ['money', 'Финансы'], ['log', 'Журнал']], tab)}
     ${body}
     ${modalTpl('sact', 'Что сделать с магазином', html`<p class="ad-act-note">${I.user}<span>Аккаунт владельца как покупателя не меняется.</span><a href="/admin/users/${s.owner_user_id}">Владелец →</a></p><div class="ad-acts-list ad-acts-2">${STORE_ACTS.filter((x) => x.show(s)).map((x, i) => html`<label class="ad-act ${x.danger ? 'is-danger' : ''}"><input type="radio" name="act" value="${x.k}" ${i === 0 ? 'checked' : ''} required><span><b>${x.t}</b><small>${x.d}</small></span></label>`)}</div>
       <p class="sz-muted ad-small">Заблокировать сам аккаунт владельца, его IP или удалить аккаунт — в <a href="/admin/users/${s.user_id}">карточке пользователя</a>.</p>${reasonField()}`, `${base}/do`, 'Применить')}` });
 });
-adminV2.post('/sellers/:id/:act', form, (req, res, next) => {
-  if (req.params.act !== 'fee') return next();
-  const s = db.prepare('SELECT * FROM stores WHERE id = ?').get(req.params.id);
-  const base = `/admin/sellers/${req.params.id}`;
+adminV2.post('/sellers/:id/cabinet', form, (req, res) => {
+  const s = db.prepare('SELECT * FROM stores WHERE id = ?').get(req.params.id); const base = `/admin/sellers/${req.params.id}?tab=cabinet`;
   if (!s) return res.redirect('/admin/sellers');
-  const reason = str(req.body.reason, 500);
-  if (!reason) return back(res, base, null, 'Укажите причину.');
-  if (req.params.act === 'fee') {
-    const v = req.body.fee === '' || req.body.fee == null ? null : Number(req.body.fee);
-    if (v !== null && ![0, 1, 3, 5, 7, 8, 10, 15, 20].includes(v)) return back(res, base, null, 'Комиссия — только из шкалы.');
-    db.prepare('UPDATE stores SET fee_pct = ? WHERE id = ?').run(v, s.id);
-    AC.audit(req, 'Изменил комиссию магазина', { area: 'sellers', type: 'store', id: s.id, label: s.name, reason, before: s.fee_pct, after: v });
-    return back(res, base, 'saved');
+  const reason = str(req.body.reason, 300); if (!reason) return back(res, base, null, 'Укажите причину.');
+  for (const r of CAB_KEYS()) {
+    if (!(r.key in req.body)) continue;
+    const v = req.body[r.key] === '' ? null : req.body[r.key] === '1'; const before = SETTINGS.storeOverride(s.id, r.key);
+    if ((before === undefined ? null : before) === v) continue;
+    SETTINGS.setStoreOverride(s.id, r.key, v, req.user.email);
+    AC.audit(req, `Кабинет продавца: ${r.label}`, { area: 'sellers', type: 'store', id: s.id, label: s.name, reason, before: before === undefined ? 'как у всех' : before ? 'включено' : 'выключено', after: v === null ? 'как у всех' : v ? 'включено' : 'выключено' });
   }
+  back(res, base, 'saved');
 });
 const STORE_ACTS = [
   { k: 'limit', t: 'Ограничить продажи', d: 'Товары видны, купить нельзя. Кабинет открыт, заказы доделывает.', show: (s) => storeState(s) === 'active' },

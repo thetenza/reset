@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { db, now } from './db.js';
 import { config } from './config.js';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 db.exec(`CREATE TABLE IF NOT EXISTS platform_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL, actor TEXT);
 CREATE TABLE IF NOT EXISTS settings_history (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, before TEXT, after TEXT, actor TEXT, reason TEXT, created_at INTEGER NOT NULL);`);
@@ -103,7 +104,19 @@ export const tzFlag = (key) => (tzFlags(), tzMap.get(key) || null);
 const cache = new Map();
 const load = () => { cache.clear(); for (const r of db.prepare('SELECT key, value FROM platform_settings').all()) { try { cache.set(r.key, JSON.parse(r.value)); } catch {} } };
 load();
+// Разбор 11: свои значения для отдельного магазина (функции кабинета продавца — включить/выключить точечно или массово).
+// Кабинет продавца выполняется внутри storeCtx.run(storeId) — см. server.js, поэтому setting() сам видит магазин.
+export const storeCtx = new AsyncLocalStorage();
+db.exec('CREATE TABLE IF NOT EXISTS store_overrides (store_id TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, actor TEXT, updated_at INTEGER NOT NULL, PRIMARY KEY (store_id, key))');
+const ovr = new Map(); const loadOvr = () => { ovr.clear(); for (const r of db.prepare('SELECT store_id, key, value FROM store_overrides').all()) { try { ovr.set(`${r.store_id}|${r.key}`, JSON.parse(r.value)); } catch {} } }; loadOvr();
+export const storeOverride = (storeId, key) => ovr.get(`${storeId}|${key}`);
+export function setStoreOverride(storeId, key, value, actor) {
+  if (value === undefined || value === null) db.prepare('DELETE FROM store_overrides WHERE store_id = ? AND key = ?').run(storeId, key);
+  else db.prepare('INSERT INTO store_overrides (store_id, key, value, actor, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(store_id, key) DO UPDATE SET value = excluded.value, actor = excluded.actor, updated_at = excluded.updated_at').run(storeId, key, JSON.stringify(value), actor, now());
+  loadOvr();
+}
 export function setting(key) {
+  if (key.startsWith('cab_seller_')) { const sid = storeCtx.getStore(); if (sid) { const o = ovr.get(`${sid}|${key}`); if (o !== undefined) return o; } }
   if (cache.has(key)) return cache.get(key);
   if (REGISTRY[key]) return REGISTRY[key].def;
   const f = tzFlag(key);

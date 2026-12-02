@@ -675,3 +675,19 @@ a.ad-kpi:hover { border-color: var(--ad-line2); }
 .ad-feed li { border-radius: 12px; }
 /* Тема в админке переключается сразу, как на витрине: без перекраски каждого элемента (было «моргает и тормозит») */
 html.sz-themeanim body.ad-body *:not(.ec-track):not(.ec-sun):not(.ec-moon), html.sz-themeanim body.ad-body *::before, html.sz-themeanim body.ad-body *::after { transition: none !important; }
+/* Продавцы: галочки и массовые действия */
+.ad-t-sellers .sz-tr { grid-template-columns: 28px minmax(200px, 1.5fr) minmax(140px, 1fr) minmax(120px, 1fr) 80px 80px 120px 150px; }
+.ad-chk { position: relative; display: inline-flex; width: 20px; height: 20px; cursor: pointer; }
+.ad-chk input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.ad-chk i { width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid color-mix(in srgb, var(--text) 30%, transparent); background: var(--sz-panel); }
+.ad-chk input:checked + i { background: var(--text); border-color: var(--text); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E"); background-size: 14px; background-position: center; background-repeat: no-repeat; }
+:root[data-theme="dark"] .ad-chk input:checked + i { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E"); }
+.ad-bulk { position: sticky; top: 10px; z-index: 20; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; padding: 10px 12px; border-radius: 16px; background: var(--sz-panel); border: 1px solid var(--sz-line); box-shadow: 0 8px 24px rgba(0,0,0,.08); }
+.ad-bulk > span { color: var(--muted); margin-right: 6px; }
+.ad-bulk .sz-sel, .ad-bulk select { min-width: 320px; }
+.ad-bulk input[name=reason] { flex: 1; min-width: 220px; height: 38px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--sz-line); background: var(--sz-hover); font: inherit; color: var(--text); }
+/* Кабинет продавца: функции для одного магазина */
+.ad-h3 { font-size: .95rem; font-weight: 700; margin: 16px 0 6px; }
+.ad-cab-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--sz-line); }
+.ad-cab-row b { display: block; font-weight: 600; } .ad-cab-row small { color: var(--muted); font-size: .82rem; }
+.ad-cab .sz-form-foot { align-items: center; margin-top: 14px; } .ad-cab .sz-form-foot input { flex: 1; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--sz-line); background: var(--sz-hover); font: inherit; color: var(--text); }

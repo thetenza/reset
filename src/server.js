@@ -28,6 +28,7 @@ import * as ADS from './seller-ads.js';
 import { sellerRoutes } from './seller-routes.js';
 import { ensureDemoMarket } from './seller-demo.js';
 import { ensureAdminDemo } from './admin/demo.js';
+import { storeCtx } from './settings.js';
 import { startScheduler } from './sync.js';
 import { formatPrice } from './html.js';
 import { limit, clientIp } from './ratelimit.js';
@@ -579,6 +580,8 @@ app.post('/api/messages/:id', limit('msg', 60_000, 30, 'user'), express.json({ l
 
 // «Стать продавцом», кабинет продавца, страница магазина, раздел «Продавцы» в админке
 app.use(caseChat);
+// Разбор 11: в кабинете продавца настройки учитывают ограничения конкретного магазина из админки
+app.use((req, res, next) => (req.user?.store?.id && /^\/(seller|api\/seller)/.test(req.path) ? storeCtx.run(req.user.store.id, next) : next()));
 app.use(sellerRoutes);
 
 // Избранное (2.12): без перезагрузки страницы

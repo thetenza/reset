@@ -74,14 +74,15 @@ export function ensureAdminDemo() {
     for (let i = 0; i < 2600; i += 1) {
       const x = Math.pow(rnd(), 0.7); const at = Math.round(start + x * (t0 - start - 2 * H));
       const id = newId('usr'); const nick = `${pick(NICKS)}${int(1, 999)}`;
-      insU.run(id, `demo-u${i}@reset.local`, at, at, nick); users.push({ id, at });
+      users.push({ id, at, nick, i });
     }
-    users.sort((a, b) => a.at - b.at);
+    users.sort((a, b) => a.at - b.at); users.slice(0, 120).forEach((u) => { u.at = start - int(5, 60) * DAY; });
+    users.forEach((u) => insU.run(u.id, `demo-u${u.i}@reset.local`, u.at, u.at, u.nick));
     // 2. Магазины-статисты с владельцами
     const insS = db.prepare('INSERT INTO stores (id, owner_user_id, name, slug, about, status, created_at, limited_at, limit_reason) VALUES (?,?,?,?,?,?,?,?,?)');
     const shops = SHOPS.map(([name, sec, goods], i) => {
-      const owner = users[int(0, Math.floor(users.length * 0.8))];
-      const id = newId('str'); const at = owner.at + int(1, 30) * DAY;
+      const owner = users[i * 3 + int(0, 2)];
+      const id = newId('str'); const at = start + (i < 12 ? int(0, 20) : int(20, 300)) * DAY;
       const limited = i === 7 ? at + 90 * DAY : null;
       insS.run(id, owner.id, name, name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + i, null, i === 19 ? 'blocked' : 'active', Math.min(at, t0 - DAY), limited, limited ? 'Много споров за неделю' : null);
       return { id, name, sec, goods, at: Math.min(at, t0 - DAY), w: 0.4 + rnd() * 2.2 };

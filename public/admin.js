@@ -179,3 +179,15 @@
 
 // Выпадающий список-переход (data-go): выбрал пункт — открылась ссылка
 document.addEventListener('change', (e) => { const s = e.target.closest?.('select[data-go]'); if (s && s.value) location.href = s.value; });
+
+// Массовые действия: галочки в строках, панель «выбрано N»
+(() => {
+  const upd = (f) => { const n = f.querySelectorAll('[data-ab-one]:checked').length; const bar = f.querySelector('[data-ab-bar]'); if (!bar) return; bar.hidden = !n; bar.querySelector('[data-ab-n]').textContent = n; const all = f.querySelector('[data-ab-all]'); if (all) all.checked = n && n === f.querySelectorAll('[data-ab-one]').length; };
+  document.addEventListener('click', (e) => { if (e.target.closest('.ad-chk')) e.stopPropagation(); }, true);
+  document.addEventListener('change', (e) => {
+    const f = e.target.closest('form[data-ab]'); if (!f) return;
+    if (e.target.matches('[data-ab-all]')) f.querySelectorAll('[data-ab-one]').forEach((c) => { c.checked = e.target.checked; });
+    if (e.target.matches('[data-ab-all], [data-ab-one]')) upd(f);
+  });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-ab-clear]'); if (!b) return; const f = b.closest('form'); f.querySelectorAll('[data-ab-one], [data-ab-all]').forEach((c) => { c.checked = false; }); upd(f); });
+})();
