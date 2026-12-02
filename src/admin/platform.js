@@ -218,6 +218,20 @@ const GROUPS = { public: ['Витрина и главная', 'Что видят
   admin: ['Админка и команда', 'Права, 2FA, действия сотрудников'], audit: ['Журналы', 'Журнал действий и аудит'], maintenance: ['Техработы и восстановление', 'Закрытие сайта, резервные копии'],
   platform: ['Площадка в целом', 'Общие правила, аккаунты, сигналы риска'], geo: ['Языки и страны', 'Регионы, языки, часовой пояс'], localization: ['Языки и страны', 'Регионы, языки, часовой пояс'] };
 const KIND = { 'Доступность': 'Включает или выключает', 'Режим': 'Выбирает режим', 'Дней': 'Срок в днях', 'Минут': 'Срок в минутах', 'Часов': 'Срок в часах', 'Обязательно': 'Делает обязательным', 'Лимит': 'Ограничение', 'Процент': 'Процент', 'Количество': 'Количество' };
+// Разбор 11.52: поиск понимает начало слова и синонимы («рекл» → реклама, ads; «вывод» → выплата, payout)
+const ALIAS = { рекл: 'ads реклам аукцион', вывод: 'payout выплат вывод', выплат: 'payout вывод', отзыв: 'review отзыв', спор: 'dispute спор', возврат: 'refund возврат',
+  бан: 'block блок бан', блок: 'block бан блок', комис: 'fee комисс', комм: 'fee комисс', поиск: 'search поиск', главн: 'home главн баннер плитк', баннер: 'banner баннер', плитк: 'tile плитк',
+  чат: 'chat чат сообщен', почт: 'mail email почт письм', письм: 'mail email письм', вход: 'auth login вход сесс', модер: 'moderation модер провер', безопас: 'security безопас',
+  '2fa': '2fa двухфактор второй шаг', товар: 'product товар', заказ: 'order заказ', категор: 'category категор', пополн: 'topup пополн', маяч: 'alert маяч', нагруз: 'alert нагруз',
+  техработ: 'maintenance техработ', кабинет: 'cab кабинет меню', меню: 'cab меню пункт', тем: 'theme тем', цвет: 'color цвет', фото: 'photo image фото картин', файл: 'file upload файл' };
+export function searchWords(q) {
+  return String(q || '').toLowerCase().trim().split(/\s+/).filter(Boolean).map((w) => {
+    const alt = new Set([w, w.length > 5 ? w.slice(0, -2) : w]);
+    for (const [k, v] of Object.entries(ALIAS)) if (w.length >= 3 && (w.startsWith(k) || k.startsWith(w))) v.split(' ').forEach((x) => alt.add(x));
+    return [...alt];
+  });
+}
+export const matchWords = (hay, words) => { const h = hay.toLowerCase(); return words.every((alts) => alts.some((a) => h.includes(a))); };
 export function humanFlag(f) {
   const parts = f.label.split(' · ').slice(1).filter((x) => !/^[a-z_]+$/.test(x)); const last = f.label.split(' · ').at(-1);
   const what = (KIND[last] ? parts.slice(0, -1) : parts).join(' → ');
@@ -226,8 +240,19 @@ export function humanFlag(f) {
 }
 const BLOCKS = { 1: 'Витрина', 2: 'Покупатель', 3: 'Продавец: оболочка', 4: 'Продавец: дашборд', 5: 'Продавец: товары', 6: 'Продавец: заказы', 7: 'Продавец: чаты', 8: 'Продавец: финансы', 9: 'Реклама', 10: 'Журналы продавца',
   11: 'Поддержка', 12: 'Админка', 13: 'Безопасность', 14: 'Архитектура', 15: 'Сценарии' };
+// Разбор 11.49: закреплённые подсказки без «= /c/…» — слово и выбор категории из списка
+const pinnedCtl = (key, v) => {
+  const cats = db.prepare(`SELECT c.name, c.slug, p.name AS parent FROM categories c LEFT JOIN categories p ON p.id = c.parent_id
+    WHERE (c.parent_id IS NULL OR p.parent_id IS NULL) ORDER BY COALESCE(p.sort, c.sort), c.parent_id IS NOT NULL, c.sort, c.name`).all();
+  const rows = String(v || '').split('\n').map((l) => l.split('=').map((x) => x.trim())).filter((x) => x[0]);
+  while (rows.length < 3) rows.push(['', '']);
+  return html`<div class="ad-pinned" data-pinned="${key}">${rows.slice(0, 3).map(([label, href], i) => html`<div class="ad-pin-row"><span class="ad-pin-n">${i + 1}</span>
+    <input data-pin-l value="${label || ''}" maxlength="40" placeholder="${i ? 'Пусто' : 'Например: GTA 6'}" aria-label="Подсказка ${i + 1}">
+    <select data-pin-h data-search aria-label="Куда ведёт"><option value="">Искать это слово по сайту</option>${cats.map((c) => html`<option value="/c/${c.slug}" ${href === `/c/${c.slug}` ? 'selected' : ''} data-q="${c.slug}">${c.parent ? `${c.parent} → ${c.name}` : c.name}</option>`)}</select></div>`)}</div>`;
+};
 export const ctl = (key, r, v) => {
   const t = r.type;
+  if (t === 'pinned') return pinnedCtl(key, v);
   if (t === 'bool' || t === 'boolean') return toggle('v', v === true, `data-set="${key}" aria-label="${r.label || key}"`);
   if (t === 'fee') return html`<select data-set="${key}" aria-label="${r.label}">${FEES.map((f) => html`<option value="${f}" ${v === f ? 'selected' : ''}>${f}%</option>`)}</select>`;
   if (t === 'enum') return html`<select data-set="${key}" aria-label="${r.label}">${Object.entries(r.options).map(([k, l]) => html`<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`)}</select>`;
@@ -245,21 +270,22 @@ adminV2.get('/settings', (req, res) => {
     let list = all;
     const q = P.q.toLowerCase().trim();
     // поиск: каждое слово должно встретиться в названии, описании, ключе или номере пункта
-    if (q) { const ws = q.split(/\s+/); list = list.filter((f) => { const h = `${f.key} ${f.label} ${f.title} ${f.sec} ${gName(f.group)}`.toLowerCase(); return ws.every((w) => h.includes(w)); }); }
+    const ws = searchWords(q);
+    if (q) list = list.filter((f) => matchWords(`${f.key} ${f.label} ${f.title} ${f.sec} ${gName(f.group)} ${f.group}`, ws));
     if (P.g) list = list.filter((f) => gName(f.group) === P.g);
-    const titles = {}; list.forEach((f) => { titles[f.title] = (titles[f.title] || 0) + 1; });
+    const titles = {}; list.forEach((f) => { if (f.title) titles[f.title] = (titles[f.title] || 0) + 1; });
     if (P.t) list = list.filter((f) => f.title === P.t);
     if (P.changed) list = list.filter((f) => isChanged(f.key));
-    const curated = q ? Object.values(REGISTRY).filter((r) => `${r.key} ${r.label} ${r.hint}`.toLowerCase().includes(q)) : [];
+    const curated = q ? Object.values(REGISTRY).filter((r) => matchWords(`${r.key} ${r.label} ${r.hint} ${r.group || ''} ${AREAS[r.area]}`, ws)) : [];
     const d = paginate(list, { ...P, size: P.size || '50' }, [50, 100]); let lastT = '';
     const Q = { ...P, area: 'tz', page: '' };
-    body = html`<p class="sz-muted ad-p">Все флаги из полного ТЗ, разложены по разделам. Значения сохраняются сразу. На сайт пока влияют только настройки в разделах слева с отметкой «Работает» — остальные подключаем вместе с функциями.</p>
+    body = html`<p class="sz-muted ad-p">Полный список флагов из ТЗ по разделам. Значения сохраняются сразу. На сайт уже влияют настройки с отметкой «Работает» в разделах слева, остальные подключаем вместе с функциями. Поиск понимает начало слова: «рекл», «вывод», «2fa».</p>
       <form class="sz-filters" method="get" action="${base}"><input type="hidden" name="area" value="tz"><input type="hidden" name="g" value="${P.g}">
         <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Что ищете? Например: реклама режим, вывод, 2FA, отзыв" data-debounce="600" aria-label="Поиск флагов"></label>
         ${Object.keys(titles).length > 1 ? html`<select name="t" data-autosubmit aria-label="Подраздел"><option value="">Все подразделы · ${Object.keys(titles).length}</option>${Object.entries(titles).sort((a, b) => b[1] - a[1]).slice(0, 300).map(([t, n]) => html`<option value="${t}" ${P.t === t ? 'selected' : ''}>${t} · ${n}</option>`)}</select>` : ''}
         <select name="changed" data-autosubmit aria-label="Изменённые"><option value="">Все</option><option value="1" ${P.changed ? 'selected' : ''}>Только изменённые</option></select>${resetLink(`${base}?area=tz`, Boolean(P.q || P.g || P.t || P.changed))}</form>
       <div class="ad-chips ad-chips-lg"><a class="ad-chip-f ${!P.g ? 'is-on' : ''}" href="${qs(base, { ...Q, g: '', t: '' })}">Все <i>${all.length}</i></a>${[...new Set(Object.values(GROUPS).map((x) => x[0]))].filter((n) => gCount[n]).map((n) => html`<a class="ad-chip-f ${P.g === n ? 'is-on' : ''}" href="${qs(base, { ...Q, g: n, t: '' })}" data-tip="${Object.values(GROUPS).find((x) => x[0] === n)[1]}">${n} <i class="is-mute">${gCount[n]}</i></a>`)}</div>
-      ${curated.length ? html`<h2 class="sz-h2">Основные настройки</h2><div class="sz-card ad-sets">${curated.map((r) => html`<div class="ad-set"><span class="ad-set-t"><b>${r.label}</b>${r.hint ? html`<small>${r.hint}</small>` : ''}<small><a href="${base}?area=${r.area}">${AREAS[r.area]}</a></small></span><span class="ad-set-b">${r.wired ? html`<span class="ad-badge is-on">Работает</span>` : html`<span class="ad-badge">Заготовка</span>`}</span><span class="ad-set-c">${ctl(r.key, r, setting(r.key))}</span></div>`)}</div><h2 class="sz-h2 ad-h2">Флаги ТЗ · ${list.length}</h2>` : ''}
+      ${curated.length ? html`<h2 class="sz-h2">Основные настройки</h2><div class="sz-card ad-sets">${curated.map((r) => html`<div class="ad-set"><span class="ad-set-t"><b>${r.label}</b>${r.hint ? html`<small>${r.hint}</small>` : ''}<small><a href="${base}?area=${r.area}">${AREAS[r.area]}</a></small></span><span class="ad-set-b">${r.wired ? html`<span class="ad-badge is-on">Работает</span>` : html`<span class="ad-badge">Заготовка</span>`}</span><span class="ad-set-c">${ctl(r.key, r, setting(r.key))}</span></div>`)}</div><h2 class="sz-h2 ad-h2">В полном списке · ${list.length}</h2>` : ''}
       ${d.list.length ? html`<div class="sz-card ad-flags">${d.list.map((f) => { const head = f.title !== lastT ? html`<div class="ad-flag-sec"><b>${f.title}</b><small class="sz-muted">${gName(f.group)}${f.sec ? ` · пункт ТЗ ${f.sec}` : ''}</small></div>` : ''; lastT = f.title; const v = setting(f.key); const h = humanFlag(f);
         return html`${head}<div class="ad-flag"><span><span class="ad-flag-l"><b>${h.kind}:</b> ${h.what}</span><code>${f.key}</code></span>
           <span class="ad-flag-d">${f.def == null ? html`<small class="sz-muted">значение не задано</small>` : html`<small class="sz-muted">по умолчанию: ${f.def === true ? 'включено' : f.def === false ? 'выключено' : String(f.def)}</small>`}</span>${ctl(f.key, { ...f, label: f.label }, v)}</div>`; })}</div>
@@ -277,9 +303,9 @@ adminV2.get('/settings', (req, res) => {
       <span class="ad-set-b">${r.wired ? html`<span class="ad-badge is-on" data-tip="Уже влияет на сайт">Работает</span>` : html`<span class="ad-badge" data-tip="Значение сохранится, подключим вместе с функцией">Заготовка</span>`}${isChanged(r.key) ? html`<span class="ad-badge is-ch" data-tip="По умолчанию: ${String(r.def)}">изменено</span>` : ''}</span>
       <span class="ad-set-c">${ctl(r.key, r, setting(r.key))}</span></div>`; })}</div>
       ${area === 'maintenance' ? html`<p class="sz-muted ad-p">Когда сайт закрыт, вы как сотрудник всё равно видите сайт и админку.</p>` : ''}
-      ${area === 'seller' ? html`<p class="sz-muted ad-p">Свою комиссию можно задать категории (раздел «Категории») или магазину (карточка продавца). Реклама настраивается в разделе <a href="/admin/ads">«Реклама»</a>.</p>` : ''}`;
+      ${area === 'seller' ? html`<p class="sz-muted ad-p">Комиссия зависит от типа товара и задаётся у категории (раздел <a href="/admin/categories">«Категории»</a>). Реклама настраивается в разделе <a href="/admin/ads">«Реклама»</a>.</p>` : ''}`;
   }
-  const nav = [...Object.entries(AREAS), ['tz', `Все флаги ТЗ`], ['history', 'История изменений']];
+  const nav = [...Object.entries(AREAS), ['tz', 'Все флаги (полный список)'], ['history', 'История изменений']];
   const search = html`<form class="ad-set-search" method="get" action="${base}"><input type="hidden" name="area" value="tz"><label class="sz-search-in">${I.search}<input type="search" name="q" placeholder="Поиск по всем настройкам" aria-label="Поиск по всем настройкам"></label></form>`;
   send(req, res, { title: 'Настройки и флаги', active: 'settings', body: html`
     ${pageHead('Настройки и флаги', html`<a class="sz-btn sz-btn-line" href="${base}/export" data-no-spa download>${A.download} Скачать мои настройки</a><button type="button" class="sz-btn sz-btn-line" data-import="${base}/import">${A.upload} Загрузить из файла</button>`)}

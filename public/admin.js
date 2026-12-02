@@ -19,14 +19,23 @@
       else { toast(r.error || 'Не сохранилось', false); if (el.type === 'checkbox') el.checked = !el.checked; }
     });
   }
+  // Закреплённые подсказки: строки «слово = /c/раздел» собираются из полей, человек слэшей не видит
+  function savePinned(box) {
+    const value = [...box.querySelectorAll('.ad-pin-row')].map((r) => { const l = r.querySelector('[data-pin-l]').value.trim(); const h = r.querySelector('[data-pin-h]').value; return l ? (h ? `${l} = ${h}` : l) : ''; }).filter(Boolean).join('\n');
+    post('/admin/settings/set', { key: box.dataset.pinned, value }).then((r) => toast(r.ok ? 'Сохранено' : r.error || 'Не сохранилось', r.ok));
+  }
+  const pinTimers = new Map();
+  const pinLater = (el) => { const box = el.closest('[data-pinned]'); if (!box) return; clearTimeout(pinTimers.get(box)); pinTimers.set(box, setTimeout(() => savePinned(box), 700)); };
   document.addEventListener('change', (e) => {
     const el = e.target;
+    if (el.closest?.('[data-pinned]')) pinLater(el);
     if (el.matches('[data-set]')) { clearTimeout(setTimers.get(el)); saveSet(el); }
     if (el.matches('[data-refund-kind]')) { const box = el.closest('form'); const amt = box && $('[data-refund-amt]', box); if (amt) { amt.hidden = el.value !== 'part'; const i = $('input', amt); if (i) { i.required = el.value === 'part'; if (!amt.hidden) i.focus(); } } }
     if (el.matches('[data-img-file]')) loadImg(el);
   });
   document.addEventListener('input', (e) => {
     const el = e.target;
+    if (el.matches('[data-pin-l]')) pinLater(el);
     if (el.matches('[data-set]') && el.type !== 'checkbox' && el.tagName !== 'SELECT') { clearTimeout(setTimers.get(el)); setTimers.set(el, setTimeout(() => saveSet(el), 900)); }
     if (el.matches('[data-grow]')) grow(el);
     if (el.matches('[data-slash]')) slash(el);

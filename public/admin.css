@@ -720,3 +720,10 @@ html.sz-themeanim body.ad-body *:not(.ec-track):not(.ec-sun):not(.ec-moon), html
 .ad-hidden-set { margin: 4px 0 12px; }
 .ad-hidden-set > summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
 .ad-up { color: #2f9e55; } .ad-down { color: #d1453b; }
+/* Разбор 11.49: закреплённые подсказки */
+.ad-pinned { display: grid; gap: 8px; min-width: min(520px, 100%); }
+.ad-pin-row { display: grid; grid-template-columns: 22px 1fr 1.3fr; gap: 8px; align-items: center; }
+.ad-pin-n { color: var(--muted); font-size: 13px; text-align: center; }
+@media (max-width: 640px) { .ad-pin-row { grid-template-columns: 1fr; } .ad-pin-n { display: none; } }
+.ad-set:has(.ad-pinned) .ad-set-c { grid-column: 1 / -1; }
+.ad-set:has(.ad-pinned) .ad-pinned { min-width: 0; }

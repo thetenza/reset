@@ -300,6 +300,11 @@ export const topupBlock = (topup) => (topup.length ? html`<div class="glass topu
   </div>` : '');
 
 export function homePage({ user, categories, featured, feedMore = false, demo, banners = [], tiles = [], topup = [], spot = [], catFilter = '', sort = 'popular' }) {
+  // Разбор 11.51: блоки главной включаются и выключаются в админке (Настройки → Витрина → Главная страница)
+  if (setting('public_home_banners') === false) banners = [];
+  if (setting('public_home_tiles') === false) tiles = [];
+  if (setting('public_home_spot') === false) spot = [];
+  if (setting('public_home_topup') === false) topup = [];
   return layout({
     user, categories, home: true, support: 'menu', // на главной кнопка поддержки закрывала пополнение; поддержка — в меню профиля
     description: `${config.brand} — игры, подписки и пополнение сервисов. Оплата и получение через Digiseller.`,
@@ -323,11 +328,11 @@ ${banners.length ? html`<section class="wrap hero" data-hero aria-roledescriptio
   </div>
 </section>` : ''}
 
-<section class="wrap tiles" aria-label="Популярные игры и сервисы">
+${tiles.length ? html`<section class="wrap tiles" aria-label="Популярные игры и сервисы">
   ${tiles.slice(0, 8).map((t) => html`<a class="tile tile-${t.style}" href="${t.href}">
     ${t.image ? html`<img src="${t.image}" alt="" loading="lazy">` : html`<span class="tile-glyph" aria-hidden="true">${t.glyph}</span>`}
     <span class="tile-name">${t.name}</span></a>`)}
-</section>
+</section>` : ''}
 
 <section class="wrap showcase">
   <div class="glow glow-a" aria-hidden="true"></div><div class="glow glow-b" aria-hidden="true"></div>

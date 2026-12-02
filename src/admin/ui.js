@@ -88,7 +88,7 @@ export function shell(req, { title, active, body, counts = {}, bare = false, wid
           <a href="/admin" class="is-here">${A.shield}Админка</a>
           <hr>
           <a href="/admin/team?me=1">${A.team}Мой ник и цвет</a>
-          <a href="/admin/settings?g=admin">${A.sliders}Настройки админки</a>
+          <a href="/admin/settings?area=admin">${A.sliders}Настройки админки</a>
           <form method="post" action="/logout" data-no-spa><button type="submit">${I.out}Выйти</button></form>
         </div>
       </div>
