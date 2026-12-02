@@ -1,0 +1,3043 @@
+{
+"note": "Дерево каталога (решение Arthur 02.12): раздел → игра/сервис → тип товара. Комиссия задаётся у типа товара.",
+"types": {
+"keys": {
+"name": "Ключи и гифты",
+"fee": 2
+},
+"dlc": {
+"name": "DLC и издания",
+"fee": 2
+},
+"activation": {
+"name": "Покупка на ваш аккаунт",
+"fee": 2
+},
+"currency": {
+"name": "Игровая валюта",
+"fee": 2
+},
+"items": {
+"name": "Предметы",
+"fee": 2
+},
+"skins": {
+"name": "Скины",
+"fee": 4
+},
+"pass": {
+"name": "Боевой пропуск и наборы",
+"fee": 2
+},
+"topup": {
+"name": "Пополнение баланса",
+"fee": 2
+},
+"cards": {
+"name": "Карты пополнения",
+"fee": 2
+},
+"subs": {
+"name": "Подписка",
+"fee": 4
+},
+"api": {
+"name": "Пополнение API и кредиты",
+"fee": 2
+},
+"license": {
+"name": "Ключи и лицензии",
+"fee": 2
+},
+"gifts": {
+"name": "Подарки и звёзды",
+"fee": 2
+},
+"accounts": {
+"name": "Аккаунты",
+"fee": 10
+},
+"rent": {
+"name": "Аренда аккаунтов",
+"fee": 10
+},
+"offline": {
+"name": "Оффлайн-аккаунты",
+"fee": 10
+},
+"shared": {
+"name": "Общие аккаунты П1/П2/П3",
+"fee": 10
+},
+"boost": {
+"name": "Прокачка и фарм",
+"fee": 10
+},
+"coach": {
+"name": "Буст и тренер от игрока",
+"fee": 5
+},
+"gtamoney": {
+"name": "Игровые деньги (услуга)",
+"fee": 10
+},
+"smm": {
+"name": "Накрутка",
+"fee": 10
+},
+"services": {
+"name": "Другие услуги",
+"fee": 10
+}
+},
+"sections": [
+{
+"id": "cat_games",
+"slug": "games",
+"name": "Игры на ПК",
+"items": [
+{
+"name": "Counter-Strike 2",
+"slug": "counter-strike-2",
+"note": "Prime, FACEIT, скины",
+"also": [],
+"types": [
+"accounts",
+"skins",
+"items",
+"pass",
+"boost",
+"coach"
+]
+},
+{
+"name": "Dota 2",
+"slug": "dota-2",
+"note": "буст MMR, калибровка",
+"also": [],
+"types": [
+"accounts",
+"items",
+"pass",
+"boost",
+"coach"
+]
+},
+{
+"name": "GTA",
+"slug": "gta",
+"note": "GTA 6, GTA 5 и Online, классика — версия кнопкой",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"gtamoney",
+"cards",
+"boost"
+]
+},
+{
+"name": "Red Dead Redemption 2",
+"slug": "red-dead-redemption-2",
+"note": "золото Red Dead Online — услуга",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"gtamoney"
+]
+},
+{
+"name": "Rust",
+"slug": "rust",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"skins",
+"items"
+]
+},
+{
+"name": "DayZ",
+"slug": "dayz",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"items"
+]
+},
+{
+"name": "Valorant",
+"slug": "valorant",
+"note": "VP, ранги",
+"also": [],
+"types": [
+"accounts",
+"currency",
+"boost",
+"coach"
+]
+},
+{
+"name": "League of Legends",
+"slug": "league-of-legends",
+"note": "RP",
+"also": [],
+"types": [
+"accounts",
+"currency",
+"boost",
+"coach"
+]
+},
+{
+"name": "Мир танков",
+"slug": "mir-tankov",
+"note": "РФ-сервер",
+"also": [],
+"types": [
+"accounts",
+"currency",
+"items",
+"boost",
+"coach",
+"pass"
+]
+},
+{
+"name": "World of Tanks",
+"slug": "world-of-tanks",
+"note": "EU/NA",
+"also": [
+"console"
+],
+"types": [
+"accounts",
+"currency",
+"items",
+"boost",
+"coach",
+"pass"
+]
+},
+{
+"name": "Мир кораблей / World of Warships",
+"slug": "mir-korabley-world-of-warships",
+"note": "",
+"also": [],
+"types": [
+"accounts",
+"currency",
+"items",
+"boost",
+"coach"
+]
+},
+{
+"name": "War Thunder",
+"slug": "war-thunder",
+"note": "Золотые орлы",
+"also": [
+"console"
+],
+"types": [
+"accounts",
+"currency",
+"items",
+"boost",
+"coach",
+"pass"
+]
+},
+{
+"name": "Escape from Tarkov",
+"slug": "escape-from-tarkov",
+"note": "Arena, рубли",
+"also": [],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"items",
+"boost",
+"coach"
+]
+},
+{
+"name": "Arena Breakout: Infinite",
+"slug": "arena-breakout-infinite",
+"note": "",
+"also": [],
+"types": [
+"accounts",
+"currency",
+"items",
+"boost",
+"coach"
+]
+},
+{
+"name": "Apex Legends",
+"slug": "apex-legends",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"accounts",
+"currency",
+"items",
+"boost",
+"coach"
+]
+},
+{
+"name": "PUBG: Battlegrounds",
+"slug": "pubg-battlegrounds",
+"note": "G-Coin",
+"also": [
+"console"
+],
+"types": [
+"accounts",
+"currency",
+"items",
+"boost",
+"coach",
+"keys",
+"skins"
+]
+},
+{
+"name": "Warface",
+"slug": "warface",
+"note": "кредиты",
+"also": [
+"console"
+],
+"types": [
+"accounts",
+"currency",
+"items",
+"boost",
+"coach"
+]
+},
+{
+"name": "Fortnite",
+"slug": "fortnite",
+"note": "V-Bucks",
+"also": [
+"console",
+"mobile"
+],
+"types": [
+"accounts",
+"currency",
+"items",
+"boost",
+"coach",
+"pass"
+]
+},
+{
+"name": "Minecraft",
+"slug": "minecraft",
+"note": "Java/Bedrock, Minecoins, серверы",
+"also": [
+"mobile",
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"currency",
+"items",
+"services"
+]
+},
+{
+"name": "Path of Exile 2",
+"slug": "path-of-exile-2",
+"note": "PoE 1 тоже здесь",
+"also": [
+"console"
+],
+"types": [
+"currency",
+"items",
+"accounts",
+"boost",
+"keys"
+]
+},
+{
+"name": "Diablo IV",
+"slug": "diablo-iv",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"items",
+"boost"
+]
+},
+{
+"name": "World of Warcraft",
+"slug": "world-of-warcraft",
+"note": "золото, тайм-карты",
+"also": [],
+"types": [
+"currency",
+"items",
+"accounts",
+"boost",
+"keys",
+"subs",
+"coach"
+]
+},
+{
+"name": "Lost Ark",
+"slug": "lost-ark",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"items",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Black Desert",
+"slug": "black-desert",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"currency",
+"items",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Albion Online",
+"slug": "albion-online",
+"note": "серебро",
+"also": [
+"mobile"
+],
+"types": [
+"currency",
+"items",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Lineage 2",
+"slug": "lineage-2",
+"note": "адена",
+"also": [],
+"types": [
+"currency",
+"items",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Perfect World",
+"slug": "perfect-world",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"items",
+"accounts",
+"boost"
+]
+},
+{
+"name": "ArcheAge",
+"slug": "archeage",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"items",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Guild Wars 2",
+"slug": "guild-wars-2",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"items",
+"accounts",
+"boost",
+"keys"
+]
+},
+{
+"name": "Throne and Liberty",
+"slug": "throne-and-liberty",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"currency",
+"items",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Once Human",
+"slug": "once-human",
+"note": "",
+"also": [
+"mobile"
+],
+"types": [
+"currency",
+"items",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Elden Ring",
+"slug": "elden-ring",
+"note": "и Nightreign",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"items",
+"boost"
+]
+},
+{
+"name": "Cyberpunk 2077",
+"slug": "cyberpunk-2077",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Baldur's Gate 3",
+"slug": "baldur-s-gate-3",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Hogwarts Legacy",
+"slug": "hogwarts-legacy",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "The Sims 4",
+"slug": "the-sims-4",
+"note": "дополнения",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Euro Truck Simulator 2",
+"slug": "euro-truck-simulator-2",
+"note": "и American Truck",
+"also": [],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Rainbow Six Siege",
+"slug": "rainbow-six-siege",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"accounts",
+"currency",
+"items",
+"boost",
+"coach",
+"keys"
+]
+},
+{
+"name": "Deadlock",
+"slug": "deadlock",
+"note": "инвайты",
+"also": [],
+"types": [
+"accounts",
+"boost",
+"coach"
+]
+},
+{
+"name": "Marvel Rivals",
+"slug": "marvel-rivals",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"accounts",
+"currency",
+"items",
+"boost",
+"coach"
+]
+},
+{
+"name": "Overwatch 2",
+"slug": "overwatch-2",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"accounts",
+"currency",
+"items",
+"boost",
+"coach"
+]
+},
+{
+"name": "Hunt: Showdown 1896",
+"slug": "hunt-showdown-1896",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"boost"
+]
+},
+{
+"name": "Palworld",
+"slug": "palworld",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Helldivers 2",
+"slug": "helldivers-2",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"currency",
+"boost"
+]
+},
+{
+"name": "Battlefield 6",
+"slug": "battlefield-6",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"boost"
+]
+},
+{
+"name": "Call of Duty",
+"slug": "call-of-duty",
+"note": "Warzone, Black Ops 7, CP",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"currency",
+"boost"
+]
+},
+{
+"name": "S.T.A.L.K.E.R. 2",
+"slug": "s-t-a-l-k-e-r-2",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Sea of Thieves",
+"slug": "sea-of-thieves",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"currency",
+"boost"
+]
+},
+{
+"name": "Dead by Daylight",
+"slug": "dead-by-daylight",
+"note": "",
+"also": [
+"console",
+"mobile"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"currency"
+]
+},
+{
+"name": "Hearthstone",
+"slug": "hearthstone",
+"note": "",
+"also": [
+"mobile"
+],
+"types": [
+"accounts",
+"keys",
+"currency",
+"boost"
+]
+},
+{
+"name": "Fallout 76",
+"slug": "fallout-76",
+"note": "крышки, атомы",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"items",
+"boost"
+]
+},
+{
+"name": "Forza Horizon 5",
+"slug": "forza-horizon-5",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"currency",
+"boost"
+]
+},
+{
+"name": "Rocket League",
+"slug": "rocket-league",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"accounts",
+"currency",
+"items",
+"boost",
+"coach"
+]
+},
+{
+"name": "ARK: Survival",
+"slug": "ark-survival",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"items",
+"services"
+]
+},
+{
+"name": "Terraria",
+"slug": "terraria",
+"note": "",
+"also": [
+"console",
+"mobile"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Garry's Mod",
+"slug": "garry-s-mod",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Phasmophobia",
+"slug": "phasmophobia",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Lethal Company",
+"slug": "lethal-company",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "R.E.P.O.",
+"slug": "r-e-p-o",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Schedule I",
+"slug": "schedule-i",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Kingdom Come: Deliverance II",
+"slug": "kingdom-come-deliverance-ii",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Monster Hunter Wilds",
+"slug": "monster-hunter-wilds",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"boost"
+]
+},
+{
+"name": "Satisfactory",
+"slug": "satisfactory",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Stardew Valley",
+"slug": "stardew-valley",
+"note": "",
+"also": [
+"console",
+"mobile"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Football Manager",
+"slug": "football-manager",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Farming Simulator 25",
+"slug": "farming-simulator-25",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Age of Empires",
+"slug": "age-of-empires",
+"note": "II, IV",
+"also": [],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Sid Meier's Civilization VII",
+"slug": "sid-meier-s-civilization-vii",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Total War",
+"slug": "total-war",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Dying Light 2",
+"slug": "dying-light-2",
+"note": "и The Beast",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Far Cry",
+"slug": "far-cry",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Assassin's Creed",
+"slug": "assassin-s-creed",
+"note": "Shadows и др.",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Destiny 2",
+"slug": "destiny-2",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline",
+"boost"
+]
+},
+{
+"name": "Warframe",
+"slug": "warframe",
+"note": "платина",
+"also": [
+"console",
+"mobile"
+],
+"types": [
+"accounts",
+"currency",
+"items",
+"boost",
+"coach"
+]
+},
+{
+"name": "The Finals",
+"slug": "the-finals",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"accounts",
+"currency",
+"items",
+"boost",
+"coach"
+]
+},
+{
+"name": "Team Fortress 2",
+"slug": "team-fortress-2",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"items",
+"accounts"
+]
+},
+{
+"name": "Atomic Heart",
+"slug": "atomic-heart",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Black Myth: Wukong",
+"slug": "black-myth-wukong",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Ready or Not",
+"slug": "ready-or-not",
+"note": "",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+},
+{
+"name": "Mafia",
+"slug": "mafia",
+"note": "The Old Country и трилогия",
+"also": [
+"console"
+],
+"types": [
+"keys",
+"dlc",
+"activation",
+"accounts",
+"rent",
+"offline"
+]
+}
+]
+},
+{
+"id": "sec_mobile",
+"slug": "mobile",
+"name": "Игры на телефон",
+"items": [
+{
+"name": "Brawl Stars",
+"slug": "brawl-stars",
+"note": "гемы, Brawl Pass",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost",
+"coach"
+]
+},
+{
+"name": "Clash of Clans",
+"slug": "clash-of-clans",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Clash Royale",
+"slug": "clash-royale",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Hay Day",
+"slug": "hay-day",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Squad Busters",
+"slug": "squad-busters",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "PUBG Mobile",
+"slug": "pubg-mobile",
+"note": "UC",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost",
+"coach"
+]
+},
+{
+"name": "Standoff 2",
+"slug": "standoff-2",
+"note": "голда",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost",
+"skins",
+"coach"
+]
+},
+{
+"name": "Free Fire",
+"slug": "free-fire",
+"note": "алмазы",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Mobile Legends",
+"slug": "mobile-legends",
+"note": "алмазы",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost",
+"coach"
+]
+},
+{
+"name": "Call of Duty: Mobile",
+"slug": "call-of-duty-mobile",
+"note": "CP",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Genshin Impact",
+"slug": "genshin-impact",
+"note": "кристаллы, Луна",
+"also": [
+"games",
+"console"
+],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost",
+"activation"
+]
+},
+{
+"name": "Honkai: Star Rail",
+"slug": "honkai-star-rail",
+"note": "",
+"also": [
+"games",
+"console"
+],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Zenless Zone Zero",
+"slug": "zenless-zone-zero",
+"note": "",
+"also": [
+"games",
+"console"
+],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Wuthering Waves",
+"slug": "wuthering-waves",
+"note": "",
+"also": [
+"games",
+"console"
+],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Infinity Nikki",
+"slug": "infinity-nikki",
+"note": "",
+"also": [
+"games",
+"console"
+],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Roblox",
+"slug": "roblox",
+"note": "Robux",
+"also": [
+"games",
+"console"
+],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost",
+"items",
+"cards"
+]
+},
+{
+"name": "Among Us",
+"slug": "among-us",
+"note": "",
+"also": [
+"games",
+"console"
+],
+"types": [
+"accounts",
+"currency",
+"keys",
+"activation"
+]
+},
+{
+"name": "Stumble Guys",
+"slug": "stumble-guys",
+"note": "",
+"also": [
+"games"
+],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Black Russia",
+"slug": "black-russia",
+"note": "виртуальная валюта — услуга",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost",
+"gtamoney"
+]
+},
+{
+"name": "Grand Mobile",
+"slug": "grand-mobile",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost",
+"gtamoney"
+]
+},
+{
+"name": "Матрёшка RP",
+"slug": "matreshka-rp",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost",
+"gtamoney"
+]
+},
+{
+"name": "Pokémon GO",
+"slug": "pok-mon-go",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Pokémon TCG Pocket",
+"slug": "pok-mon-tcg-pocket",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Rush Royale",
+"slug": "rush-royale",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "RAID: Shadow Legends",
+"slug": "raid-shadow-legends",
+"note": "",
+"also": [
+"games"
+],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "AFK Journey",
+"slug": "afk-journey",
+"note": "",
+"also": [
+"games"
+],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Delta Force",
+"slug": "delta-force",
+"note": "",
+"also": [
+"games",
+"console"
+],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Arena Breakout",
+"slug": "arena-breakout",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Pixel Gun 3D",
+"slug": "pixel-gun-3d",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Honor of Kings",
+"slug": "honor-of-kings",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Blood Strike",
+"slug": "blood-strike",
+"note": "",
+"also": [
+"games"
+],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Tanks Blitz",
+"slug": "tanks-blitz",
+"note": "бывший WoT Blitz",
+"also": [
+"games"
+],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "War Robots",
+"slug": "war-robots",
+"note": "",
+"also": [
+"games"
+],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Marvel Snap",
+"slug": "marvel-snap",
+"note": "",
+"also": [
+"games"
+],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Summoners War",
+"slug": "summoners-war",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Lords Mobile",
+"slug": "lords-mobile",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Last War: Survival",
+"slug": "last-war-survival",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Whiteout Survival",
+"slug": "whiteout-survival",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Rise of Kingdoms",
+"slug": "rise-of-kingdoms",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Royal Match",
+"slug": "royal-match",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Subway Surfers",
+"slug": "subway-surfers",
+"note": "",
+"also": [],
+"types": [
+"currency",
+"pass",
+"accounts",
+"boost"
+]
+},
+{
+"name": "Hamster Kombat и тапалки",
+"slug": "hamster-kombat-i-tapalki",
+"note": "рефералы — по желанию",
+"also": [],
+"types": [
+"accounts",
+"services"
+]
+}
+]
+},
+{
+"id": "sec_console",
+"slug": "console",
+"name": "Игры на консоли",
+"items": [
+{
+"name": "Аккаунты PS4/PS5 с играми",
+"slug": "akkaunty-ps4-ps5-s-igrami",
+"note": "П1/П2/П3",
+"also": [],
+"types": [
+"shared",
+"accounts",
+"rent"
+]
+},
+{
+"name": "EA SPORTS FC",
+"slug": "ea-sports-fc",
+"note": "FC 26, монеты",
+"also": [
+"games",
+"mobile"
+],
+"types": [
+"keys",
+"activation",
+"accounts",
+"rent",
+"shared",
+"currency",
+"boost"
+]
+},
+{
+"name": "NBA 2K",
+"slug": "nba-2k",
+"note": "VC",
+"also": [
+"games"
+],
+"types": [
+"keys",
+"activation",
+"accounts",
+"rent",
+"shared",
+"currency"
+]
+},
+{
+"name": "Mortal Kombat 1",
+"slug": "mortal-kombat-1",
+"note": "",
+"also": [
+"games"
+],
+"types": [
+"keys",
+"activation",
+"accounts",
+"rent",
+"shared"
+]
+},
+{
+"name": "UFC 5",
+"slug": "ufc-5",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"activation",
+"accounts",
+"rent",
+"shared"
+]
+},
+{
+"name": "Gran Turismo 7",
+"slug": "gran-turismo-7",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"activation",
+"accounts",
+"rent",
+"shared",
+"currency"
+]
+},
+{
+"name": "God of War Ragnarök",
+"slug": "god-of-war-ragnar-k",
+"note": "",
+"also": [
+"games"
+],
+"types": [
+"keys",
+"activation",
+"accounts",
+"rent",
+"shared"
+]
+},
+{
+"name": "Marvel's Spider-Man 2",
+"slug": "marvel-s-spider-man-2",
+"note": "",
+"also": [
+"games"
+],
+"types": [
+"keys",
+"activation",
+"accounts",
+"rent",
+"shared"
+]
+},
+{
+"name": "Ghost of Yōtei",
+"slug": "ghost-of-y-tei",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"activation",
+"accounts",
+"rent",
+"shared"
+]
+},
+{
+"name": "The Last of Us Part II",
+"slug": "the-last-of-us-part-ii",
+"note": "",
+"also": [
+"games"
+],
+"types": [
+"keys",
+"activation",
+"accounts",
+"rent",
+"shared"
+]
+},
+{
+"name": "Death Stranding 2",
+"slug": "death-stranding-2",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"activation",
+"accounts",
+"rent",
+"shared"
+]
+},
+{
+"name": "Astro Bot",
+"slug": "astro-bot",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"activation",
+"accounts",
+"rent",
+"shared"
+]
+},
+{
+"name": "Halo",
+"slug": "halo",
+"note": "",
+"also": [
+"games"
+],
+"types": [
+"keys",
+"activation",
+"accounts",
+"rent",
+"shared",
+"currency"
+]
+},
+{
+"name": "Mario Kart World",
+"slug": "mario-kart-world",
+"note": "Switch 2",
+"also": [],
+"types": [
+"keys",
+"activation",
+"accounts"
+]
+},
+{
+"name": "The Legend of Zelda",
+"slug": "the-legend-of-zelda",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"activation",
+"accounts"
+]
+},
+{
+"name": "Pokémon (Switch)",
+"slug": "pok-mon-switch",
+"note": "Legends Z-A и др.",
+"also": [],
+"types": [
+"keys",
+"activation",
+"accounts",
+"items"
+]
+},
+{
+"name": "Animal Crossing",
+"slug": "animal-crossing",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"activation",
+"accounts",
+"items"
+]
+},
+{
+"name": "Super Smash Bros. Ultimate",
+"slug": "super-smash-bros-ultimate",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"activation",
+"accounts"
+]
+},
+{
+"name": "Splatoon 3",
+"slug": "splatoon-3",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"activation",
+"accounts"
+]
+},
+{
+"name": "Donkey Kong Bananza",
+"slug": "donkey-kong-bananza",
+"note": "",
+"also": [],
+"types": [
+"keys",
+"activation",
+"accounts"
+]
+}
+]
+},
+{
+"id": "cat_topup",
+"slug": "topup",
+"name": "Пополнение и подписки",
+"items": [
+{
+"name": "Steam",
+"slug": "steam",
+"note": "пополнение, гифты, смена региона",
+"also": [],
+"types": [
+"topup",
+"keys",
+"cards",
+"accounts",
+"services"
+]
+},
+{
+"name": "PlayStation Network (PSN)",
+"slug": "playstation-network-psn",
+"note": "PS Plus, карты, Турция/Индия",
+"also": [],
+"types": [
+"topup",
+"cards",
+"subs",
+"accounts",
+"services"
+]
+},
+{
+"name": "Xbox",
+"slug": "xbox",
+"note": "Game Pass, карты",
+"also": [],
+"types": [
+"cards",
+"subs",
+"accounts",
+"activation"
+]
+},
+{
+"name": "Nintendo eShop",
+"slug": "nintendo-eshop",
+"note": "Switch Online",
+"also": [],
+"types": [
+"cards",
+"subs",
+"accounts"
+]
+},
+{
+"name": "Epic Games",
+"slug": "epic-games",
+"note": "",
+"also": [],
+"types": [
+"topup",
+"keys",
+"accounts"
+]
+},
+{
+"name": "EA Play",
+"slug": "ea-play",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "Ubisoft+",
+"slug": "ubisoft",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "Battle.net",
+"slug": "battle-net",
+"note": "",
+"also": [],
+"types": [
+"topup",
+"cards",
+"accounts"
+]
+},
+{
+"name": "App Store и Apple ID",
+"slug": "app-store-i-apple-id",
+"note": "",
+"also": [],
+"types": [
+"cards",
+"topup",
+"accounts"
+]
+},
+{
+"name": "Google Play",
+"slug": "google-play",
+"note": "",
+"also": [],
+"types": [
+"cards",
+"topup",
+"accounts"
+]
+},
+{
+"name": "Telegram",
+"slug": "telegram",
+"note": "Premium, Stars, подарки, юзернеймы",
+"also": [],
+"types": [
+"subs",
+"gifts",
+"accounts",
+"services"
+]
+},
+{
+"name": "Discord",
+"slug": "discord",
+"note": "Nitro, украшения",
+"also": [],
+"types": [
+"subs",
+"gifts",
+"accounts"
+]
+},
+{
+"name": "Spotify",
+"slug": "spotify",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"cards",
+"accounts"
+]
+},
+{
+"name": "YouTube Premium",
+"slug": "youtube-premium",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "Netflix",
+"slug": "netflix",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"cards",
+"accounts"
+]
+},
+{
+"name": "Яндекс Плюс",
+"slug": "yandeks-plyus",
+"note": "",
+"also": [],
+"types": [
+"subs"
+]
+},
+{
+"name": "Кинопоиск",
+"slug": "kinopoisk",
+"note": "",
+"also": [],
+"types": [
+"subs"
+]
+},
+{
+"name": "Okko",
+"slug": "okko",
+"note": "",
+"also": [],
+"types": [
+"subs"
+]
+},
+{
+"name": "Иви",
+"slug": "ivi",
+"note": "",
+"also": [],
+"types": [
+"subs"
+]
+},
+{
+"name": "VK Музыка и VK Combo",
+"slug": "vk-muzyka-i-vk-combo",
+"note": "",
+"also": [],
+"types": [
+"subs"
+]
+},
+{
+"name": "Apple Music и iCloud+",
+"slug": "apple-music-i-icloud",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"cards"
+]
+},
+{
+"name": "Twitch",
+"slug": "twitch",
+"note": "Bits, сабки",
+"also": [],
+"types": [
+"subs",
+"gifts",
+"accounts"
+]
+},
+{
+"name": "Crunchyroll",
+"slug": "crunchyroll",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "Disney+",
+"slug": "disney",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "Amazon Prime",
+"slug": "amazon-prime",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "Duolingo",
+"slug": "duolingo",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "Boosteroid и облачный гейминг",
+"slug": "boosteroid-i-oblachnyy-geyming",
+"note": "GeForce NOW тоже",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "Подарочные карты (Visa, Mastercard)",
+"slug": "podarochnye-karty-visa-mastercard",
+"note": "для оплаты зарубежных сервисов",
+"also": [],
+"types": [
+"cards"
+]
+}
+]
+},
+{
+"id": "sec_ai",
+"slug": "ai",
+"name": "Нейросети",
+"items": [
+{
+"name": "ChatGPT",
+"slug": "chatgpt",
+"note": "Plus, Pro, Team, Sora",
+"also": [],
+"types": [
+"subs",
+"accounts",
+"api"
+]
+},
+{
+"name": "Claude",
+"slug": "claude",
+"note": "Pro, Max, API",
+"also": [],
+"types": [
+"subs",
+"accounts",
+"api"
+]
+},
+{
+"name": "Gemini",
+"slug": "gemini",
+"note": "Google AI Pro/Ultra",
+"also": [],
+"types": [
+"subs",
+"accounts",
+"api"
+]
+},
+{
+"name": "Grok",
+"slug": "grok",
+"note": "SuperGrok",
+"also": [],
+"types": [
+"subs",
+"accounts",
+"api"
+]
+},
+{
+"name": "Perplexity",
+"slug": "perplexity",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "DeepSeek",
+"slug": "deepseek",
+"note": "",
+"also": [],
+"types": [
+"api",
+"accounts"
+]
+},
+{
+"name": "OpenRouter",
+"slug": "openrouter",
+"note": "",
+"also": [],
+"types": [
+"api"
+]
+},
+{
+"name": "Midjourney",
+"slug": "midjourney",
+"note": "промпты",
+"also": [],
+"types": [
+"subs",
+"accounts",
+"services"
+]
+},
+{
+"name": "Cursor",
+"slug": "cursor",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "GitHub Copilot",
+"slug": "github-copilot",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "Windsurf",
+"slug": "windsurf",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "Lovable",
+"slug": "lovable",
+"note": "кредиты",
+"also": [],
+"types": [
+"subs",
+"api"
+]
+},
+{
+"name": "Suno",
+"slug": "suno",
+"note": "кредиты",
+"also": [],
+"types": [
+"subs",
+"api"
+]
+},
+{
+"name": "Udio",
+"slug": "udio",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"api"
+]
+},
+{
+"name": "ElevenLabs",
+"slug": "elevenlabs",
+"note": "символы",
+"also": [],
+"types": [
+"subs",
+"api"
+]
+},
+{
+"name": "Runway",
+"slug": "runway",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"api"
+]
+},
+{
+"name": "Kling AI",
+"slug": "kling-ai",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"api"
+]
+},
+{
+"name": "Higgsfield",
+"slug": "higgsfield",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"api"
+]
+},
+{
+"name": "HeyGen",
+"slug": "heygen",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"api"
+]
+},
+{
+"name": "Leonardo AI",
+"slug": "leonardo-ai",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"api"
+]
+},
+{
+"name": "Krea",
+"slug": "krea",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"api"
+]
+},
+{
+"name": "Character.AI",
+"slug": "character-ai",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "Poe",
+"slug": "poe",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "Notion AI",
+"slug": "notion-ai",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "Услуги с нейросетями",
+"slug": "uslugi-s-neyrosetyami",
+"note": "генерация фото, видео, текстов на заказ",
+"also": [],
+"types": [
+"services"
+]
+}
+]
+},
+{
+"id": "sec_soft",
+"slug": "software",
+"name": "Программы",
+"items": [
+{
+"name": "Windows",
+"slug": "windows",
+"note": "10, 11, Server",
+"also": [],
+"types": [
+"license",
+"accounts"
+]
+},
+{
+"name": "Microsoft Office и 365",
+"slug": "microsoft-office-i-365",
+"note": "",
+"also": [],
+"types": [
+"license",
+"subs",
+"accounts"
+]
+},
+{
+"name": "Adobe",
+"slug": "adobe",
+"note": "Photoshop, Premiere, Creative Cloud",
+"also": [],
+"types": [
+"subs",
+"accounts",
+"license"
+]
+},
+{
+"name": "Антивирусы",
+"slug": "antivirusy",
+"note": "Kaspersky, ESET, Dr.Web, Avast",
+"also": [],
+"types": [
+"license",
+"subs"
+]
+},
+{
+"name": "VPN",
+"slug": "vpn",
+"note": "NordVPN, Surfshark, ExpressVPN и др.",
+"also": [],
+"types": [
+"subs",
+"license",
+"accounts"
+]
+},
+{
+"name": "Canva Pro",
+"slug": "canva-pro",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "Figma",
+"slug": "figma",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "CapCut Pro",
+"slug": "capcut-pro",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "DaVinci Resolve Studio",
+"slug": "davinci-resolve-studio",
+"note": "",
+"also": [],
+"types": [
+"license"
+]
+},
+{
+"name": "Autodesk",
+"slug": "autodesk",
+"note": "AutoCAD, 3ds Max, Revit",
+"also": [],
+"types": [
+"license",
+"subs"
+]
+},
+{
+"name": "JetBrains",
+"slug": "jetbrains",
+"note": "",
+"also": [],
+"types": [
+"license",
+"subs"
+]
+},
+{
+"name": "WinRAR",
+"slug": "winrar",
+"note": "",
+"also": [],
+"types": [
+"license"
+]
+},
+{
+"name": "CCleaner",
+"slug": "ccleaner",
+"note": "",
+"also": [],
+"types": [
+"license"
+]
+},
+{
+"name": "Acronis",
+"slug": "acronis",
+"note": "",
+"also": [],
+"types": [
+"license",
+"subs"
+]
+},
+{
+"name": "Parallels Desktop",
+"slug": "parallels-desktop",
+"note": "",
+"also": [],
+"types": [
+"license",
+"subs"
+]
+},
+{
+"name": "1Password",
+"slug": "1password",
+"note": "",
+"also": [],
+"types": [
+"subs"
+]
+},
+{
+"name": "Movavi",
+"slug": "movavi",
+"note": "",
+"also": [],
+"types": [
+"license"
+]
+},
+{
+"name": "Bandicam",
+"slug": "bandicam",
+"note": "",
+"also": [],
+"types": [
+"license"
+]
+},
+{
+"name": "Vegas Pro",
+"slug": "vegas-pro",
+"note": "",
+"also": [],
+"types": [
+"license"
+]
+},
+{
+"name": "FL Studio",
+"slug": "fl-studio",
+"note": "",
+"also": [],
+"types": [
+"license"
+]
+},
+{
+"name": "Ableton Live",
+"slug": "ableton-live",
+"note": "",
+"also": [],
+"types": [
+"license"
+]
+},
+{
+"name": "Notion",
+"slug": "notion",
+"note": "",
+"also": [],
+"types": [
+"subs",
+"accounts"
+]
+},
+{
+"name": "Хостинги и серверы",
+"slug": "hostingi-i-servery",
+"note": "VPS, домены",
+"also": [],
+"types": [
+"subs",
+"services"
+]
+},
+{
+"name": "Другие программы",
+"slug": "drugie-programmy",
+"note": "",
+"also": [],
+"types": [
+"license",
+"subs"
+]
+}
+]
+},
+{
+"id": "sec_social",
+"slug": "social",
+"name": "Соцсети",
+"items": [
+{
+"name": "Telegram-каналы",
+"slug": "telegram-kanaly",
+"note": "продажа каналов, подписчики",
+"also": [],
+"types": [
+"accounts",
+"smm"
+]
+},
+{
+"name": "Instagram",
+"slug": "instagram",
+"note": "",
+"also": [],
+"types": [
+"accounts",
+"smm"
+]
+},
+{
+"name": "TikTok",
+"slug": "tiktok",
+"note": "монеты",
+"also": [],
+"types": [
+"accounts",
+"smm",
+"gifts"
+]
+},
+{
+"name": "YouTube",
+"slug": "youtube",
+"note": "каналы, просмотры",
+"also": [],
+"types": [
+"accounts",
+"smm"
+]
+},
+{
+"name": "ВКонтакте",
+"slug": "vkontakte",
+"note": "",
+"also": [],
+"types": [
+"accounts",
+"smm"
+]
+},
+{
+"name": "Twitch (продвижение)",
+"slug": "twitch-prodvizhenie",
+"note": "",
+"also": [],
+"types": [
+"smm"
+]
+},
+{
+"name": "Discord-серверы",
+"slug": "discord-servery",
+"note": "",
+"also": [],
+"types": [
+"smm",
+"services"
+]
+}
+]
+}
+]
+}

@@ -211,6 +211,41 @@ addColumn('categories', 'cross_sell', 'TEXT');           // подсказка-�
 addColumn('categories', 'leaders', 'TEXT');              // лидер-блок: адреса товаров (до 3), по строке
 addColumn('categories', 'also_in', 'TEXT');              // где ещё показывать категорию: адреса других разделов (жанры, платформы), по строке               // 1.7.2.1: чипы-подборки, по строке: «Название» или «Название = запрос»
 
+// Дерево каталога (Arthur 02.12): раздел → игра/сервис → тип товара; комиссия — у типа товара.
+// Один раз: если раздела «Игры на телефон» ещё нет. Старые разделы сохраняют id и адреса (GTA, Игры, Пополнение, Подписки).
+function seedCatalogTree(tree) {
+  if (!tree?.sections?.length || db.prepare("SELECT 1 FROM categories WHERE id = 'sec_mobile'").get()) return;
+  addColumn('categories', 'fee_pct', 'REAL');
+  const has = (id) => db.prepare('SELECT 1 FROM categories WHERE id = ?').get(id);
+  const slugTaken = (slug) => db.prepare('SELECT 1 FROM categories WHERE slug = ?').get(slug);
+  const free = (slug) => { let s = slug || 'cat'; for (let i = 2; slugTaken(s); i++) s = `${slug}-${i}`; return s; };
+  const ins = db.prepare('INSERT INTO categories (id, slug, name, theme, sort, visibility, parent_id, layout, also_in, short, fee_pct, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
+  const fees = { keys: 2, dlc: 2, activation: 2, currency: 2, items: 2, pass: 2, topup: 2, cards: 2, api: 2, license: 2, gifts: 2, skins: 4, subs: 4, coach: 5, accounts: 10, rent: 10, offline: 10, shared: 10, gtamoney: 10, boost: 10, smm: 10, services: 10 };
+  tx(() => {
+    tree.sections.forEach((sec, i) => {
+      if (has(sec.id)) db.prepare('UPDATE categories SET name = ?, parent_id = NULL, sort = ? WHERE id = ?').run(sec.name, i, sec.id);
+      else ins.run(sec.id, free(sec.slug), sec.name, 'default', i, 'visible', null, null, null, null, null, now());
+    });
+    // GTA — игра внутри «Игр на ПК», Подписки — внутри «Пополнения и подписок»
+    if (has('cat_gta')) db.prepare("UPDATE categories SET parent_id = 'cat_games', layout = 'game', also_in = 'console', sort = 0 WHERE id = 'cat_gta'").run();
+    if (has('cat_subs')) db.prepare("UPDATE categories SET parent_id = 'cat_topup', sort = 999 WHERE id = 'cat_subs'").run();
+    const typeFee = { 'gta-keys': 2, 'gta-money': 10, 'gta-boost': 10, 'games-steam': 2, 'games-ps': 2, 'topup-steam': 2, 'topup-psn': 2 };
+    for (const [slug, f] of Object.entries(typeFee)) db.prepare('UPDATE categories SET fee_pct = COALESCE(fee_pct, ?) WHERE slug = ?').run(f, slug);
+    for (const sec of tree.sections) {
+      sec.items.forEach((it, i) => {
+        if (it.name === 'GTA' && has('cat_gta')) { // у GTA уже есть ключи, деньги и прокачка — добавляем остальные типы
+          it.types.filter((t) => !['keys', 'gtamoney', 'boost'].includes(t)).forEach((t, k) => { if (!has(`cat_gta__${t}`)) ins.run(`cat_gta__${t}`, free(`gta-${t}`), tree.types[t]?.name || t, 'vice', 3 + k, 'visible', 'cat_gta', null, null, null, fees[t] ?? null, now()); });
+          return;
+        }
+        const gid = `g_${it.slug.replace(/-/g, '_')}`.slice(0, 60); if (has(gid)) return;
+        const gslug = free(it.slug);
+        ins.run(gid, gslug, it.name, 'default', i + 1, 'visible', sec.id, 'game', it.also?.length ? it.also.join('\n') : null, it.note || null, null, now());
+        it.types.forEach((t, k) => ins.run(`${gid}__${t}`.slice(0, 80), free(`${gslug}-${t}`), tree.types[t]?.name || t, 'default', k, 'visible', gid, null, null, null, fees[t] ?? null, now()));
+      });
+    }
+  });
+}
+
 // Первичное наполнение категорий и товаров из config/*.json (только если таблицы пусты).
 export function seedProducts() {
   const readCfg = (name) => { try { return JSON.parse(fs.readFileSync(path.join(config.root, 'config', name), 'utf8')); } catch { return []; } };
@@ -247,6 +282,7 @@ export function seedProducts() {
     view.run(null, '/static/img/tiles/steam.webp', null, null, null, 'topup');
     view.run(null, '/static/img/tiles/gpt.webp', null, null, null, 'subscriptions');
   }
+  seedCatalogTree(readCfg('catalog-tree.json'));
   if (db.prepare('SELECT COUNT(*) AS n FROM products').get().n > 0) return;
   const list = readCfg('products.json');
   const ins = db.prepare(`INSERT INTO products

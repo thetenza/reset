@@ -2165,3 +2165,21 @@ td.is-paid .rk-cell:not(.is-changed):not(.is-del) { background: color-mix(in srg
 .sz-pay-r.is-tot { border-top: 1px solid var(--sz-line); margin-top: 6px; padding-top: 11px; font-weight: 600; }
 .sz-pay-r.is-mute { color: var(--muted); }
 @media (max-width: 760px) { .sz-pay { grid-template-columns: minmax(0, 1fr); } }
+
+/* Выбор категории: поиск игры/сервиса → типы товара кнопками (02.12) */
+.sz-cat2 { position: relative; display: grid; gap: 8px; }
+.sz-cat2-in svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.sz-cat2-in input::-webkit-search-cancel-button { display: none; }
+.sz-cat2-dd { position: absolute; z-index: 40; left: 0; right: 0; top: 50px; padding: 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 12px 32px rgba(0, 0, 0, .12); display: grid; gap: 2px; max-height: 320px; overflow: auto; scrollbar-width: thin; }
+.sz-cat2-dd button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; font: inherit; font-size: 14px; text-align: left; color: var(--text); background: none; cursor: pointer; }
+.sz-cat2-dd button small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.sz-cat2-dd button:hover, .sz-cat2-dd button.is-act { background: var(--sz-soft); }
+.sz-cat2-crumb { font-size: 13px; color: var(--muted); }
+.sz-cat2-crumb b { font-weight: 600; color: var(--text); }
+.sz-cat2-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.sz-cat2-pill { padding: 7px 12px; border: 0; border-radius: 999px; font: inherit; font-size: 13px; color: var(--text); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); cursor: pointer; }
+.sz-cat2-pill:hover { background: var(--sz-soft); }
+.sz-cat2-pill.is-on { background: var(--sz-soft); box-shadow: inset 0 0 0 1.5px var(--pay-s, #6d5bd0); color: var(--pay-s, #6d5bd0); font-weight: 600; }
+.sz-cat2-pill:focus-visible { outline: 2px solid var(--pay-s, #6d5bd0); outline-offset: 2px; }
+.sz-cat2-fee { display: block; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.sz-cat2-fee b { color: var(--text); }
