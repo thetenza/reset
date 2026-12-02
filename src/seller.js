@@ -361,8 +361,8 @@ export function live(store, evAfter, msgAfter) {
   const prefs = notifyPrefs(store);
   const on = prefs.all !== 0; const badges = on && prefs.badges !== 0;
   return { ev: maxEv, msg: maxMsg, push: on ? prefs.push : 0, sound: on ? prefs.sound : 0,
-    items: [...ev.map((e) => ({ kind: e.kind, title: e.title, text: e.text || '', link: e.order_id ? `/seller/chats/${e.order_id}` : '/seller/chats/notifications', at: e.created_at })),
-      ...msgs.map((m) => ({ kind: 'chat', order: m.order_id, title: `Сообщение по заказу № ${orderNo(m.order_id)}`, text: m.body || (m.images ? 'Фото' : ''), link: `/seller/chats/${m.order_id}`, at: m.created_at }))],
+    items: [...ev.map((e) => ({ kind: e.kind, title: e.title, text: e.text || '', no: e.order_id ? orderNo(e.order_id) : null, link: e.order_id ? `/seller/chats/${e.order_id}` : '/seller/chats/notifications', at: e.created_at })),
+      ...msgs.map((m) => ({ kind: 'chat', order: m.order_id, title: 'Сообщение', no: orderNo(m.order_id), text: m.body || (m.images ? 'Фото' : ''), link: `/seller/chats/${m.order_id}`, at: m.created_at }))],
     counts: { orders: badges ? newOrders(store) : 0, chats: badges ? unreadTotal(store) : 0, events: unreadEvents(store) } };
 }
 export const unreadEvents = (store) => db.prepare('SELECT COUNT(*) AS n FROM store_events WHERE store_id = ? AND read_at IS NULL').get(store.id).n;

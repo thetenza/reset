@@ -110,7 +110,7 @@ export function demoReviews(slug, kind = 'Ключ', from = 0) {
     t -= Math.floor(3600e3 * (6 + rnd() * 40));
     const bad = rnd() < 0.08; const rating = bad ? 3 + Math.floor(rnd() * 2) : rnd() < 0.85 ? 5 : 4;
     const empty = !bad && rnd() < 0.15;
-    out.push({ rating, author: REV_NAMES[Math.floor(rnd() * REV_NAMES.length)], review_date: t, text: empty ? '' : bad ? REV_BAD[Math.floor(rnd() * REV_BAD.length)] : pool[Math.floor(rnd() * pool.length)], reply: bad || rnd() < 0.2 ? REV_REPLY[bad ? 2 : Math.floor(rnd() * 2)] : null });
+    out.push({ rating, author: REV_NAMES[Math.floor(rnd() * REV_NAMES.length)], review_date: new Date(t).toISOString(), text: empty ? '' : bad ? REV_BAD[Math.floor(rnd() * REV_BAD.length)] : pool[Math.floor(rnd() * pool.length)], reply: bad || rnd() < 0.2 ? REV_REPLY[bad ? 2 : Math.floor(rnd() * 2)] : null });
   }
   return out;
 }

@@ -178,11 +178,16 @@ document.addEventListener('change', (e) => {
     } catch {}
   };
   // Компактное уведомление: выезжает над колокольчиком в меню и плавно исчезает. Одновременно одно, остальные — счётчиком «ещё N».
-  const push = (it, more = 0) => {
+  const push = window.szPush = (it, more = 0) => {
     if (!box) { box = document.createElement('div'); box.className = 'sz-pushes'; box.setAttribute('aria-live', 'polite'); document.body.append(box); }
     const prev = box.querySelector('.sz-push:not(.is-out)'); if (prev) more += 1 + (Number(prev.dataset.more) || 0);
     const n = document.createElement('a'); n.className = 'sz-push'; n.href = more ? '/seller/chats/notifications' : it.link; n.dataset.more = more; n.style.setProperty('--d', '6000ms');
-    n.innerHTML = `<span class="sz-push-h"><b>${esc(it.title)}</b>${more ? `<em>ещё ${more}</em>` : ''}</span>${it.text ? `<span class="sz-push-t">${esc(it.text.slice(0, 90))}</span>` : ''}<button type="button" class="sz-push-x" aria-label="Закрыть">×</button><i class="sz-push-bar"></i>`;
+    // разбор 8: коротко — «Сообщение · № 878…», ниже одна строка текста с многоточием; один вид для всех уведомлений
+    const LBL = { chat: 'Сообщение', order: 'Новый заказ', review: 'Отзыв', dispute: 'Спор', refund: 'Возврат', credit: 'Деньги', stock: 'Склад', product: 'Товар', finance: 'Вывод' };
+    const ICO = { chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>', order: '<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>', review: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6L3.2 9.4l6.1-.8z"/>', dispute: '<path d="M12 5v15M8 20h8M5 7h14"/><path d="m5 7-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>' };
+    const label = LBL[it.kind] || it.title; const no = it.no ? `№ ${it.no}` : '';
+    const line = it.kind === 'chat' || LBL[it.kind] === undefined ? it.text : (it.text || it.title);
+    n.innerHTML = `<span class="sz-push-i"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICO[it.kind] || '<circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16h.01"/>'}</svg></span><span class="sz-push-m"><span class="sz-push-h"><b>${esc(label)}</b>${no ? `<span class="sz-push-no">· ${esc(no)}</span>` : ''}${more ? `<em>+${more}</em>` : ''}</span>${line ? `<span class="sz-push-t">${esc(line.replace(/\s+/g, ' ').slice(0, 140))}</span>` : ''}</span><button type="button" class="sz-push-x" aria-label="Закрыть">×</button><i class="sz-push-bar"></i>`;
     const out = () => { n.classList.add('is-out'); setTimeout(() => n.remove(), 250); };
     n.querySelector('.sz-push-x').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); out(); });
     n.querySelector('.sz-push-bar').addEventListener('animationend', out);

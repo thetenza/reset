@@ -2017,3 +2017,18 @@ details.case-fold .case-h-t b { font-size: .9rem; }
 .rk-rfill-pop > .sz-field:first-of-type { margin-right: 30px; }
 .rk-prod b { white-space: normal !important; display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: clip !important; line-height: 1.3; }
 .rk-rfill-pop[hidden] { display: none !important; }
+
+/* разбор 8: уведомление — иконка, «Сообщение · № …», одна строка текста; крестик не налезает */
+.sz-push { display: flex !important; align-items: flex-start; gap: 10px !important; padding: 10px 8px 12px 10px !important; overflow: hidden; }
+.sz-push-i { flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: var(--text); background: var(--sz-hover); }
+.sz-push-m { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.sz-push-h { display: flex; align-items: baseline; gap: 5px; min-width: 0; white-space: nowrap; }
+.sz-push-h b { flex: none; font-size: .82rem !important; font-weight: 650; }
+.sz-push-no { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sz-push-h em { margin-left: auto; font-style: normal; font-size: .72rem; color: var(--muted); }
+.sz-push-t { display: block !important; font-size: .78rem !important; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sz-push-x { position: static !important; flex: none; width: 22px !important; height: 22px !important; margin: -2px 0 0; border: 0; border-radius: 6px; display: grid; place-items: center; color: var(--muted); background: transparent; font-size: 17px !important; line-height: 1; cursor: pointer; }
+.sz-push-x:hover { color: var(--text); background: var(--sz-hover); }
+@media (min-width: 861px) { :root:not([data-side="mini"]) .sz-pushes { width: 290px !important; } }
+.sz-push-i { width: 28px; height: 28px; }
+.sz-push-h { justify-content: flex-start !important; }
