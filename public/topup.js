@@ -31,18 +31,22 @@
       <div class="cdd-pop" role="listbox" aria-label="${esc(label)}" hidden><div class="cdd-list">${items.map((it, i) => `<button type="button" role="option" class="cdd-opt" data-i="${i}">${it.flag ? `<span class="flag">${flagOf(it.flag)}</span>` : ''}<span class="cdd-txt">${esc(it.text)}</span>${check}</button>`).join('')}</div></div></div>`;
   const lim = () => { const r = t.regions?.[st.reg] || {}; return { min: r.min ?? t.min, max: r.max ?? t.max }; };
   const chipsOf = () => t.regions?.[st.reg]?.chips || t.chips || [];
+  // Быстрые номиналы: популярные из chips региона (или все), клик выбирает номинал без пересчёта валют
+  const nomChips = () => { const r = t.regions[st.reg]; return r.nominals.map(([v], i) => [v, i]).filter(([v]) => !r.chips || r.chips.includes(v)).slice(0, 4); };
   const regItems = () => t.regions.map((r) => ({ text: r.label, flag: r.code }));
   const nomItems = () => t.regions[st.reg].nominals.map(([v]) => ({ text: `${fmt(v)} ${sym[t.regions[st.reg].cur] || ''}` }));
 
   const build = () => {
     let h = '';
+    if (t.kind === 'nominal' && st.nom < 0) st.nom = nomChips()[0]?.[1] ?? 0;
     if (t.kind === 'amount') {
       h = `<div class="tp3-row"><label class="tp2-input tp3-amt"><small class="tp3-cap">${esc(t.amountLabel || 'Сумма')}</small><input type="text" inputmode="numeric" name="amount" autocomplete="off" value="${st.amount}" aria-label="${esc(t.amountLabel || 'Сумма')}"></label>
         ${t.regions.length > 1 ? dd('reg', '', regItems(), 'tp3-cur') : ''}</div>
         <div class="tp-chips tp2-chips" data-chips>${chipsOf().map((v) => `<button type="button" data-v="${v}">${fmt(v)} ${t.unit || sym[t.regions[st.reg].cur] || ''}</button>`).join('')}</div>
         <div class="tp2-input tp3-login"><input type="text" name="login" autocomplete="off" placeholder="${esc(t.loginLabel)}" aria-label="${esc(t.loginLabel)}">${t.loginHelp ? `<span class="tp3-help" tabindex="0">${esc(t.loginLink || 'Где взять?')}<span class="tp3-tip" role="tooltip">${esc(t.loginHelp)}</span></span>` : ''}</div>`;
     } else if (t.kind === 'nominal') {
-      h = `<div class="tp3-row">${dd('nom', 'Номинал', nomItems(), 'tp3-grow')}${t.regions.length > 1 ? dd('reg', 'Регион', regItems(), 'tp3-cur') : ''}</div>`;
+      h = `<div class="tp3-row">${dd('nom', 'Номинал', nomItems(), 'tp3-grow')}${t.regions.length > 1 ? dd('reg', 'Регион', regItems(), 'tp3-cur') : ''}</div>
+        <div class="tp-chips tp2-chips tp3-nom-chips" data-nchips>${nomChips().map(([v, i]) => `<button type="button" data-i="${i}">${fmt(v)} ${sym[t.regions[st.reg].cur] || ''}</button>`).join('')}</div>`;
     } else {
       h = `<div class="tp3-row tp3-row3">${t.fields.map((f, i) => dd(`f${i}`, f.label, f.options)).join('')}</div>`;
     }
@@ -75,6 +79,7 @@
     btn.textContent = rub ? `Купить за ${fmt(rub)} ₽` : 'Купить';
     const chips = fields.querySelector('[data-chips]');
     if (chips) chips.querySelectorAll('button').forEach((c) => c.classList.toggle('is-on', Number(c.dataset.v) === a));
+    fields.querySelectorAll('[data-nchips] button').forEach((c) => c.classList.toggle('is-on', Number(c.dataset.i) === st.nom));
     if (t.kind === 'amount') note.textContent = a && (a < lim().min || a > lim().max) ? `От ${fmt(lim().min)} до ${fmt(lim().max)} ${t.unit || sym[t.regions[st.reg].cur] || ''}` : '';
   };
   let openDd = null;
@@ -86,7 +91,7 @@
       p.addEventListener('click', (e) => {
         const o = e.target.closest('.cdd-opt'); if (!o) return;
         const k = d.dataset.cdd; const i = Number(o.dataset.i);
-        if (k === 'reg') { st.reg = i; st.nom = 0; const c = chipsOf(); if (t.kind === 'amount' && c.length) st.amount = String(c[c.length - 1]); } else if (k === 'nom') st.nom = i; else st[k] = i;
+        if (k === 'reg') { st.reg = i; st.nom = -1; const c = chipsOf(); if (t.kind === 'amount' && c.length) st.amount = String(c[c.length - 1]); } else if (k === 'nom') st.nom = i; else st[k] = i;
         close(); b.focus({ preventScroll: true });
         if (k === 'reg') build(); else sync();
       });
@@ -103,12 +108,13 @@
     if (amt) amt.addEventListener('input', () => { st.amount = amt.value.replace(/[^\d]/g, ''); if (amt.value !== st.amount) amt.value = st.amount; sync(); });
     const chips = fields.querySelector('[data-chips]');
     if (chips) chips.addEventListener('click', (e) => { const c = e.target.closest('button'); if (c) { st.amount = c.dataset.v; amt.value = st.amount; sync(); } });
+    fields.querySelector('[data-nchips]')?.addEventListener('click', (e) => { const c = e.target.closest('button'); if (c) { st.nom = Number(c.dataset.i); sync(); } });
   };
   document.addEventListener('pointerdown', (e) => { if (openDd && !openDd.contains(e.target)) close(); });
 
   const select = (i) => {
     close(); t = tabs[i];
-    st = { reg: 0, nom: 0, amount: String(t.chips?.[2] ?? t.chips?.[0] ?? '') };
+    st = { reg: 0, nom: -1, amount: String(t.chips?.[2] ?? t.chips?.[0] ?? '') };
     if (t.brand) box.dataset.brand = t.brand;
     box.dataset.kind = t.kind;
     box.querySelectorAll('.ttab').forEach((b, j) => { b.classList.toggle('is-on', i === j); b.setAttribute('aria-selected', i === j); });

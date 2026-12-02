@@ -10,10 +10,39 @@
     "min": 100,
     "max": 50000,
     "regions": [
-      { "code": "RU", "cur": "RUB", "label": "RU, ₽", "rate": 1.074 },
-      { "code": "CIS", "cur": "USD", "label": "СНГ, $", "rate": 104, "chips": [5, 10, 20], "min": 1, "max": 500 },
-      { "code": "KZ", "cur": "KZT", "label": "KZ, ₸", "rate": 0.205, "chips": [2000, 5000, 10000], "min": 500, "max": 250000 },
-      { "code": "US", "cur": "USD", "label": "US, $", "rate": 104, "chips": [5, 10, 20], "min": 1, "max": 500 }
+      {
+        "code": "RU",
+        "cur": "RUB",
+        "label": "RU, ₽",
+        "rate": 1.074
+      },
+      {
+        "code": "CIS",
+        "cur": "USD",
+        "label": "СНГ, $",
+        "rate": 104,
+        "chips": [5, 10, 20],
+        "min": 1,
+        "max": 500
+      },
+      {
+        "code": "KZ",
+        "cur": "KZT",
+        "label": "KZ, ₸",
+        "rate": 0.205,
+        "chips": [2000, 5000, 10000],
+        "min": 500,
+        "max": 250000
+      },
+      {
+        "code": "US",
+        "cur": "USD",
+        "label": "US, $",
+        "rate": 104,
+        "chips": [5, 10, 20],
+        "min": 1,
+        "max": 500
+      }
     ],
     "loginLabel": "Логин Steam",
     "loginHelp": "Логин — имя, с которым вы входите в Steam (не никнейм в профиле).",
@@ -27,9 +56,52 @@
     "slug": null,
     "base": 6990,
     "fields": [
-      { "label": "Платформа", "options": [{ "text": "PlayStation", "add": 0 }, { "text": "Xbox", "add": 300 }] },
-      { "label": "Регион", "options": [{ "text": "Турция", "flag": "TR", "add": 0 }, { "text": "Индия", "flag": "IN", "add": 450 }, { "text": "США", "flag": "US", "add": 1900 }] },
-      { "label": "Издание", "options": [{ "text": "Standard", "add": 0 }, { "text": "Deluxe", "add": 2400 }] }
+      {
+        "label": "Платформа",
+        "options": [
+          {
+            "text": "PlayStation",
+            "add": 0
+          },
+          {
+            "text": "Xbox",
+            "add": 300
+          }
+        ]
+      },
+      {
+        "label": "Регион",
+        "options": [
+          {
+            "text": "Турция",
+            "flag": "TR",
+            "add": 0
+          },
+          {
+            "text": "Индия",
+            "flag": "IN",
+            "add": 450
+          },
+          {
+            "text": "США",
+            "flag": "US",
+            "add": 1900
+          }
+        ]
+      },
+      {
+        "label": "Издание",
+        "options": [
+          {
+            "text": "Standard",
+            "add": 0
+          },
+          {
+            "text": "Deluxe",
+            "add": 2400
+          }
+        ]
+      }
     ],
     "note": "Ключ для консоли, придёт сразу после оплаты",
     "noteLink": "/c/gta",
@@ -43,9 +115,44 @@
     "slug": null,
     "balanceName": "PS",
     "regions": [
-      { "code": "TR", "cur": "TRY", "label": "TL, ₺", "nominals": [[250, 446], [500, 870], [1000, 1690], [1500, 2520]] },
-      { "code": "IN", "cur": "INR", "label": "IN, ₹", "nominals": [[1000, 1290], [2000, 2490], [4000, 4890]] },
-      { "code": "US", "cur": "USD", "label": "US, $", "nominals": [[10, 1090], [25, 2690], [50, 5290]] }
+      {
+        "code": "TR",
+        "cur": "TRY",
+        "label": "TL, ₺",
+        "nominals": [
+          [250, 446],
+          [500, 870],
+          [750, 1290],
+          [1000, 1690],
+          [1500, 2520]
+        ],
+        "chips": [250, 500, 1000]
+      },
+      {
+        "code": "IN",
+        "cur": "INR",
+        "label": "IN, ₹",
+        "nominals": [
+          [1000, 1290],
+          [2000, 2490],
+          [4000, 4890]
+        ],
+        "chips": [1000, 2000, 4000]
+      },
+      {
+        "code": "US",
+        "cur": "USD",
+        "label": "US, $",
+        "nominals": [
+          [10, 1090],
+          [20, 2160],
+          [25, 2690],
+          [50, 5290],
+          [75, 7890],
+          [100, 10490]
+        ],
+        "chips": [10, 25, 50, 100]
+      }
     ]
   },
   {
@@ -55,8 +162,30 @@
     "kind": "nominal",
     "slug": null,
     "regions": [
-      { "code": "US", "cur": "USD", "label": "USA, $", "nominals": [[1, 109], [5, 540], [10, 1070], [25, 2650]] },
-      { "code": "TR", "cur": "TRY", "label": "TL, ₺", "nominals": [[100, 290], [250, 690], [500, 1350]] }
+      {
+        "code": "US",
+        "cur": "USD",
+        "label": "USA, $",
+        "nominals": [
+          [5, 540],
+          [10, 1070],
+          [15, 1590],
+          [25, 2650],
+          [50, 5250]
+        ],
+        "chips": [10, 25, 50]
+      },
+      {
+        "code": "TR",
+        "cur": "TRY",
+        "label": "TL, ₺",
+        "nominals": [
+          [100, 290],
+          [250, 690],
+          [500, 1350]
+        ],
+        "chips": [100, 250, 500]
+      }
     ]
   },
   {
@@ -70,7 +199,14 @@
     "chips": [100, 200, 500],
     "min": 50,
     "max": 10000,
-    "regions": [{ "code": "STAR", "cur": "STAR", "label": "★", "rate": 1.5 }],
+    "regions": [
+      {
+        "code": "STAR",
+        "cur": "STAR",
+        "label": "★",
+        "rate": 1.5
+      }
+    ],
     "loginLabel": "@username",
     "loginHelp": "Имя пользователя в Telegram: Настройки → под фото, начинается с @."
   },
@@ -81,8 +217,31 @@
     "kind": "nominal",
     "slug": null,
     "regions": [
-      { "code": "US", "cur": "USD", "label": "US, $", "nominals": [[2, 189], [5, 460], [10, 910], [25, 2250]] },
-      { "code": "TR", "cur": "TRY", "label": "TL, ₺", "nominals": [[50, 160], [100, 310], [250, 760]] }
+      {
+        "code": "US",
+        "cur": "USD",
+        "label": "US, $",
+        "nominals": [
+          [2, 189],
+          [5, 460],
+          [10, 910],
+          [25, 2250],
+          [50, 4490],
+          [100, 8950]
+        ],
+        "chips": [10, 25, 50, 100]
+      },
+      {
+        "code": "TR",
+        "cur": "TRY",
+        "label": "TL, ₺",
+        "nominals": [
+          [50, 160],
+          [100, 310],
+          [250, 760]
+        ],
+        "chips": [50, 100, 250]
+      }
     ]
   }
 ]

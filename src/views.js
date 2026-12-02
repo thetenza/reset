@@ -706,12 +706,13 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
 
     <div class="pp-main">
       <h1>${p.title}</h1>
-      ${avg || sold || reviews.length || attrs.length ? html`<div class="pp-meta">
+      <div class="pp-meta">
         ${avg ? html`<span class="pp-rate">★ ${String(avg).replace('.', ',')}</span>` : ''}
         ${sold ? html`<span>${sold}</span>` : ''}
         ${reviews.length ? html`<a href="#reviews">${reviews.length} ${plural(reviews.length, 'отзыв', 'отзыва', 'отзывов')}</a>` : ''}
         ${attrs.map(([k, v]) => html`<span><span class="muted">${k}:</span> ${v}</span>`)}
-      </div>` : ''}
+        ${preview ? '' : html`<button type="button" class="pp-fav" data-fav="${p.row.slug}" aria-pressed="false">${icon.heart}<span>В избранное</span></button>`}
+      </div>
       ${p.row.short ? html`<p class="lead-sm">${p.row.short}</p>` : ''}
       ${states[p.state] || ''}
       ${live ? html`<form id="buy-form" class="buy-form pp-form" data-slug="${p.row.slug}" data-base-price="${live.fullPrice ?? live.price}" data-discount="${live.discount || 0}" data-currency="${live.currency}" novalidate>
@@ -723,8 +724,11 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
         <div class="pp-hint-body">${formatted(p.row.hint_text)}</div>
         <button type="button" class="btn btn-ghost pp-hint-ok" data-hint-close>Понятно</button>
       </div></dialog>` : ''}
+    </div>
+
+    <div class="pp-wide">
       ${p.description || about.length ? html`<section class="pp-about" data-about>
-        <h2>О товаре</h2>
+        <h2>Описание</h2>
         <div class="pp-about-body" data-about-body>
           ${p.description ? formatted(p.description) : ''}
           ${about.map(([h, t]) => html`<h3>${h}</h3>${formatted(t)}`)}
@@ -1145,10 +1149,10 @@ function goods(o) {
   // Выдача по ссылке (разбор 10, по образцу GGSEL): карточка «Заказ» с одной кнопкой «Получить товар»
   if (o.delivery.kind === 'link' && /^https:\/\//i.test(o.delivery.value)) return html`<section class="cp-sec od-get">
       <h2 class="od-get-h">Заказ</h2>
-      <p>Чтобы получить товар, перейдите по ссылке. Она открыта только вам.</p>
-      <div class="od-get-row"><a class="acc-btn od-get-btn" href="${o.delivery.value}" target="_blank" rel="noopener nofollow">${svgIcon('<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>', 18)} Получить товар</a>
-        <button type="button" class="acc-btn acc-btn-ghost od-get-copy" data-copy="${o.delivery.value}" title="Скопировать ссылку">${icon.copy}<span>Скопировать</span></button></div>
-      <small class="od-get-url">${o.delivery.value.replace(/^https:\/\//, '').slice(0, 70)}</small></section>`;
+      <p>Ваш товар — ссылка ниже. Она открыта только вам.</p>
+      <div class="od-link"><a class="od-link-url" href="${o.delivery.value}" target="_blank" rel="noopener nofollow">${o.delivery.value}</a>
+        <button type="button" class="acc-btn acc-btn-ghost od-get-copy" data-copy="${o.delivery.value}">${icon.copy}<span>Скопировать</span></button>
+        <a class="acc-btn od-get-btn" href="${o.delivery.value}" target="_blank" rel="noopener nofollow">Перейти ${svgIcon('<path d="M7 17 17 7M8 7h9v9"/>', 16)}</a></div></section>`;
   const rows = goodsRows(o.delivery.value);
   return html`<section class="cp-sec cp-goods goods" data-secret>
       <div class="cp-row">${cap}<span class="goods-tools">
