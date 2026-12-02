@@ -29,6 +29,8 @@
   const dd = (key, label, items, cls = '') => `<div class="tp2-input tp3-dd cdd ${cls}" data-cdd="${key}">
       <button type="button" class="cdd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(label)}">${label ? `<small class="tp3-cap">${esc(label)}</small>` : ''}<span class="tp3-val" data-cdd-label></span>${chev}</button>
       <div class="cdd-pop" role="listbox" aria-label="${esc(label)}" hidden><div class="cdd-list">${items.map((it, i) => `<button type="button" role="option" class="cdd-opt" data-i="${i}">${it.flag ? `<span class="flag">${flagOf(it.flag)}</span>` : ''}<span class="cdd-txt">${esc(it.text)}</span>${check}</button>`).join('')}</div></div></div>`;
+  const lim = () => { const r = t.regions?.[st.reg] || {}; return { min: r.min ?? t.min, max: r.max ?? t.max }; };
+  const chipsOf = () => t.regions?.[st.reg]?.chips || t.chips || [];
   const regItems = () => t.regions.map((r) => ({ text: r.label, flag: r.code }));
   const nomItems = () => t.regions[st.reg].nominals.map(([v]) => ({ text: `${fmt(v)} ${sym[t.regions[st.reg].cur] || ''}` }));
 
@@ -37,7 +39,7 @@
     if (t.kind === 'amount') {
       h = `<div class="tp3-row"><label class="tp2-input tp3-amt"><small class="tp3-cap">${esc(t.amountLabel || 'Сумма')}</small><input type="text" inputmode="numeric" name="amount" autocomplete="off" value="${st.amount}" aria-label="${esc(t.amountLabel || 'Сумма')}"></label>
         ${t.regions.length > 1 ? dd('reg', '', regItems(), 'tp3-cur') : ''}</div>
-        <div class="tp-chips tp2-chips" data-chips>${t.chips.map((v) => `<button type="button" data-v="${v}">${fmt(v)} ${t.unit || sym[t.regions[st.reg].cur] || ''}</button>`).join('')}</div>
+        <div class="tp-chips tp2-chips" data-chips>${chipsOf().map((v) => `<button type="button" data-v="${v}">${fmt(v)} ${t.unit || sym[t.regions[st.reg].cur] || ''}</button>`).join('')}</div>
         <div class="tp2-input tp3-login"><input type="text" name="login" autocomplete="off" placeholder="${esc(t.loginLabel)}" aria-label="${esc(t.loginLabel)}">${t.loginHelp ? `<span class="tp3-help" tabindex="0">${esc(t.loginLink || 'Где взять?')}<span class="tp3-tip" role="tooltip">${esc(t.loginHelp)}</span></span>` : ''}</div>`;
     } else if (t.kind === 'nominal') {
       h = `<div class="tp3-row">${dd('nom', 'Номинал', nomItems(), 'tp3-grow')}${t.regions.length > 1 ? dd('reg', 'Регион', regItems(), 'tp3-cur') : ''}</div>`;
@@ -73,7 +75,7 @@
     btn.textContent = rub ? `Купить за ${fmt(rub)} ₽` : 'Купить';
     const chips = fields.querySelector('[data-chips]');
     if (chips) chips.querySelectorAll('button').forEach((c) => c.classList.toggle('is-on', Number(c.dataset.v) === a));
-    if (t.kind === 'amount') note.textContent = a && (a < t.min || a > t.max) ? `От ${fmt(t.min)} до ${fmt(t.max)} ${t.unit || sym[t.regions[st.reg].cur] || ''}` : '';
+    if (t.kind === 'amount') note.textContent = a && (a < lim().min || a > lim().max) ? `От ${fmt(lim().min)} до ${fmt(lim().max)} ${t.unit || sym[t.regions[st.reg].cur] || ''}` : '';
   };
   let openDd = null;
   const close = () => { if (!openDd) return; const p = openDd.querySelector('.cdd-pop'); p.classList.remove('is-in'); p.hidden = true; openDd.classList.remove('is-open'); box.classList.remove('cdd-up'); openDd.querySelector('.cdd-btn').setAttribute('aria-expanded', 'false'); openDd = null; };
@@ -84,7 +86,7 @@
       p.addEventListener('click', (e) => {
         const o = e.target.closest('.cdd-opt'); if (!o) return;
         const k = d.dataset.cdd; const i = Number(o.dataset.i);
-        if (k === 'reg') { st.reg = i; st.nom = 0; } else if (k === 'nom') st.nom = i; else st[k] = i;
+        if (k === 'reg') { st.reg = i; st.nom = 0; const c = chipsOf(); if (t.kind === 'amount' && c.length) st.amount = String(c[c.length - 1]); } else if (k === 'nom') st.nom = i; else st[k] = i;
         close(); b.focus({ preventScroll: true });
         if (k === 'reg') build(); else sync();
       });
@@ -116,7 +118,7 @@
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const { a } = price();
-    if (t.kind === 'amount' && (!a || a < t.min || a > t.max)) { form.querySelector('[name=amount]')?.focus(); sync(); return; }
+    if (t.kind === 'amount' && (!a || a < lim().min || a > lim().max)) { form.querySelector('[name=amount]')?.focus(); sync(); return; }
     if (!t.slug) { note.textContent = `Пополнение ${t.name} скоро появится на сайте`; return; }
     const q = new URLSearchParams();
     if (t.kind === 'amount') { q.set('amount', a); q.set('currency', t.regions[st.reg].cur); q.set('login', form.querySelector('[name=login]')?.value.trim() || ''); }
