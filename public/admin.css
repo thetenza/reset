@@ -883,3 +883,35 @@ html.sz-themeanim body.ad-body *:not(.ec-track):not(.ec-sun):not(.ec-moon), html
 .ad-vb.is-color .ad-vb-c.is-hot i { background: linear-gradient(180deg, #ff9a52, #ff6a13); }
 @media (max-width: 1100px) { .ad-t-day .sz-tr, .ad-t-adsg .sz-tr, .ad-t-stop .sz-tr { grid-template-columns: 1fr 1fr; } }
 .ad-t-day .sz-tr > .st { justify-self: start; width: auto; }
+
+/* Разбор 17: таблицы рекламы в одном формате с кабинетом продавца — всё слева, «Место»/«№» узко по центру,
+   колонки только фиксированные или fr (без auto — иначе шапка и строки расходятся), топ-3 подсвечены целиком */
+.ad-f { flex-wrap: wrap; gap: 10px; }
+.ad-qs { width: 220px; flex: none; }
+.ad-f select { max-width: 280px; }
+.ad .ad-tbl .sz-tr { gap: 16px; padding: 12px 20px; }
+.ad .ad-tbl .sz-th { background: var(--sz-soft); padding-top: 10px; padding-bottom: 10px; }
+.ad .ad-tbl .sz-tr + .sz-tr { border-top: 1px solid var(--sz-line); }
+.ad .ad-tbl .sz-tr > * { min-width: 0; text-align: left; justify-self: stretch; overflow-wrap: anywhere; }
+.ad .ad-tbl .sz-tr > .ad-c { text-align: center; justify-self: center; }
+.ad .ad-tbl .sz-tr > .ad-act { justify-self: end; }
+.ad .ad-tbl .sz-tr > b { white-space: nowrap; }
+.ad .ad-tbl .sz-tr > .ad-ell { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ad .ad-tbl .sz-tr small.sz-muted { font-size: .78rem; }
+.ad .ad-tbl .sz-tr.is-top { background: color-mix(in srgb, #ff6a13 8%, var(--sz-panel)); }
+.ad .ad-tbl .sz-tr.is-top > .ad-c { color: #e85d0c; }
+.ad .ad-tbl .sz-tr .st { justify-self: start; }
+.ad .ad-t-day .sz-tr { grid-template-columns: 56px minmax(220px, 2.4fr) minmax(120px, 1fr) minmax(160px, 1.5fr) 130px 110px !important; }
+.ad .ad-t-day.is-cat .sz-tr { grid-template-columns: 56px minmax(240px, 2.6fr) minmax(140px, 1.2fr) 150px 120px !important; }
+.ad .ad-t-ads .sz-tr { grid-template-columns: minmax(220px, 2.4fr) minmax(120px, 1fr) minmax(150px, 1.4fr) 100px 130px 120px !important; }
+.ad .ad-t-stop .sz-tr { grid-template-columns: minmax(200px, 2fr) minmax(110px, 1fr) minmax(140px, 1.2fr) 150px 110px minmax(120px, 1fr) 110px !important; }
+.ad .ad-t-adsg .sz-tr { grid-template-columns: 48px minmax(220px, 2.4fr) minmax(130px, 1.2fr) 70px 120px 130px 120px !important; }
+.ad .ad-t-adsp .sz-tr { grid-template-columns: 64px minmax(220px, 2.2fr) minmax(120px, 1fr) minmax(150px, 1.3fr) 64px 110px !important; }
+.ad .ad-tbl .ad-act .sz-btn { white-space: nowrap; }
+.ad-ch-c .ad-vb { --bh: 130px; }
+.ad-ch-c .ad-vb-c i { max-width: 22px; width: 70%; }
+.ad-nodata { display: flex; align-items: center; gap: 14px; padding: 16px 20px; margin-bottom: 16px; }
+.ad-nodata > svg { width: 22px; height: 22px; color: var(--muted); flex: none; }
+.ad-nodata b { display: block; } .ad-nodata small { display: block; color: var(--muted); font-size: .84rem; margin-top: 2px; }
+@media (max-width: 1100px) { .ad .ad-tbl .sz-tr { grid-template-columns: 1fr 1fr !important; } .ad .ad-tbl .sz-tr > .ad-c, .ad .ad-tbl .sz-tr > .ad-act { justify-self: start; } .ad-qs { width: 100%; } }
+@media (max-width: 700px) { .ad-ch-c .ad-vb-c span { display: none; } .ad .ad-tbl.ad-t-day .sz-tr, .ad .ad-tbl.ad-t-adsg .sz-tr { grid-template-columns: 28px 1fr 1fr !important; gap: 6px 10px; } .ad .ad-tbl.ad-t-day .sz-tr > .ad-c, .ad .ad-tbl.ad-t-adsg .sz-tr > .ad-c { grid-row: span 3; align-self: start; } }

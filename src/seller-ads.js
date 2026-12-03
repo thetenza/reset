@@ -347,7 +347,7 @@ export function adminList() {
       SUM(CASE WHEN d.day = ? AND d.status = 'running' THEN d.bid ELSE 0 END) AS today_bid,
       SUM(CASE WHEN d.day > ? AND d.status = 'paid' THEN d.bid ELSE 0 END) AS reserved, MAX(d.day) AS last
     FROM ad_days d LEFT JOIN stores s ON s.id = d.store_id LEFT JOIN store_products p ON p.id = d.product_id LEFT JOIN categories c ON c.id = d.category_id
-    WHERE d.day >= ? AND d.status IN ('paid','running') GROUP BY d.product_id, d.ctx ORDER BY today_bid DESC, reserved DESC LIMIT 300`).all(today, today, today);
+    WHERE d.day >= ? AND d.status IN ('paid','running') GROUP BY d.product_id, d.ctx ORDER BY today_bid DESC, reserved DESC`).all(today, today, today);
 }
 // Ручная остановка поддержкой (разбор 16). Будущие дни ещё не оплачены (деньги списываются в 00:00), поэтому просто
 // снимаются; сегодняшний день уже списан — за него возврат. Остановленное попадает в «Остановленные» (status 'stopped'),
