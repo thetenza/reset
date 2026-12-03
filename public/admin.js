@@ -99,7 +99,7 @@
     if (!t.closest('[data-tpl-pop]')) $$('[data-tpl-pop]').forEach((p) => { p.hidden = true; });
     const tt = t.closest('[data-topup-prev] .ttab, [data-topup-pick]');
     if (tt) { const names = ($('[data-topup-prev]')?.dataset.names || '').split('|'); pickTopup(tt.dataset.topupPick || names[Number(tt.dataset.tab)]); }
-    const fl = t.closest('[data-fill]'); if (fl) { const ta = fl.closest('form')?.querySelector('[data-fill-to]'); if (ta) { ta.value = ta.value ? `${ta.value.trimEnd()}\n${fl.dataset.fill}` : fl.dataset.fill; ta.focus(); } return; }
+    const fl = t.closest('[data-fill]'); if (fl) { const ta = fl.closest('form')?.querySelector('[data-fill-to]'); if (ta) { ta.value = fl.hasAttribute('data-fill-one') || !ta.value ? fl.dataset.fill : `${ta.value.trimEnd()}\n${fl.dataset.fill}`; ta.focus(); fl.parentNode.querySelectorAll('[data-fill]').forEach((b) => b.classList.toggle('is-on', b === fl)); } return; }
     const imp = t.closest('[data-import]'); if (imp) { importFile(imp.dataset.import); return; }
     const ra = t.closest('[data-reg-add]'); if (ra) { const f = ra.closest('form'); const tpl = f.querySelector('[data-reg-tpl]'); f.querySelector('[data-regs]').append(tpl.content.cloneNode(true)); return; }
     const rd = t.closest('[data-reg-del]'); if (rd) { rd.closest('[data-reg]').remove(); return; }
@@ -258,3 +258,21 @@ document.addEventListener('change', (e) => { const s = e.target.closest?.('selec
   });
   document.addEventListener('change', (e) => { if (e.target.matches('.ad-dp-row input')) upd(e.target.closest('form')); });
 })();
+
+// Разбор 20: графики растягиваются по ширине (preserveAspectRatio="none") — вместе с ними растягивались и цифры осей.
+// Сжимаем каждую подпись обратно по горизонтали, чтобы цифры были обычной формы при любой ширине окна.
+(() => {
+  const fix = () => document.querySelectorAll('svg.ch').forEach((s) => {
+    const vb = s.viewBox && s.viewBox.baseVal; const w = s.clientWidth; const h = s.clientHeight;
+    if (!vb || !vb.width || !w || !h) return;
+    const k = (h / vb.height) / (w / vb.width);
+    s.querySelectorAll('text').forEach((t) => { const x = Number(t.getAttribute('x')) || 0; t.setAttribute('transform', `translate(${x} 0) scale(${k.toFixed(4)} 1) translate(${-x} 0)`); });
+  });
+  let t; const later = () => { clearTimeout(t); t = setTimeout(fix, 60); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fix); else fix();
+  addEventListener('resize', later);
+  new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
+// Разбор 20: пустая причина → подставляем причину по умолчанию (её видит продавец или покупатель)
+document.addEventListener('submit', (e) => { e.target.querySelectorAll?.('[data-def]').forEach((f) => { if (!f.value.trim()) f.value = f.dataset.def; }); }, true);

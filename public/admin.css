@@ -964,7 +964,6 @@ html.sz-themeanim body.ad-body *:not(.ec-track):not(.ec-sun):not(.ec-moon), html
 .ad-cur a { flex: none; width: 34px; height: 28px; display: grid; place-items: center; border-radius: 9px; color: var(--muted); text-decoration: none; font-weight: 700; font-size: .9rem; }
 .ad-cur a.is-on { background: var(--sz-panel); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
 .ad-cur small { margin-left: auto; padding-right: 8px; color: var(--muted); font-size: .74rem; }
-:root[data-side="mini"] .ad-cur { display: none; }
 .ad-st { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; font-weight: 600; white-space: nowrap; }
 .ad-st::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #a9a5a0; }
 .ad-st-running::before { background: #2fb36d; } .ad-st-paid::before { background: #7c5cff; } .ad-st-stopped::before { background: #ff6a13; }
@@ -1006,3 +1005,29 @@ body.ad-body { --sz-bg: var(--bg); --sz-panel: var(--card); --sz-line: color-mix
 body.ad-body, body.ad-body .sz-main { background: var(--bg); }
 :root body.ad-body .sz-side { background: var(--surface); }
 .ad-set-cur { margin-bottom: 14px; }
+/* Разбор 20: смена темы в админке — плавный наплыв всей страницы (View Transitions), без поэлементного мигания */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; animation-timing-function: ease; }
+/* Разбор 20: «Суммы в ₽ $ €» — слева от «Суммы» такой же отступ, как справа от «€» */
+.ad-cur { padding: 3px; gap: 2px; margin: 0; }
+.ad-cur small { order: -1; margin: 0; padding: 0 6px 0 10px; white-space: nowrap; }
+.ad-pgt { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.ad-pgt select { min-width: 0 !important; width: auto !important; }
+.ad-pgt-n { padding: 0 6px; color: var(--muted); font-size: .86rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ad-pgt .sz-pg.is-off { pointer-events: none; opacity: .35; }
+/* Разбор 20: «Все дни вперёд» / «История» в блоке «Реклама» — группы по дням с заметным заголовком дня */
+.ad .ad-t-acard .sz-tr { grid-template-columns: minmax(160px, 1.4fr) 160px 64px 120px !important; }
+.ad .ad-t-acard.is-store .sz-tr { grid-template-columns: minmax(200px, 2fr) minmax(140px, 1.2fr) 160px 64px 120px !important; }
+.ad-dayh { display: flex; align-items: center; gap: 12px; padding: 10px 16px; margin-top: 6px; border-top: 2px solid var(--ad-line2); background: color-mix(in srgb, var(--ad-violet) 7%, transparent); }
+.ad-dayh:first-of-type { margin-top: 0; }
+.ad-dayh b:first-child { font-size: .95rem; }
+.ad-dayh span { color: var(--muted); font-size: .84rem; }
+.ad-dayh b:last-child { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ad-dayh.is-today { background: color-mix(in srgb, #22c55e 9%, transparent); }
+.ad-fill.is-on { background: color-mix(in srgb, var(--ad-violet) 12%, transparent); border-color: var(--ad-violet); }
+/* Разбор 20: «Только мои» — это фильтр (галочка), а не ещё одна вкладка */
+.ad-mine { display: inline-flex; align-items: center; gap: 8px; margin: 2px 0 8px 2px; font-size: .86rem; color: var(--muted); text-decoration: none; width: max-content; }
+.ad-mine i { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--ad-line2); display: grid; place-items: center; color: transparent; }
+.ad-mine i svg { width: 12px; height: 12px; }
+.ad-mine:hover { color: var(--text); }
+.ad-mine.is-on { color: var(--text); font-weight: 600; }
+.ad-mine.is-on i { background: var(--ad-violet); border-color: var(--ad-violet); color: #fff; }

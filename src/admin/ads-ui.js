@@ -2,7 +2,7 @@
 // блок «Реклама» в карточке товара и магазина (что идёт, что запланировано, история, ручной вес).
 import { html } from '../html.js';
 import * as ADS from '../seller-ads.js';
-import { I, rub, modalTpl, tip } from './ui.js';
+import { I, rub, modalTpl, tip, reasonField } from './ui.js';
 
 export const ddmm = (k) => k.split('-').reverse().slice(0, 2).join('.');
 const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
@@ -26,9 +26,9 @@ export function daysModal(kind, x, name, backTo) {
     <div class="ad-dp-q"><span class="sz-muted">Какие дни ${kind === 'stop' ? 'остановить' : 'вернуть'}:</span><button type="button" data-dp="all">Все (${days.length})</button>${hasToday ? html`<button type="button" data-dp="today">Только сегодня</button><button type="button" data-dp="future">Кроме сегодня</button>` : ''}<button type="button" data-dp="none">Снять все</button></div>
     <div class="ad-dp" data-dp-list>${days.map(row)}</div>
     <p class="ad-dp-sum" data-dp-sum data-sym="${rub(0).replace(/[\d\s,.]/g, '')}">Выбрано дней: <b data-dp-n>${days.length}</b> на <b data-dp-s>${rub(sum)}</b></p>
-    <p class="sz-muted ad-dp-note">${kind === 'stop' ? 'Выбранные дни уйдут во вкладку «Остановленные», оттуда их можно вернуть. Продавец увидит причину, если вы её напишете.' : html`На балансе продавца сейчас ${rub(bal)}. Если на сегодняшний день не хватит денег, он не вернётся, остальные дни вернутся.`}</p>
+    <p class="sz-muted ad-dp-note">${kind === 'stop' ? 'Выбранные дни уйдут во вкладку «Остановленные», оттуда их можно вернуть. Продавец увидит причину.' : html`На балансе продавца сейчас ${rub(bal)}. Если на сегодняшний день не хватит денег, он не вернётся, остальные дни вернутся.`}</p>
     <input type="hidden" name="product" value="${x.product_id}"><input type="hidden" name="ctx" value="${x.ctx}"><input type="hidden" name="back" value="${backTo}">
-    ${kind === 'stop' ? html`<label class="sz-field"><span>Причина (необязательно, увидит продавец)</span><textarea name="reason" rows="2" maxlength="200" placeholder="Например: товар нарушает правила"></textarea></label>` : ''}`;
+    ${kind === 'stop' ? reasonField('', ['Нарушение правил площадки', 'Жалобы покупателей на товар', 'Товар на проверке', 'Неверная категория', 'По просьбе продавца'], 'Остановлено поддержкой') : ''}`;
   return modalTpl(name, kind === 'stop' ? 'Остановить рекламу' : 'Вернуть рекламу', inner, kind === 'stop' ? '/admin/ads/stop' : '/admin/ads/resume', kind === 'stop' ? 'Остановить выбранные дни' : 'Вернуть выбранные дни', kind === 'stop' ? 'sz-btn-ink ad-btn-danger' : 'sz-btn-ink');
 }
 
@@ -47,8 +47,10 @@ export function adsCard({ productId, storeId, backTo, boost = null, csrf = '' })
     const run = mine(['running']); const plan = mine(['paid']).filter((d) => d.day > today); const stp = mine(['stopped']);
     return { ...g, run: run.reduce((n, d) => n + d.bid, 0), plan, planSum: plan.reduce((n, d) => n + d.bid, 0), stp };
   }).sort((x, y) => y.run - x.run || y.planSum - x.planSum);
-  const t = (d) => html`<div class="sz-tr"><span>${d.day === today ? 'Сегодня' : `${wd(d.day)}, ${ddmm(d.day)}`}</span>${storeId ? html`<a href="/admin/products/s/${d.product_id}#ads">${d.title || 'Товар'}</a>` : ''}<span>${catA(d)}</span><span>${dayPill(d.status)}</span><span class="ad-c">${d.place || '—'}</span><b>${rub(d.bid)}</b></div>`;
-  const head = html`<div class="sz-tr sz-th"><span>День</span>${storeId ? html`<span>Товар</span>` : ''}<span>Где</span><span>Статус</span><span class="ad-c">Место</span><span>Ставка</span></div>`;
+  // разбор 20: дни — группами: заголовок дня (дата, сколько ставок, сумма), под ним ставки этого дня
+  const t = (d) => html`<div class="sz-tr">${storeId ? html`<a href="/admin/products/s/${d.product_id}#ads">${d.title || 'Товар'}</a>` : ''}<span>${catA(d)}</span><span>${dayPill(d.status)}</span><span class="ad-c">${d.place || '—'}</span><b>${rub(d.bid)}</b></div>`;
+  const byDay = (list) => { const m = new Map(); list.forEach((d) => { if (!m.has(d.day)) m.set(d.day, []); m.get(d.day).push(d); }); return [...m.entries()].map(([day, ds]) => html`<div class="ad-dayh ${day === today ? 'is-today' : ''}"><b>${day === today ? 'Сегодня' : day === ADS.addDays(today, 1) ? 'Завтра' : wd(day)}, ${ddmm(day)}</b><span>${ds.length} ${ds.length === 1 ? 'ставка' : ds.length < 5 ? 'ставки' : 'ставок'}</span><b>${rub(ds.reduce((n, d) => n + d.bid, 0))}</b></div>${ds.map(t)}`); };
+  const head = html`<div class="sz-tr sz-th">${storeId ? html`<span>Товар</span>` : ''}<span>Где</span><span>Статус</span><span class="ad-c">Место</span><span>Ставка</span></div>`;
   const cls = `sz-table ad-tbl ad-t-acard ${storeId ? 'is-store' : ''}`;
   return html`<section class="sz-card ad-acard" id="ads"><div class="ad-sec-h"><h2 class="sz-h2">Реклама</h2><a class="sz-btn sz-btn-ghost" href="/admin/ads?tab=now&st=all">Вся реклама площадки ${I.chevR || ''}</a></div>
     <div class="ad-acard-k"><span><small>Сегодня</small><b>${todayBid ? rub(todayBid) : '—'}</b></span><span><small>Запланировано вперёд</small><b>${planned.length ? `${new Set(planned.map((d) => d.day)).size} дн. · ${rub(planned.reduce((n, d) => n + d.bid, 0))}` : '—'}</b>${last ? html`<em>до ${ddmm(last)}</em>` : ''}</span><span><small>Потрачено за 30 дней</small><b>${rub(Math.round(spent30))}</b></span><span><small>Остановлено поддержкой</small><b>${stopped.length ? `${stopped.length} дн.` : '—'}</b></span></div>
@@ -57,8 +59,8 @@ export function adsCard({ productId, storeId, backTo, boost = null, csrf = '' })
         <span>${g.plan.length ? html`${g.plan.length} дн. до ${ddmm(g.plan.map((d) => d.day).sort().pop())}<small class="ad-sub">${rub(g.planSum)}</small>` : html`<span class="sz-muted">ничего</span>`}</span><span>${g.stp.length ? `${g.stp.length} дн.` : html`<span class="sz-muted">—</span>`}</span>
         <span class="ad-act ad-act2">${g.run || g.plan.length ? html`<button type="button" class="sz-btn sz-btn-ghost ad-danger" data-modal-open="cs-${i}">Остановить…</button>${daysModal('stop', { ...g, store: '' }, `cs-${i}`, backTo)}` : ''}${g.stp.length ? html`<button type="button" class="sz-btn sz-btn-line" data-modal-open="cr-${i}">Вернуть…</button>${daysModal('resume', { ...g, store: '' }, `cr-${i}`, backTo)}` : ''}</span></div>`)}</div>`
       : html`<p class="sz-muted">Сейчас реклама не идёт и ничего не запланировано.</p>`}
-    ${fut.length || stopped.length ? html`<details class="ad-acard-past"><summary>Все дни вперёд (${fut.length + stopped.length})</summary><div class="${cls}">${head}${fut.concat(stopped).sort((a, b) => a.day.localeCompare(b.day)).slice(0, 200).map(t)}</div></details>` : ''}
-    ${past.length ? html`<details class="ad-acard-past"><summary>История за 60 дней (${past.length})</summary><div class="${cls}">${head}${past.slice(0, 200).map(t)}</div></details>` : ''}
+    ${fut.length || stopped.length ? html`<details class="ad-acard-past"><summary>Все дни вперёд (${fut.length + stopped.length})</summary><div class="${cls}">${head}${byDay(fut.concat(stopped).sort((a, b) => a.day.localeCompare(b.day) || b.bid - a.bid).slice(0, 300))}</div></details>` : ''}
+    ${past.length ? html`<details class="ad-acard-past"><summary>История за 60 дней (${past.length})</summary><div class="${cls}">${head}${byDay(past.slice(0, 300))}</div></details>` : ''}
     ${productId ? html`<form method="post" action="/admin/ads/boost" class="ad-boost">${csrf}<input type="hidden" name="product" value="${productId}"><input type="hidden" name="back" value="${backTo}">
       <div><b>Ручной вес ${tip('Добавочные очки к весу товара в рекламе: 1 ₽ ставки = 1 очко. Работает в категории товара, родительской категории и на главной. 0 — убрать.')}</b><small class="sz-muted">${boost ? `Сейчас +${boost.points} очков${boost.until ? ` до ${ddmm(boost.until)}` : ', без срока'}${boost.reason ? ` · ${boost.reason}` : ''}` : 'Не задан'}</small></div>
       <input name="points" inputmode="decimal" value="${boost?.points || ''}" placeholder="Очков, например 500" aria-label="Очков"><input type="date" name="until" value="${boost?.until || ''}" data-datecal aria-label="До даты"><input name="reason" maxlength="200" placeholder="Причина (необязательно)" aria-label="Причина"><button class="sz-btn sz-btn-line">Сохранить</button></form>` : ''}
