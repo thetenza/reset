@@ -210,3 +210,20 @@ document.addEventListener('click', (e) => {
   }, { rootMargin: '600px 0px' });
   io.observe(more);
 })();
+
+// Разбор 19: сердце «В избранное» — короткая анимация: при добавлении сердце «прыгает» и от него расходится кольцо с искрами, при снятии слегка сжимается
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-fav]'); if (!b) return;
+  requestAnimationFrame(() => {
+    const on = b.classList.contains('is-on');
+    b.classList.remove('fav-anim-on', 'fav-anim-off'); void b.offsetWidth;
+    b.classList.add(on ? 'fav-anim-on' : 'fav-anim-off');
+    if (on && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const host = b;
+      const burst = document.createElement('span'); burst.className = 'fav-burst'; burst.setAttribute('aria-hidden', 'true');
+      for (let i = 0; i < 6; i += 1) { const d = document.createElement('i'); d.style.setProperty('--a', `${i * 60}deg`); burst.append(d); }
+      host.append(burst); setTimeout(() => burst.remove(), 650);
+    }
+    setTimeout(() => b.classList.remove('fav-anim-on', 'fav-anim-off'), 650);
+  });
+});
