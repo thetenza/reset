@@ -210,3 +210,79 @@ document.addEventListener('click', (e) => {
   }, { rootMargin: '600px 0px' });
   io.observe(more);
 })();
+
+// Разбор 19: сердце «В избранное» — короткая анимация: при добавлении сердце мягко «прыгает», при снятии слегка сжимается (разбор 20: без колец и искр)
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-fav]'); if (!b) return;
+  requestAnimationFrame(() => {
+    const on = b.classList.contains('is-on');
+    b.classList.remove('fav-anim-on', 'fav-anim-off'); void b.offsetWidth;
+    b.classList.add(on ? 'fav-anim-on' : 'fav-anim-off');
+    setTimeout(() => b.classList.remove('fav-anim-on', 'fav-anim-off'), 650);
+  });
+});
+
+// Разбор 20: «маячок» — кнопка мягко пульсирует, пока на неё не наведут или не нажмут
+// (после оплаты: «Детали заказа» в чате; «Чат с продавцом» в заказе, если есть непрочитанное)
+(() => {
+  const url = new URL(location.href);
+  if (url.searchParams.get('new') === '1') {
+    document.querySelectorAll('.conv-order').forEach((el) => { el.dataset.beacon = '1'; });
+    const oid = (location.pathname.match(/\/account\/messages\/([\w-]+)/) || [])[1];
+    if (oid) try { localStorage.setItem(`reset:chatBeacon:${oid}`, '1'); } catch { /* приватный режим */ }
+    url.searchParams.delete('new'); history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  }
+  // в заказе «Чат с продавцом» мигает после оплаты, пока на него не наведут
+  document.querySelectorAll('.od-chat').forEach((el) => {
+    const k = `reset:chatBeacon:${el.getAttribute('href').split('/').pop()}`;
+    try { if (localStorage.getItem(k)) { el.dataset.beacon = '1'; el.dataset.beaconKey = k; } } catch { /* нет хранилища */ }
+  });
+  document.querySelectorAll('[data-beacon="1"]').forEach((el) => {
+    el.classList.add('beacon');
+    const off = () => { el.classList.remove('beacon'); el.dataset.beacon = ''; try { if (el.dataset.beaconKey) localStorage.removeItem(el.dataset.beaconKey); } catch { /* нет хранилища */ } };
+    ['mouseenter', 'focus', 'click', 'touchstart'].forEach((ev) => el.addEventListener(ev, off, { once: true, passive: true }));
+  });
+})();
+
+// Разбор 20: каталог — два вида (A и C) и кнопка «Вид» для сравнения; выбор помнит браузер
+(() => {
+  const pop = document.querySelector('[data-cv]'); if (!pop) return;
+  const set = (v) => {
+    pop.dataset.view = v;
+    pop.querySelectorAll('[data-cv-set]').forEach((b) => b.classList.toggle('is-on', b.dataset.cvSet === v));
+  };
+  let v = 'a'; try { v = localStorage.getItem('reset:catView') || 'a'; } catch { /* нет хранилища */ }
+  set(v === 'c' ? 'c' : 'a');
+  pop.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cv-set]'); if (!b) return;
+    e.preventDefault(); set(b.dataset.cvSet);
+    try { localStorage.setItem('reset:catView', b.dataset.cvSet); } catch { /* нет хранилища */ }
+  });
+  const tab = (root, i) => {
+    root.querySelectorAll('[data-cv-tab]').forEach((t) => t.classList.toggle('is-on', t.dataset.cvTab === i));
+    root.querySelectorAll('[data-cv-pane]').forEach((p) => { p.hidden = p.dataset.cvPane !== i; });
+  };
+  const A = pop.querySelector('.cva'); const C = pop.querySelector('.cvc');
+  // A: раздел открывается наведением (клик ведёт в раздел); на тач-экране первый тап только открывает
+  A.querySelectorAll('[data-cv-tab]').forEach((t) => {
+    t.addEventListener('mouseenter', () => tab(A, t.dataset.cvTab));
+    t.addEventListener('click', (e) => { if (!t.classList.contains('is-on')) { e.preventDefault(); tab(A, t.dataset.cvTab); } });
+  });
+  // C: разделы кнопками и поиск по всем играм и сервисам каталога
+  const q = C.querySelector('[data-cv-q]'); const res = C.querySelector('[data-cv-res]'); const chips = C.querySelector('.cvc-chips');
+  let cur = '0';
+  C.querySelectorAll('.cvc-chip').forEach((t) => t.addEventListener('click', () => { cur = t.dataset.cvTab; q.value = ''; search(); tab(C, cur); }));
+  const search = () => {
+    const s = q.value.trim().toLowerCase();
+    if (!s) { res.hidden = true; chips.hidden = false; tab(C, cur); return; }
+    chips.hidden = true; C.querySelectorAll('.cvc-pane').forEach((p) => { p.hidden = true; });
+    const seen = new Set();
+    const hits = [...C.querySelectorAll('[data-cv-name]')].filter((a) => a.dataset.cvName.includes(s) && !seen.has(a.getAttribute('href')) && seen.add(a.getAttribute('href'))).slice(0, 18);
+    res.replaceChildren(...hits.map((a) => a.cloneNode(true)));
+    const all = document.createElement('a'); all.className = 'cv-all'; all.href = `/search?q=${encodeURIComponent(q.value.trim())}`; all.textContent = `Искать «${q.value.trim()}» по всем товарам →`;
+    if (!hits.length) { const p = document.createElement('p'); p.className = 'cv-none'; p.textContent = 'В каталоге такого нет.'; res.append(p); }
+    res.classList.toggle('cvc-list', hits.length > 0); res.append(all); res.hidden = false;
+  };
+  q.addEventListener('input', search);
+  q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const f = res.querySelector('a'); if (f) location.href = f.href; } });
+})();

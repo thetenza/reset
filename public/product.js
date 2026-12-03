@@ -155,6 +155,7 @@
         show('Заполните обязательные параметры.', 'notice-warn');
         update();
       } else {
+        if (j.code === 'auth' && window.resetAuth) window.resetAuth.open(location.pathname + location.search);
         show(j.message || 'Не удалось продолжить. Попробуйте позже.', 'notice-warn');
         update();
         if (j.status === 'unavailable' || j.status === 'hidden') { btn.textContent = 'Недоступно'; return; }

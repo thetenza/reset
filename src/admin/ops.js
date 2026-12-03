@@ -5,11 +5,14 @@ import { db, now, orderNo, newId, tx } from '../db.js';
 import { html } from '../html.js';
 import * as S from '../seller.js';
 import * as ADS from '../seller-ads.js';
+import { daysModal, catA, dayPill, ddmm, adsCard } from './ads-ui.js';
+import { lineChart } from '../seller-views.js';
 import { categoryTree, listProductRows } from '../catalog.js';
 import * as AC from './core.js';
 import { FEES, setting, saveSetting } from '../settings.js';
 import { adminV2, form, json, send, back, str, paginate, params, dateRange, dateInputs, resetLink, prodRow, prodState, PST, device, auditList, storeSections, dashRange, periodPick } from './index.js';
-import { pageHead, A, I, rub, fmtDT, timeShort, pill, copyId, empty, pager, qs, sortTh, tabs, kv, modalTpl, reasonField, staffChip, tip, thumb, toggle, bars } from './ui.js';
+import { pageHead, A, I, rub, fmtDT, timeShort, pill, copyId, empty, pager, qs, sortTh, tabs, kv, modalTpl, reasonField, staffChip, tip, thumb, toggle, bars, toCur, curSym } from './ui.js';
+const shortCur = (v) => { const n = toCur(v); return n >= 10000 ? `${Math.round(n / 1000)}к` : n >= 100 ? String(Math.round(n)) : String(Math.round(n * 10) / 10).replace('.', ','); };
 
 const cats = () => db.prepare('SELECT * FROM categories ORDER BY sort, name').all();
 const catName = (all, id) => { const c = all.find((x) => x.id === id); if (!c) return 'без категории'; const p = all.find((x) => x.id === c.parent_id); return p ? `${p.name} / ${c.name}` : c.name; };
@@ -91,6 +94,7 @@ adminV2.get('/products/s/:id', (req, res) => {
       <section class="sz-card"><h2 class="sz-h2">История цены</h2>${prices.length ? html`<ul class="ad-list">${prices.map((x) => html`<li><span>${fmtDT(x.changed_at)}</span><b>${x.old_price != null ? `${rub(x.old_price)} → ` : ''}${rub(x.new_price)}</b></li>`)}</ul>` : html`<p class="sz-muted">Цена не менялась.</p>`}</section>
       <section><h2 class="sz-h2">Действия команды</h2>${auditList(log)}</section>
     </div>
+    ${adsCard({ productId: p.id, backTo: `${base}#ads`, boost: ADS.boostOf(p.id) })}
     ${modalTpl('reject', 'Снять товар с продажи', html`<label class="sz-field"><span>Причина для продавца</span><select name="why">${Object.entries(S.MOD_REASONS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select></label>
       <label class="sz-field"><span>Комментарий продавцу (необязательно)</span><textarea name="reason" rows="3" maxlength="300" placeholder="Что исправить, чтобы товар вернулся"></textarea></label>${req.query.back === 'mod' ? html`<input type="hidden" name="ret" value="/admin/moderation">` : ''}`, `${base}/reject`, 'Снять с продажи')}` });
 });
@@ -392,14 +396,14 @@ export const refundModal = (o, base, tplName = 'refund') => {
   <div class="ad-ref-sum" data-ref-out><div><span>Покупатель получит</span><b data-o="buyer">${rub(total)}</b></div><div><span>Спишется с продавца</span><b data-o="seller">${rub(Math.round(total * (100 - fpct)) / 100)}</b></div>
     <div><span>Комиссия площадки ${fpct}% вернётся покупателю</span><b data-o="fee">${rub(Math.round(total * fpct) / 100)}</b></div>
     <div><span>Платёжная система ${String(psp).replace(".", ",")}% ${tip('Сколько платёжка взяла при оплате. При возврате она обычно эту комиссию не отдаёт — это расход площадки. Ставка меняется в Настройки → Финансы.')}</span><b data-o="psp">≈ ${rub(Math.round(total * psp) / 100)}</b></div></div>
-  <label class="sz-field"><span>Комментарий</span><textarea name="reason" rows="2" maxlength="300" required placeholder="Например: ключ оказался активирован, замены нет"></textarea><small class="sz-muted">Уйдёт в чат заказа: его увидят покупатель и продавец. Ещё он сохранится в журнале действий.</small></label>
+  <label class="sz-field"><span>Комментарий</span><textarea name="reason" rows="2" maxlength="300" placeholder="Например: ключ оказался активирован, замены нет"></textarea><small class="sz-muted">Уйдёт в чат заказа: его увидят покупатель и продавец. Ещё он сохранится в журнале действий.</small></label>
   <p class="sz-muted ad-small">После этого отправьте деньги покупателю через платёжную систему и отметьте это в разделе <a href="/admin/refunds">«Возвраты»</a>.</p>
   <div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button class="sz-btn sz-btn-ink">Вернуть деньги</button></div></form></template>`;
 };
 export function doRefund(req, orderId) {
   const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
   if (!o) return { ok: false, error: 'Заказ не найден.' };
-  const reason = str(req.body.reason, 300); if (!reason) return { ok: false, error: 'Укажите причину.' };
+  const reason = str(req.body.reason, 300);
   if (!o.store_id) { // товар самой RESET (оплата через Digiseller): отмечаем возврат, деньги возвращаются в кабинете Digiseller
     if (o.refund_amount != null) return { ok: false, error: 'Возврат по заказу уже оформлен.' };
     db.prepare("UPDATE orders SET status = 'refunded', refund_amount = amount, updated_at = ? WHERE id = ?").run(now(), o.id);
@@ -408,7 +412,7 @@ export function doRefund(req, orderId) {
     return { ok: true };
   }
   const store = db.prepare('SELECT * FROM stores WHERE id = ?').get(o.store_id);
-  const r = S.sellerRefund(store, o.id, `Решение поддержки: ${reason}`, req.body.kind === 'part' && setting('finance_partial_refund') ? String(req.body.amount || '') : '');
+  const r = S.sellerRefund(store, o.id, `Решение поддержки${reason ? `: ${reason}` : ''}`, req.body.kind === 'part' && setting('finance_partial_refund') ? String(req.body.amount || '') : '');
   if (!r.ok) return r;
   const after = db.prepare('SELECT refund_amount FROM orders WHERE id = ?').get(o.id).refund_amount;
   AC.audit(req, `Вернул покупателю ${after} ₽`, { area: 'refunds', type: 'order', id: o.id, label: `№ ${orderNo(o.id)}`, reason, before: { status: o.status }, after: { refund: after } });
@@ -512,7 +516,6 @@ adminV2.post('/finance/payouts/:id', form, (req, res) => {
   const p = db.prepare('SELECT p.*, s.name FROM store_payouts p JOIN stores s ON s.id = p.store_id WHERE p.id = ?').get(req.params.id);
   if (!p) return res.redirect('/admin/finance?tab=payouts');
   const act = req.body.action === 'paid' ? 'paid' : 'reject';
-  if (act === 'reject' && !str(req.body.note)) return back(res, '/admin/finance?tab=payouts', null, 'Укажите причину.');
   S.processPayout(p.id, act, req.body.note);
   AC.audit(req, act === 'paid' ? `Выплатил продавцу ${p.amount} ₽` : `Отклонил вывод ${p.amount} ₽`, { area: 'finance', type: 'store', id: p.store_id, label: p.name, reason: str(req.body.note) || null });
   back(res, '/admin/finance?tab=payouts', 'saved');
@@ -521,57 +524,64 @@ adminV2.post('/finance/payouts/:id', form, (req, res) => {
 // ---------- Реклама (12.14) ----------
 // Разбор 11.19–11.23: сводка как дашборд (период, график, расходы по товарам/магазинам/дням как на GGSEL),
 // «Сейчас в рекламе» с поиском и фильтрами, режимы — тумблерами прямо здесь, вес каскада скрыт.
-const ADS_P = ['tab', 'period', 'from', 'to', 'g', 'q', 'store', 'page', 'size', 'day', 'span', 'where', 'top', 'st', 'sort'];
+const ADS_P = ['tab', 'period', 'from', 'to', 'g', 'q', 'store', 'page', 'size', 'day', 'span', 'where', 'top', 'st', 'sort', 'step', 'ct'];
 const adDay = (t) => new Date(t + 3 * 3_600_000).toISOString().slice(0, 10);
-const ddmm = (k) => k.split('-').reverse().slice(0, 2).join('.');
+const HR = 3_600_000; const DY = 24 * HR;
+// Разбор 18: шаг графика дохода. Реклама оплачивается за сутки и отрабатывает каждый час показа,
+// поэтому по часам показываем отработанную часть: ставка дня ÷ 24 за каждый прошедший час.
+const STEPS = { h: ['По часам', HR], h3: ['По 3 часа', 3 * HR], h6: ['По 6 часов', 6 * HR], d: ['По дням', DY], w: ['По неделям', 7 * DY], m: ['По месяцам', 0] };
+const stepsFor = (days) => Object.keys(STEPS).filter((k) => { const n = k === 'm' ? days / 30 : (days * DY) / STEPS[k][1]; return n >= 2 && n <= 400 && !(k === 'm' && days < 60) && !(k === 'w' && days < 14); });
+const stepDefault = (days) => (days <= 2 ? 'h' : days <= 8 ? 'h3' : days <= 45 ? 'd' : 'w');
 adminV2.get('/ads', (req, res) => {
   const P = params(req.query, ADS_P); const base = '/admin/ads'; const s = ADS.AD;
   const tab = ['sum', 'now', 'stop', 'set'].includes(P.tab) ? P.tab : '';
   const link = (patch) => qs(base, { ...P, page: '', ...patch });
   const list = ADS.adminList();
+  const nRun = list.filter((x) => x.today_bid > 0).length;
   const head = html`${pageHead('Реклама', html`<form method="post" action="/admin/ads/toggle" class="ad-qtgl" data-tip="Выключите, чтобы остановить показы и приём новых ставок"><input type="hidden" name="key" value="enabled"><input type="hidden" name="back" value="${link({})}"><input type="hidden" name="on" value="0"><span>Реклама ${s.enabled ? 'включена' : 'выключена'}</span>${toggle('on', s.enabled, 'data-autosubmit')}</form>`, 'Закрытый аукцион на день: места по убыванию ставки, день начинается в 00:00 по Москве.')}
-    ${tabs(base, [['', 'Ставки по дням'], ['sum', 'Сводка и топ магазинов'], ['now', 'Сейчас в рекламе', list.length], ['stop', 'Остановленные', ADS.adminStopped().length], ['set', 'Режимы и настройки']], tab)}`;
+    ${tabs(base, [['', 'Ставки по дням'], ['sum', 'Сводка и топ магазинов'], ['now', 'Сейчас в рекламе', nRun], ['stop', 'Остановленные', ADS.adminStopped().length], ['set', 'Режимы и настройки']], tab)}`;
   const stores = db.prepare('SELECT DISTINCT s.id, s.name FROM ad_days d JOIN stores s ON s.id = d.store_id ORDER BY s.name').all();
-  const storeSel = html`<select name="store" data-autosubmit data-search aria-label="Магазин"><option value="">Все магазины (${stores.length})</option>${stores.map((x) => html`<option value="${x.id}" ${P.store === x.id ? 'selected' : ''}>${x.name}</option>`)}</select>`;
-  // Разбор 17: все таблицы рекламы в одном формате — текст и числа слева, «Место»/«№» узко по центру, ровные колонки (ad-tbl)
+  const storeSel = (list2 = stores) => html`<select name="store" data-autosubmit data-search aria-label="Магазин"><option value="">Все магазины (${list2.length})</option>${list2.map((x) => html`<option value="${x.id}" ${P.store === x.id ? 'selected' : ''}>${x.name}</option>`)}</select>`;
   const qIn = (ph = 'Товар или магазин') => html`<label class="sz-search-in ad-qs">${I.search}<input type="search" name="q" value="${P.q}" placeholder="${ph}" data-debounce aria-label="Поиск"></label>`;
-  const catLabel = (id, name, parentId) => { const parent = parentId ? db.prepare('SELECT name FROM categories WHERE id = ?').get(parentId)?.name : null; return { id, name: parent ? `${parent} › ${name}` : name || '—' }; };
-  const catsOf = (items) => [...new Map(items.filter((x) => x.category_id).map((x) => [x.category_id, x])).values()].map((x) => catLabel(x.category_id, x.cat, x.parent_id ?? db.prepare('SELECT parent_id FROM categories WHERE id = ?').get(x.category_id)?.parent_id)).sort((a2, b2) => a2.name.localeCompare(b2.name, 'ru'));
+  const catName = (id) => { const c = db.prepare('SELECT name, parent_id FROM categories WHERE id = ?').get(id); if (!c) return '—'; const pn = c.parent_id ? db.prepare('SELECT name FROM categories WHERE id = ?').get(c.parent_id)?.name : null; return pn ? `${pn} › ${c.name}` : c.name; };
+  const catsOf = (items) => [...new Set(items.map((x) => x.category_id).filter(Boolean))].map((id) => ({ id, name: catName(id) })).sort((a2, b2) => a2.name.localeCompare(b2.name, 'ru'));
   const catSel = (cats, cur, all) => html`<select name="where" data-autosubmit data-search aria-label="Категория"><option value="">${all}</option>${cats.map((c) => html`<option value="${c.id}" ${cur === c.id ? 'selected' : ''}>${c.name}</option>`)}</select>`;
-  const whereTxt = (x) => x.cat || '—';
+  const hid = (k) => (P[k] ? html`<input type="hidden" name="${k}" value="${P[k]}">` : '');
+  // «Сбросить» с подписью, что именно сбросится; остальные настройки вкладки остаются
+  const reset = (url, what, on) => (on ? html`<a class="ad-reset" href="${url}" data-tip="Сбросит: ${what}. Остальное на вкладке останется как есть">${I.x}Сбросить ${what}</a>` : '');
   if (tab === 'now') {
     const q = P.q.toLowerCase(); let rows = list;
     const cats = catsOf(list); const where = cats.some((c) => c.id === P.where) ? P.where : '';
+    const st = ['plan', 'all'].includes(P.st) ? P.st : 'run';
     if (q) rows = rows.filter((x) => `${x.title} ${x.store} ${x.cat}`.toLowerCase().includes(q));
     if (P.store) rows = rows.filter((x) => x.store_id === P.store);
     if (where) rows = rows.filter((x) => x.category_id === where);
-    if (P.st === 'run') rows = rows.filter((x) => x.today_bid > 0); else if (P.st === 'plan') rows = rows.filter((x) => !x.today_bid && x.reserved > 0);
-    if (P.sort === 'plan') rows = [...rows].sort((x, y) => y.reserved - x.reserved);
-    const d = paginate(rows, P, [50, 100, 200]); const on = P.q || P.store || where || P.st || P.sort;
+    const cnt = { run: rows.filter((x) => x.today_bid > 0).length, plan: rows.filter((x) => !x.today_bid && x.reserved > 0).length, all: rows.length };
+    if (st === 'run') rows = rows.filter((x) => x.today_bid > 0); else if (st === 'plan') rows = rows.filter((x) => !x.today_bid && x.reserved > 0);
+    if (P.sort === 'plan') rows = [...rows].sort((x, y) => y.reserved - x.reserved); else if (P.sort === 'long') rows = [...rows].sort((x, y) => y.plan_days - x.plan_days);
+    const d = paginate(rows, P, [50, 100, 200]); const on = P.q || P.store || where;
     const sumT = rows.reduce((n, x) => n + x.today_bid, 0); const sumP = rows.reduce((n, x) => n + x.reserved, 0);
     return send(req, res, { title: 'Реклама', active: 'ads', body: html`${head}
-      <form class="sz-filters ad-f" method="get" action="${base}"><input type="hidden" name="tab" value="now">${P.st ? html`<input type="hidden" name="st" value="${P.st}">` : ''}
-        <div class="sz-seg">${[['', 'Все'], ['run', 'Идут сегодня'], ['plan', 'Только запланированы']].map(([k, t]) => html`<a href="${link({ st: k })}" class="${(P.st || '') === k ? 'is-on' : ''}">${t}</a>`)}</div>
-        ${qIn('Товар, магазин или категория')}${storeSel}${catSel(cats, where, 'Все категории')}
-        <select name="sort" data-autosubmit aria-label="Сортировка"><option value="">По ставке сегодня</option><option value="plan" ${P.sort === 'plan' ? 'selected' : ''}>По запланированному</option></select>
-        ${resetLink(`${base}?tab=now`, on)}</form>
-      <p class="sz-muted ad-p">${rows.length} ${rows.length === 1 ? 'товар' : 'товаров'} · сегодня ${rub(Math.round(sumT))} · запланировано вперёд ${rub(Math.round(sumP))}</p>
-      ${d.list.length ? html`<div class="sz-card sz-table ad-tbl ad-t-ads"><div class="sz-tr sz-th"><span>Товар</span><span>Магазин</span><span>Где</span><span>Сегодня</span><span>Запланировано ${tip('Сумма ставок на следующие дни. Деньги спишутся в 00:00 каждого дня.')}</span><span></span></div>
-        ${d.list.map((x, i) => html`<div class="sz-tr"><a href="/admin/products/s/${x.product_id}">${x.title || 'Товар удалён'}</a><a href="/admin/sellers/${x.store_id}">${x.store}</a><span>${whereTxt(x)}</span>
-          <b>${x.today_bid ? rub(x.today_bid) : html`<span class="sz-muted">—</span>`}</b><span>${x.reserved ? rub(x.reserved) : html`<span class="sz-muted">—</span>`}</span>
-          <span class="ad-act"><button type="button" class="sz-btn sz-btn-ghost ad-danger" data-modal-open="stop-${i}">Остановить</button>
-          ${modalTpl(`stop-${i}`, 'Остановить рекламу', html`<p class="sz-muted">«${x.title}» (${x.store}). Сегодняшний день снимется с показа, деньги за него вернутся продавцу. Запланированные дни отменятся. Если остановили по ошибке — верните во вкладке «Остановленные».</p><input type="hidden" name="product" value="${x.product_id}"><input type="hidden" name="ctx" value="${x.ctx}">${reasonField('Причина (увидит продавец)')}`, '/admin/ads/stop', 'Остановить')}</span></div>`)}</div>${pager(base, { ...P, page: '' }, d, [50, 100, 200])}`
-        : empty(I.ads, on ? 'Ничего не нашли' : 'Рекламы сейчас нет', on ? 'Измените поиск или сбросьте фильтры.' : 'Продавцы ставят ставки в своём кабинете, раздел «Реклама».')}` });
+      <form class="sz-filters ad-f" method="get" action="${base}"><input type="hidden" name="tab" value="now">${hid('st')}
+        <div class="sz-seg">${[['', `Идут сегодня`, cnt.run], ['plan', 'Только запланированы', cnt.plan], ['all', 'Все', cnt.all]].map(([k, t2, n]) => html`<a href="${link({ st: k })}" class="${(st === 'run' ? '' : st) === k ? 'is-on' : ''}">${t2} <small>${n}</small></a>`)}</div>
+        ${qIn('Товар, магазин или категория')}${storeSel()}${catSel(cats, where, 'Все категории')}
+        <select name="sort" data-autosubmit aria-label="Сортировка"><option value="">По ставке сегодня</option><option value="plan" ${P.sort === 'plan' ? 'selected' : ''}>По сумме вперёд</option><option value="long" ${P.sort === 'long' ? 'selected' : ''}>По числу дней вперёд</option></select>
+        ${reset(link({ q: '', store: '', where: '' }), 'поиск, магазин и категорию', on)}</form>
+      <p class="sz-muted ad-p">${rows.length} ${rows.length === 1 ? 'ставка' : 'ставок'} (товар × категория) · сегодня ${rub(Math.round(sumT))} · запланировано вперёд ${rub(Math.round(sumP))}</p>
+      ${d.list.length ? html`<div class="sz-card sz-table ad-tbl ad-t-ads"><div class="sz-tr sz-th"><span>Товар</span><span>Магазин</span><span>Где</span><span>Сегодня</span><span>Запланировано вперёд ${tip('Сколько дней после сегодняшнего уже запланировано, до какой даты и на какую сумму. Деньги спишутся в 00:00 каждого дня.')}</span><span></span></div>
+        ${d.list.map((x, i) => html`<div class="sz-tr"><a href="/admin/products/s/${x.product_id}#ads">${x.title || 'Товар удалён'}</a><a href="/admin/sellers/${x.store_id}?tab=ads">${x.store}</a><span>${catA(x)}</span>
+          <b>${x.today_bid ? rub(x.today_bid) : html`<span class="sz-muted">не идёт</span>`}</b><span>${x.plan_days ? html`<b>${x.plan_days} дн.</b> до ${ddmm(x.last)}<small class="ad-sub">${rub(x.reserved)}</small>` : html`<span class="sz-muted">ничего</span>`}</span>
+          <span class="ad-act"><button type="button" class="sz-btn sz-btn-ghost ad-danger" data-modal-open="stop-${i}">Остановить…</button>${daysModal('stop', x, `stop-${i}`, link({}))}</span></div>`)}</div>${pager(base, { ...P, page: '' }, d, [50, 100, 200])}`
+        : empty(I.ads, on ? 'Ничего не нашли' : 'Здесь пусто', on ? 'Измените поиск или сбросьте фильтры.' : st === 'run' ? 'Сегодня реклама ни у кого не идёт. Посмотрите «Только запланированы».' : 'Продавцы ставят ставки в своём кабинете, раздел «Реклама».')}` });
   }
   if (tab === 'stop') {
     const rows = ADS.adminStopped();
     return send(req, res, { title: 'Реклама', active: 'ads', body: html`${head}
-      <p class="sz-muted ad-p">Реклама, которую остановила поддержка. Если остановили по ошибке — нажмите «Вернуть»: запланированные дни снова встанут в очередь, сегодняшний день снова пойдёт (деньги спишутся с баланса продавца). То, что продавец отменил сам, сюда не попадает.</p>
+      <p class="sz-muted ad-p">Дни рекламы, которые остановила поддержка. «Вернуть…» откроет окно: можно вернуть все дни или только нужные. То, что продавец отменил сам, сюда не попадает.</p>
       ${rows.length ? html`<div class="sz-card sz-table ad-tbl ad-t-stop"><div class="sz-tr sz-th"><span>Товар</span><span>Магазин</span><span>Где</span><span>Дни</span><span>Сумма ставок</span><span>Причина</span><span></span></div>
-        ${rows.map((x, i) => html`<div class="sz-tr"><a href="/admin/products/s/${x.product_id}">${x.title || 'Товар удалён'}</a><a href="/admin/sellers/${x.store_id}">${x.store || '—'}</a><span>${whereTxt(x)}</span>
+        ${rows.map((x, i) => html`<div class="sz-tr"><a href="/admin/products/s/${x.product_id}#ads">${x.title || 'Товар удалён'}</a><a href="/admin/sellers/${x.store_id}?tab=ads">${x.store || '—'}</a><span>${catA(x)}</span>
           <span>${x.first === x.last ? ddmm(x.first) : `${ddmm(x.first)}–${ddmm(x.last)}`} · ${x.days} дн.</span><b>${rub(x.sum)}</b><span class="sz-muted">${x.reason || '—'}</span>
-          <span class="ad-act"><button type="button" class="sz-btn sz-btn-line" data-modal-open="res-${i}">Вернуть</button>
-          ${modalTpl(`res-${i}`, 'Вернуть рекламу?', html`<p class="sz-muted">«${x.title || 'Товар'}» (${x.store}), ${x.days} дн. на ${rub(x.sum)}. Запланированные дни снова встанут в очередь. Сегодняшний день снова пойдёт, деньги за него спишутся с баланса продавца. Товар вернётся во вкладку «Сейчас в рекламе».</p><input type="hidden" name="product" value="${x.product_id}"><input type="hidden" name="ctx" value="${x.ctx}">`, '/admin/ads/resume', 'Вернуть')}</span></div>`)}</div>`
+          <span class="ad-act"><button type="button" class="sz-btn sz-btn-line" data-modal-open="res-${i}">Вернуть…</button>${daysModal('resume', x, `res-${i}`, `${base}?tab=stop`)}</span></div>`)}</div>`
         : empty(I.ads, 'Остановленной рекламы нет', 'Здесь появится то, что поддержка остановит во вкладке «Сейчас в рекламе».')}` });
   }
   if (tab === '') {
@@ -582,11 +592,11 @@ adminV2.get('/ads', (req, res) => {
     const where = cats.some((c) => c.id === P.where) ? P.where : '';
     const src = where ? all.filter((x) => x.category_id === where) : all;
     const m = new Map();
-    for (const x of src) { const o = m.get(x.product_id) || { ...x, bid: 0, n: 0, places: new Set(), days: new Set(), st: new Set() }; o.bid += x.bid; o.n += 1; if (x.cat) o.places.add(x.cat); o.days.add(x.day); o.st.add(x.status); m.set(x.product_id, o); }
+    for (const x of src) { const o = m.get(x.product_id) || { ...x, bid: 0, n: 0, places: new Map(), days: new Set(), st: new Set() }; o.bid += x.bid; o.n += 1; if (x.cat) o.places.set(x.cat, x); o.days.add(x.day); o.st.add(x.status); m.set(x.product_id, o); }
     const rows = [...m.values()].sort((a2, b2) => b2.bid - a2.bid || String(a2.title).localeCompare(String(b2.title)));
     rows.forEach((x, i) => { x.place = i + 1; });
     const sum = rows.reduce((a2, x) => a2 + x.bid, 0); const nS = new Set(rows.map((x) => x.store_id)).size;
-    const stOf = (o) => (o.st.has('running') ? ['Идёт', 'green'] : o.st.has('paid') ? ['Запланировано', 'blue'] : ['Прошёл', 'gray']);
+    const stOf = (o) => (o.st.has('running') ? 'running' : o.st.has('paid') ? 'paid' : 'done');
     const dLink = (patch) => link({ tab: '', day: '', span: '', where: P.where, top: P.top, q: P.q, store: P.store, ...patch });
     const label = (k) => (k === today ? 'сегодня' : k === ADS.addDays(today, -1) ? 'вчера' : k === ADS.addDays(today, 1) ? 'завтра' : ddmm(k));
     const TOPS = [['20', 'Топ-20'], ['30', 'Топ-30'], ['50', 'Топ-50'], ['100', 'Топ-100'], ['all', 'Все']]; const topN = TOPS.some(([k]) => k === P.top) ? P.top : '20';
@@ -595,15 +605,14 @@ adminV2.get('/ads', (req, res) => {
     if (P.store) shown = shown.filter((x) => x.store_id === P.store);
     const filtered = !!(q || P.store);
     if (!filtered && topN !== 'all') shown = shown.slice(0, Number(topN));
-    const top = rows.slice(0, Math.min(topN === 'all' ? 50 : Number(topN), 50)); const many = top.length > 30;
-    const chart = bars(top.map((x, i) => ({ v: x.bid, label: !many || i === 0 || (i + 1) % 5 === 0 ? String(i + 1) : '', tip: `${i + 1} место. ${x.title || ''} (${x.store || ''}) — ${rub(x.bid)}`, hot: i < 3 })), { fmt: (v) => (many ? '' : v >= 10000 ? `${Math.round(v / 1000)}к` : Math.round(v)), cls: 'is-color' });
+    const top = rows.slice(0, topN === 'all' ? Math.min(rows.length, 150) : Number(topN)); const many = top.length > 30;
+    const chart = bars(top.map((x, i) => ({ v: x.bid, label: !many || i === 0 || (i + 1) % (top.length > 60 ? 10 : 5) === 0 ? String(i + 1) : '', tip: `${i + 1} место. ${x.title || ''} (${x.store || ''}) — ${rub(x.bid)}`, hot: i < 3 })), { fmt: (v) => (many ? '' : shortCur(v)), cls: 'is-color' });
     const d = paginate(shown, P, [50, 100, 200]);
-    const dayStores = [...new Map(rows.map((x) => [x.store_id, x.store])).entries()].sort((a2, b2) => String(a2[1]).localeCompare(String(b2[1]), 'ru'));
-    const hid = (k) => (P[k] ? html`<input type="hidden" name="${k}" value="${P[k]}">` : '');
+    const dayStores = [...new Map(rows.map((x) => [x.store_id, x.store])).entries()].map(([id, name]) => ({ id, name })).sort((a2, b2) => String(a2.name).localeCompare(String(b2.name), 'ru'));
     return send(req, res, { title: 'Реклама', active: 'ads', body: html`${head}
       <form class="sz-filters ad-f" method="get" action="${base}">${hid('where')}${hid('top')}${hid('q')}${hid('store')}
         <div class="sz-seg">${[['Вчера', ADS.addDays(today, -1)], ['Сегодня', today], ['Завтра', ADS.addDays(today, 1)]].map(([t, k]) => html`<a href="${dLink({ day: k === today ? '' : k })}" class="${span === 1 && day === k ? 'is-on' : ''}">${t}</a>`)}<a href="${dLink({ day: P.day, span: '7' })}" class="${span === 7 ? 'is-on' : ''}">7 дней</a></div>
-        <span class="ad-day-nav"><a class="sz-ibtn" href="${dLink({ day: ADS.addDays(day, -span), span: P.span })}" aria-label="Раньше">‹</a><input type="date" name="day" value="${day}" data-autosubmit aria-label="Любая дата"><a class="sz-ibtn" href="${dLink({ day: ADS.addDays(day, span), span: P.span })}" aria-label="Позже">›</a></span>
+        <span class="ad-day-nav"><a class="sz-ibtn" href="${dLink({ day: ADS.addDays(day, -span), span: P.span })}" aria-label="Раньше">‹</a><input type="date" name="day" value="${day}" data-datecal data-autosubmit aria-label="Любая дата"><a class="sz-ibtn" href="${dLink({ day: ADS.addDays(day, span), span: P.span })}" aria-label="Позже">›</a></span>
         ${span === 7 ? html`<input type="hidden" name="span" value="7">` : ''}</form>
       <div class="ad-stats ad-stats-4">
         <div class="sz-card ad-kpi"><small>Сумма ставок</small><b>${rub(Math.round(sum))}</b><span>${rows.length} ${rows.length === 1 ? 'товар' : 'товаров'}</span></div>
@@ -612,19 +621,20 @@ adminV2.get('/ads', (req, res) => {
         <div class="sz-card ad-kpi"><small>Ставка на 1-м месте</small><b>${rows[0] ? rub(Math.round(rows[0].bid)) : '—'}</b><span>${rows[2] ? `на 3-м — ${rub(Math.round(rows[2].bid))}` : ''}</span></div></div>
       <form class="sz-filters ad-f" method="get" action="${base}">${hid('day')}${hid('span')}${hid('top')}
         <div class="sz-seg">${TOPS.map(([k, t]) => html`<a href="${link({ top: k === '20' ? '' : k })}" class="${topN === k ? 'is-on' : ''}">${t}</a>`)}</div>
-        <select name="where" data-autosubmit data-search aria-label="Где"><option value="">Главный листинг — все ставки товара</option>${cats.map((c) => html`<option value="${c.id}" ${where === c.id ? 'selected' : ''}>${c.name}</option>`)}</select>
-        ${qIn()}<select name="store" data-autosubmit data-search aria-label="Магазин"><option value="">Все магазины (${dayStores.length})</option>${dayStores.map(([id, n]) => html`<option value="${id}" ${P.store === id ? 'selected' : ''}>${n}</option>`)}</select>${resetLink(dLink({ q: '', store: '', where: '', top: '' }), P.q || P.store || where)}</form>
+        ${catSel(cats, where, 'Главный листинг — все ставки товара')}
+        ${qIn()}${storeSel(dayStores)}${reset(dLink({ q: '', store: '', where: '' }), 'поиск, магазин и категорию', P.q || P.store || where)}</form>
       <p class="sz-muted ad-p">${span === 7 ? `7 дней: ${ddmm(keys[0])}–${ddmm(keys[6])}` : `День ${label(day)}${day > today ? ' — ставки запланированы, деньги спишутся в 00:00' : day === today ? ' — идёт сейчас' : ''}`}. ${where ? 'Места в выбранной категории: больше ставка — выше место.' : 'Главный листинг: у товара складываются ставки во всех категориях, больше сумма — выше на главной.'}${filtered ? ` Найдено ${shown.length} из ${rows.length}, места — как в общем списке.` : topN !== 'all' && rows.length > shown.length ? ` Показаны первые ${shown.length} из ${rows.length}.` : ''}</p>
-      ${top.length ? html`<section class="sz-card ch-card ad-ch-c"><div class="ch-head"><b>Ставки по местам</b><span class="sz-muted">первые ${top.length}${many ? ', сумма — при наведении' : ''}, оранжевым — топ-3</span></div><div class="ch-body">${chart}</div></section>` : ''}
+      ${top.length ? html`<section class="sz-card ch-card ad-ch-c"><div class="ch-head"><b>Ставки по местам</b><span class="sz-muted">${topN === 'all' && rows.length > top.length ? `первые ${top.length} из ${rows.length}` : `места 1–${top.length}`}${many ? ', сумма — при наведении' : ''}, оранжевым — топ-3</span></div><div class="ch-body">${chart}</div></section>` : ''}
       ${d.list.length ? html`<div class="sz-card sz-table ad-tbl ad-t-day ${where ? 'is-cat' : ''}"><div class="sz-tr sz-th"><span class="ad-c">Место</span><span>Товар</span><span>Магазин</span>${where ? '' : html`<span>${span === 7 ? 'Где стояли ставки' : 'Где стоит ставка'}</span>`}<span>${span === 7 ? 'Дней' : 'Статус'}</span><span>${span === 7 ? 'За 7 дней' : 'Ставка'}</span></div>
-        ${d.list.map((x) => { const [st, tone] = stOf(x); return html`<div class="sz-tr ${x.place <= 3 ? 'is-top' : ''}"><b class="ad-c">${x.place}</b><a href="/admin/products/s/${x.product_id}">${x.title || 'Товар удалён'}</a><a href="/admin/sellers/${x.store_id}">${x.store || '—'}</a>
-          ${where ? '' : html`<span class="ad-ell">${[...x.places].join(', ') || '—'}</span>`}${span === 7 ? html`<span>${x.days.size}</span>` : html`<span>${pill({ label: st, tone })}</span>`}<b>${rub(x.bid)}</b></div>`; })}</div>${shown.length > 50 ? pager(base, { ...P, page: '' }, d, [50, 100, 200]) : ''}`
+        ${d.list.map((x) => html`<div class="sz-tr ${x.place <= 3 ? 'is-top' : ''}"><b class="ad-c">${x.place}</b><a href="/admin/products/s/${x.product_id}#ads">${x.title || 'Товар удалён'}</a><a href="/admin/sellers/${x.store_id}?tab=ads">${x.store || '—'}</a>
+          ${where ? '' : html`<span class="ad-ell">${[...x.places.values()].map((c, j) => html`${j ? ', ' : ''}${catA(c)}`)}</span>`}${span === 7 ? html`<span>${x.days.size}</span>` : html`<span>${dayPill(stOf(x))}</span>`}<b>${rub(x.bid)}</b></div>`)}</div>${shown.length > 50 ? pager(base, { ...P, page: '' }, d, [50, 100, 200]) : ''}`
         : empty(I.ads, filtered ? 'Ничего не нашли' : 'Ставок на этот день нет', filtered ? 'Измените поиск или сбросьте фильтры.' : day > today ? 'Продавцы ещё не запланировали рекламу на эту дату.' : 'Выберите другой день или категорию.')}` });
   }
   if (tab === 'set') {
     const weights = setting('cab_seller_ads_weights');
     const tg = (key, on, title, hint, kind = 'ad') => html`<form method="post" action="/admin/ads/toggle" class="ad-tgl-row"><input type="hidden" name="key" value="${key}"><input type="hidden" name="kind" value="${kind}"><input type="hidden" name="back" value="/admin/ads?tab=set"><input type="hidden" name="on" value="0">
       <span><b>${title}</b><small>${hint}</small></span>${toggle('on', on, 'data-autosubmit')}</form>`;
+    const boosts = db.prepare('SELECT b.*, p.title, s.name AS store FROM ad_boost b LEFT JOIN store_products p ON p.id = b.product_id LEFT JOIN stores s ON s.id = p.store_id ORDER BY b.created_at DESC').all();
     return send(req, res, { title: 'Реклама', active: 'ads', body: html`${head}
       <section class="sz-card ad-modes"><h2 class="sz-h2">Режимы</h2>
         ${tg('enabled', s.enabled, 'Реклама', 'Главный выключатель: показы, новые ставки и списания.')}
@@ -635,6 +645,9 @@ adminV2.get('/ads', (req, res) => {
         <div class="ad-tgl-row is-fixed"><span><b>Ставки скрыты</b><small>Продавец видит только свою ставку и место. Чужие суммы не видны.</small></span><span class="ad-badge is-on">Всегда</span></div>
         ${tg('cab_seller_ads_weights', weights, 'Показывать продавцам вес', 'В «Местах в категориях» продавец видит вес из подкатегорий. Выключено: только место и ставка.', 'setting')}
       </section>
+      <section class="sz-card"><h2 class="sz-h2">Ручной вес товаров ${tip('Добавочные очки, которые админка дала товару. Задаётся в карточке товара, блок «Реклама».')}</h2>
+        ${boosts.length ? html`<div class="sz-table ad-tbl ad-t-boost"><div class="sz-tr sz-th"><span>Товар</span><span>Магазин</span><span>Очков</span><span>До</span><span>Причина</span></div>${boosts.map((b) => html`<div class="sz-tr"><a href="/admin/products/s/${b.product_id}#ads">${b.title || 'Товар'}</a><span>${b.store || '—'}</span><b>+${b.points}</b><span>${b.until ? ddmm(b.until) : 'без срока'}</span><span class="sz-muted">${b.reason || '—'}</span></div>`)}</div>`
+          : html`<p class="sz-muted">Пока ни у одного товара нет ручного веса. Добавить: карточка товара → «Реклама» → «Ручной вес».</p>`}</section>
       <form class="sz-card ad-form ad-ads-set" method="post" action="/admin/ads/settings"><h2 class="sz-h2">Числа</h2>
         <div class="sz-row2">
           <label class="sz-field"><span>Минимальная ставка за день, ₽</span><input name="minBid" value="${s.minBid}" inputmode="numeric"></label>
@@ -650,45 +663,65 @@ adminV2.get('/ads', (req, res) => {
   const d1 = adDay(r.a); const d2 = adDay(r.b - 1); const p1 = adDay(r.prevA); const p2 = adDay(r.prevB - 1);
   const SQL = `FROM ad_days d LEFT JOIN stores s ON s.id = d.store_id LEFT JOIN store_products p ON p.id = d.product_id LEFT JOIN categories c ON c.id = d.category_id
     WHERE d.day >= ? AND d.day <= ? AND d.status IN ('running','done')`;
-  let rows = db.prepare(`SELECT d.day, d.product_id, d.store_id, d.ctx, d.place, d.bid - COALESCE(d.refunded, 0) AS spent, s.name AS store, p.title, c.name AS cat ${SQL}`).all(d1, d2);
+  let rows = db.prepare(`SELECT d.day, d.product_id, d.store_id, d.ctx, d.place, d.bid - COALESCE(d.refunded, 0) AS spent, s.name AS store, p.title, c.name AS cat, c.slug AS cslug ${SQL}`).all(d1, d2);
   const prev = db.prepare(`SELECT COALESCE(SUM(d.bid - COALESCE(d.refunded,0)),0) AS s ${SQL}`).get(p1, p2).s;
   const q = P.q.toLowerCase();
   if (q) rows = rows.filter((x) => `${x.title} ${x.store} ${x.cat}`.toLowerCase().includes(q));
   if (P.store) rows = rows.filter((x) => x.store_id === P.store);
   const total = rows.reduce((a, x) => a + x.spent, 0); const nP = new Set(rows.map((x) => x.product_id)).size; const nS = new Set(rows.map((x) => x.store_id)).size;
-  const dayKeys = []; for (let k = d1; k <= d2; k = ADS.addDays(k, 1)) dayKeys.push(k);
-  const byDay = Object.fromEntries(dayKeys.map((k) => [k, 0])); rows.forEach((x) => { byDay[x.day] = (byDay[x.day] || 0) + x.spent; });
-  // Разбор 17: больше 45 дней — по неделям (3 месяца = 13 столбиков, год = 52), а не 3–4 широких столбика по месяцам
-  const weekly = dayKeys.length > 45; const step = Math.max(1, Math.ceil(dayKeys.length / 16));
-  const wk = []; if (weekly) dayKeys.forEach((k, i) => { if (i % 7 === 0) wk.push({ k, v: 0, end: k }); wk[wk.length - 1].v += byDay[k]; wk[wk.length - 1].end = k; });
-  const wStep = Math.max(1, Math.ceil(wk.length / 13));
-  const chart = bars(weekly ? wk.map((w, i) => ({ v: w.v, label: i % wStep ? '' : ddmm(w.k), tip: `${ddmm(w.k)}–${ddmm(w.end)}: ${rub(Math.round(w.v))}` }))
-    : dayKeys.map((k, i) => ({ v: byDay[k], label: i % step ? '' : ddmm(k), tip: `${ddmm(k)}: ${rub(Math.round(byDay[k]))}` })), { fmt: (v) => ((weekly ? wk.length : dayKeys.length) > 31 ? '' : v >= 10000 ? `${Math.round(v / 1000)}к` : Math.round(v)), cls: 'is-color' });
+  const days = Math.max(1, Math.round((r.b - r.a) / DY));
+  const steps = stepsFor(days); const step = steps.includes(P.step) ? P.step : steps.includes(stepDefault(days)) ? stepDefault(days) : steps[0] || 'd';
+  const ct = P.ct === 'line' ? 'line' : 'bar';
+  // корзины графика
+  const bk = [];
+  if (step === 'm') { let t = new Date(r.a + 3 * HR); while (t.getTime() - 3 * HR < r.b) { const e = Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 1) - 3 * HR; bk.push({ a: Math.max(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1) - 3 * HR, r.a), b: Math.min(e, r.b), v: 0 }); t = new Date(e + 3 * HR); } }
+  else { const w = STEPS[step][1]; for (let t = r.a; t < r.b; t += w) bk.push({ a: t, b: Math.min(t + w, r.b), v: 0 }); }
+  const idx = (t) => { if (step !== 'm') return Math.floor((t - r.a) / STEPS[step][1]); return bk.findIndex((x) => t >= x.a && t < x.b); };
+  const nowT = Date.now();
+  for (const x of rows) {
+    const t0 = Date.parse(`${x.day}T00:00:00+03:00`);
+    if (STEPS[step][1] && STEPS[step][1] < DY) { const per = x.spent / 24; for (let h = 0; h < 24; h += 1) { const t = t0 + h * HR; if (t >= nowT || t < r.a || t >= r.b) continue; const i = idx(t); if (bk[i]) bk[i].v += per; } }
+    else { const i = idx(Math.max(t0, r.a)); if (bk[i]) bk[i].v += x.spent; }
+  }
+  const sub = STEPS[step][1] && STEPS[step][1] < DY;
+  const dt = (t) => new Date(t + 3 * HR); const hh = (t) => `${String(dt(t).getUTCHours()).padStart(2, '0')}:00`; const dm = (t) => ddmm(dt(t).toISOString().slice(0, 10));
+  const MON = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+  const bLabel = (x) => (step === 'm' ? `${MON[dt(x.a).getUTCMonth()]} ${String(dt(x.a).getUTCFullYear()).slice(2)}` : sub ? (days <= 2 ? hh(x.a) : `${dm(x.a)} ${hh(x.a)}`) : dm(x.a));
+  const bTip = (x) => (step === 'm' ? bLabel(x) : sub ? `${dm(x.a)}, ${hh(x.a)}–${hh(x.b)}` : step === 'w' ? `${dm(x.a)}–${dm(x.b - 1)}` : dm(x.a));
+  const every = Math.max(1, Math.ceil(bk.length / (sub && days > 2 ? 7 : 14)));
+  const chartBars = bars(bk.map((x, i) => ({ v: Math.round(x.v), label: sub && days > 2 ? (dt(x.a).getUTCHours() === 0 ? dm(x.a) : '') : i % every ? '' : bLabel(x), sep: sub && days > 2 && i > 0 && dt(x.a).getUTCHours() === 0, tip: `${bTip(x)}: ${rub(Math.round(x.v))}` })), { fmt: (v) => (bk.length > 31 ? '' : shortCur(v)), cls: 'is-color' });
+  const chartLine = lineChart(bk.map((x) => ({ t: x.a, v: toCur(Math.round(x.v)) })), [{ key: 'v', label: 'Доход', color: 'c2', fill: true, unit: ` ${curSym()}` }], sub ? (days > 2 ? 'dh' : 'hour') : step === 'm' ? 'month' : 'day');
   const G = { store: 'Топ магазинов', product: 'Топ товаров', day: 'По дням' }; const g = G[P.g] ? P.g : 'store';
-  const grp = (key) => { const m = new Map(); for (const x of rows) { const k = key(x); const o = m.get(k) || { ...x, spent: 0, days: new Set(), places: [], n: 0 }; o.spent += x.spent; o.days.add(x.day); if (x.place) o.places.push(x.place); o.n += 1; m.set(k, o); } return [...m.values()].sort((a, b) => b.spent - a.spent); };
+  const grp = (key) => { const m = new Map(); for (const x of rows) { const k = key(x); const o = m.get(k) || { ...x, spent: 0, days: new Set(), places: [], prods: new Set(), n: 0 }; o.spent += x.spent; o.days.add(x.day); o.prods.add(x.product_id); if (x.place) o.places.push(x.place); o.n += 1; m.set(k, o); } return [...m.values()].sort((a, b) => b.spent - a.spent); };
   const avgPl = (o) => (o.places.length ? (o.places.reduce((a, b) => a + b, 0) / o.places.length).toFixed(1).replace('.0', '').replace('.', ',') : '—');
+  const bestPl = (o) => (o.places.length ? Math.min(...o.places) : '—');
   const data = g === 'day' ? [...rows].sort((a, b) => b.day.localeCompare(a.day) || b.spent - a.spent) : grp(g === 'product' ? (x) => x.product_id : (x) => x.store_id);
   const pg = paginate(data, P, [50, 100, 200]);
   const delta = prev > total * 0.1 ? Math.round(((total - prev) / prev) * 100) : null;
   return send(req, res, { title: 'Реклама', active: 'ads', body: html`${head}
-    <form class="sz-filters ad-dash-f" method="get" action="${base}"><input type="hidden" name="tab" value="sum">${periodPick(r, link, { tab: 'sum', g: P.g, q: P.q, store: P.store }, ['today', 'yday', 'd7', 'd30', 'm3', 'm6', 'y1'])}</form>
+    <form class="sz-filters ad-dash-f" method="get" action="${base}"><input type="hidden" name="tab" value="sum">${periodPick(r, (patch) => link({ ...patch, step: '' }), { tab: 'sum', g: P.g, q: P.q, store: P.store }, ['today', 'yday', 'd7', 'd30', 'm3', 'm6', 'y1'])}</form>
     <div class="ad-stats ad-stats-4">
       <div class="sz-card ad-kpi"><small>Доход от рекламы ${tip('Сколько продавцы заплатили за показы за период (с учётом возвратов за часы без показа).')}</small><b>${rub(Math.round(total))}</b>${delta != null ? html`<span class="${delta >= 0 ? 'ad-up' : 'ad-down'}">${delta >= 0 ? '+' : ''}${delta}% к прошлому периоду</span>` : ''}</div>
       <div class="sz-card ad-kpi"><small>Товаров рекламировалось</small><b>${nP}</b><span>за ${r.label}</span></div>
       <div class="sz-card ad-kpi"><small>Магазинов платили</small><b>${nS}</b><span>за ${r.label}</span></div>
       <div class="sz-card ad-kpi"><small>Средняя ставка за день</small><b>${rub(rows.length ? Math.round(total / rows.length) : 0)}</b><span>завтра запланировано ${rub(db.prepare("SELECT COALESCE(SUM(bid),0) AS s FROM ad_days WHERE day = ? AND status = 'paid'").get(ADS.addDays(ADS.dayKey(), 1)).s)}</span></div></div>
-    ${total ? html`<section class="sz-card ch-card ad-ch-c"><div class="ch-head"><b>Доход от рекламы по ${weekly ? 'неделям' : 'дням'}</b><span class="sz-muted">${r.label}, сумма — при наведении на столбик</span></div><div class="ch-body">${chart}</div></section>`
+    ${total ? html`<section class="sz-card ch-card ad-ch-c ad-ch-inc"><div class="ch-head"><b>Доход от рекламы</b>
+        <div class="ad-ch-tools"><div class="sz-seg sz-seg-sm">${steps.map((k) => html`<a href="${link({ step: k })}" class="${step === k ? 'is-on' : ''}">${STEPS[k][0]}</a>`)}</div>
+        <div class="sz-seg sz-seg-sm" role="group" aria-label="Вид графика"><a href="${link({ ct: '' })}" class="${ct === 'bar' ? 'is-on' : ''}" data-tip="Столбики">Столбики</a><a href="${link({ ct: 'line' })}" class="${ct === 'line' ? 'is-on' : ''}" data-tip="Линия">Линия</a></div></div></div>
+      <div class="ch-body">${ct === 'line' ? chartLine : chartBars}</div>${sub ? html`<p class="sz-muted ad-ch-note">Реклама оплачивается за сутки, поэтому по часам показана отработанная часть: ставка дня ÷ 24 за каждый прошедший час.</p>` : ''}</section>`
       : html`<div class="sz-card ad-nodata">${I.ads}<span><b>Дохода от рекламы за ${r.label} нет</b><small>Продавцы не ставили рекламу в этот период. Выберите период побольше.</small></span></div>`}
     <h2 class="sz-h2 ad-h2">Кто сколько вложил в рекламу</h2>
-    <p class="sz-muted ad-p">${g === 'store' ? `Топ магазинов — сколько каждый магазин заплатил за рекламу за ${r.label} (период выбирается выше). Нажмите на магазин — увидите его расходы по дням.` : g === 'product' ? `Топ товаров — сколько заплачено за рекламу каждого товара за ${r.label}: сколько дней он рекламировался, какое место занимал в среднем, средняя ставка за день и всего списано.` : `По дням — каждая оплаченная ставка отдельно: день, товар, категория, занятое место и сколько списано.`}</p>
-    <form class="sz-filters" method="get" action="${base}"><input type="hidden" name="tab" value="sum">${['period', 'from', 'to'].map((k) => (P[k] ? html`<input type="hidden" name="${k}" value="${P[k]}">` : ''))}
+    <p class="sz-muted ad-p">${g === 'store' ? `Топ магазинов — сколько каждый магазин заплатил за рекламу за ${r.label} (период выбирается выше). Нажмите на магазин — увидите его расходы по дням.` : g === 'product' ? `Топ товаров — сколько заплачено за рекламу каждого товара за ${r.label}: сколько дней он рекламировался, лучшее и среднее место, средняя ставка за день и всего списано.` : `По дням — каждая оплаченная ставка отдельно: день, товар, категория, занятое место и сколько списано.`}</p>
+    <form class="sz-filters ad-f" method="get" action="${base}"><input type="hidden" name="tab" value="sum">${['period', 'from', 'to', 'step', 'ct'].map((k) => hid(k))}
       <div class="sz-seg">${Object.entries(G).map(([k, t]) => html`<a href="${link({ g: k })}" class="${g === k ? 'is-on' : ''}">${t}</a>`)}</div><input type="hidden" name="g" value="${g}">
-      ${qIn('Товар, магазин или категория')}${storeSel}${resetLink(link({ q: '', store: '' }), P.q || P.store)}</form>
+      ${qIn('Товар, магазин или категория')}${storeSel()}${reset(link({ q: '', store: '' }), 'поиск и магазин', P.q || P.store)}</form>
     ${pg.list.length ? html`${g === 'day' ? html`<div class="sz-card sz-table ad-tbl ad-t-adsp"><div class="sz-tr sz-th"><span>День</span><span>Товар</span><span>Магазин</span><span>Где</span><span class="ad-c">Место</span><span>Списано</span></div>
-        ${pg.list.map((x) => html`<div class="sz-tr"><span>${ddmm(x.day)}</span><a href="/admin/products/s/${x.product_id}">${x.title || 'Товар удалён'}</a><a href="/admin/sellers/${x.store_id}">${x.store || '—'}</a><span>${whereTxt(x)}</span><span class="ad-c">${x.place || '—'}</span><b>${rub(x.spent)}</b></div>`)}</div>`
-      : html`<div class="sz-card sz-table ad-tbl ad-t-adsg"><div class="sz-tr sz-th"><span class="ad-c">№</span><span>${g === 'product' ? 'Товар' : 'Магазин'}</span><span>${g === 'product' ? 'Магазин' : 'Товаров в рекламе'}</span><span>Дней</span><span>Среднее место</span><span>Средняя ставка</span><span>Списано</span></div>
-        ${pg.list.map((x, i) => html`<div class="sz-tr ${pg.page === 1 && i < 3 ? 'is-top' : ''}"><b class="ad-c">${(pg.page - 1) * pg.size + i + 1}</b>${g === 'product' ? html`<a href="/admin/products/s/${x.product_id}">${x.title || 'Товар удалён'}</a><a href="/admin/sellers/${x.store_id}">${x.store || '—'}</a>` : html`<a href="${link({ store: x.store_id, g: 'day' })}" data-tip="Расходы магазина по дням">${x.store || '—'}</a><span>${new Set(rows.filter((y) => y.store_id === x.store_id).map((y) => y.product_id)).size}</span>`}
-          <span>${x.days.size}</span><span>${avgPl(x)}</span><span>${rub(Math.round(x.spent / x.n))}</span><b>${rub(Math.round(x.spent))}</b></div>`)}</div>`}${pager(base, { ...P, page: '' }, pg, [50, 100, 200])}`
+        ${pg.list.map((x) => html`<div class="sz-tr"><span>${ddmm(x.day)}</span><a href="/admin/products/s/${x.product_id}#ads">${x.title || 'Товар удалён'}</a><a href="/admin/sellers/${x.store_id}?tab=ads">${x.store || '—'}</a><span>${catA(x)}</span><span class="ad-c">${x.place || '—'}</span><b>${rub(x.spent)}</b></div>`)}</div>`
+      : g === 'store' ? html`<div class="sz-card sz-table ad-tbl ad-t-adss"><div class="sz-tr sz-th"><span class="ad-c">№</span><span>Магазин</span><span>Товаров в рекламе</span><span>Дней с рекламой</span><span>Средняя ставка</span><span>Списано</span></div>
+        ${pg.list.map((x, i) => html`<div class="sz-tr ${pg.page === 1 && i < 3 ? 'is-top' : ''}"><b class="ad-c">${(pg.page - 1) * pg.size + i + 1}</b><a href="${link({ store: x.store_id, g: 'day' })}" data-tip="Расходы магазина по дням">${x.store || '—'}</a><span>${x.prods.size}</span><span>${x.days.size}</span><span>${rub(Math.round(x.spent / x.n))}</span><b>${rub(Math.round(x.spent))}</b></div>`)}</div>`
+      : html`<div class="sz-card sz-table ad-tbl ad-t-adsg"><div class="sz-tr sz-th"><span class="ad-c">№</span><span>Товар</span><span>Магазин</span><span>Дней</span><span>Место ${tip('Лучшее место за период · среднее место. Среднее считается по всем категориям, где стояла ставка.')}</span><span>Средняя ставка</span><span>Списано</span></div>
+        ${pg.list.map((x, i) => html`<div class="sz-tr ${pg.page === 1 && i < 3 ? 'is-top' : ''}"><b class="ad-c">${(pg.page - 1) * pg.size + i + 1}</b><a href="/admin/products/s/${x.product_id}#ads">${x.title || 'Товар удалён'}</a><a href="/admin/sellers/${x.store_id}?tab=ads">${x.store || '—'}</a>
+          <span>${x.days.size}</span><span>${bestPl(x)}-е <small class="ad-sub">в среднем ${avgPl(x)}</small></span><span>${rub(Math.round(x.spent / x.n))}</span><b>${rub(Math.round(x.spent))}</b></div>`)}</div>`}${pager(base, { ...P, page: '' }, pg, [50, 100, 200])}`
       : empty(I.ads, 'За этот период рекламы не было', 'Выберите другой период или снимите фильтр.')}` });
 });
 adminV2.post('/ads/toggle', form, (req, res) => {
@@ -704,14 +737,29 @@ adminV2.post('/ads/settings', form, (req, res) => {
   if (r.ok) AC.audit(req, 'Изменил настройки рекламы', { area: 'ads', type: 'settings', reason: str(req.body.reason) || null, before: { k: before.k, minBid: before.minBid, homeSlots: before.homeSlots, enabled: before.enabled }, after: { k: ADS.AD.k, minBid: ADS.AD.minBid, homeSlots: ADS.AD.homeSlots, enabled: ADS.AD.enabled } });
   back(res, '/admin/ads?tab=set', r.ok && 'saved', r.error);
 });
+const adBack = (b, def) => (/^\/admin\//.test(str(b, 400)) ? str(b, 400) : def);
+const dayList = (v) => [].concat(v ?? []).map(String).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x));
+const titleOf = (id) => db.prepare('SELECT title FROM store_products WHERE id = ?').get(str(id))?.title;
 adminV2.post('/ads/resume', form, (req, res) => {
-  const r = ADS.adminResume(req.body.product, req.body.ctx);
-  if (r.ok) AC.audit(req, `Вернул рекламу (${r.count} дн.)`, { area: 'ads', type: 'product', id: str(req.body.product), label: db.prepare('SELECT title FROM store_products WHERE id = ?').get(str(req.body.product))?.title });
-  back(res, '/admin/ads?tab=stop', r.ok && 'saved', r.error || (r.skipped ? 'Сегодняшний день не вернули: у продавца не хватает денег на балансе.' : null));
+  const backTo = adBack(req.body.back, '/admin/ads?tab=stop'); const days = dayList(req.body.days);
+  if (!days.length) return back(res, backTo, null, 'Отметьте хотя бы один день.');
+  const r = ADS.adminResume(req.body.product, req.body.ctx, days);
+  if (r.ok) AC.audit(req, `Вернул рекламу (${r.count} дн.: ${days.map(ddmm).join(', ')})`, { area: 'ads', type: 'product', id: str(req.body.product), label: titleOf(req.body.product) });
+  back(res, backTo, r.ok && 'saved', r.error || (r.skipped ? 'Сегодняшний день не вернули: у продавца не хватает денег на балансе. Остальные дни вернули.' : null));
 });
 adminV2.post('/ads/stop', form, (req, res) => {
-  const reason = str(req.body.reason, 200); if (!reason) return back(res, '/admin/ads?tab=now', null, 'Укажите причину.');
-  const r = ADS.adminStop(req.body.product, req.body.ctx, reason);
-  if (r.ok) AC.audit(req, `Остановил рекламу (${r.count} дн.)`, { area: 'ads', type: 'product', id: str(req.body.product), label: db.prepare('SELECT title FROM store_products WHERE id = ?').get(str(req.body.product))?.title, reason });
-  back(res, '/admin/ads?tab=now', r.ok && 'stopped', r.error);
+  const backTo = adBack(req.body.back, '/admin/ads?tab=now'); const days = dayList(req.body.days);
+  if (!days.length) return back(res, backTo, null, 'Отметьте хотя бы один день.');
+  const reason = str(req.body.reason, 200);
+  const r = ADS.adminStop(req.body.product, req.body.ctx, reason, days);
+  if (r.ok) AC.audit(req, `Остановил рекламу (${r.count} дн.: ${days.map(ddmm).join(', ')})`, { area: 'ads', type: 'product', id: str(req.body.product), label: titleOf(req.body.product), reason: reason || null });
+  back(res, backTo, r.ok && 'stopped', r.error);
+});
+// Разбор 18: ручной вес товара (добавочные очки к весу в рекламе)
+adminV2.post('/ads/boost', form, (req, res) => {
+  const pid = str(req.body.product); const backTo = adBack(req.body.back, `/admin/products/s/${pid}#ads`);
+  const before = ADS.boostOf(pid);
+  const r = ADS.setBoost(pid, String(req.body.points || '0').replace(',', '.'), str(req.body.until), str(req.body.reason, 200), req.user.email);
+  if (r.ok) AC.audit(req, r.off ? 'Убрал ручной вес товара' : 'Задал ручной вес товара', { area: 'ads', type: 'product', id: pid, label: titleOf(pid), reason: str(req.body.reason, 200) || null, before: before ? before.points : 0, after: ADS.boostOf(pid)?.points || 0 });
+  back(res, backTo, r.ok && 'saved', r.error);
 });

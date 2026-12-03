@@ -764,7 +764,7 @@ const trackCheckout = (productId) => db.prepare('INSERT INTO store_product_stats
 const message = (orderId, sender, body, t = now(), kind = null) => db.prepare('INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?,?,?,?,?)').run(orderId, sender, body, t, kind);
 
 export function checkout(user, slug, options = {}, shownPrice) {
-  if (!user) return { status: 'error', message: 'Войдите, чтобы купить: вход по почте занимает полминуты.' };
+  if (!user) return { status: 'error', code: 'auth', message: 'Войдите, чтобы купить: вход по почте занимает полминуты.' };
   if (db.prepare('SELECT limited_at FROM users WHERE id = ?').get(user.id)?.limited_at) return { status: 'error', message: 'Покупки в аккаунте ограничены. Напишите в поддержку.' };
   const pre = publicProduct(slug);
   if (pre) trackCheckout(pre.id);
@@ -843,7 +843,7 @@ export function checkout(user, slug, options = {}, shownPrice) {
     event(p.store.id, 'order', `Новый заказ: ${p.title}`, `${price} ₽${variant ? ` · ${variant}` : ''}`, id);
     const left = p.delivery_type === 'auto' ? p.stock.free - 1 : p.stock_mode === 'limited' ? (p.stock_limit ?? 1) - 1 : null;
     if (left !== null && p.low_stock_on && left < p.low_stock_n) event(p.store.id, 'stock', left ? `Заканчивается: ${p.title}` : `Нет в наличии: ${p.title}`, `Осталось ${left} шт.`);
-    return { status: 'redirect', payUrl: `/account/orders/${id}`, orderId: id, storeId: p.store.id, productId: p.id, delivered: Boolean(key) };
+    return { status: 'redirect', payUrl: `/account/messages/${id}?new=1`, orderId: id, storeId: p.store.id, productId: p.id, delivered: Boolean(key) };
   });
   if (res.orderId) {
     fireTrigger(res.storeId, res.productId, res.orderId, 'new_order');

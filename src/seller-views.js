@@ -47,6 +47,7 @@ const short = (n) => (n >= 1e6 ? `${nfmt(Math.round(n / 1e5) / 10)} млн` : n 
 function xLabel(t, gran) {
   const d = new Date(t + MSK);
   if (gran === 'hour') return `${String(d.getUTCHours()).padStart(2, '0')}:00`;
+  if (gran === 'dh') return `${d.getUTCDate()}.${String(d.getUTCMonth() + 1).padStart(2, '0')} ${String(d.getUTCHours()).padStart(2, '0')}:00`;
   if (gran === 'min') return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
   if (gran === 'month') return MONTHS[d.getUTCMonth()].slice(0, 3);
   return `${d.getUTCDate()}.${String(d.getUTCMonth() + 1).padStart(2, '0')}`;

@@ -347,7 +347,8 @@ app.post('/api/checkout', limit('checkout', 60_000, 20), express.json({ limit: '
     return res.status(400).json({ status: 'error', code: 'bad_request' });
   }
   if (!catalog.getRowBySlug(slug).row && seller.publicProduct(slug)) return res.json(seller.checkout(req.user, slug, options, shownPrice));
-  if (config.demo || slug.startsWith('demo-')) return res.json({ status: 'error', code: 'demo', message: 'Покупка откроется после подключения Digiseller.' });
+  // DEMO: без Digiseller покупка сразу создаёт оплаченный заказ (убрать перед запуском)
+  if (config.demo || slug.startsWith('demo-')) return res.json(buyer.demoCheckout(req.user, slug, options, shownPrice) || { status: 'error', message: 'Покупка временно недоступна.' });
 
   // Повторный запрос с тем же ключом не создаёт новую подготовку оплаты
   const prev = db.prepare('SELECT * FROM checkout_attempts WHERE idempotency_key = ?').get(idempotencyKey);

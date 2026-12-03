@@ -291,14 +291,13 @@ const closeDispute = (neutral) => (req, res) => {
   const d = db.prepare('SELECT * FROM order_disputes WHERE order_id = ?').get(req.params.id);
   const reason = neutral ? [str(req.body.why, 80), str(req.body.reason, 300)].filter(Boolean).join('. ') : str(req.body.reason, 300);
   if (!d || d.status !== 'open') return back(res, ret, null, 'Спор уже закрыт.');
-  if (!reason) return back(res, ret, null, 'Укажите причину.');
   const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(d.order_id);
   const prev = ['delivered', 'completed', 'paid'].includes(d.prev_status) ? d.prev_status : 'delivered';
   db.prepare('UPDATE order_disputes SET status = ? WHERE order_id = ?').run(neutral ? 'closed' : 'seller', d.order_id);
   db.prepare('UPDATE orders SET status = ?, updated_at = ? WHERE id = ? AND status = ?').run(prev, now(), d.order_id, 'dispute');
   db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?, 'system', ?, ?, 'support')").run(d.order_id, neutral ? `Поддержка: спор закрыт без возврата. ${reason}` : `Поддержка: спор закрыт в пользу продавца. ${reason}`, now());
   if (o.store_id) S.event(o.store_id, 'dispute', neutral ? 'Спор закрыт без возврата' : 'Спор закрыт в вашу пользу', reason, o.id);
-  AC.setCase(`dispute:${d.order_id}`, { done_at: now(), outcome: neutral ? `Закрыт без возврата: ${reason}` : `Решено в пользу продавца: ${reason}` });
+  AC.setCase(`dispute:${d.order_id}`, { done_at: now(), outcome: neutral ? `Закрыт без возврата${reason ? `: ${reason}` : ''}` : `Решено в пользу продавца${reason ? `: ${reason}` : ''}` });
   AC.audit(req, neutral ? 'Закрыл спор без возврата' : 'Закрыл спор в пользу продавца', { area: 'disputes', type: 'order', id: d.order_id, label: `№ ${orderNo(d.order_id)}`, reason });
   back(res, ret, 'done');
 };
