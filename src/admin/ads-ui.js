@@ -15,7 +15,7 @@ export const dayPill = (st) => html`<span class="ad-st ad-st-${st}">${(ST[st] ||
 // Окно с выбором дней. kind: 'stop' (идущий сегодня + запланированные) или 'resume' (остановленные).
 export function daysModal(kind, x, name, backTo) {
   const today = ADS.dayKey();
-  const days = ADS.adminDaysOf(x.product_id, x.ctx, kind === 'stop' ? ['paid', 'running'] : ['stopped']);
+  const days = [...ADS.adminDaysOf(x.product_id, x.ctx, kind === 'stop' ? ['paid', 'running'] : ['stopped']).reduce((m, d) => { const o = m.get(d.day); if (o) o.bid += d.bid; else m.set(d.day, { ...d }); return m; }, new Map()).values()]; // несколько ставок на один день — одной строкой
   if (!days.length) return '';
   const bal = kind === 'resume' ? ADS.storeBalance(x.store_id) : null;
   const sum = days.reduce((n, d) => n + d.bid, 0);
