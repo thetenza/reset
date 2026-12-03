@@ -192,7 +192,7 @@ document.addEventListener('change', (e) => {
     const label = LBL[it.kind] || it.title; const no = it.no ? `№ ${it.no}` : '';
     const line = it.kind === 'chat' || LBL[it.kind] === undefined ? it.text : (it.text || it.title);
     n.innerHTML = `<span class="sz-push-i"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICO[it.kind] || '<circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16h.01"/>'}</svg></span><span class="sz-push-m"><span class="sz-push-h"><b>${esc(label)}</b>${no ? `<span class="sz-push-no">· ${esc(no)}</span>` : ''}${more ? `<em>+${more}</em>` : ''}</span>${line ? `<span class="sz-push-t">${esc(line.replace(/\s+/g, ' ').slice(0, 140))}</span>` : ''}</span><button type="button" class="sz-push-x" aria-label="Закрыть">×</button><i class="sz-push-bar"></i>`;
-    const out = () => { n.classList.add('is-out'); setTimeout(() => n.remove(), 250); };
+    const out = () => { n.classList.add('is-out'); setTimeout(() => n.remove(), 440); }; // разбор 03.12: успевает «залезть» в колокольчик
     n.querySelector('.sz-push-x').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); out(); });
     n.querySelector('.sz-push-bar').addEventListener('animationend', out);
     n.addEventListener('click', () => setTimeout(out, 50));

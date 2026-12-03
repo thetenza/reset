@@ -16,8 +16,8 @@ const auth = await import('../src/auth.js');
 
 test('настройка: проверка значения, история, откат', () => {
   assert.equal(ST.saveSetting('finance_payout_fee_pct', '50', 'boss@x.ru').ok, false); // больше предела
-  assert.equal(ST.saveSetting('finance_payout_fee_pct', '2', 'boss@x.ru').ok, true);
-  assert.equal(ST.setting('finance_payout_fee_pct'), 2);
+  assert.equal(ST.saveSetting('finance_payout_fee_pct', '3', 'boss@x.ru').ok, true);
+  assert.equal(ST.setting('finance_payout_fee_pct'), 3);
   assert.equal(ST.saveSetting('nope_key', '1', 'boss@x.ru').ok, false);
   assert.equal(ST.settingsHistory(5)[0].key, 'finance_payout_fee_pct');
 });

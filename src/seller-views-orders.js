@@ -4,6 +4,7 @@ import { caseBox, chatPhoto } from './views.js';
 import { html, raw } from './html.js';
 import { config } from './config.js';
 import { payCode, OSTATUS, TAG_COLORS, FEE_PCT, SLA_MS, HOLD_MS, canDeleteReview, REPLY_EDITS, chatEdit } from './seller.js';
+import { supportTopics } from './support-topics.js';
 import { I, rub, fmtDT, timeShort, leftTime, pill, thumb, flash, copyId, qs, pager, sortTh, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 const stars = (n) => html`<span class="sz-rate" aria-label="${n} из 5">${n} ${I.star}</span>`;
@@ -188,6 +189,17 @@ function historyBox(o, events = []) {
       </details>
 `;
 }
+// разбор 03.12: темы обращений — из админки (support-topics.js), у частых тем второй уровень, как в больших площадках
+// разбор 03.12: значок поддержки — облачко с хвостиком и вопросом, как на сайте; в кабинете чёрно-белый
+const SUP_ICO = raw('<svg viewBox="0 0 48 48" aria-hidden="true"><path class="sup-bg" d="M25 4C36.6 4 46 12.9 46 24S36.6 44 25 44c-3.3 0-6.4-.7-9.2-2L5.5 45.2c-.9.3-1.7-.6-1.4-1.5l3-9.2C5 31.4 4 27.8 4 24 4 12.9 13.4 4 25 4z"/><path class="sup-fg" d="M15.6 19.2a4.4 4.4 0 0 1 8.6 1.2c0 2.9-4.3 3.4-4.3 6M19.9 31h.01M28 19h8M28 24.5h8M28 30h5" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+const TOPIC_SUB = {
+  's-order': ['Покупатель не отвечает', 'Покупатель просит возврат', 'Срок автоподтверждения заказа'],
+  's-dispute': ['Покупатель открыл спор', 'Нужна помощь с решением'],
+  's-goods': ['Товар не проходит проверку', 'Выдача и склад ключей', 'Товар не в той категории'],
+  's-review': ['Несправедливый отзыв', 'Отзыв с оскорблениями'],
+  's-ads': ['Ставки и места в категориях', 'Списания за рекламу'],
+};
+const TOPIC_ICO = { 's-order': 'bag', 's-dispute': 'info', 's-goods': 'box', 's-ads': 'bolt', 's-review': 'star', 's-blocked': 'store', 's-category': 'plus', 's-other': 'chat' };
 export function chatsPage({ user, store, dialogs, active, counts, params, tags, scripts, buyerTags = [], history = [], events = null, eventsKind = '', eventsUnread = 0, support = null, supportInfo = { unread: 0, last: null }, flash: f = null }) {
   // разбор 10: иконка спора — весы на аватарке, там же маячок «поддержка написала»
   const o = active?.order;
@@ -210,9 +222,9 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
       </div>
     </form>
     <div class="sc-items">
-      <a class="sc-dlg sc-pin ${support ? 'is-on' : ''} ${supportInfo.unread ? 'is-unread' : ''}" href="${base}/support"><span class="sc-ava sc-ava-sys">${config.brand.slice(0, 1)}</span>
+      <a class="sc-dlg sc-pin ${support ? 'is-on' : ''} ${supportInfo.unread ? 'is-unread' : ''}" href="${base}/support"><span class="sc-ava sc-ava-sys sc-ava-sup">${SUP_ICO}</span>
         <span class="sc-dlg-m"><span class="sc-dlg-top"><b>Поддержка ${config.brand}</b>${supportInfo.last ? html`<time>${timeShort(supportInfo.last.created_at)}</time>` : ''}</span>
-          <span class="sc-last-row"><span class="sc-last">${supportInfo.last ? html`${supportInfo.last.sender === 'seller' ? 'Вы: ' : ''}${supportInfo.last.body || 'Фото'}` : 'Заказы, выплаты, правила площадки'}</span>${supportInfo.unread ? html`<span class="sz-n">${supportInfo.unread}</span>` : ''}</span></span></a>
+          <span class="sc-last-row"><span class="sc-last">${supportInfo.last ? html`${supportInfo.last.sender === 'seller' ? 'Вы: ' : ''}${supportInfo.last.body || 'Фото'}` : 'Заказы, споры, товары, реклама'}</span>${supportInfo.unread ? html`<span class="sz-n">${supportInfo.unread}</span>` : ''}</span></span></a>
       ${dialogs.length ? dialogs.map((d) => html`<a class="sc-dlg ${o && o.id === d.id ? 'is-on' : ''} ${d.unread ? 'is-unread' : ''}" href="${base}/${d.id}" data-dlg-text="${`${d.title} ${d.buyer} ${d.buyerEmail || ''} ${d.number}`.toLowerCase()}">
           <span class="sc-ava-box"><span class="sc-ava">${who(d).slice(0, 1).toUpperCase()}</span>${d.inDispute || d.caseNew ? html`<span class="sc-ava-disp ${d.caseNew ? 'has-new' : ''}" data-tip="${d.caseNew ? 'Заказ в споре · поддержка написала' : 'Заказ в споре'}" aria-label="Заказ в споре">${DISP_ICO.scales}</span>` : ''}</span>
           <span class="sc-dlg-m"><span class="sc-dlg-top"><b>${who(d)}</b><time>${timeShort(d.last?.created_at || d.created)}</time></span>
@@ -230,7 +242,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
     center = html`<section class="sc-conv" data-sl-chat="support" data-api="/seller/api/support" data-read="${support.readUpTo}" data-ph="${JSON.stringify({ store_name: store.name })}">
       <header class="sc-head">
         <a class="sz-ibtn sc-back" href="${base}" aria-label="Все чаты">${I.back}</a>
-        <span class="sc-ava sc-ava-sys">${config.brand.slice(0, 1)}</span>
+        <span class="sc-ava sc-ava-sys sc-ava-sup">${SUP_ICO}</span>
         <div class="sc-head-t"><b>Поддержка ${config.brand}</b><span>Служба поддержки площадки</span></div>
         <button type="button" class="sz-ibtn" data-chat-find aria-label="Поиск в чате">${I.search}</button>
       </header>
@@ -238,7 +250,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
       <div class="sc-body" data-chat-body>${bubbles(support.messages, support.readUpTo)}</div>
       <div class="sc-topics" data-topics aria-label="Тема обращения">
         <div class="sc-tp-h"><span data-tp-title>Выберите тему, так обращение попадёт к нужному сотруднику</span><button type="button" class="sc-tp-back" data-tp-back hidden>${I.chevL}Все темы</button></div>
-        <div class="sc-tp-grid" data-tp-grid><button type="button" class="sc-tp" data-tp="Заказ и покупатель" data-sub='["Покупатель не отвечает", "Покупатель просит возврат", "Спор с покупателем", "Срок автоподтверждения заказа"]'>${I.bag}<span>Заказ и покупатель</span></button><button type="button" class="sc-tp" data-tp="Товары" data-sub='["Товар не проходит модерацию", "Выдача и склад ключей", "Товар не в той категории"]'>${I.box}<span>Товары</span></button><button type="button" class="sc-tp" data-tp="Отзывы" data-sub='["Несправедливый отзыв", "Отзыв с оскорблениями"]'>${I.star}<span>Отзывы</span></button><button type="button" class="sc-tp" data-tp="Реклама" data-sub='["Ставки и места в категориях", "Списания за рекламу"]'>${I.bolt}<span>Реклама</span></button><button type="button" class="sc-tp" data-tp="Магазин и профиль" data-sub='["Магазин заблокирован", "Настройки магазина"]'>${I.store}<span>Магазин и профиль</span></button><button type="button" class="sc-tp" data-tp="Предложить категорию" data-sub='[]'>${I.plus}<span>Предложить категорию</span></button><button type="button" class="sc-tp" data-tp="Другой вопрос" data-sub="[]">${I.chat}<span>Другой вопрос</span></button></div>
+        <div class="sc-tp-grid" data-tp-grid>${supportTopics('seller').map((t) => html`<button type="button" class="sc-tp" data-tp="${t.label}" data-tp-id="${t.id}" data-text="${t.text}" data-sub="${JSON.stringify(TOPIC_SUB[t.id] || [])}">${I[TOPIC_ICO[t.id] || 'chat']}<span>${t.label}</span></button>`)}</div>
         <div class="sc-tp-sub" data-tp-sub hidden></div>
       </div>
       ${composer(scripts)}
@@ -247,7 +259,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
     side = html`<aside class="sc-side sc-sup" data-sc-panel aria-label="О поддержке">
       <div class="sc-side-h"><b>О поддержке</b></div>
       <div class="sc-sup-top">
-        <section class="sc-sup-card sc-sup-hero"><span class="sc-ava sc-ava-sys">${config.brand.slice(0, 1)}</span><div><b>Поддержка ${config.brand}</b><span>Служба поддержки площадки</span></div></section>
+        <section class="sc-sup-card sc-sup-hero"><span class="sc-ava sc-ava-sys sc-ava-sup">${SUP_ICO}</span><div><b>Поддержка ${config.brand}</b><span>Служба поддержки площадки</span></div></section>
         <section class="sc-sup-card"><h3>С чем поможем</h3>
           <ul class="sc-sup-list">
             <li><b>Заказы и споры</b><span>Покупатель не отвечает, просит возврат, открыл спор</span></li>

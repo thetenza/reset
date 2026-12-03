@@ -1228,18 +1228,18 @@ document.addEventListener('click', (e) => {
 
 // разбор 03.12: чат поддержки — тема → подтема; в начало сообщения ставится путь «Тема › Подтема», его видит поддержка в админке
 (() => {
-  const fill = (wrap, path) => { const ta = wrap.closest('.sc-conv')?.querySelector('textarea[name="body"]'); if (!ta) return;
-    const rest = ta.value.replace(/^Тема: [^\n]*\n?/, ''); ta.value = `Тема: ${path}\n${rest}`; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.dispatchEvent(new Event('input', { bubbles: true })); };
+  const fill = (wrap, path, text = '') => { const ta = wrap.closest('.sc-conv')?.querySelector('textarea[name="body"]'); if (!ta) return;
+    const rest = ta.value.replace(/^Тема: [^\n]*\n?/, ''); ta.value = `Тема: ${path}\n${rest || text || ''}`; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.dispatchEvent(new Event('input', { bubbles: true })); };
   const back = (w) => { w.querySelector('[data-tp-grid]').hidden = false; w.querySelector('[data-tp-sub]').hidden = true; w.querySelector('[data-tp-back]').hidden = true; w.querySelector('[data-tp-title]').textContent = 'Выберите тему, так обращение попадёт к нужному сотруднику'; };
   document.addEventListener('click', (e) => {
     const w = e.target.closest?.('[data-topics]'); if (!w) return;
     if (e.target.closest('[data-tp-back]')) { back(w); return; }
-    const s2 = e.target.closest('.sc-tp-s'); if (s2) { w.querySelectorAll('.sc-tp-s').forEach((x) => x.classList.toggle('is-on', x === s2)); fill(w, s2.dataset.path); return; }
+    const s2 = e.target.closest('.sc-tp-s'); if (s2) { w.querySelectorAll('.sc-tp-s').forEach((x) => x.classList.toggle('is-on', x === s2)); fill(w, s2.dataset.path, s2.dataset.text); return; }
     const t = e.target.closest('[data-tp]'); if (!t) return;
     let sub = []; try { sub = JSON.parse(t.dataset.sub || '[]'); } catch {}
-    if (!sub.length) { fill(w, t.dataset.tp); return; }
+    if (!sub.length) { fill(w, t.dataset.tp, t.dataset.text); return; }
     const box = w.querySelector('[data-tp-sub]'); box.textContent = '';
-    sub.forEach((x) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sc-tp-s'; b.dataset.path = `${t.dataset.tp} › ${x}`; const sp = document.createElement('span'); sp.textContent = x; b.append(sp); box.append(b); });
+    sub.forEach((x) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sc-tp-s'; b.dataset.path = `${t.dataset.tp} › ${x}`; b.dataset.text = t.dataset.text || ''; const sp = document.createElement('span'); sp.textContent = x; b.append(sp); box.append(b); });
     w.querySelector('[data-tp-grid]').hidden = true; box.hidden = false; w.querySelector('[data-tp-back]').hidden = false; w.querySelector('[data-tp-title]').textContent = t.dataset.tp;
   });
 })();

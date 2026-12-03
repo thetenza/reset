@@ -353,7 +353,17 @@ export function event(storeId, kind, title, text = null, orderId = null) {
 export const events = (store, limit = 50, kind = '') => (kind ? db.prepare('SELECT * FROM store_events WHERE store_id = ? AND kind IN (SELECT value FROM json_each(?)) ORDER BY id DESC LIMIT ?').all(store.id, JSON.stringify(kind === 'stock' ? ['stock', 'product'] : kind === 'finance' ? ['finance', 'credit'] : [kind]), limit)
   : db.prepare('SELECT * FROM store_events WHERE store_id = ? ORDER BY id DESC LIMIT ?').all(store.id, limit));
 // Живые уведомления (3.12.1): новые события и сообщения покупателей после курсоров
+// Тестовые уведомления только на предпросмотре (Render), чтобы проверять вид и анимацию. Перед запуском — LAUNCH-TODO.
+const testAt = new Map();
+const TEST_PUSH = [['order', 'Новый заказ', 'GTA VI ключ PlayStation 5, Турция · 4 990 ₽'], ['chat', 'Сообщение', 'Здравствуйте! Ключ пришёл, спасибо'], ['finance', 'Заявка на вывод', 'Заявка на 5 000 ₽ принята'], ['review', 'Новый отзыв', '5 ★ «Всё быстро, рекомендую»'], ['dispute', 'Спор', 'Покупатель открыл спор по заказу'], ['stock', 'Склад', 'Ключей осталось меньше 10']];
+function testPush(store) {
+  if (!(config.isPreview || config.demo)) return;
+  const t = testAt.get(store.id) || 0; if (Date.now() - t < 30_000) return;
+  if (t) { const [k, title, text] = TEST_PUSH[Math.floor(Math.random() * TEST_PUSH.length)]; event(store.id, k, title, text); }
+  testAt.set(store.id, Date.now());
+}
 export function live(store, evAfter, msgAfter) {
+  testPush(store); // разбор 03.12: на предпросмотре — тестовое уведомление раз в 30 с
   const maxEv = db.prepare('SELECT MAX(id) AS id FROM store_events WHERE store_id = ?').get(store.id).id || 0;
   const maxMsg = db.prepare("SELECT MAX(m.id) AS id FROM order_messages m JOIN orders o ON o.id = m.order_id WHERE o.store_id = ? AND m.sender = 'buyer'").get(store.id).id || 0;
   const fresh = evAfter != null && msgAfter != null;

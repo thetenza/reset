@@ -8,7 +8,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS store_support (
   images TEXT, created_at INTEGER NOT NULL, read_at INTEGER)`);
 db.exec('CREATE INDEX IF NOT EXISTS store_support_store ON store_support (store_id, id)');
 
-const WELCOME = `Здравствуйте! Это поддержка ${config.brand}. Пишите сюда по заказам, выплатам, спорам и правилам площадки — обычно отвечаем в течение часа.`;
+const WELCOME = `Здравствуйте! Это поддержка ${config.brand}. Выберите тему внизу или просто напишите: номер заказа и что произошло. Так мы быстрее разберёмся и поможем.`;
 const row = (m) => ({ id: m.id, sender: m.sender === 'support' ? 'support' : 'seller', body: m.body, created_at: m.created_at, kind: null, images: m.images ? JSON.parse(m.images) : [] });
 
 export function supportThread(store, after = 0) {
