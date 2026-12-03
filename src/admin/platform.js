@@ -200,7 +200,7 @@ adminV2.get('/content/preview', async (req, res) => {
   if (setting('public_home_spot') === false) body = body.replace('class="glass glass-orange spot-box"', 'class="glass glass-orange spot-box is-off"').replace(/(class="glass glass-orange spot-box is-off"[^>]*>)/, `$1${band}`);
   if (setting('public_home_topup') === false) body = body.replace('class="glass topup2"', 'class="glass topup2 is-off"').replace(/(class="glass topup2 is-off"[^>]*>)/, `$1${band}`);
   res.set('X-Frame-Options', 'SAMEORIGIN').set('Content-Security-Policy', "default-src 'self'; img-src 'self' https: data: blob:; style-src 'self'; script-src 'self'; frame-ancestors 'self'");
-  res.send(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script src="/static/theme.js"></script><link rel="stylesheet" href="/static/styles.css"><link rel="stylesheet" href="/static/admin-prev.css"></head><body class="ad-prev"><main id="main">${body}</main>${topup.length ? '<script src="/static/topup.js" defer></script>' : ''}</body></html>`);
+  res.send(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script src="/static/theme.js"></script><link rel="stylesheet" href="/static/styles.css"><link rel="stylesheet" href="/static/admin-prev.css"><base target="_blank"><script src="/static/admin-prev.js"></script></head><body class="ad-prev"><main id="main">${body}</main>${topup.length ? '<script src="/static/topup.js" defer></script>' : ''}</body></html>`);
 });
 const bigParse = express.urlencoded({ extended: true, limit: '16mb' });
 // Разбор 11.48: редактор пополнения как на GGSEL — вкладки слева (вкл/выкл, порядок), справа всё о вкладке:
@@ -225,7 +225,7 @@ function topupEditor(topup, ttRaw) {
   const ICONS = { steam: 'Steam', ps: 'PlayStation', xbox: 'Xbox', gta: 'GTA', tg: 'Telegram', apple: 'Apple' };
   return html`<section id="topup" class="ad-sec">
     <div class="ad-sec-h"><h2 class="sz-h2">Главные товары и пополнение</h2></div>
-    <div class="ad-sc-flags">${flag('public_home_spot', spotOn, 'Главные товары (топ-3)', 'Три места продавцов из аукциона рекламы. Сами товары выбирает аукцион, здесь только показ.')}
+    <div class="ad-sc-flags">${flag('public_home_spot', spotOn, 'Главные товары (топ-3)', html`Три места продавцов из аукциона рекламы. Кто сейчас на них и ставки — в разделе <a href="/admin/ads">Реклама</a>. Клик по товару откроет его на сайте.`)}
       ${flag('public_home_topup', topOn, 'Пополнение сервисов', 'Вкладки, цены и регионы настраиваются ниже.')}</div>
     <div class="ad-sc-frame"><iframe src="/admin/content/preview" title="Так блок выглядит на сайте" loading="lazy" data-sc-frame></iframe></div>
     <div class="ad-sec-h ad-tu-h"><h3 class="sz-h3">Вкладки пополнения ${tip('Слева вкладки: тумблер включает, стрелки меняют порядок. Справа — настройки выбранной вкладки по шагам.')}</h3>
