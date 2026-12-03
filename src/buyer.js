@@ -316,7 +316,8 @@ const CLAUDE_DESC = `📦 Что вы получаете
 export function seedDemoOrders(userId) {
   if (!config.demo) return;
   // Если есть настоящие заказы — примеры не добавляем; недостающие примеры досыпаются по одному
-  if (db.prepare("SELECT 1 FROM orders WHERE user_id = ? AND source != 'demo' LIMIT 1").get(userId)) return;
+  // Покупки в предпросмотре (демо-оплата, магазины продавцов) — тоже тестовые: примеры не прячем (разбор 22)
+  if (db.prepare("SELECT 1 FROM orders WHERE user_id = ? AND source NOT IN ('demo', 'store') LIMIT 1").get(userId)) return;
   const day = 86_400_000;
   const iso = (ms) => new Date(ms).toISOString();
   const t = now();
@@ -475,6 +476,9 @@ export function seedDemoMessages(userId) {
     ins.run(o.id, 'system', 'Заказ оплачен.', t + 1000, t + 1000);
     if (done) {
       ins.run(o.id, 'seller', 'Здравствуйте! Спасибо за покупку. Товар выдан: ключ и инструкция — ниже, в «Деталях заказа».', t + 60_000, o.status === 'completed' ? t + 120_000 : null);
+      // пример автосообщения с кодом: нажатие копирует код (проверка «Скопировано»)
+      db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, read_at, kind) VALUES (?, 'seller', ?, ?, ?, 'auto')")
+        .run(o.id, 'Промокод на скидку 5% на следующую покупку: {{RESET5}}', t + 61_000, o.status === 'completed' ? t + 120_000 : null);
       if (o.status === 'completed') {
         ins.run(o.id, 'buyer', 'Всё пришло, спасибо!', t + 300_000, t + 360_000);
         ins.run(o.id, 'seller', 'Рады помочь! Будем благодарны за отзыв.', t + 400_000, t + 500_000);

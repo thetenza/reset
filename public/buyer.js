@@ -745,16 +745,30 @@ function msgHints() {
   if (!k || !btn) return;
   // Разбор 21: только на первых 3 заказах; через 2,5 с (успеть прочитать приветствие) мигают «Детали заказа» и «Показать инструкцию»,
   // пока покупатель не нажмёт одну из них; подсказка «Ваш товар… под чатом» появляется вместе с миганием
-  if (btn.dataset.hint !== '1' || detIsSeen() || btn.classList.contains('is-blink') || msgHints.pending === k) return;
+  if (btn.dataset.hint !== '1' || detIsSeen()) return;
+  // кнопку могут перерисовать (новые сообщения) — состояние держим по заказу, а не по элементу
+  const apply = (b) => {
+    b.classList.add('is-blink');
+    document.querySelectorAll('.conv-body .msg-instr').forEach((x) => x.classList.add('is-blink'));
+    // нажатие гасит мигание через общий обработчик [data-scroll-details] → detSeen()
+    if (msgHints.tipGone === k || b.querySelector('.conv-order-tip')) return;
+    b.insertAdjacentHTML('beforeend', '<span class="conv-order-tip" role="status">Ваш товар, инструкция и оценка — под чатом.<b>Нажмите для быстрого спуска</b></span>');
+    // подсказка уходит при наведении на кнопку или сама через 30 с; мигание — до нажатия
+    const hideTip = () => { msgHints.tipGone = k; document.querySelectorAll('.conv-order-tip').forEach((t) => { t.classList.add('is-out'); setTimeout(() => t.remove(), 250); }); };
+    b.addEventListener('mousemove', hideTip, { once: true }); // именно движение мыши по кнопке, а не появление кнопки под курсором
+    clearTimeout(msgHints.tipT); msgHints.tipT = setTimeout(hideTip, 30000);
+  };
+  if (msgHints.active === k) { apply(btn); return; }
+  if (msgHints.pending === k) return;
   msgHints.pending = k;
   setTimeout(() => {
     msgHints.pending = null;
     const b = document.querySelector('.conv-order');
     if (!b || detKey() !== k || detIsSeen()) return;
-    b.classList.add('is-blink');
-    document.querySelectorAll('.conv-body .msg-instr').forEach((x) => x.classList.add('is-blink'));
-    if (!b.querySelector('.conv-order-tip')) b.insertAdjacentHTML('beforeend', '<span class="conv-order-tip" role="status">Ваш товар, инструкция и оценка — под чатом.<b>Нажмите, чтобы перейти</b></span>');
-    b.addEventListener('click', detSeen, { once: true });
+    msgHints.active = k; apply(b);
+    // страховка: если кнопку перерисовали, вернуть мигание и подсказку (пока не нажали и не навели)
+    clearInterval(msgHints.iv);
+    msgHints.iv = setInterval(() => { const c = document.querySelector('.conv-order'); if (!c || detKey() !== k || detIsSeen()) { clearInterval(msgHints.iv); return; } apply(c); }, 1000);
   }, 2500);
 }
 window.addEventListener('resize', msgFit);

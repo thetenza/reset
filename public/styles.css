@@ -3974,3 +3974,20 @@ button.od-repeat { border: 0; font-family: inherit; cursor: pointer; }
 .conv-order-tip b { display: block; margin-top: 2px; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .msg-instr.is-blink::after { animation: none !important; opacity: .3; } }
 :root[data-theme="dark"] .g7-best.bo-c::before, :root[data-theme="dark"] .g7-best.bo-d::before { color: #c4b2ff !important; }
+
+/* ===== Разбор 22 ===== */
+/* Каталог: список разделов чуть ниже (мышь от кнопки «Каталог» не задевает второй раздел); без пустого места снизу; «Все N категорий» рядом с названием */
+.cva-secs { padding-top: 22px !important; }
+.cva-panes { min-height: 0 !important; padding-top: 18px !important; }
+.cva-hrow { justify-content: flex-start !important; gap: 18px !important; }
+.cva-more { display: none !important; }
+/* «Лучшее предложение»: отступ до «Все сделки защищены» как от шапки; «Купить» ниже; без движения при наведении */
+.g6-side { gap: 20px !important; }
+.g7-best-btn { height: 40px !important; padding-top: 0 !important; padding-bottom: 0 !important; display: inline-flex !important; align-items: center; }
+.g7-best, .g7-best:hover { transform: none !important; transition: none !important; }
+/* Чат после покупки: ровная мягкая подсветка вокруг кнопки (одинаковая со всех сторон), без отдельной рамки */
+.conv-order.is-blink::after, .msg-instr.is-blink::after, .beacon::after { content: none !important; animation: none !important; }
+@keyframes softRing { 0%, 100% { outline-color: transparent; } 50% { outline-color: color-mix(in srgb, var(--text) 32%, transparent); } }
+.conv-order.is-blink, .msg-instr.is-blink, .od-chat.beacon { outline: 2px solid transparent; outline-offset: 3px; animation: softRing 2.6s ease-in-out infinite !important; }
+@media (prefers-reduced-motion: reduce) { .conv-order.is-blink, .msg-instr.is-blink, .od-chat.beacon { animation: none !important; outline-color: color-mix(in srgb, var(--text) 25%, transparent); } }
+.conv-order-tip.is-out { opacity: 0; transform: translateY(-4px); transition: opacity .25s, transform .25s; }
