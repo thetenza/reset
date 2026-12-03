@@ -49,7 +49,7 @@ export function menuCounts() {
 export const send = (req, res, opts) => res.send(String(shell(req, { ...opts, counts: menuCounts(), body: html`${flash(flashOf(req))}${opts.body}` })));
 const FLASH = { saved: 'Сохранено', blocked: 'Заблокировано', unblocked: 'Разблокировано', sessions: 'Все сессии завершены', refund: 'Возврат оформлен', sent: 'Отправлено',
   done: 'Отмечено как решённое', reopened: 'Обращение снова открыто', approved: 'Товар одобрен', rejected: 'Товар снят с продажи', hidden: 'Скрыто', shown: 'Возвращено',
-  deleted: 'Удалено', added: 'Добавлено', imported: 'Импорт выполнен', stopped: 'Реклама остановлена', note: 'Заметка сохранена', moved: 'Товары перенесены' };
+  deleted: 'Удалено', added: 'Добавлено', imported: 'Импорт выполнен', stopped: 'Реклама остановлена', note: 'Заметка сохранена', moved: 'Товары перенесены', resumed: 'Реклама возвращена', reopenedDispute: 'Спор снова открыт', disputeOpened: 'Спор открыт', boost: 'Ручной вес сохранён' };
 export const flashOf = (req) => (req.query.err ? { ok: false, text: str(req.query.err, 300) } : FLASH[req.query.ok] ? { ok: true, text: FLASH[req.query.ok] } : null);
 export const back = (res, url, ok, err) => { const u = new URL(url, 'http://x'); if (err) u.searchParams.set('err', err); else if (ok) u.searchParams.set('ok', ok); res.redirect(u.pathname + u.search + u.hash); };
 export function paginate(list, q, sizes = [20, 50, 100]) {

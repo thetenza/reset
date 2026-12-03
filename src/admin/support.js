@@ -323,7 +323,7 @@ adminV2.post('/support/dispute/:id/reopen', form, (req, res) => {
   if (o.store_id) S.event(o.store_id, 'dispute', 'Спор открыт снова', reason, o.id);
   AC.setCase(`dispute:${d.order_id}`, { done_at: null, outcome: null, assignee: req.user.email });
   AC.audit(req, 'Отменил решение и открыл спор снова', { area: 'disputes', type: 'order', id: d.order_id, label: `№ ${orderNo(d.order_id)}`, reason });
-  back(res, ret, 'reopened');
+  back(res, ret, 'reopenedDispute');
 });
 
 // ---------- Возвраты: кому и сколько вернули, отправлены ли деньги ----------
