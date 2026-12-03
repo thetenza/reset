@@ -522,6 +522,15 @@ db.exec(`CREATE TABLE IF NOT EXISTS order_disputes (
   ticket_id TEXT,
   created_at INTEGER NOT NULL
 )`);
+// разбор 19: когда спор закрыт — от этого считаются сутки, пока ещё можно писать поддержке; потом окно только для чтения
+try { db.exec('ALTER TABLE order_disputes ADD COLUMN closed_at INTEGER'); } catch {}
+db.exec(`CREATE TRIGGER IF NOT EXISTS disp_closed_at AFTER UPDATE OF status ON order_disputes
+  WHEN OLD.status = 'open' AND NEW.status <> 'open' AND NEW.closed_at IS NULL
+  BEGIN UPDATE order_disputes SET closed_at = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) WHERE order_id = NEW.order_id; END`);
+// продавец сам вернул деньги — спор решён в пользу покупателя
+db.exec(`CREATE TRIGGER IF NOT EXISTS disp_refunded AFTER UPDATE OF status ON orders
+  WHEN NEW.status = 'refunded'
+  BEGIN UPDATE order_disputes SET status = 'buyer' WHERE order_id = NEW.id AND status = 'open'; END`);
 export const DISPUTE_REASONS = { not_received: 'Товар не пришёл', not_working: 'Не работает', mismatch: 'Не соответствует описанию', other: 'Другое' };
 const H = 3_600_000; // сроки — из настроек админки
 const H24 = () => Number(setting('buyer_refund_after_hours')) * H; const H48 = () => Number(setting('buyer_dispute_hours')) * H;
@@ -530,8 +539,9 @@ const H24 = () => Number(setting('buyer_refund_after_hours')) * H; const H48 = (
 export const caseMsgs = (orderId, side) => { try { return db.prepare('SELECT sender, body, created_at FROM case_msgs WHERE order_id = ? AND side = ? ORDER BY id').all(orderId, side); } catch { return []; } };
 export function helpActions(o) {
   const d = db.prepare('SELECT * FROM order_disputes WHERE order_id = ?').get(o.id);
-  if (d) return { dispute: d, support: caseMsgs(o.id, 'buyer') };
   const t = now();
+  // спор закрыт без возврата — покупатель может открыть его снова, пока заказ не завершён
+  if (d) return { dispute: d, support: caseMsgs(o.id, 'buyer'), canDispute: d.status !== 'open' && o.status === 'delivered' };
   const paidAt = o.paidAt ? Date.parse(o.paidAt) : 0;
   const deliveredAt = o.deliveredAt ? Date.parse(o.deliveredAt) : 0;
   return {
@@ -544,13 +554,14 @@ export function openDispute(userId, orderId, { kind, reason, text }) {
   const r = orderFor(userId, orderId);
   if (r.error) return { ok: false, error: r.error };
   const o = r.order; const a = helpActions(o);
-  if (a.dispute) return { ok: false, error: 'exists' };
+  if (a.dispute && !(kind === 'dispute' && a.canDispute)) return { ok: false, error: 'exists' };
   if (!DISPUTE_REASONS[reason]) return { ok: false, error: 'reason' };
   if (kind === 'dispute' ? !a.canDispute : kind === 'refund' ? !a.canRefund : true) return { ok: false, error: 'not_allowed' };
   const body = String(text || '').trim().slice(0, 2000) || null;
   const t = now();
   tx(() => {
-    db.prepare('INSERT INTO order_disputes (order_id, user_id, kind, reason, text, prev_status, created_at) VALUES (?,?,?,?,?,?,?)').run(o.id, userId, kind, reason, body, o.status, t);
+    if (a.dispute) db.prepare("UPDATE order_disputes SET kind = ?, reason = ?, text = ?, prev_status = ?, status = 'open', closed_at = NULL, created_at = ? WHERE order_id = ?").run(kind, reason, body, o.status, t, o.id);
+    else db.prepare('INSERT INTO order_disputes (order_id, user_id, kind, reason, text, prev_status, created_at) VALUES (?,?,?,?,?,?,?)').run(o.id, userId, kind, reason, body, o.status, t);
     db.prepare("UPDATE orders SET status = 'dispute', updated_at = ? WHERE id = ?").run(t, o.id);
     db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at) VALUES (?, 'system', ?, ?)")
       .run(o.id, kind === 'dispute' ? 'По заказу открыт спор. Деньги заморожены до решения поддержки.' : 'Покупатель запросил возврат. Деньги заморожены до решения поддержки.', t);

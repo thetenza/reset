@@ -16,6 +16,7 @@ export const HOLD_MS = 48 * 3_600_000;                             // удерж
 export const SLA_MS = 24 * 3_600_000;                              // срок ручной выдачи
 export const PAYOUT_MIN = 1000;
 export const PAYOUT_MAX = 100000;
+export const CASE_WRITE_MS = 24 * 3_600_000; // разбор 19: после закрытия спора сутки можно писать поддержке
 export const KEYS_PER_UPLOAD = 2000;
 const NEVER = 8.64e15;                                             // «ещё не доставлен» для удержания
 
@@ -1043,7 +1044,11 @@ export function orderView(o) {
     amount: o.amount, feePct: snap.fee_pct ?? FEE_PCT, fee: round2(o.amount - net(o.amount, snap.fee_pct ?? FEE_PCT)), net: net(o.amount, snap.fee_pct ?? FEE_PCT), status: o.status,
     statusInfo: OSTATUS[o.status] || { label: o.status, tone: 'gray' }, paidAt: o.paid_at, deliveredAt: o.delivered_at, completedAt: o.completed_at,
     isNew: !o.seller_opened_at, buyerId: o.user_id, buyer: buyerName(u, o.user_id), buyerEmail: maskEmail(u?.email), productId: o.store_product_id, refundAmount: o.refund_amount ?? null,
-    dispute: db.prepare('SELECT kind, reason, text, created_at FROM order_disputes WHERE order_id = ?').get(o.id) || null,
+    dispute: (() => { const d = db.prepare('SELECT kind, reason, text, status, closed_at, created_at FROM order_disputes WHERE order_id = ?').get(o.id); if (!d) return null;
+      // разбор 19: спор закрыт — метка «Спор закрыт», статус «Заказ завершён», сутки ещё можно писать поддержке
+      const closed = d.status !== 'open' || !['dispute', 'refunding'].includes(o.status);
+      const closedAt = closed ? (d.closed_at || Date.parse(o.updated_at) || Number(o.updated_at) || Date.now()) : null;
+      return { ...d, closed, closedAt, writeUntil: closed ? closedAt + CASE_WRITE_MS : null, outcome: !closed ? '' : d.status === 'seller' ? 'в вашу пользу' : d.status === 'buyer' || o.status === 'refunded' ? 'возврат покупателю' : 'без возврата' }; })(),
     caseMsgs: (() => { try { return db.prepare("SELECT sender, body, images, created_at, read_at FROM case_msgs WHERE order_id = ? AND side = 'seller' ORDER BY id").all(o.id); } catch { return []; } })(), // спор: переписка с поддержкой, покупатель не видит
     deliveryType: snap.delivery_type || 'auto', manualMode: snap.manual_mode || null, created: o.created_at,
     slaDue: o.paid_at ? Date.parse(o.paid_at) + SLA_MS : null, releaseAt: deliveredT ? deliveredT + HOLD_MS : null,
@@ -1217,7 +1222,7 @@ export function dialogs(store, q = {}) {
   const unread = db.prepare("SELECT COUNT(*) AS n FROM order_messages m WHERE order_id = ? AND sender = 'buyer' AND read_at IS NULL AND id > COALESCE((SELECT MAX(s2.id) FROM order_messages s2 WHERE s2.order_id = m.order_id AND s2.sender = 'seller'), 0)");
   const tagMap = {};
   db.prepare('SELECT bt.buyer_id, t.* FROM store_buyer_tags bt JOIN store_tags t ON t.id = bt.tag_id WHERE bt.store_id = ?').all(store.id).forEach((t) => { (tagMap[t.buyer_id] ||= []).push(t); });
-  const disp = db.prepare("SELECT 1 FROM order_disputes WHERE order_id = ? AND kind <> 'refund'");
+  const disp = db.prepare("SELECT 1 FROM order_disputes WHERE order_id = ? AND kind <> 'refund' AND status = 'open'");
   // разбор 9: маячок, если поддержка написала в спор, а продавец ещё не открыл
   const caseNew = (id) => { try { return db.prepare("SELECT COUNT(*) AS n FROM case_msgs WHERE order_id = ? AND side = 'seller' AND sender = 'support' AND read_at IS NULL").get(id).n; } catch { return 0; } };
   let list = rows.map((o) => ({ ...o, last: last.get(o.id) || null, unread: unread.get(o.id).n, tags: tagMap[o.buyerId] || [], caseNew: caseNew(o.id), inDispute: o.status === 'dispute' || (['paid', 'delivered'].includes(o.status) && Boolean(disp.get(o.id))) }));
@@ -1350,7 +1355,7 @@ export function requestPayout(store, body) {
     if (!DETAILS_RE[method].test(details)) return { ok: false, error: DETAILS_ERR[method] };
   }
   if (!(amount >= PAYOUT_MIN)) return { ok: false, error: `Минимальная сумма вывода — ${PAYOUT_MIN} ₽.` };
-  if (amount > PAYOUT_MAX) return { ok: false, error: `Максимальная сумма за один вывод — ${PAYOUT_MAX} ₽.` };
+  if (amount > PAYOUT_MAX * (1 + (Number(setting('finance_payout_fee_pct')) || 0) / 100) + 1) return { ok: false, error: `Максимальная сумма за один вывод — ${PAYOUT_MAX} ₽ на карту.` };
   return tx(() => {
     const b = balance(store);
     if (amount > b.available + 0.001) return { ok: false, error: `На балансе доступно ${b.available} ₽.` };

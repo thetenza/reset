@@ -28,6 +28,8 @@ export const topupModal = (back, canTopup) => html`<template data-modal-tpl="top
   </form>
 </template>`;
 
+// разбор 19: минимальная ставка в $ — округляем вверх, как при проверке (иначе в тексте 0,12 $, а принимается от 0,13 $)
+const minBidU = () => `${(Math.ceil(AD.minBid / usdRate() * 100) / 100).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
 function planTab({ plan, templates, balance, nav = '' }) {
   const { dates, today, rows } = plan;
   const prev = addDays(plan.start, -14) > today ? addDays(plan.start, -14) : null;
@@ -37,7 +39,7 @@ function planTab({ plan, templates, balance, nav = '' }) {
   const fill = (r) => html`<details class="rk-rfill" data-rfill><summary class="sz-btn sz-btn-ghost rk-rfill-btn">Заполнить ${I.chevD}</summary>
     <div class="rk-rfill-pop">
       <button type="button" class="rk-rfill-x" data-rfill-x aria-label="Закрыть" data-tip="Закрыть">${I.x}</button>
-      <label class="sz-field"><span>Ставка за день</span><span class="sz-money"><input inputmode="numeric" placeholder="от ${AD.minBid}" data-rfill-bid aria-label="Ставка за день"><i>₽</i></span></label>
+      <label class="sz-field"><span>Ставка за день</span><span class="sz-money"><input inputmode="numeric" placeholder="от ${minBidU()}" data-rfill-bid aria-label="Ставка за день"><i>₽</i></span></label>
       <div class="sz-field"><span>Сколько дней, с завтра</span><span class="sz-seg rk-rfill-days">${[1, 3, 7, 14].map((n, k) => html`<label><input type="radio" name="rd-${r.product}-${r.ctx}" value="${n}" ${k === 2 ? 'checked' : ''}><span>${n}</span></label>`)}</span></div>
       <p class="rk-rfill-note">«Очистить строку» убирает ставки на все будущие дни товара.</p>
       <div class="rk-rfill-acts"><button type="button" class="sz-btn sz-btn-ghost" data-rfill-clear>Очистить строку</button><button type="button" class="sz-btn sz-btn-ink" data-rfill-go>Вписать</button></div>
@@ -81,7 +83,7 @@ function planTab({ plan, templates, balance, nav = '' }) {
       <ol class="rk-steps"><li>Впишите ставку в клетку дня или нажмите «Заполнить» у товара.</li><li>Нажмите «Сохранить» — показ запланируется, деньги сейчас не спишутся.</li><li>Каждый день в 00:00 МСК с баланса спишется ставка за этот день, и реклама начнётся.</li></ol>
       <div class="rk-legend"><span><i class="rk-lg rk-lg-paid"></i>Запланировано</span><span><i class="rk-lg rk-lg-new"></i>Новая ставка, ещё не сохранена</span><span><i class="rk-lg rk-lg-del"></i>Вы стёрли ставку — после сохранения запланированный показ отменится</span></div>
       <p>Если в 00:00 денег на балансе не хватит или товар закончится, день не начнётся и ничего не спишется. Если товар закончится днём, за часы без показа деньги вернутся. Запланированный показ можно отменить или изменить до начала дня.</p>
-      <p>Ставка — за товар на сутки, от ${rub(AD.minBid)}. Чем больше ставка, тем выше товар. Чужие ставки не видны.</p>
+      <p>Ставка — за товар на сутки, от ${minBidU()}. Чем больше ставка, тем выше товар. Чужие ставки не видны.</p>
       <p><b>Ставка в подкатегории помогает и в категории выше.</b> Например, товар стоит в подкатегории «Ключи», а она входит в категорию «Игры». Ставка в «Ключах» поднимает товар в «Ключах» на полную сумму, а в «Играх» добавляет 10% от ставки. Если у магазина таких ставок несколько, вторая добавляет 5%, третья 2,5%, и дальше каждая вдвое меньше.</p>
       <p><b>Пример</b>: категория «Игры», в ней подкатегория «Ключи».</p>
       <ol class="rk-steps"><li>Продавец 1 ставит 1,00 $ прямо в «Игры».</li><li>Продавец 2 ставит 1,00 $ в «Ключи». В «Играх» его товар получает коэффициент ×1,10: засчитывается 10% этой ставки.</li><li>Ещё Продавец 2 ставит 0,20 $ прямо в «Игры». Вместе с коэффициентом это слабее, чем 1,00 $ Продавца 1.</li><li>Итог в «Играх»: Продавец 1 выше, Продавец 2 ниже. В «Ключах» Продавец 2 первый.</li></ol>

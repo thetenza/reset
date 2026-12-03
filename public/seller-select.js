@@ -186,15 +186,24 @@ document.addEventListener('change', (e) => {
     } catch {}
   };
   // Компактное уведомление: выезжает над колокольчиком в меню и плавно исчезает. Одновременно одно, остальные — счётчиком «ещё N».
+  // разбор 19: ровно по ширине пунктов меню — одинаковые отступы слева и справа
+  const place = () => {
+    if (!box) return; const l = document.querySelector('.sz-side .sz-link');
+    const wide = innerWidth > 860 && document.documentElement.dataset.side !== 'mini' && l;
+    if (!wide) { ['left', 'width'].forEach((k) => box.style.removeProperty(k)); return; }
+    const r = l.getBoundingClientRect(); box.style.setProperty('left', `${Math.round(r.left)}px`, 'important'); box.style.setProperty('width', `${Math.round(r.width)}px`, 'important');
+  };
+  addEventListener('resize', place);
   const push = window.szPush = (it, more = 0) => {
     if (!box) { box = document.createElement('div'); box.className = 'sz-pushes'; box.setAttribute('aria-live', 'polite'); document.body.append(box); }
     const prev = box.querySelector('.sz-push:not(.is-out)'); if (prev) more += 1 + (Number(prev.dataset.more) || 0);
     const n = document.createElement('a'); n.className = 'sz-push'; n.href = more ? '/seller/chats/notifications' : it.link; n.dataset.more = more; n.style.setProperty('--d', '6000ms');
     // разбор 8: коротко — «Сообщение · № 878…», ниже одна строка текста с многоточием; один вид для всех уведомлений
     const LBL = { chat: 'Сообщение', order: 'Новый заказ', review: 'Отзыв', dispute: 'Спор', refund: 'Возврат', credit: 'Деньги', stock: 'Склад', product: 'Товар', finance: 'Вывод' };
-    const ICO = { chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>', order: '<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>', review: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6L3.2 9.4l6.1-.8z"/>', dispute: '<path d="M12 5v15M8 20h8M5 7h14"/><path d="m5 7-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>' };
+    const ICO = { chat: '<path d="M4.5 3.5h9a2 2 0 0 1 2 2v4.5a2 2 0 0 1-2 2H8.5l-3 2.5v-2.5h-1a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2z"/><path d="M15.5 8.5h4a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-1v2.5l-3-2.5h-5a2 2 0 0 1-2-2v-1"/>', support: '<path d="M4.5 3.5h9a2 2 0 0 1 2 2v4.5a2 2 0 0 1-2 2H8.5l-3 2.5v-2.5h-1a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2z"/><path d="M15.5 8.5h4a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-1v2.5l-3-2.5h-5a2 2 0 0 1-2-2v-1"/>', finance: '<path d="M3 7a2 2 0 0 1 2-2h13v4"/><rect x="3" y="9" width="18" height="11" rx="2"/><path d="M16 14.5h.01"/>', credit: '<path d="M3 7a2 2 0 0 1 2-2h13v4"/><rect x="3" y="9" width="18" height="11" rx="2"/><path d="M16 14.5h.01"/>', refund: '<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M20.5 4v4h-4"/>', stock: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M17 6l3 3"/>', order: '<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>', review: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6L3.2 9.4l6.1-.8z"/>', dispute: '<path d="M12 5v15M8 20h8M5 7l7-1.5L19 7"/><path d="M5 7 2.5 13a2.5 2.5 0 0 0 5 0zM19 7l-2.5 6a2.5 2.5 0 0 0 5 0z"/>' };
     const label = LBL[it.kind] || it.title; const no = it.no ? `№ ${it.no}` : '';
     const line = it.kind === 'chat' || LBL[it.kind] === undefined ? it.text : (it.text || it.title);
+    n.dataset.kind = it.kind || '';
     n.innerHTML = `<span class="sz-push-i"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICO[it.kind] || '<circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16h.01"/>'}</svg></span><span class="sz-push-m"><span class="sz-push-h"><b>${esc(label)}</b>${no ? `<span class="sz-push-no">· ${esc(no)}</span>` : ''}${more ? `<em>+${more}</em>` : ''}</span>${line ? `<span class="sz-push-t">${esc(line.replace(/\s+/g, ' ').slice(0, 140))}</span>` : ''}</span><button type="button" class="sz-push-x" aria-label="Закрыть">×</button><i class="sz-push-bar"></i>`;
     const ring = () => { const b = document.querySelector('[data-bell]'); if (!b) return; b.classList.remove('is-ring'); void b.offsetWidth; b.classList.add('is-ring'); setTimeout(() => b.classList.remove('is-ring'), 650); };
     const out = () => { if (n.classList.contains('is-out')) return; n.classList.add('is-out'); setTimeout(ring, 380); setTimeout(() => n.remove(), 520); }; // сворачивается обратно в колокольчик
@@ -203,6 +212,7 @@ document.addEventListener('change', (e) => {
     n.querySelector('.sz-push-bar').addEventListener('animationend', out);
     n.addEventListener('click', () => setTimeout(out, 50));
     box.prepend(n); while (box.children.length > 1) box.lastElementChild.remove();
+    place();
   };
   const badge = (sel, v) => {
     const a = document.querySelector(sel); if (!a) return;

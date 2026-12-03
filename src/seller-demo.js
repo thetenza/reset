@@ -163,6 +163,13 @@ function demoBulk(store, { P2, P3, id }) {
         ['seller', 'support', `Здравствуйте! Покупатель открыл спор: «${why}». Пришлите, пожалуйста, подтверждение выполнения (скриншот или видео)`, 12]];
       if (i % 3 === 0) lines.push(['seller', 'seller', 'Добрый день, всё выполнено, сейчас пришлю видео', 15]);
       caseTalk(o, lines, t0);
+      if (i === 12 || i === 13) { // разбор 19: закрытые споры для примера
+        const ago = i === 12 ? 30 * H : 3 * H;
+        caseTalk(o, [['seller', 'support', 'Проверили видео и переписку: заказ выполнен. Спор закрыт в вашу пользу, деньги придут на баланс в обычный срок', 1]], Date.now() - ago - 60_000);
+        db.prepare("UPDATE order_disputes SET status = 'seller', closed_at = ?, created_at = ? WHERE order_id = ?").run(Date.now() - ago, Date.now() - ago - 20 * H, o);
+        db.prepare("UPDATE orders SET status = 'delivered' WHERE id = ? AND status = 'dispute'").run(o);
+        db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?, 'system', ?, ?, 'support')").run(o, 'Поддержка: спор закрыт в пользу продавца.', Date.now() - ago);
+      }
     } else { // ждут ответа продавца
       talk(store, o, b.id, start, [pick(ASK, i), ['b', 'Ау, вы тут?', 15]]);
       S.onBuyerMessage(o);
