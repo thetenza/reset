@@ -65,7 +65,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 const ddmm = (k) => k.split('-').reverse().slice(0, 2).join('.');
 
 // Разбор 9 (Arthur 02.12): ставка — бронь. Деньги списываются каждый день в 00:00 МСК перед стартом дня; отмена брони — без возвратов.
-export const DAY_STATUS = { paid: 'Запланирован', running: 'Идёт', done: 'Завершён', refunded: 'Не запущен', cancelled: 'Отменён' };
+export const DAY_STATUS = { paid: 'Запланирован', running: 'Идёт', done: 'Завершён', refunded: 'Не запущен', cancelled: 'Отменён', stopped: 'Остановлен поддержкой' };
 let balanceOf = () => Infinity;
 export const setBalanceFn = (f) => { balanceOf = f; };
 
@@ -349,19 +349,50 @@ export function adminList() {
     FROM ad_days d LEFT JOIN stores s ON s.id = d.store_id LEFT JOIN store_products p ON p.id = d.product_id LEFT JOIN categories c ON c.id = d.category_id
     WHERE d.day >= ? AND d.status IN ('paid','running') GROUP BY d.product_id, d.ctx ORDER BY today_bid DESC, reserved DESC LIMIT 300`).all(today, today, today);
 }
-// Ручная остановка поддержкой: будущие дни отменяются с полным возвратом, текущий день снимается с показа с возвратом
+// Ручная остановка поддержкой (разбор 16). Будущие дни ещё не оплачены (деньги списываются в 00:00), поэтому просто
+// снимаются; сегодняшний день уже списан — за него возврат. Остановленное попадает в «Остановленные» (status 'stopped'),
+// откуда его можно вернуть. Отмена самим продавцом — status 'cancelled', в админке не показывается.
 export function adminStop(productId, ctx, reason) {
   const today = dayKey();
-  const days = db.prepare("SELECT * FROM ad_days WHERE product_id = ? AND ctx = ? AND ((status = 'paid' AND day > ?) OR (status = 'running' AND day = ?))").all(String(productId), String(ctx), today, today);
+  const days = db.prepare("SELECT * FROM ad_days WHERE product_id = ? AND ctx = ? AND ((status = 'paid' AND day >= ?) OR (status = 'running' AND day = ?))").all(String(productId), String(ctx), today, today);
   if (!days.length) return { ok: false, error: 'Нечего останавливать.' };
   const why = String(reason || '').trim().slice(0, 200) || 'Остановлено поддержкой';
   tx(() => {
     for (const d of days) {
-      db.prepare("UPDATE ad_days SET status = 'cancelled', reason = ? WHERE id = ?").run(why, d.id);
-      money(d.store_id, d.bid, 'ad_refund', `Возврат за ${ddmm(d.day)}: ${why}`);
+      db.prepare("UPDATE ad_days SET status = 'stopped', reason = ? WHERE id = ?").run(why, d.id);
+      if (d.status === 'running') money(d.store_id, d.bid, 'ad_refund', `Возврат за ${ddmm(d.day)}: ${why}`);
     }
   });
   return { ok: true, count: days.length };
+}
+// «Остановленные»: строки товар × место, у которых остались остановленные сегодняшние или будущие дни
+export function adminStopped() {
+  return db.prepare(`SELECT d.product_id, d.ctx, d.category_id, d.store_id, s.name AS store, p.title, c.name AS cat, MIN(d.day) AS first, MAX(d.day) AS last,
+      COUNT(*) AS days, SUM(d.bid) AS sum, MAX(d.reason) AS reason
+    FROM ad_days d LEFT JOIN stores s ON s.id = d.store_id LEFT JOIN store_products p ON p.id = d.product_id LEFT JOIN categories c ON c.id = d.category_id
+    WHERE d.status = 'stopped' AND d.day >= ? GROUP BY d.product_id, d.ctx ORDER BY first, store`).all(dayKey());
+}
+// Вернуть остановленное: будущие дни снова «Запланирован»; сегодняшний день — снова идёт, если на балансе хватает денег
+export function adminResume(productId, ctx) {
+  const today = dayKey();
+  const days = db.prepare("SELECT * FROM ad_days WHERE product_id = ? AND ctx = ? AND status = 'stopped' AND day >= ?").all(String(productId), String(ctx), today);
+  if (!days.length) return { ok: false, error: 'Нечего возвращать.' };
+  let skipped = 0;
+  tx(() => {
+    for (const d of days) {
+      if (d.day > today) { db.prepare("UPDATE ad_days SET status = 'paid', reason = NULL WHERE id = ?").run(d.id); continue; }
+      if (balanceOf(d.store_id) + 0.001 < d.bid) { skipped += 1; continue; }
+      money(d.store_id, -d.bid, 'ad', `Реклама за ${ddmm(d.day)}: возобновлена поддержкой`);
+      db.prepare("UPDATE ad_days SET status = 'running', reason = NULL WHERE id = ?").run(d.id);
+    }
+  });
+  return { ok: true, count: days.length - skipped, skipped };
+}
+// Ставки на день для админки: все товары с местами (сегодня — идёт, будущее — запланировано, прошлое — как было)
+export function adminDay(day) {
+  return db.prepare(`SELECT d.product_id, d.ctx, d.category_id, d.store_id, d.bid, d.status, d.place, d.refunded, s.name AS store, p.title, c.name AS cat, c.parent_id
+    FROM ad_days d LEFT JOIN stores s ON s.id = d.store_id LEFT JOIN store_products p ON p.id = d.product_id LEFT JOIN categories c ON c.id = d.category_id
+    WHERE d.day = ? AND d.status IN ('paid','running','done')`).all(String(day));
 }
 
 export const moneySum = (storeId) => db.prepare('SELECT SUM(amount) AS s FROM store_ad_money WHERE store_id = ?').get(storeId).s || 0;
