@@ -500,6 +500,13 @@ app.post('/account/orders/:id/dispute', buyerOnly, limit('dispute', 60 * 60_000,
   } catch { /* обращение сохранено в базе, доставка повторится из админки */ }
   res.redirect(`${back}?dispute=${kind}`);
 });
+// разбор 20: покупатель сам закрывает спор, если вопрос решили до поддержки
+app.post('/account/orders/:id/dispute/close', buyerOnly, express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
+  const r = buyer.closeDisputeByBuyer(req.user.id, req.params.id);
+  const sid = r.ok ? db.prepare('SELECT store_id FROM orders WHERE id = ?').get(req.params.id)?.store_id : null;
+  if (sid) { try { seller.event(sid, 'dispute', 'Покупатель закрыл спор', 'Вопрос решён, деньги придут на баланс в обычный срок', req.params.id); } catch {} }
+  res.redirect(`/account/orders/${encodeURIComponent(req.params.id)}`);
+});
 
 app.post('/account/orders/:id/review/delete', buyerOnly, (req, res) => {
   const r = buyer.deleteReview(req.user.id, req.params.id);

@@ -170,6 +170,10 @@ function demoBulk(store, { P2, P3, id }) {
         db.prepare("UPDATE orders SET status = 'delivered' WHERE id = ? AND status = 'dispute'").run(o);
         db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?, 'system', ?, ?, 'support')").run(o, 'Поддержка: спор закрыт в пользу продавца.', Date.now() - ago);
       }
+      if (i === 14) { // разбор 20: пример «спор закрыт в пользу покупателя, деньги вернули»
+        caseTalk(o, [['seller', 'support', 'Выполнение не подтвердилось: видео нет, на аккаунте покупателя изменений нет. Спор закрыт в пользу покупателя, деньги вернули ему', 1]], Date.now() - 5 * H - 60_000);
+        if (S.adminRefund(o, 'спор решён в пользу покупателя').ok) db.prepare('UPDATE order_disputes SET closed_at = ? WHERE order_id = ?').run(Date.now() - 5 * H, o);
+      }
     } else { // ждут ответа продавца
       talk(store, o, b.id, start, [pick(ASK, i), ['b', 'Ау, вы тут?', 15]]);
       S.onBuyerMessage(o);

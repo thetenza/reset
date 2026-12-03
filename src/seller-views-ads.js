@@ -20,7 +20,7 @@ export const topupModal = (back, canTopup) => html`<template data-modal-tpl="top
   <form class="sz-form sz-topup" method="post" action="/seller/finance/topup" data-topup>
     <h2 class="sz-h2">Пополнение баланса</h2>
     <input type="hidden" name="back" value="${back}">
-    <label class="sz-field sz-big-field"><span class="sz-topup-lbl">Сумма к оплате, в рублях</span><span class="sz-money sz-money-lg"><input name="amount" inputmode="decimal" placeholder="0" required data-topup-amount autocomplete="off"><i>₽</i></span>
+    <label class="sz-field sz-big-field"><span class="sz-topup-lbl">Сумма к оплате, в рублях</span><span class="sz-money sz-money-lg"><input name="amount" inputmode="decimal" placeholder="0" maxlength="7" required data-topup-amount autocomplete="off"><i>₽</i></span>
       <small class="sz-muted">Вы платите в рублях, на баланс приходят доллары по курсу ЦБ. Минимум ${rubR(TOPUP.min)}</small></label>
     ${canTopup ? '' : html`<p class="sz-muted sz-topup-note">Оплата картой подключается. Пока пополнить нельзя.</p>`}
     <div class="sz-topup-total" data-rate="${usdRate()}"><span>Зачислится на баланс, в долларах</span><b data-topup-total>0,00 $</b></div>
@@ -29,7 +29,7 @@ export const topupModal = (back, canTopup) => html`<template data-modal-tpl="top
 </template>`;
 
 // разбор 19: минимальная ставка в $ — округляем вверх, как при проверке (иначе в тексте 0,12 $, а принимается от 0,13 $)
-const minBidU = () => `${(Math.ceil(AD.minBid / usdRate() * 100) / 100).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
+const minBidU = () => `${(Math.floor(AD.minBid / usdRate() * 100) / 100).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
 function planTab({ plan, templates, balance, nav = '' }) {
   const { dates, today, rows } = plan;
   const prev = addDays(plan.start, -14) > today ? addDays(plan.start, -14) : null;

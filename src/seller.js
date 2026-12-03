@@ -356,7 +356,7 @@ export const events = (store, limit = 50, kind = '') => (kind ? db.prepare('SELE
 // Живые уведомления (3.12.1): новые события и сообщения покупателей после курсоров
 // Тестовые уведомления только на предпросмотре (Render), чтобы проверять вид и анимацию. Перед запуском — LAUNCH-TODO.
 const testAt = new Map();
-const TEST_PUSH = [['order', 'Новый заказ', 'GTA VI ключ PlayStation 5, Турция · 4 990 ₽'], ['chat', 'Сообщение', 'Здравствуйте! Ключ пришёл, спасибо'], ['finance', 'Заявка на вывод', 'Заявка на 5 000 ₽ принята'], ['review', 'Новый отзыв', '5 ★ «Всё быстро, рекомендую»'], ['dispute', 'Спор', 'Покупатель открыл спор по заказу'], ['stock', 'Склад', 'Ключей осталось меньше 10']];
+const TEST_PUSH = [['order', 'Новый заказ', 'GTA VI ключ PlayStation 5, Турция · 4 990 ₽'], ['chat', 'Сообщение', 'Здравствуйте! Ключ пришёл, спасибо'], ['finance', 'Вывод отправлен', '5 000 ₽ отправлены на карту •7788'], ['review', 'Новый отзыв', '5 ★ «Всё быстро, рекомендую»'], ['dispute', 'Спор', 'Покупатель открыл спор по заказу'], ['stock', 'Склад', 'Ключей осталось меньше 10']];
 function testPush(store) {
   if (!(config.isPreview || config.demo)) return;
   const t = testAt.get(store.id) || 0; if (Date.now() - t < 30_000) return;
@@ -1044,11 +1044,11 @@ export function orderView(o) {
     amount: o.amount, feePct: snap.fee_pct ?? FEE_PCT, fee: round2(o.amount - net(o.amount, snap.fee_pct ?? FEE_PCT)), net: net(o.amount, snap.fee_pct ?? FEE_PCT), status: o.status,
     statusInfo: OSTATUS[o.status] || { label: o.status, tone: 'gray' }, paidAt: o.paid_at, deliveredAt: o.delivered_at, completedAt: o.completed_at,
     isNew: !o.seller_opened_at, buyerId: o.user_id, buyer: buyerName(u, o.user_id), buyerEmail: maskEmail(u?.email), productId: o.store_product_id, refundAmount: o.refund_amount ?? null,
-    dispute: (() => { const d = db.prepare('SELECT kind, reason, text, status, closed_at, created_at FROM order_disputes WHERE order_id = ?').get(o.id); if (!d) return null;
+    dispute: (() => { const d = db.prepare('SELECT kind, reason, text, status, closed_at, closed_by, created_at FROM order_disputes WHERE order_id = ?').get(o.id); if (!d) return null;
       // разбор 19: спор закрыт — метка «Спор закрыт», статус «Заказ завершён», сутки ещё можно писать поддержке
       const closed = d.status !== 'open' || !['dispute', 'refunding'].includes(o.status);
       const closedAt = closed ? (d.closed_at || Date.parse(o.updated_at) || Number(o.updated_at) || Date.now()) : null;
-      return { ...d, closed, closedAt, writeUntil: closed ? closedAt + CASE_WRITE_MS : null, outcome: !closed ? '' : d.status === 'seller' ? 'в вашу пользу' : d.status === 'buyer' || o.status === 'refunded' ? 'возврат покупателю' : 'без возврата' }; })(),
+      return { ...d, closed, closedAt, writeUntil: closed ? closedAt + CASE_WRITE_MS : null, outcome: !closed ? '' : d.status === 'seller' ? 'в вашу пользу' : d.status === 'buyer' || o.status === 'refunded' ? 'в пользу покупателя, деньги вернули' : d.status === 'closed' && d.closed_by === 'buyer' ? 'покупатель закрыл сам' : 'без возврата' }; })(),
     caseMsgs: (() => { try { return db.prepare("SELECT sender, body, images, created_at, read_at FROM case_msgs WHERE order_id = ? AND side = 'seller' ORDER BY id").all(o.id); } catch { return []; } })(), // спор: переписка с поддержкой, покупатель не видит
     deliveryType: snap.delivery_type || 'auto', manualMode: snap.manual_mode || null, created: o.created_at,
     slaDue: o.paid_at ? Date.parse(o.paid_at) + SLA_MS : null, releaseAt: deliveredT ? deliveredT + HOLD_MS : null,
@@ -1223,9 +1223,10 @@ export function dialogs(store, q = {}) {
   const tagMap = {};
   db.prepare('SELECT bt.buyer_id, t.* FROM store_buyer_tags bt JOIN store_tags t ON t.id = bt.tag_id WHERE bt.store_id = ?').all(store.id).forEach((t) => { (tagMap[t.buyer_id] ||= []).push(t); });
   const disp = db.prepare("SELECT 1 FROM order_disputes WHERE order_id = ? AND kind <> 'refund' AND status = 'open'");
+  const dispClosed = db.prepare("SELECT 1 FROM order_disputes WHERE order_id = ? AND kind <> 'refund' AND status <> 'open'");
   // разбор 9: маячок, если поддержка написала в спор, а продавец ещё не открыл
   const caseNew = (id) => { try { return db.prepare("SELECT COUNT(*) AS n FROM case_msgs WHERE order_id = ? AND side = 'seller' AND sender = 'support' AND read_at IS NULL").get(id).n; } catch { return 0; } };
-  let list = rows.map((o) => ({ ...o, last: last.get(o.id) || null, unread: unread.get(o.id).n, tags: tagMap[o.buyerId] || [], caseNew: caseNew(o.id), inDispute: o.status === 'dispute' || (['paid', 'delivered'].includes(o.status) && Boolean(disp.get(o.id))) }));
+  let list = rows.map((o) => ({ ...o, last: last.get(o.id) || null, unread: unread.get(o.id).n, tags: tagMap[o.buyerId] || [], caseNew: caseNew(o.id), dispClosed: Boolean(dispClosed.get(o.id)), inDispute: o.status === 'dispute' || (['paid', 'delivered'].includes(o.status) && Boolean(disp.get(o.id))) }));
   if (q.unread) list = list.filter((d) => d.unread);
   if (OSTATUS[q.status]) list = list.filter((d) => d.status === q.status);
   if (q.tag) list = list.filter((d) => d.tags.some((t) => String(t.id) === String(q.tag)));
@@ -1380,7 +1381,7 @@ export function processPayout(id, action, note) {
     const t = now();
     if (action === 'paid') {
       db.prepare("UPDATE store_payouts SET status = 'paid', processed_at = ?, admin_note = ? WHERE id = ?").run(t, clean(note, 200) || null, p.id);
-      event(p.store_id, 'finance', `Вывод выполнен: ${p.amount} ₽`);
+      event(p.store_id, 'finance', `Вывод отправлен: ${p.amount} ₽`);
     } else {
       db.prepare("UPDATE store_payouts SET status = 'rejected', processed_at = ?, admin_note = ? WHERE id = ?").run(t, clean(note, 200) || null, p.id);
       db.prepare("INSERT INTO store_ledger (store_id, kind, amount, payout_id, note, available_at, created_at) VALUES (?, 'payout_return', ?, ?, ?, ?, ?)")

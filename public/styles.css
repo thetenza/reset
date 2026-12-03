@@ -3974,3 +3974,4 @@ button.od-repeat { border: 0; font-family: inherit; cursor: pointer; }
 .conv-order-tip b { display: block; margin-top: 2px; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .msg-instr.is-blink::after { animation: none !important; opacity: .3; } }
 :root[data-theme="dark"] .g7-best.bo-c::before, :root[data-theme="dark"] .g7-best.bo-d::before { color: #c4b2ff !important; }
+.case-close { margin: 8px 0 0; } .case-close .hw-btn { width: 100%; }
