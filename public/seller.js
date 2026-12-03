@@ -892,12 +892,19 @@
     const fx = $('[data-wd-fx]', f); if (fx) { fx.hidden = usd; $('[data-wd-fxv]', f).textContent = `1 $ = ${rate.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ₽`; }
     const un = $('[data-wd-unit]', f); if (un) un.textContent = usd ? '$' : '₽';
     const wb = $('[data-wd-box]', f); const lim = $('[data-wd-limits]', f);
-    if (wb && lim) { const mn = +wb.dataset.min; const mx = +wb.dataset.max; lim.textContent = usd ? `Мин. ${usdF(Math.ceil(mn / rate * 100) / 100)}, макс. ${usdF(Math.floor(mx / rate * 100) / 100)} на счёт за одну заявку` : `Мин. ${rubF(mn)}, макс. ${rubF(mx)} на счёт за одну заявку`; }
-    if (wb && inPay) inPay.setCustomValidity(payRub > +wb.dataset.avail ? 'Не хватает баланса' : '');
+    ['[data-wd-getlbl]', '[data-wd-totlbl]'].forEach((s) => { const l = $(s, f); if (l) l.textContent = usd ? 'Придёт в USDT' : 'Придёт на карту'; });
+    // разбор 18: сумма не меньше минимума, не больше максимума и не больше баланса — иначе кнопка не отправит
+    if (wb && lim) {
+      const mn = +wb.dataset.min; const mx = +wb.dataset.max; const av = +wb.dataset.avail;
+      const base = usd ? `Мин. ${usdF(Math.ceil(mn / rate * 100) / 100)}, макс. ${usdF(Math.floor(mx / rate * 100) / 100)} за одну заявку` : `Мин. ${rubF(mn)}, макс. ${rubF(mx)} за одну заявку`;
+      const err = !payRub ? '' : payRub > mx ? `Больше максимума: за одну заявку можно вывести до ${usd ? usdF(Math.floor(mx / rate * 100) / 100) : rubF(mx)}` : payRub > av ? 'Не хватает баланса' : payRub < mn ? `Меньше минимума: от ${usd ? usdF(Math.ceil(mn / rate * 100) / 100) : rubF(mn)}` : '';
+      lim.textContent = err || base; lim.closest('.sz-wd-hint')?.classList.toggle('is-err', !!err);
+      f.dataset.wdErr = err; [inPay, inGet].forEach((i) => i?.closest('.sz-money')?.classList.toggle('is-err', !!err));
+    }
   };
   document.addEventListener('change', (e) => { const f = e.target.closest?.('[data-wd]'); if (f && e.target.matches('[data-wd-method]')) wdTotal(f, 'pay'); });
   document.addEventListener('input', (e) => { const f = e.target.closest?.('[data-wd]'); if (!f) return; if (e.target.matches('[data-wd-pay]')) wdTotal(f, 'pay'); else if (e.target.matches('[data-wd-get]')) wdTotal(f, 'get'); });
-  document.addEventListener('submit', (e) => { const f = e.target.closest?.('[data-wd]'); if (!f || !$('[data-wd-pay]', f)) return; wdTotal(f, 'get'); if (!$('[data-wd-amount]', f).value) { e.preventDefault(); e.stopImmediatePropagation(); toast('Впишите сумму вывода', false); } }, true);
+  document.addEventListener('submit', (e) => { const f = e.target.closest?.('[data-wd]'); if (!f || !$('[data-wd-pay]', f)) return; wdTotal(f, 'get'); if (!$('[data-wd-amount]', f).value || f.dataset.wdErr) { e.preventDefault(); e.stopImmediatePropagation(); toast(f.dataset.wdErr || 'Впишите сумму вывода', false); } }, true);
   document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-wd-all]'); if (!b) return; const f = b.closest('[data-wd]'); const i = $('[data-wd-amount]', f); i.value = i.dataset.max > 0 ? i.dataset.max : ''; wdTotal(f); i.focus(); });
   new MutationObserver(() => { $$('[data-wd]:not([data-wd-ok])').forEach((f) => { f.dataset.wdOk = '1'; wdSync(f); }); }).observe(document.body, { childList: true, subtree: true });
 
@@ -1287,8 +1294,12 @@ document.addEventListener('click', (e) => {
     if (!e.isIntersecting) return; const box = e.target.closest('details[data-case]');
     if (box?.open) { io.unobserve(e.target); seen(box); }
   }), { threshold: 0.6 }) : null;
+  // разбор 18: маячок гаснет, только когда мышка зашла в фиолетовое окно поддержки по спору (окно раскрыто);
+  // на телефоне мышки нет — там по-прежнему гаснет, когда сообщение видно на экране
+  const touch = matchMedia('(hover: none)').matches;
   const hook = () => document.querySelectorAll('.sc-side details[data-case]').forEach((box) => {
     if (box.dataset.seenOk || !box.querySelector('.case-new')) return; box.dataset.seenOk = '1';
+    if (!touch) { const on = () => { if (box.open && box.querySelector('.case-new')) seen(box); }; box.addEventListener('pointerenter', on); box.addEventListener('pointermove', on, { once: true }); return; }
     const m = box.querySelector('.case-m:not(.is-me)');
     if (m && io) io.observe(m); else if (box.open) seen(box);
     box.addEventListener('toggle', () => { if (box.open && m && io) { io.unobserve(m); io.observe(m); } });
@@ -1302,11 +1313,18 @@ document.addEventListener('click', (e) => {
     const q = (box.querySelector('[data-rk-find]')?.value || '').trim().toLowerCase();
     const st = box.querySelector('[data-rk-st].is-on')?.dataset.rkSt || '';
     const card = box.nextElementSibling; let n = 0;
-    card?.querySelectorAll('[data-rk-row]').forEach((tr) => { const ok = (!st || tr.dataset.rkRow === st) && (!q || tr.dataset.title.includes(q)); tr.hidden = !ok; if (ok) n += 1; });
+    const per = 20; const pg = box._pg || 1;
+    card?.querySelectorAll('[data-rk-row]').forEach((tr) => { const ok = (!st || tr.dataset.rkRow === st) && (!q || tr.dataset.title.includes(q)); if (ok) n += 1; tr.hidden = !ok || n <= (pg - 1) * per || n > pg * per; });
     const none = card?.querySelector('[data-rk-none]'); if (none) none.hidden = n > 0;
+    // разбор 18: страницы внизу справа
+    let nav = card?.nextElementSibling; if (!nav?.matches?.('[data-rk-pages]')) { nav = document.createElement('div'); nav.className = 'sz-pager'; nav.dataset.rkPages = ''; card?.after(nav); }
+    const pages = Math.ceil(n / per); nav.hidden = pages < 2;
+    nav.innerHTML = pages < 2 ? '' : Array.from({ length: pages }, (_, i) => `<button type="button" class="sz-pg ${i + 1 === pg ? 'is-on' : ''}" data-rk-pg="${i + 1}">${i + 1}</button>`).join('');
+    nav.onclick = (e) => { const b = e.target.closest('[data-rk-pg]'); if (!b) return; box._pg = +b.dataset.rkPg; run(box); card.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
   };
-  document.addEventListener('input', (e) => { const i = e.target.closest?.('[data-rk-find]'); if (i) run(i.closest('[data-rk-flt]')); });
-  document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-rk-st]'); if (!b) return; const box = b.closest('[data-rk-flt]'); box.querySelectorAll('[data-rk-st]').forEach((x) => x.classList.toggle('is-on', x === b)); run(box); });
+  document.querySelectorAll('[data-rk-flt]').forEach(run);
+  document.addEventListener('input', (e) => { const i = e.target.closest?.('[data-rk-find]'); if (i) { const bx = i.closest('[data-rk-flt]'); bx._pg = 1; run(bx); } });
+  document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-rk-st]'); if (!b) return; const box = b.closest('[data-rk-flt]'); box.querySelectorAll('[data-rk-st]').forEach((x) => x.classList.toggle('is-on', x === b)); box._pg = 1; run(box); });
 })();
 
 // разбор 03.12: чат поддержки — тема → подтема; в начало сообщения ставится путь «Тема › Подтема», его видит поддержка в админке
@@ -1325,4 +1343,57 @@ document.addEventListener('click', (e) => {
     sub.forEach((x) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sc-tp-s'; b.dataset.path = `${t.dataset.tp} › ${x}`; b.dataset.text = t.dataset.text || ''; const sp = document.createElement('span'); sp.textContent = x; b.append(sp); box.append(b); });
     w.querySelector('[data-tp-grid]').hidden = true; box.hidden = false; w.querySelector('[data-tp-back]').hidden = false; w.querySelector('[data-tp-title]').textContent = t.dataset.tp;
   });
+})();
+
+// Разбор 18: графики дашборда — линия или столбики; выбор запоминается для каждого графика
+(() => {
+  const KEY = 'reset:ch-kind';
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
+  const apply = () => { const st = load(); document.querySelectorAll('.ch-card[data-chart]').forEach((c) => { const k = st[c.dataset.chart] || 'line'; c.classList.toggle('is-bars', k === 'bar'); c.querySelectorAll('[data-ch-kind]').forEach((b) => b.classList.toggle('is-on', b.dataset.chKind === k)); }); };
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-ch-kind]'); if (!b) return; const c = b.closest('.ch-card'); const st = load(); st[c.dataset.chart] = b.dataset.chKind; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} apply(); });
+  new MutationObserver(() => { if (document.querySelector('.ch-card[data-chart]:not([data-kind-ok])')) { document.querySelectorAll('.ch-card[data-chart]').forEach((c) => { c.dataset.kindOk = '1'; }); apply(); } }).observe(document.documentElement, { childList: true, subtree: true });
+  apply();
+})();
+
+// Разбор 18: календарь периода (дашборд и др.) — два месяца, клик «с», клик «по», быстрые периоды, «Применить»
+(() => {
+  const M = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const W = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+  const k = (d) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  const p = (s) => new Date(`${s}T00:00:00Z`);
+  const todayK = () => k(new Date(Date.now() + 3 * 3600_000));
+  function draw(cal) {
+    const pop = cal.querySelector('[data-cal-pop]'); const st = cal._st; const today = todayK();
+    const month = (y, m) => {
+      const first = new Date(Date.UTC(y, m, 1)); const pad = (first.getUTCDay() + 6) % 7; const n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      let cells = ''; for (let i = 0; i < pad; i += 1) cells += '<span></span>';
+      for (let d = 1; d <= n; d += 1) {
+        const key = k(new Date(Date.UTC(y, m, d))); const a = st.a; const b = st.b || st.a;
+        const lo = a < b ? a : b; const hi = a < b ? b : a;
+        const cls = [key === today ? 'is-today' : '', key > today ? 'is-future' : '', key >= lo && key <= hi ? 'is-in' : '', key === lo ? 'is-a' : '', key === hi ? 'is-b' : ''].join(' ');
+        cells += `<button type="button" class="${cls}" data-d="${key}" ${key > today ? 'disabled' : ''}>${d}</button>`;
+      }
+      return `<div class="sz-cal-m"><b>${M[m]} ${y}</b><div class="sz-cal-w">${W.map((w) => `<i>${w}</i>`).join('')}</div><div class="sz-cal-g">${cells}</div></div>`;
+    };
+    const y = st.y; const m = st.m; const ny = m === 11 ? y + 1 : y; const nm = (m + 1) % 12;
+    const preset = [['Сегодня', 0], ['7 дней', 6], ['30 дней', 29], ['3 месяца', 90], ['Год', 364]];
+    pop.innerHTML = `<div class="sz-cal-top"><button type="button" class="sz-ibtn" data-cal-nav="-1" aria-label="Раньше">‹</button><span>${st.b ? 'Период выбран' : 'Выберите конец периода'}</span><button type="button" class="sz-ibtn" data-cal-nav="1" aria-label="Позже">›</button></div>
+      <div class="sz-cal-ms">${month(y, m)}${month(ny, nm)}</div>
+      <div class="sz-cal-foot"><div class="sz-cal-pre">${preset.map(([t, n]) => `<button type="button" data-cal-pre="${n}">${t}</button>`).join('')}</div><button type="button" class="sz-btn sz-btn-main" data-cal-go ${st.b ? '' : 'disabled'}>Применить</button></div>`;
+  }
+  document.addEventListener('toggle', (e) => {
+    const cal = e.target; if (!cal.matches?.('[data-cal]') || !cal.open) return;
+    const b = p(cal.dataset.to); const shown = new Date(Date.UTC(b.getUTCFullYear(), b.getUTCMonth() - 1, 1));
+    cal._st = { a: cal.dataset.from, b: cal.dataset.to, y: shown.getUTCFullYear(), m: shown.getUTCMonth() }; draw(cal);
+  }, true);
+  document.addEventListener('click', (e) => {
+    const cal = e.target.closest('[data-cal]'); if (!cal) { document.querySelectorAll('[data-cal][open]').forEach((c) => { c.open = false; }); return; }
+    const st = cal._st; if (!st) return;
+    const d = e.target.closest('[data-d]'); const nav = e.target.closest('[data-cal-nav]'); const pre = e.target.closest('[data-cal-pre]'); const go = e.target.closest('[data-cal-go]');
+    if (d) { if (!st.a || st.b) { st.a = d.dataset.d; st.b = null; } else { st.b = d.dataset.d; if (st.b < st.a) [st.a, st.b] = [st.b, st.a]; } draw(cal); }
+    else if (nav) { const t = new Date(Date.UTC(st.y, st.m + Number(nav.dataset.calNav), 1)); st.y = t.getUTCFullYear(); st.m = t.getUTCMonth(); draw(cal); }
+    else if (pre) { const t = p(todayK()); st.b = k(t); st.a = k(new Date(t.getTime() - Number(pre.dataset.calPre) * 86_400_000)); draw(cal); }
+    else if (go && st.a && st.b) { const u = new URL(cal.dataset.base, location.href); ['period', 'month', 'from', 'to', 'page'].forEach((x) => u.searchParams.delete(x)); u.searchParams.set('from', st.a); u.searchParams.set('to', st.b); cal.open = false; const a = document.createElement('a'); a.href = u.pathname + u.search; document.body.append(a); a.click(); a.remove(); }
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('[data-cal][open]').forEach((c) => { c.open = false; }); });
 })();

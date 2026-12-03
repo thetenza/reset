@@ -167,8 +167,8 @@ function contentBox(o) {
       <section class="sc-box"><div class="sc-box-h sc-box-h-no">Содержимое заказа ${copyId(o.number, `№ ${o.number}`)}</div>
         <dl class="sc-kv sc-price">
           <div><dt>Цена товара</dt><dd>${rub(baseP)}</dd></div>
-          ${o.options.map((x) => html`<div><dt>${x.param}: <b>${x.value}</b></dt><dd class="sc-dlt">${Number(x.delta) ? sign(Number(x.delta)) : rub(0)}</dd></div>`)}
-          <div class="sc-total"><dt>Итого</dt><dd>${rub(o.amount)}</dd></div>
+          ${o.options.map((x) => html`<div><dt>${x.param}: <b>${x.value}</b></dt><dd class="sc-dlt">${Number(x.delta) ? sign(Number(x.delta)) : x.qty ? '' : `+${rub(0)}`}</dd></div>`)}
+          <div class="sc-total"><dt>Оплачено</dt><dd>${rub(o.amount)}</dd></div>
         </dl>
         ${fields.length ? html`<dl class="sc-kv sc-fields">${fields.map(([k, v]) => html`<div><dt>${k}</dt><dd><button type="button" class="sc-val" data-copy="${v}" data-tip="Скопировать"><span>${v}</span>${I.copy}</button></dd></div>`)}</dl>` : ''}
       </section>

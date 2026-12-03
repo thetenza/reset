@@ -106,8 +106,9 @@ const cats = () => categoryTree();
 const send = (res, page) => res.send(String(page));
 
 seller.get(['/', '/dashboard'], (req, res) => {
-  const q = pick(req.query, ['period', 'month', 'products']);
-  send(res, V.dashboardPage({ ...base(req), d: S.dashboard(req.store, q), q }));
+  const q = pick(req.query, ['period', 'month', 'products', 'from', 'to']);
+  // разбор 18: дашборд — в долларах, как баланс и финансы
+  curStore.run({ ...(curStore.getStore() || {}), cur: 'USD' }, () => send(res, V.dashboardPage({ ...base(req), d: S.dashboard(req.store, q), q })));
 });
 
 // ---------- Товары ----------
@@ -284,7 +285,7 @@ seller.post('/finance/topup', form, (req, res) => {
   res.redirect(r.ok ? `${back}${sep}ok=topup` : withFlash(back, 'err', r.error));
 });
 seller.get('/finance', (req, res) => {
-  const params = pick(req.query, ['mode', 'period', 'type', 'pstatus', 'page', 'per']);
+  const params = pick(req.query, ['mode', 'period', 'type', 'pstatus', 'page', 'size', 'st']);
   const st = curStore.getStore() || {};
   curStore.run({ ...st, cur: st.bal }, () => send(res, V.financePage({ ...base(req), b: S.balance(req.store), ledger: S.ledger(req.store, params), payouts: S.payouts(req.store, params), accounts: S.payoutAccounts(req.store), canTopup: config.demo || config.isPreview, params, flash: flashOf(req) })));
 });

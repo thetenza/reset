@@ -23,6 +23,19 @@ addCol('ad_days', 'k', 'REAL');
 addCol('ad_days', 'refunded', 'REAL');
 db.exec('CREATE INDEX IF NOT EXISTS ad_days_day ON ad_days (day, category_id)');
 db.exec('CREATE INDEX IF NOT EXISTS ad_days_prod ON ad_days (product_id, ctx, day)');
+// Разбор 18: ручной вес от админки («в админке я король») — добавочные очки к весу товара, по желанию до даты
+db.exec('CREATE TABLE IF NOT EXISTS ad_boost (product_id TEXT PRIMARY KEY, points REAL NOT NULL, until TEXT, reason TEXT, actor TEXT, created_at INTEGER NOT NULL)');
+export const boostOf = (pid) => db.prepare('SELECT * FROM ad_boost WHERE product_id = ?').get(String(pid)) || null;
+export function setBoost(pid, points, until, reason, actor) {
+  const v = Math.round(Number(points) * 100) / 100;
+  if (!v) { db.prepare('DELETE FROM ad_boost WHERE product_id = ?').run(String(pid)); return { ok: true, off: true }; }
+  if (!Number.isFinite(v) || v < 0 || v > 1e7) return { ok: false, error: 'Вес — число от 0 до 10 000 000.' };
+  db.prepare('INSERT INTO ad_boost (product_id, points, until, reason, actor, created_at) VALUES (?,?,?,?,?,?) ON CONFLICT(product_id) DO UPDATE SET points = excluded.points, until = excluded.until, reason = excluded.reason, actor = excluded.actor, created_at = excluded.created_at')
+    .run(String(pid), v, /^\d{4}-\d{2}-\d{2}$/.test(until || '') ? until : null, reason || null, actor || null, Date.now());
+  return { ok: true };
+}
+const boostsFor = (catId, day) => db.prepare(`SELECT b.product_id, b.points, p.store_id, p.category_id, c.parent_id FROM ad_boost b JOIN store_products p ON p.id = b.product_id LEFT JOIN categories c ON c.id = p.category_id
+  WHERE (b.until IS NULL OR b.until >= ?) AND (? IS NULL OR p.category_id = ? OR c.parent_id = ?)`).all(day, catId ?? null, catId ?? null, catId ?? null);
 // Движение денег по рекламе и пополнения баланса (минус — оплата, плюс — возврат/пополнение). Входит в баланс продавца.
 db.exec(`CREATE TABLE IF NOT EXISTS store_ad_money (
   id INTEGER PRIMARY KEY AUTOINCREMENT, store_id TEXT NOT NULL, campaign_id TEXT, amount REAL NOT NULL, kind TEXT NOT NULL, note TEXT, created_at INTEGER NOT NULL)`);
@@ -111,7 +124,8 @@ function weights(catId, day, statuses = ['running']) {
   const byStore = new Map();
   for (const r of rows) if (r.category_id !== catId) byStore.set(r.store_id, [...(byStore.get(r.store_id) || []), r]);
   for (const list of byStore.values()) list.sort((a, b) => b.bid - a.bid).forEach((r, i) => { if (!AD.cascade) return; const w = get(r); w.cascade += r.bid * AD.k / 2 ** i; w.coef = (w.coef || 0) + AD.k / 2 ** i; });
-  return [...m.values()].map((w) => ({ ...w, weight: round2(w.direct + w.cascade) }));
+  for (const b of boostsFor(catId, day)) { const w = get(b); w.boost = b.points; }
+  return [...m.values()].map((w) => ({ ...w, weight: round2(w.direct + w.cascade + (w.boost || 0)) }));
 }
 const sortRank = (list, t = Date.now()) => {
   const slot = AD.rotation ? Math.floor(t / (AD.rotationMin * 60_000)) : 0;
@@ -129,6 +143,7 @@ export function promotedHome(limit = AD.homeSlots) {
   ensureTick();
   if (!AD.enabled || !AD.home) return [];
   const rows = db.prepare("SELECT product_id, SUM(bid) AS weight FROM ad_days WHERE day = ? AND status = 'running' GROUP BY product_id").all(dayKey());
+  for (const b of boostsFor(null, dayKey())) { const r = rows.find((x) => x.product_id === b.product_id); if (r) r.weight += b.points; else rows.push({ product_id: b.product_id, weight: b.points }); }
   return sortRank(rows.filter((r) => !availability(r.product_id))).slice(0, limit).map((r) => r.product_id);
 }
 // «Ставки в категориях» (9.10.4.7): уже зафиксированный сегодняшний рейтинг, без имён продавцов
@@ -343,18 +358,19 @@ export function topup(store, amountRaw, allowed) {
 export function adminList() {
   ensureTick();
   const today = dayKey();
-  return db.prepare(`SELECT d.product_id, d.ctx, d.category_id, d.store_id, s.name AS store, p.title, c.name AS cat,
+  return db.prepare(`SELECT d.product_id, d.ctx, d.category_id, d.store_id, s.name AS store, p.title, c.name AS cat, c.slug AS cslug, c.parent_id,
       SUM(CASE WHEN d.day = ? AND d.status = 'running' THEN d.bid ELSE 0 END) AS today_bid,
-      SUM(CASE WHEN d.day > ? AND d.status = 'paid' THEN d.bid ELSE 0 END) AS reserved, MAX(d.day) AS last
+      SUM(CASE WHEN d.day > ? AND d.status = 'paid' THEN d.bid ELSE 0 END) AS reserved, SUM(CASE WHEN d.status = 'paid' THEN 1 ELSE 0 END) AS plan_days, MAX(d.day) AS last
     FROM ad_days d LEFT JOIN stores s ON s.id = d.store_id LEFT JOIN store_products p ON p.id = d.product_id LEFT JOIN categories c ON c.id = d.category_id
-    WHERE d.day >= ? AND d.status IN ('paid','running') GROUP BY d.product_id, d.ctx ORDER BY today_bid DESC, reserved DESC`).all(today, today, today);
+    WHERE d.day >= ? AND d.status IN ('paid','running') GROUP BY d.product_id, d.ctx ORDER BY (today_bid > 0) DESC, today_bid DESC, reserved DESC`).all(today, today, today);
 }
 // Ручная остановка поддержкой (разбор 16). Будущие дни ещё не оплачены (деньги списываются в 00:00), поэтому просто
 // снимаются; сегодняшний день уже списан — за него возврат. Остановленное попадает в «Остановленные» (status 'stopped'),
 // откуда его можно вернуть. Отмена самим продавцом — status 'cancelled', в админке не показывается.
-export function adminStop(productId, ctx, reason) {
+export function adminStop(productId, ctx, reason, only = null) {
   const today = dayKey();
-  const days = db.prepare("SELECT * FROM ad_days WHERE product_id = ? AND ctx = ? AND ((status = 'paid' AND day >= ?) OR (status = 'running' AND day = ?))").all(String(productId), String(ctx), today, today);
+  let days = db.prepare("SELECT * FROM ad_days WHERE product_id = ? AND ctx = ? AND ((status = 'paid' AND day >= ?) OR (status = 'running' AND day = ?))").all(String(productId), String(ctx), today, today);
+  if (only) days = days.filter((d) => only.includes(d.day));
   if (!days.length) return { ok: false, error: 'Нечего останавливать.' };
   const why = String(reason || '').trim().slice(0, 200) || 'Остановлено поддержкой';
   tx(() => {
@@ -367,15 +383,16 @@ export function adminStop(productId, ctx, reason) {
 }
 // «Остановленные»: строки товар × место, у которых остались остановленные сегодняшние или будущие дни
 export function adminStopped() {
-  return db.prepare(`SELECT d.product_id, d.ctx, d.category_id, d.store_id, s.name AS store, p.title, c.name AS cat, MIN(d.day) AS first, MAX(d.day) AS last,
+  return db.prepare(`SELECT d.product_id, d.ctx, d.category_id, d.store_id, s.name AS store, p.title, c.name AS cat, c.slug AS cslug, MIN(d.day) AS first, MAX(d.day) AS last,
       COUNT(*) AS days, SUM(d.bid) AS sum, MAX(d.reason) AS reason
     FROM ad_days d LEFT JOIN stores s ON s.id = d.store_id LEFT JOIN store_products p ON p.id = d.product_id LEFT JOIN categories c ON c.id = d.category_id
     WHERE d.status = 'stopped' AND d.day >= ? GROUP BY d.product_id, d.ctx ORDER BY first, store`).all(dayKey());
 }
 // Вернуть остановленное: будущие дни снова «Запланирован»; сегодняшний день — снова идёт, если на балансе хватает денег
-export function adminResume(productId, ctx) {
+export function adminResume(productId, ctx, only = null) {
   const today = dayKey();
-  const days = db.prepare("SELECT * FROM ad_days WHERE product_id = ? AND ctx = ? AND status = 'stopped' AND day >= ?").all(String(productId), String(ctx), today);
+  let days = db.prepare("SELECT * FROM ad_days WHERE product_id = ? AND ctx = ? AND status = 'stopped' AND day >= ?").all(String(productId), String(ctx), today);
+  if (only) days = days.filter((d) => only.includes(d.day));
   if (!days.length) return { ok: false, error: 'Нечего возвращать.' };
   let skipped = 0;
   tx(() => {
@@ -388,9 +405,20 @@ export function adminResume(productId, ctx) {
   });
   return { ok: true, count: days.length - skipped, skipped };
 }
+// Дни рекламы товара (и места) для окон «Остановить»/«Вернуть» и карточек товара/магазина в админке
+export function adminDaysOf(productId, ctx = null, statuses = ['paid', 'running']) {
+  return db.prepare(`SELECT d.*, c.name AS cat, c.slug AS cslug FROM ad_days d LEFT JOIN categories c ON c.id = d.category_id WHERE d.product_id = ? ${ctx ? 'AND d.ctx = ?' : ''} AND d.day >= ? AND d.status IN (${statuses.map(() => '?').join(',')}) ORDER BY d.day, d.ctx`)
+    .all(...[String(productId), ...(ctx ? [String(ctx)] : []), dayKey(), ...statuses]);
+}
+// История рекламы товара или магазина для карточек в админке (последние 60 дней + будущее)
+export function adminHistory({ productId, storeId }) {
+  const from = addDays(dayKey(), -60);
+  return db.prepare(`SELECT d.*, p.title, c.name AS cat, c.slug AS cslug FROM ad_days d LEFT JOIN store_products p ON p.id = d.product_id LEFT JOIN categories c ON c.id = d.category_id
+    WHERE ${productId ? 'd.product_id = ?' : 'd.store_id = ?'} AND d.day >= ? AND d.status IN ('paid','running','done','stopped') ORDER BY d.day DESC, d.bid DESC`).all(String(productId || storeId), from);
+}
 // Ставки на день для админки: все товары с местами (сегодня — идёт, будущее — запланировано, прошлое — как было)
 export function adminDay(day) {
-  return db.prepare(`SELECT d.product_id, d.ctx, d.category_id, d.store_id, d.bid, d.status, d.place, d.refunded, s.name AS store, p.title, c.name AS cat, c.parent_id
+  return db.prepare(`SELECT d.product_id, d.ctx, d.category_id, d.store_id, d.bid, d.status, d.place, d.refunded, s.name AS store, p.title, c.name AS cat, c.slug AS cslug, c.parent_id
     FROM ad_days d LEFT JOIN stores s ON s.id = d.store_id LEFT JOIN store_products p ON p.id = d.product_id LEFT JOIN categories c ON c.id = d.category_id
     WHERE d.day = ? AND d.status IN ('paid','running','done')`).all(String(day));
 }
@@ -408,3 +436,4 @@ export function leaderPick(catId, allowed = () => true, rnd = Math.random) {
   for (const x of r) { t -= x.weight; if (t <= 0) return x.product_id; }
   return r[r.length - 1].product_id;
 }
+export const storeBalance = (id) => balanceOf(id);

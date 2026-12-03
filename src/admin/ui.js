@@ -3,7 +3,7 @@ import { html, raw } from '../html.js';
 import { logo } from '../views.js';
 import { config } from '../config.js';
 import { RESET_PATH } from '../logo.js';
-import { I, ico } from '../seller-ui.js';
+import { I, ico, curNow } from '../seller-ui.js';
 import { staffOf, COLORS } from './core.js';
 
 export * from '../seller-ui.js';
@@ -79,6 +79,7 @@ export function shell(req, { title, active, body, counts = {}, bare = false, wid
         <a class="ad-site" href="/" target="_blank" rel="noopener" data-no-spa title="Открыть сайт RESET в новой вкладке">${A.globe}<span>На сайт</span></a>
         <button type="button" class="eclipse" data-sz-theme role="switch" aria-label="Тёмная тема" title="Светлая / тёмная тема"><span class="ec-track"><span class="ec-sun"></span><span class="ec-moon"></span></span></button>
       </div>
+      <div class="ad-cur" role="group" aria-label="Валюта сумм в админке">${[['RUB', '₽'], ['USD', '$'], ['EUR', '€']].map(([c, sym]) => html`<a href="/admin/cur?c=${c}&back=${encodeURIComponent(req.originalUrl || '/admin')}" class="${curNow() === c ? 'is-on' : ''}" data-no-spa title="Показывать суммы в ${sym}">${sym}</a>`)}<small>валюта сумм</small></div>
       <div class="sz-pop-wrap sz-acc" data-pop>
         <button type="button" class="sz-acc-btn" data-pop-btn aria-label="Меню аккаунта" aria-expanded="false"><span class="sz-ava ad-ava c-${me.color}">${me.nick.slice(0, 1).toUpperCase()}</span><span class="sz-acc-t"><b>${me.nick}</b><small>${me.owner ? 'Владелец' : 'Сотрудник'}</small></span>${I.chevD}</button>
         <div class="sz-pop sz-acc-pop">
@@ -108,6 +109,7 @@ export function shell(req, { title, active, body, counts = {}, bare = false, wid
 </div>
 <div class="sz-modal" data-modal hidden><div class="sz-modal-card" role="dialog" aria-modal="true"><button type="button" class="sz-ibtn sz-modal-x" data-modal-close aria-label="Закрыть">${I.x}</button><div data-modal-body></div></div></div>
 <script src="/static/seller.js" defer></script>
+<script src="/static/cal.js" defer></script>
 <script src="/static/seller-select.js" defer></script>
 <script src="/static/admin.js" defer></script>
 <script src="/static/bug.js" defer></script>
@@ -120,7 +122,8 @@ export const tabs = (base, list, cur, P = {}) => html`<nav class="sz-tabs ad-tab
 const qsLocal = (base, p) => { const s = new URLSearchParams(Object.entries(p).filter(([, v]) => v !== '' && v != null)).toString(); return s ? `${base}?${s}` : base; };
 
 // Поле с причиной для опасного действия (ТЗ 12.1.4): причина обязательна, подтверждение в окне
-export const reasonField = (ph = 'Причина (видно в журнале действий)') => html`<label class="sz-field"><span>Причина</span><textarea name="reason" rows="2" maxlength="500" required placeholder="${ph}"></textarea></label>`;
+// Разбор 18: причина везде по желанию («в админке я король»)
+export const reasonField = (ph = 'Причина (видно в журнале действий)') => html`<label class="sz-field"><span>Причина <small class="sz-muted">— необязательно</small></span><textarea name="reason" rows="2" maxlength="500" placeholder="${ph}"></textarea></label>`;
 export const modalTpl = (name, title, inner, action, btn = 'Подтвердить', btnCls = 'sz-btn-ink') => html`<template data-modal-tpl="${name}"><form method="post" action="${action}" class="ad-mform">
   <h2 class="sz-h2">${title}</h2>${inner}<div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button class="sz-btn ${btnCls}">${btn}</button></div></form></template>`;
 export const kv = (rows) => html`<dl class="ad-kv">${rows.filter(Boolean).map(([k, v]) => html`<div><dt>${k}</dt><dd>${v ?? '—'}</dd></div>`)}</dl>`;
@@ -132,7 +135,7 @@ export const bars = (items, { fmt = (v) => v, cls = '' } = {}) => {
   const max = Math.max(1, ...items.map((x) => x.v || 0));
   const n = items.length;
   return html`<div class="ad-vb ${cls} n-${n}">
-    <div class="ad-vb-plot">${items.map((x) => html`<div class="ad-vb-c ${x.hot ? 'is-hot' : ''}" data-tip="${x.tip || ''}"><span>${x.v ? fmt(x.v) : ''}</span><i class="h-${x.v ? Math.max(1, Math.round((x.v / max) * 20)) * 5 : 0}"></i></div>`)}</div>
+    <div class="ad-vb-plot">${items.map((x) => html`<div class="ad-vb-c ${x.hot ? 'is-hot' : ''} ${x.sep ? 'is-sep' : ''}" data-tip="${x.tip || ''}"><span>${x.v ? fmt(x.v) : ''}</span><i class="h-${x.v ? Math.max(1, Math.round((x.v / max) * 20)) * 5 : 0}"></i></div>`)}</div>
     <div class="ad-vb-x">${items.map((x) => html`<small>${x.label ?? ''}</small>`)}</div>
   </div>`;
 };

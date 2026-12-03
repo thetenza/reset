@@ -3,11 +3,13 @@ import express from 'express';
 import { db, now, orderNo, tx } from '../db.js';
 import { html } from '../html.js';
 import * as S from '../seller.js';
-import { lineChart as S_line, pieChart as S_pie } from '../seller-views.js';
+import { lineChart as S_line, pieChart as S_pie, calPicker } from '../seller-views.js';
 import { messagePage } from '../views.js';
 import { banEmail } from '../auth.js';
 import * as SETTINGS from '../settings.js';
 import * as AC from './core.js';
+import { adsCard } from './ads-ui.js';
+import { curStore } from '../seller-ui.js';
 import { shell, pageHead, A, I, rub, fmtDT, fmtD, pill, copyId, empty, qs, pager, sortTh, tabs, kv, modalTpl, reasonField, staffChip, flash, tip, thumb, bars, dropdownLinks } from './ui.js';
 
 export const adminV2 = express.Router();
@@ -17,7 +19,14 @@ export const json = express.json({ limit: '12mb' });
 adminV2.use((req, res, next) => {
   if (!req.user) return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
   if (!req.user.isAdmin) return res.status(403).send(String(messagePage({ user: req.user, categories: req.cats, title: 'Нет доступа к админке', text: `Вы вошли как ${req.user.email}. Админка открывается только почтам из настройки ADMIN_EMAILS и сотрудникам из раздела «Команда». Проверьте, что почта в Render совпадает с этой.` })));
-  next();
+  // Разбор 18: валюта админки (₽ / $ / €) — все суммы пересчитываются на экране, хранятся как раньше
+  const cur = ['RUB', 'USD', 'EUR'].includes(req.cookies?.ad_cur) ? req.cookies.ad_cur : 'RUB';
+  curStore.run({ cur, bal: cur }, next);
+});
+adminV2.get('/cur', (req, res) => {
+  const c = ['RUB', 'USD', 'EUR'].includes(req.query.c) ? req.query.c : 'RUB';
+  res.cookie('ad_cur', c, { maxAge: 365 * 86400_000, sameSite: 'lax', httpOnly: true, secure: req.secure });
+  const b = String(req.query.back || ''); res.redirect(/^\/admin(\/|\?|$)/.test(b) ? b : '/admin');
 });
 
 // ---------- Общие помощники для всех разделов ----------
@@ -91,9 +100,7 @@ export function dashRange(q) {
 // Разбор 11: единый выбор периода (Сегодня … Год + «По дате») для любых страниц и графиков.
 // link(patch) строит ссылку с сохранением остальных фильтров; hidden — поля, которые надо передать в форме «По дате».
 export const periodPick = (r, link, hidden = {}, keys = Object.keys(DPER)) => html`<div class="sz-seg">${keys.map((k) => html`<a href="${link({ period: k, from: '', to: '' })}" class="${r.key === k ? 'is-on' : ''}">${DPER[k]}</a>`)}</div>
-  <details class="ad-period ${r.key === 'range' ? 'is-on' : ''}"><summary>${I.cal || ''}${r.key === 'range' ? `${fmtD(r.a)} — ${fmtD(r.b - 1)}` : 'По дате'}${I.chevD}</summary>
-    <div class="ad-period-pop"><label>С <input type="date" name="from" required></label><label>по <input type="date" name="to"></label>
-      ${Object.entries(hidden).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v || ''}">`)}<button class="sz-btn sz-btn-ink">Показать</button></div></details>`;
+  ${calPicker(link({ period: '', from: '', to: '', page: '' }), {}, { ...r, from: r.key === 'range' ? new Date(r.a + MSK).toISOString().slice(0, 10) : '' })}`;
 function buckets(r) {
   const out = []; const step = { hour: 3_600_000, day: 86_400_000, week: 7 * 86_400_000 }[r.gran];
   if (step) { for (let d = r.a; d < r.b; d += step) out.push([d, Math.min(d + step, r.b)]); return out; }
@@ -316,7 +323,7 @@ adminV2.get('/ips', (req, res) => {
   const list = AC.blockedIps();
   send(req, res, { title: 'Заблокированные IP', active: 'users', body: html`<a class="ad-back" href="/admin/users">${I.back} Пользователи</a>
     ${pageHead('Заблокированные IP', '', 'С этих адресов сайт не открывается (кроме сотрудников). Блокировка ставится в карточке пользователя: «Ограничения и блокировка» → «Заблокировать вместе с IP», или здесь вручную.')}
-    <form class="sz-card ad-row-form ad-ipform" method="post" action="/admin/ips/add"><input name="ip" placeholder="IP-адрес, например 185.12.34.56" required maxlength="64" aria-label="IP"><input name="reason" placeholder="Причина" required maxlength="300" aria-label="Причина"><button class="sz-btn sz-btn-main">Заблокировать IP</button></form>
+    <form class="sz-card ad-row-form ad-ipform" method="post" action="/admin/ips/add"><input name="ip" placeholder="IP-адрес, например 185.12.34.56" required maxlength="64" aria-label="IP"><input name="reason" placeholder="Причина" maxlength="300" aria-label="Причина"><button class="sz-btn sz-btn-main">Заблокировать IP</button></form>
     ${list.length ? html`<div class="sz-card sz-table ad-t-mini">${list.map((x) => html`<div class="sz-tr"><span class="sz-mono">${x.ip}</span><span>${x.reason || '—'}${x.user_id ? html` · <a href="/admin/users/${x.user_id}">пользователь</a>` : ''}</span><span>${fmtDT(x.created_at)}</span>
       <form method="post" action="/admin/ips/del" data-confirm="Разблокировать ${x.ip}?"><input type="hidden" name="ip" value="${x.ip}"><button class="sz-btn sz-btn-ghost">Разблокировать</button></form></div>`)}</div>` : empty(A.lock, 'Заблокированных IP нет', '')}` });
 });
@@ -355,7 +362,6 @@ adminV2.post('/users/:id/do', form, (req, res) => {
   if (!u) return res.redirect('/admin/users');
   const act = USER_ACTS.find((x) => x.k === req.body.act && x.show(u)); const reason = str(req.body.reason, 500);
   if (!act) return back(res, base, null, 'Выберите действие.');
-  if (!reason) return back(res, base, null, 'Укажите причину.');
   if (u.id === req.user.id && act.k !== 'sessions') return back(res, base, null, 'Со своим аккаунтом так нельзя.');
   if (AC.isAdminEmail(u.email) && ['block', 'block_ip', 'ip_only', 'delete', 'limit'].includes(act.k)) return back(res, base, null, 'Это сотрудник. Сначала уберите его из «Команды».');
   const t = now(); const endSessions = () => db.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(t, u.id);
@@ -457,7 +463,7 @@ adminV2.get('/sellers', (req, res) => {
           ${BULK.map(([k, t]) => html`<option value="${k}">${t}</option>`)}
           ${CAB_KEYS().map((r) => html`<option value="off:${r.key}">Выключить: ${r.group ? `${r.group.replace('Продавец: ', '')} → ` : ''}${r.label}</option><option value="on:${r.key}">Включить: ${r.group ? `${r.group.replace('Продавец: ', '')} → ` : ''}${r.label}</option><option value="def:${r.key}">Как у всех: ${r.label}</option>`)}
         </select>
-        <input name="reason" maxlength="300" required placeholder="Причина (видно в журнале)" aria-label="Причина">
+        <input name="reason" maxlength="300" placeholder="Причина, необязательно (видно в журнале)" aria-label="Причина">
         <button class="sz-btn sz-btn-ink">Применить</button><button type="button" class="sz-btn sz-btn-ghost" data-ab-clear>Снять выбор</button>
       </div>
       <div class="sz-card sz-table ad-t-sellers">
@@ -475,7 +481,6 @@ adminV2.get('/sellers', (req, res) => {
 adminV2.post('/sellers/bulk', form, (req, res) => {
   const ids = [].concat(req.body.ids || []).map(String).slice(0, 500); const act = str(req.body.act, 80); const reason = str(req.body.reason, 300);
   if (!ids.length) return back(res, '/admin/sellers', null, 'Отметьте магазины галочкой.');
-  if (!reason) return back(res, '/admin/sellers', null, 'Укажите причину.');
   const [mode, key] = act.split(':'); let n = 0;
   for (const id of ids) {
     const s = db.prepare('SELECT * FROM stores WHERE id = ?').get(id); if (!s) continue;
@@ -493,7 +498,7 @@ adminV2.post('/sellers/bulk', form, (req, res) => {
 adminV2.get('/sellers/:id', (req, res) => {
   const s = storesList().find((x) => x.id === req.params.id);
   if (!s) return res.status(404).send('Не найдено');
-  const tab = ['store', 'cabinet', 'products', 'orders', 'money', 'log'].includes(req.query.tab) ? req.query.tab : 'user';
+  const tab = ['store', 'cabinet', 'products', 'orders', 'money', 'ads', 'log'].includes(req.query.tab) ? req.query.tab : 'user';
   const base = `/admin/sellers/${s.id}`;
   const bal = S.balance(s);
   const owner = userCard(s.user_id); const { u } = owner;
@@ -517,7 +522,7 @@ adminV2.get('/sellers/:id', (req, res) => {
       <form method="post" action="${base}/cabinet" class="ad-cab">
         ${[...new Set(rows.map((r) => r.group))].map((g) => html`<h3 class="ad-h3">${g}</h3>${rows.filter((r) => r.group === g).map((r) => { const o = SETTINGS.storeOverride(s.id, r.key); const all = SETTINGS.setting(r.key); return html`<div class="ad-cab-row"><span><b>${r.label}</b>${r.hint ? html`<small>${r.hint}</small>` : ''}</span>
           <div class="sz-seg sz-seg-sm">${[['', `Как у всех (${all ? 'вкл.' : 'выкл.'})`], ['1', 'Включено'], ['0', 'Выключено']].map(([v, t]) => html`<label><input type="radio" name="${r.key}" value="${v}" ${(o === undefined ? '' : o ? '1' : '0') === v ? 'checked' : ''}><span>${t}</span></label>`)}</div></div>`; })}`)}
-        <div class="sz-form-foot"><input name="reason" maxlength="300" placeholder="Причина (видно в журнале)" required aria-label="Причина"><button class="sz-btn sz-btn-ink">Сохранить</button></div>
+        <div class="sz-form-foot"><input name="reason" maxlength="300" placeholder="Причина, необязательно (видно в журнале)" aria-label="Причина"><button class="sz-btn sz-btn-ink">Сохранить</button></div>
       </form></section>`;
   } else if (tab === 'products') {
     const ps = db.prepare('SELECT p.*, c.name AS cat FROM store_products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.store_id = ? ORDER BY p.updated_at DESC LIMIT 300').all(s.id);
@@ -532,6 +537,8 @@ adminV2.get('/sellers/:id', (req, res) => {
       ${pays.length ? html`<h3 class="ad-h3">Выводы</h3><div class="sz-card sz-table ad-t-mini">${pays.map((p) => html`<div class="sz-tr"><span>${fmtDT(p.created_at)}</span><span>${p.details}</span><b class="sz-num">${rub(p.amount)}</b><span>${pill({ pending: { label: 'Ждёт выплаты', tone: 'orange' }, paid: { label: 'Выплачено', tone: 'green' }, rejected: { label: 'Отклонено', tone: 'red' } }[p.status])}</span></div>`)}</div>` : ''}
       <h3 class="ad-h3">Операции</h3>
       ${led.length ? html`<div class="sz-card sz-table ad-t-ledger">${led.map((e) => html`<div class="sz-tr"><span>${fmtDT(e.created_at)}</span><span>${S.LEDGER_KIND[e.type] || e.type}</span><span class="sz-muted">${e.note || ''}${e.order_id ? html` · <a href="/admin/orders/${e.order_id}">№ ${orderNo(e.order_id)}</a>` : ''}</span><b class="sz-num ${e.amount < 0 ? 'ad-neg' : ''}">${e.amount > 0 ? '+' : ''}${rub(e.amount)}</b></div>`)}</div>` : empty(I.wallet, 'Операций нет', '')}`;
+  } else if (tab === 'ads') {
+    body = adsCard({ storeId: s.id, backTo: `${base}?tab=ads` });
   } else body = auditList(db.prepare("SELECT * FROM admin_audit WHERE (target_type = 'store' AND target_id = ?) OR (target_type = 'user' AND target_id = ?) ORDER BY created_at DESC, id DESC LIMIT 50").all(s.id, s.user_id));
   const custom = CAB_KEYS().filter((k) => SETTINGS.storeOverride(s.id, k.key) !== undefined).length;
   send(req, res, { title: s.name, active: 'sellers', body: html`
@@ -542,7 +549,7 @@ adminV2.get('/sellers/:id', (req, res) => {
       <div class="ad-hero-acts"><button type="button" class="sz-btn ${storeState(s) === 'active' ? 'sz-btn-line' : 'sz-btn-ink'}" data-modal-open="sact">${A.shield} Ограничения и блокировка</button></div>
     </div>
     <div class="ad-stats ad-stats-5">${[['Товаров в продаже', s.products_n], ['Заказов', s.orders_n], ['Оборот', rub(s.turnover)], ['Баланс', rub(bal.available)], ['Открытых споров', s.disputes_n]].map(([t, v]) => html`<div class="sz-card ad-kpi"><small>${t}</small><b>${v}</b></div>`)}</div>
-    ${tabs(base, [['user', 'Пользователь'], ['store', 'Магазин'], ['cabinet', 'Кабинет', custom || null], ['products', 'Товары', s.products_n], ['orders', 'Заказы', s.orders_n], ['money', 'Финансы'], ['log', 'Журнал']], tab)}
+    ${tabs(base, [['user', 'Пользователь'], ['store', 'Магазин'], ['cabinet', 'Кабинет', custom || null], ['products', 'Товары', s.products_n], ['orders', 'Заказы', s.orders_n], ['money', 'Финансы'], ['ads', 'Реклама'], ['log', 'Журнал']], tab)}
     ${body}
     ${modalTpl('sact', 'Что сделать с магазином', html`<p class="ad-act-note">${I.user}<span>Аккаунт владельца как покупателя не меняется.</span><a href="/admin/users/${s.owner_user_id}">Владелец →</a></p><div class="ad-acts-list ad-acts-2">${STORE_ACTS.filter((x) => x.show(s)).map((x, i) => html`<label class="ad-act ${x.danger ? 'is-danger' : ''}"><input type="radio" name="act" value="${x.k}" ${i === 0 ? 'checked' : ''} required><span><b>${x.t}</b><small>${x.d}</small></span></label>`)}</div>
       <p class="sz-muted ad-small">Заблокировать сам аккаунт владельца, его IP или удалить аккаунт — в <a href="/admin/users/${s.user_id}">карточке пользователя</a>.</p>${reasonField()}`, `${base}/do`, 'Применить')}` });
@@ -550,7 +557,7 @@ adminV2.get('/sellers/:id', (req, res) => {
 adminV2.post('/sellers/:id/cabinet', form, (req, res) => {
   const s = db.prepare('SELECT * FROM stores WHERE id = ?').get(req.params.id); const base = `/admin/sellers/${req.params.id}?tab=cabinet`;
   if (!s) return res.redirect('/admin/sellers');
-  const reason = str(req.body.reason, 300); if (!reason) return back(res, base, null, 'Укажите причину.');
+  const reason = str(req.body.reason, 300);
   for (const r of CAB_KEYS()) {
     if (!(r.key in req.body)) continue;
     const v = req.body[r.key] === '' ? null : req.body[r.key] === '1'; const before = SETTINGS.storeOverride(s.id, r.key);
@@ -571,7 +578,6 @@ adminV2.post('/sellers/:id/do', form, (req, res) => {
   if (!s) return res.redirect('/admin/sellers');
   const act = STORE_ACTS.find((x) => x.k === req.body.act && x.show(s)); const reason = str(req.body.reason, 500);
   if (!act) return back(res, base, null, 'Выберите действие.');
-  if (!reason) return back(res, base, null, 'Укажите причину.');
   const st = { limit: 'limited', block: 'blocked', close: 'closed', active: 'active' }[act.k]; const t = now();
   db.prepare('UPDATE stores SET status = ?, limited_at = ?, closed_at = ?, block_reason = ? WHERE id = ?')
     .run(st === 'blocked' || st === 'closed' ? 'blocked' : 'active', st === 'limited' ? t : null, st === 'closed' ? t : null, st === 'active' ? null : reason, s.id);
