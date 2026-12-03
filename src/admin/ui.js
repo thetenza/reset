@@ -35,7 +35,7 @@ const NAV = [
   [null, [['dash', '/admin', 'dash', 'Дашборд']]],
   ['Операции', [['users', '/admin/users', 'users', 'Пользователи'], ['sellers', '/admin/sellers', 'store', 'Продавцы'], ['products', '/admin/products', 'box', 'Товары'],
     ['categories', '/admin/categories', 'tree', 'Категории'], ['orders', '/admin/orders', 'bag', 'Заказы'], ['finance', '/admin/finance', 'wallet', 'Финансы'], ['ledger', '/admin/ledger', 'log', 'Журнал операций'], ['ads', '/admin/ads', 'ads', 'Реклама']]],
-  ['Поддержка', [['support', '/admin/support', 'head', 'Обращения'], ['disputes', '/admin/support?type=dispute', 'scale', 'Споры'], ['refunds', '/admin/refunds', 'refund', 'Возвраты'], ['templates', '/admin/templates', 'tpl', 'Шаблоны ответов'], ['bugs', '/admin/bugs', 'bug', 'Ошибки на сайте']]],
+  ['Поддержка', [['support', '/admin/support', 'head', 'Обращения'], ['disputes', '/admin/support?type=dispute', 'scale', 'Споры'], ['refunds', '/admin/refunds', 'refund', 'Возвраты'], ['templates', '/admin/templates', 'tpl', 'Шаблоны ответов'], ['topics', '/admin/support/topics', 'tree', 'Темы обращений'], ['bugs', '/admin/bugs', 'bug', 'Ошибки на сайте']]],
   ['Проверка', [['moderation', '/admin/moderation', 'shield', 'Модерация']]],
   ['Площадка', [['content', '/admin/content', 'home', 'Главная страница'], ['settings', '/admin/settings', 'sliders', 'Настройки и флаги'], ['audit', '/admin/audit', 'log', 'Журнал действий'], ['team', '/admin/team', 'team', 'Команда'], ['load', '/admin/load', 'pulse', 'Нагрузка сервера']]],
 ];

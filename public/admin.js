@@ -51,8 +51,6 @@
   function fitFrame(f) { try { const d = f.contentDocument; if (!d?.body) return; const th = document.documentElement.dataset.theme; if (th) d.documentElement.dataset.theme = th; else delete d.documentElement.dataset.theme; f.style.height = `${hOf(d)}px`; if (!f.dataset.ro) { f.dataset.ro = '1'; new ResizeObserver(() => { f.style.height = `${hOf(d)}px`; }).observe(d.body); } } catch {} }
   document.addEventListener('load', (e) => { if (e.target.matches?.('[data-sc-frame]')) fitFrame(e.target); }, true);
   new MutationObserver(() => $$('[data-sc-frame]').forEach((f) => { if (f.contentDocument?.readyState === 'complete') fitFrame(f); })).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  // 11.61: смена темы без моргания — на миг выключаем все переходы, цвета меняются разом, как на витрине
-  window.addEventListener('click', (e) => { if (!e.target.closest?.('[data-sz-theme],[data-theme-set]')) return; const r = document.documentElement; r.classList.add('ad-no-tr'); requestAnimationFrame(() => requestAnimationFrame(() => r.classList.remove('ad-no-tr'))); }, true);
   document.addEventListener('click', (e) => { const q = e.target.closest?.('[data-ref-quick]'); if (!q) return; const f = q.closest('[data-refund]'); const pct = f.querySelector('[data-ref-pct]'); pct.value = q.dataset.refQuick; refCalc(f, 'pct'); });
   document.addEventListener('input', (e) => {
     const el = e.target;
