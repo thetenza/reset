@@ -1,4 +1,4 @@
-import { startFx } from './fx.js';
+import { startFx, fxInfo } from './fx.js';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -118,7 +118,7 @@ app.use((req, res, next) => {
 });
 
 // Служебная проверка: работает ли «запомнить меня» (без личных данных)
-app.get('/healthz', (req, res) => res.json({ ok: true, remember: auth.rememberEnabled() }));
+app.get('/healthz', (req, res) => res.json({ ok: true, remember: auth.rememberEnabled(), fx: fxInfo() }));
 
 app.use('/static', express.static(path.join(config.root, 'public'), { maxAge: config.isProd ? '1d' : 0 }));
 
