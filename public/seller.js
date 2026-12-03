@@ -93,12 +93,18 @@
   // ---------- Переходы без перезагрузки ----------
   const inZone = (u) => u.origin === location.origin && u.pathname.startsWith(document.querySelector('[data-sl]')?.dataset.zone || '/seller');
   async function leave() { for (const h of leaveHooks) { try { await h(); } catch {} } }
+  // разбор 15: чат открывается сразу — страницу диалога качаем заранее, при наведении, и держим 15 секунд
+  const pres = new Map();
+  const prefetch = (u) => { const k = new URL(u, location.href).href; const c = pres.get(k); if (c && Date.now() - c.t < 15000) return; const p = fetch(k, { credentials: 'same-origin' }).then(async (x) => ({ url: x.url, text: await x.text() })); p.catch(() => pres.delete(k)); pres.set(k, { p, t: Date.now() }); };
+  const takePre = (u) => { const k = new URL(u, location.href).href; const c = pres.get(k); pres.delete(k); return c && Date.now() - c.t < 15000 ? c.p.catch(() => null) : null; };
+  document.addEventListener('pointerover', (e) => { const a = e.target.closest?.('a.sc-dlg[href]'); if (a && !a.classList.contains('is-on')) prefetch(a.href); });
   async function load(url, { push = true, method = 'GET', body = null } = {}) {
     await leave();
     root.classList.add('sz-loading');
     try {
-      const r = await fetch(url, { method, body, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {} });
-      const text = await r.text();
+      const pre = method === 'GET' && !body ? takePre(url) : null;
+      const r = (pre && await pre) || await fetch(url, { method, body, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {} }).then(async (x) => ({ url: x.url, text: await x.text() }));
+      const text = r.text;
       const doc = new DOMParser().parseFromString(text, 'text/html');
       const next = doc.querySelector('[data-sl]');
       const finalUrl = new URL(r.url);
@@ -130,7 +136,14 @@
     const u = new URL(a.href, location.href);
     if (!inZone(u) || (u.hash && u.pathname === location.pathname && u.search === location.search)) return;
     e.preventDefault();
-    if (a.matches('.sc-dlg')) { document.querySelectorAll('.sc-dlg.is-on').forEach((x) => x.classList.remove('is-on')); a.classList.add('is-on'); }
+    if (a.matches('.sc-dlg')) {
+      document.querySelectorAll('.sc-dlg.is-on').forEach((x) => x.classList.remove('is-on')); a.classList.add('is-on');
+      // сразу показываем, к кому переключились; переписка и детали догружаются с колечком
+      const sc = document.querySelector('.sc'); const head = sc?.querySelector('.sc-head-t');
+      if (head) { head.querySelector('b').textContent = a.querySelector('.sc-dlg-top b')?.textContent || ''; const sub = head.querySelector('span'); if (sub) sub.textContent = ''; }
+      const ava = sc?.querySelector('.sc-head > .sc-ava, .sc-head > .thumb, .sc-head > img'); const src = a.querySelector('.sc-ava'); if (ava && src) ava.replaceWith(src.cloneNode(true));
+      sc?.classList.add('sc-switching');
+    }
     load(u.href);
   });
   document.addEventListener('submit', async (e) => {
@@ -842,8 +855,33 @@
   });
   // сумма: «Всё» подставляет доступное (не больше лимита заявки), итог считается сразу
   // разбор 11.66: как у GGSEL — «Спишется с баланса», комиссия за вывод, «Зачислится на счёт»
-  const wdTotal = (f) => { const v = Number(String($('[data-wd-amount]', f).value).replace(/\s/g, '').replace(',', '.')) || 0; const box = $('[data-wd-fee]', f); const pct = Number(box?.dataset.wdFee) || 0; const fee = Math.round(v * pct) / 100; const r = (x) => `${x.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ₽`; const out = $('[data-wd-out]', f); if (out) out.textContent = r(v); if (pct && v) $('[data-wd-feev]', f).textContent = `${String(pct).replace('.', ',')}% · ${r(fee)}`; $('[data-wd-total]', f).textContent = r(Math.max(0, v - fee)); };
-  document.addEventListener('input', (e) => { const f = e.target.closest?.('[data-wd]'); if (f && e.target.matches('[data-wd-amount]')) wdTotal(f); });
+  // разбор 15: два связанных поля — «спишется» и «придёт»; без копеек, комиссия округляется вверх (в пользу площадки)
+  const wdNum = (el) => Math.floor(Number(String(el?.value || '').replace(/\s/g, '').replace(',', '.')) || 0);
+  const wdFmt = (x) => (x ? x.toLocaleString('ru-RU') : '');
+  const wdFee = (v, pct) => Math.ceil(v * pct / 100);
+  const wdTotal = (f, from = 'out') => {
+    const box = $('[data-wd-fee]', f); const pct = Number(box?.dataset.wdFee) || 0; const rate = Number(box?.dataset.rate) || 80;
+    const usd = $('[data-wd-method]:checked', f)?.value === 'usdt';
+    const inOut = $('[data-wd-amount]', f); const inGet = $('[data-wd-get]', f);
+    // в доллары — с центами, вниз (в пользу площадки); рубли — без копеек
+    const toGet = (rubLeft) => (usd ? Math.floor(rubLeft / rate * 100) / 100 : rubLeft);
+    let out; let get;
+    if (from === 'get') {
+      get = usd ? Math.floor((Number(String(inGet?.value || '').replace(/\s/g, '').replace(',', '.')) || 0) * 100) / 100 : wdNum(inGet);
+      const need = usd ? Math.ceil(get * rate) : get;
+      out = need ? Math.ceil(need / (1 - pct / 100)) : 0; while (out && toGet(out - wdFee(out, pct)) < get) out += 1; while (out > 1 && toGet(out - 1 - wdFee(out - 1, pct)) >= get) out -= 1;
+      if (inOut) inOut.value = wdFmt(out);
+    } else { out = wdNum(inOut); get = Math.max(0, toGet(out - wdFee(out, pct))); if (inGet) inGet.value = usd ? (get ? String(get).replace('.', ',') : '') : wdFmt(get); }
+    const fee = wdFee(out, pct); const r = (x) => `${x.toLocaleString('ru-RU')} ₽`; const d = (x) => `${x.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
+    const o = $('[data-wd-out]', f); if (o) o.textContent = r(out);
+    if (pct) $('[data-wd-feev]', f).textContent = out ? `${String(pct).replace('.', ',')}% · ${r(fee)}` : `${String(pct).replace('.', ',')}%`;
+    const fx = $('[data-wd-fx]', f); if (fx) { fx.hidden = !usd; $('[data-wd-fxv]', f).textContent = `${r(out - fee)} → ${d(get)}`; }
+    const un = $('[data-wd-unit]', f); if (un) un.textContent = usd ? '$' : '₽';
+    $('[data-wd-total]', f).textContent = usd ? d(get) : r(get);
+  };
+  document.addEventListener('change', (e) => { const f = e.target.closest?.('[data-wd]'); if (f && e.target.matches('[data-wd-method]')) wdTotal(f, 'out'); });
+  document.addEventListener('input', (e) => { const f = e.target.closest?.('[data-wd]'); if (!f) return; if (e.target.matches('[data-wd-amount]')) wdTotal(f, 'out'); else if (e.target.matches('[data-wd-get]')) wdTotal(f, 'get'); });
+  document.addEventListener('submit', (e) => { const f = e.target.closest?.('[data-wd]'); const i = f && $('[data-wd-amount]', f); if (i) i.value = String(wdNum(i)); }, true);
   document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-wd-all]'); if (!b) return; const f = b.closest('[data-wd]'); const i = $('[data-wd-amount]', f); i.value = i.dataset.max > 0 ? i.dataset.max : ''; wdTotal(f); i.focus(); });
   new MutationObserver(() => { $$('[data-wd]:not([data-wd-ok])').forEach((f) => { f.dataset.wdOk = '1'; wdSync(f); }); }).observe(document.body, { childList: true, subtree: true });
 
@@ -851,11 +889,31 @@
   const adRoot = () => $('[data-ad-plan]');
   const adNum = (v) => { const n = Number(String(v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
   const adRows = () => $$('[data-row]', adRoot()).filter((r) => !r.hidden);
+  // разбор 15: реклама в долларах; ставку можно вводить в $ или ₽, на сервер уходит ₽ по курсу ЦБ
+  const adRate = () => +adRoot()?.dataset.rate || 80;
+  const adUnit = () => { try { return localStorage.getItem('reset:ad-unit') === 'rub' ? 'rub' : 'usd'; } catch { return 'usd'; } };
+  const toU = (r, u = adUnit(), up = false) => (u === 'usd' ? (up ? Math.ceil(r / adRate() * 100) : Math.round(r / adRate() * 100)) / 100 : r);
+  const fromU = (v, u = adUnit()) => (u === 'usd' ? Math.round(v * adRate() * 100) / 100 : v);
+  const fmtU = (v) => (v ? String(v).replace('.', ',') : '');
+  const adMoney = (x, u = adUnit()) => (u === 'usd' ? `${new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x)} $` : rub(x));
+  function adUnitApply(R, from) {
+    const u = adUnit();
+    $$('.rk-cell', R).forEach((c) => {
+      const o = +c.dataset.orig || 0; const ou = toU(o, u); c.dataset.origU = ou || '';
+      const v = c.value.trim() === '' ? 0 : adNum(c.value);
+      if (from === undefined || Number.isNaN(v)) { if (from === undefined) c.value = fmtU(ou); return; }
+      const asRub = from === u ? v : fromU(v, from); c.value = v === toU(o, from) ? fmtU(ou) : fmtU(toU(asRub, u));
+    });
+    $$('[data-ad-unit]', R).forEach((b) => b.classList.toggle('is-on', b.dataset.adUnit === u));
+    adRecalc();
+  }
+  new MutationObserver(() => { const R = $('[data-ad-plan]:not([data-u-ok])'); if (R) { R.dataset.uOk = '1'; adUnitApply(R); } }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-ad-unit]'); const R = adRoot(); if (!b || !R) return; const from = adUnit(); try { localStorage.setItem('reset:ad-unit', b.dataset.adUnit); } catch {} adUnitApply(R, from); });
   function adRecalc() {
     const R = adRoot(); if (!R) return;
-    const min = +R.dataset.min; let pay = 0; let back = 0; let n = 0; let bad = 0; let nNew = 0; let nDel = 0; const pNew = new Set(); const pDel = new Set();
+    const min = toU(+R.dataset.min, adUnit(), true); let pay = 0; let back = 0; let n = 0; let bad = 0; let nNew = 0; let nDel = 0; const pNew = new Set(); const pDel = new Set();
     $$('.rk-cell', R).forEach((c) => {
-      const o = c.dataset.orig === '' ? 0 : +c.dataset.orig; const v = c.value.trim() === '' ? 0 : adNum(c.value);
+      const o = c.dataset.origU === undefined ? (+c.dataset.orig || 0) : (+c.dataset.origU || 0); const v = c.value.trim() === '' ? 0 : adNum(c.value);
       const wrong = Number.isNaN(v) || (v > 0 && v < min);
       const del = !wrong && o > 0 && v === 0;
       c.classList.toggle('is-changed', !wrong && v !== o && !del); c.classList.toggle('is-del', del); c.classList.toggle('is-bad', wrong);
@@ -871,9 +929,9 @@
     if (nDel) parts.push(`Отменяете план: ${tov(pDel.size)}, ${st(nDel)}`);
     $('[data-ad-changed]', R).textContent = n ? parts.join(' · ') : 'Изменений нет';
     $('[data-ad-sumlabel]', R).textContent = !n ? '' : sum < 0 ? 'Освободится' : 'Запланировано больше на'; $('[data-ad-sum]', R).hidden = !n;
-    $('[data-ad-sum]', R).textContent = rub(Math.abs(sum));
+    $('[data-ad-sum]', R).textContent = adMoney(Math.abs(sum));
     const err = $('[data-ad-err]', R); const low = false;
-    err.hidden = !(bad || low); err.textContent = bad ? `Ставка — от ${rub(min)} за день. Исправьте ячейки, выделенные красным.` : low ? `Не хватает ${rub(sum - bal)}. Пополните баланс.` : '';
+    err.hidden = !(bad || low); err.textContent = bad ? `Ставка — от ${adMoney(min)} за день. Исправьте ячейки, выделенные красным.` : low ? `Не хватает ${rub(sum - bal)}. Пополните баланс.` : '';
     
     $('[data-ad-save]', R).disabled = !n || bad > 0 || low; $('[data-ad-reset]', R).disabled = !n && !bad;
     $('[data-ad-foot]', R).classList.toggle('is-dirty', n > 0);
@@ -881,7 +939,7 @@
   // «Заполнить» у строки: ставка на N дней с завтра (или шаблон)
   function adFillRow(tr, bid, days) {
     const cells = $$('.rk-cell', tr).filter((c) => !c.disabled);
-    if (!bid) cells.forEach((c) => { c.value = ''; }); else cells.slice(0, days).forEach((c) => { c.value = bid; });
+    if (!bid) cells.forEach((c) => { c.value = ''; }); else cells.slice(0, days).forEach((c) => { c.value = fmtU(bid); });
     adRecalc(); if (bid && cells.length < days) toast(`В таблице видно ${cells.length} дн. Остальные — кнопкой «Следующие 14 дней»`, true);
   }
   function adFilter() {
@@ -905,7 +963,7 @@
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-ad-show]'); if (!b || !adRoot()) return; $$('[data-ad-show]', adRoot()).forEach((x) => x.classList.toggle('is-on', x === b)); adFilter(); });
   document.addEventListener('change', (e) => {
     if (!adRoot()) return;
-    if (e.target.matches('[data-rfill-tpl]')) { const o = e.target.selectedOptions[0]; const box = e.target.closest('.rk-rfill-pop')._box; if (o?.value) { $('[data-rfill-bid]', box._pop).value = o.dataset.bid; $$('input[type=radio]', box._pop).forEach((x) => { x.checked = +x.value === +o.dataset.days; }); box.dataset.days = o.dataset.days; } else delete box.dataset.days; }
+    if (e.target.matches('[data-rfill-tpl]')) { const o = e.target.selectedOptions[0]; const box = e.target.closest('.rk-rfill-pop')._box; if (o?.value) { $('[data-rfill-bid]', box._pop).value = fmtU(toU(+o.dataset.bid)); $$('input[type=radio]', box._pop).forEach((x) => { x.checked = +x.value === +o.dataset.days; }); box.dataset.days = o.dataset.days; } else delete box.dataset.days; }
     if (e.target.matches('.rk-rfill-pop input[type=radio]')) delete e.target.closest('.rk-rfill-pop')._box.dataset.days;
   });
   // окно «Заполнить» — поверх таблицы (таблица прокручивается и обрезала бы его); одно открытое за раз
@@ -925,9 +983,9 @@
   document.addEventListener('keydown', (e) => {
     const c = e.target; if (!c.matches || !c.matches('.rk-cell')) return; const R = adRoot();
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      e.preventDefault(); const step = e.shiftKey ? +R.dataset.stepBig : +R.dataset.step; const v = adNum(c.value || 0) || 0;
-      let nv = Math.max(0, v + (e.key === 'ArrowUp' ? step : -step)); if (nv && nv < +R.dataset.min) nv = e.key === 'ArrowUp' ? +R.dataset.min : 0;
-      c.value = nv || ''; adRecalc();
+      e.preventDefault(); const step = toU(e.shiftKey ? +R.dataset.stepBig : +R.dataset.step) || 0.01; const v = adNum(c.value || 0) || 0; const mn = toU(+R.dataset.min, adUnit(), true);
+      let nv = Math.max(0, Math.round((v + (e.key === 'ArrowUp' ? step : -step)) * 100) / 100); if (nv && nv < mn) nv = e.key === 'ArrowUp' ? mn : 0;
+      c.value = fmtU(nv); adRecalc();
     } else if (e.key === 'Enter') {
       e.preventDefault(); const cells = $$('.rk-cell', c.closest('tr')); const nx = cells[cells.indexOf(c) + 1]; if (nx) nx.focus();
     }
@@ -939,7 +997,7 @@
     if (box && (t.matches('[data-rfill-go]') || t.matches('[data-rfill-clear]'))) {
       const tr = box.closest('tr'); const clear = t.matches('[data-rfill-clear]');
       const pop = box._pop; const b = clear ? 0 : adNum($('[data-rfill-bid]', pop).value);
-      if (!clear && (!b || b < +R.dataset.min)) { toast(`Впишите ставку от ${rub(+R.dataset.min)}`, false); return; }
+      const mnU = toU(+R.dataset.min, adUnit(), true); if (!clear && (!b || b < mnU)) { toast(`Впишите ставку от ${adMoney(mnU)}`, false); return; }
       const days = +(box.dataset.days || $('input[type=radio]:checked', pop)?.value || 7);
       const paid = clear ? $$('.rk-cell', tr).filter((c) => +c.dataset.orig > 0 && !c.disabled) : [];
       adFillRow(tr, b, days); box.open = false;
@@ -948,13 +1006,13 @@
     }
     if (t.matches('[data-tpl-apply]')) {
       const ids = new Set(t.dataset.products.split(',')); let n = 0;
-      $$('tr[data-p]', R).forEach((tr) => { if (ids.has(tr.dataset.p) && $('.rk-cell:not([disabled])', tr)) { adFillRow(tr, +t.dataset.bid, +t.dataset.days); n += 1; } });
+      $$('tr[data-p]', R).forEach((tr) => { if (ids.has(tr.dataset.p) && $('.rk-cell:not([disabled])', tr)) { adFillRow(tr, toU(+t.dataset.bid), +t.dataset.days); n += 1; } });
       toast(n ? `Вписано товарам: ${n}. Проверьте и нажмите «Сохранить»` : 'Товары шаблона сейчас нельзя рекламировать', Boolean(n)); return;
     }
     if (t.matches('[data-ad-reset]')) { $$('.rk-cell', R).forEach((c) => { c.value = c.dataset.orig; }); adRecalc(); return; }
     if (t.matches('[data-ad-save]')) {
       const changes = [];
-      $$('.rk-cell', R).forEach((c) => { if (c.classList.contains('is-changed') || c.classList.contains('is-del')) { const tr = c.closest('tr'); changes.push({ product: tr.dataset.p, ctx: tr.dataset.ctx, day: c.dataset.day, bid: c.value.trim() === '' ? 0 : adNum(c.value) }); } });
+      $$('.rk-cell', R).forEach((c) => { if (c.classList.contains('is-changed') || c.classList.contains('is-del')) { const tr = c.closest('tr'); changes.push({ product: tr.dataset.p, ctx: tr.dataset.ctx, day: c.dataset.day, bid: c.value.trim() === '' ? 0 : fromU(adNum(c.value)) }); } });
       if (!changes.length) return;
       // разбор 8: списание денег — только после подтверждения
       const sum = $('[data-ad-sum]', R)?.textContent || ''; const lbl = $('[data-ad-sumlabel]', R)?.textContent || 'К оплате';
@@ -1108,7 +1166,7 @@ document.addEventListener('click', (e) => {
   const hint = (box) => {
     const b = box.querySelector('[data-case-align]'); const id = box.closest('.sc')?.querySelector('.sc-conv')?.dataset.slChat; if (!b || !id) return;
     let st; try { st = JSON.parse(get(HINT) || '{}'); } catch { st = {}; } st.seen = st.seen || []; st.done = st.done || [];
-    if (!st.seen.includes(id)) { if (st.seen.length >= 3) return; st.seen.push(id); set(HINT, JSON.stringify(st)); }
+    if (!st.seen.includes(id)) { if (st.seen.length >= 2) return; st.seen.push(id); set(HINT, JSON.stringify(st)); }
     if (st.done.includes(id)) return;
     b.classList.add('is-hint');
     const stop = () => { b.classList.remove('is-hint'); let s2; try { s2 = JSON.parse(get(HINT) || '{}'); } catch { s2 = {}; } s2.seen = s2.seen || st.seen; s2.done = [...new Set([...(s2.done || []), id])]; set(HINT, JSON.stringify(s2)); };

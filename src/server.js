@@ -1,3 +1,4 @@
+import { startFx } from './fx.js';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -690,6 +691,7 @@ app.use((err, req, res, next) => {
   res.status(500).send('Внутренняя ошибка');
 });
 
+startFx();
 app.listen(config.port, () => {
   console.log(`${config.brand} shop: ${config.baseUrl} (port ${config.port})${config.demo ? ' — ДЕМО-РЕЖИМ (Digiseller не подключён)' : ''}`);
   startScheduler();

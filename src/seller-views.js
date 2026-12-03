@@ -1,3 +1,4 @@
+import { usdRate } from './fx.js';
 // Экраны кабинета продавца: «Стать продавцом», дашборд (блок 4), финансы (блок 8), настройки (3.11, 7.12, 7.15), публичный магазин.
 // Товары — seller-views-products.js, заказы и чаты — seller-views-orders.js.
 import { formatted, plainText, formatHtml } from './fmt.js';
@@ -214,8 +215,13 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
           
           <div class="sz-field"><span>Способ вывода</span>
             <div class="sz-wd-ways" role="radiogroup" aria-label="Способ вывода">${Object.entries(PAYOUT_METHODS).filter(([k]) => k !== 'sbp').map(([k, t], i) => html`<label class="sz-wd-way"><input type="radio" name="method" value="${k}" data-wd-method ${i === 0 ? 'checked' : ''}><span>${raw(WD_ICO[k] || '')}<b>${WD_SHORT[k] || t}${k === 'usdt' ? html` <i class="sz-wd-net">(TRC20)</i>` : ''}</b></span></label>`)}</div></div>
-          <label class="sz-field"><span class="sz-wd-lbl">Сумма вывода<small>Доступно <b>${rubR(b.available)}</b></small></span><span class="sz-money sz-wd-sum"><input name="amount" inputmode="decimal" placeholder="0" value="" required autocomplete="off" data-wd-amount data-max="${Math.min(PAYOUT_MAX, Math.floor(b.available))}"><i>₽</i></span>
-            <small class="sz-wd-hint"><span>От ${rubR(PAYOUT_MIN)} до ${rubR(PAYOUT_MAX)} за одну заявку</span></small></label>
+          <div class="sz-field"><span class="sz-wd-lbl">Сумма вывода<small>Доступно <b>${rubR(b.available)}</b></small></span>
+            <div class="sz-wd-two">
+              <label class="sz-wd-f"><small>Спишется с баланса</small><span class="sz-money sz-wd-sum"><input name="amount" inputmode="numeric" placeholder="0" value="" required autocomplete="off" data-wd-amount data-max="${Math.min(PAYOUT_MAX, Math.floor(b.available))}"><i>₽</i></span></label>
+              <span class="sz-wd-sw" aria-hidden="true">${raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>')}</span>
+              <label class="sz-wd-f"><small>Придёт на счёт</small><span class="sz-money sz-wd-sum"><input inputmode="decimal" placeholder="0" value="" autocomplete="off" data-wd-get aria-label="Придёт на счёт"><i data-wd-unit>₽</i></span></label>
+            </div>
+            <small class="sz-wd-hint"><span>Впишите любое из двух чисел, второе посчитается само. От ${rubR(PAYOUT_MIN)} до ${rubR(PAYOUT_MAX)} за одну заявку</span></small></div>
           <div class="sz-field"><span>Выберите счёт для вывода</span>
             <details class="sz-wd-dd" data-wd-dd>
               <summary><span data-wd-current>${accounts.length ? 'Выберите счёт' : 'Добавьте счёт'}</span>${I.down || ''}</summary>
@@ -227,9 +233,10 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
             </details>
             <label class="sz-wd-new" data-wd-new ${accounts.length ? raw('hidden') : ''}><span class="visually-hidden">Реквизиты</span><input name="details" maxlength="60" placeholder="Номер карты" autocomplete="off" data-wd-details></label>
           </div>
-          <div class="sz-wd-calc" data-wd-fee="${Number(setting('finance_payout_fee_pct')) || 0}">
+          <div class="sz-wd-calc" data-wd-fee="${Number(setting('finance_payout_fee_pct')) || 0}" data-rate="${usdRate()}">
             <div><span>Спишется с баланса</span><b data-wd-out>0 ₽</b></div>
             <div><span>Комиссия за вывод</span><b data-wd-feev>${Number(setting('finance_payout_fee_pct')) ? `${String(setting('finance_payout_fee_pct')).replace('.', ',')}%` : 'Без комиссии'}</b></div>
+            <div data-wd-fx hidden><span>Перевод в доллары по курсу ЦБ</span><b data-wd-fxv></b></div>
             <div class="sz-wd-total"><span>Зачислится на счёт</span><b data-wd-total>0 ₽</b></div>
           </div>
           <p class="sz-muted sz-wd-note">Проверяем вручную, обычно в течение суток. Новый счёт сохранится.</p>

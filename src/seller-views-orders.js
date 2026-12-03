@@ -5,6 +5,7 @@ import { html, raw } from './html.js';
 import { config } from './config.js';
 import { payCode, OSTATUS, TAG_COLORS, FEE_PCT, SLA_MS, HOLD_MS, canDeleteReview, REPLY_EDITS, chatEdit } from './seller.js';
 import { supportTopics } from './support-topics.js';
+import { RESET_PATH } from './logo.js';
 import { I, rub, fmtDT, timeShort, leftTime, pill, thumb, flash, copyId, qs, pager, sortTh, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 const stars = (n) => html`<span class="sz-rate" aria-label="${n} из 5">${n} ${I.star}</span>`;
@@ -191,6 +192,8 @@ function historyBox(o, events = []) {
 }
 // разбор 03.12: темы обращений — из админки (support-topics.js), у частых тем второй уровень, как в больших площадках
 // разбор 03.12: значок поддержки — облачко с хвостиком и вопросом, как на сайте; в кабинете чёрно-белый
+// разбор 15: в чатах продавца у поддержки — знак R из логотипа
+const SUP_R = raw(`<svg viewBox="0 0 1111 1280" aria-hidden="true"><path d="${RESET_PATH}"/></svg>`);
 const TOPIC_SUB = {
   's-order': ['Покупатель не отвечает', 'Покупатель просит возврат', 'Срок автоподтверждения заказа'],
   's-dispute': ['Покупатель открыл спор', 'Нужна помощь с решением'],
@@ -221,7 +224,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
       </div>
     </form>
     <div class="sc-items">
-      <a class="sc-dlg sc-pin ${support ? 'is-on' : ''} ${supportInfo.unread ? 'is-unread' : ''}" href="${base}/support"><span class="sc-ava sc-ava-sys">${config.brand.slice(0, 1)}</span>
+      <a class="sc-dlg sc-pin ${support ? 'is-on' : ''} ${supportInfo.unread ? 'is-unread' : ''}" href="${base}/support"><span class="sc-ava sc-ava-sys sc-ava-r">${SUP_R}</span>
         <span class="sc-dlg-m"><span class="sc-dlg-top"><b>Поддержка ${config.brand}</b>${supportInfo.last ? html`<time>${timeShort(supportInfo.last.created_at)}</time>` : ''}</span>
           <span class="sc-last-row"><span class="sc-last">${supportInfo.last ? html`${supportInfo.last.sender === 'seller' ? 'Вы: ' : ''}${supportInfo.last.body || 'Фото'}` : 'Заказы, споры, товары, реклама'}</span>${supportInfo.unread ? html`<span class="sz-n">${supportInfo.unread}</span>` : ''}</span></span></a>
       ${dialogs.length ? dialogs.map((d) => html`<a class="sc-dlg ${o && o.id === d.id ? 'is-on' : ''} ${d.unread ? 'is-unread' : ''}" href="${base}/${d.id}" data-dlg-text="${`${d.title} ${d.buyer} ${d.buyerEmail || ''} ${d.number}`.toLowerCase()}">
@@ -241,7 +244,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
     center = html`<section class="sc-conv" data-sl-chat="support" data-api="/seller/api/support" data-read="${support.readUpTo}" data-ph="${JSON.stringify({ store_name: store.name })}">
       <header class="sc-head">
         <a class="sz-ibtn sc-back" href="${base}" aria-label="Все чаты">${I.back}</a>
-        <span class="sc-ava sc-ava-sys">${config.brand.slice(0, 1)}</span>
+        <span class="sc-ava sc-ava-sys sc-ava-r">${SUP_R}</span>
         <div class="sc-head-t"><b>Поддержка ${config.brand}</b><span>Служба поддержки площадки</span></div>
         <button type="button" class="sz-ibtn" data-chat-find aria-label="Поиск в чате">${I.search}</button>
       </header>
@@ -258,7 +261,6 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
     side = html`<aside class="sc-side sc-sup" data-sc-panel aria-label="О поддержке">
       <div class="sc-side-h"><b>О поддержке</b></div>
       <div class="sc-sup-top">
-        <section class="sc-sup-card sc-sup-hero"><span class="sc-ava sc-ava-sys">${config.brand.slice(0, 1)}</span><div><b>Поддержка ${config.brand}</b><span>Служба поддержки площадки</span></div></section>
         <section class="sc-sup-card"><h3>С чем поможем</h3>
           <ul class="sc-sup-list">
             <li><b>Заказы и споры</b><span>Покупатель не отвечает, просит возврат, открыл спор</span></li>

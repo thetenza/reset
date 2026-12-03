@@ -1,4 +1,5 @@
 // Общие части кабинета продавца: отдельная зона со своим каркасом (ТЗ 3.6–3.11).
+import { usdRate } from './fx.js';
 // Левое меню во всю высоту у края экрана, шапка: баланс, уведомления, тема, меню аккаунта. Без каталога и поиска витрины.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { html, raw, formatPrice } from './html.js';
@@ -60,7 +61,7 @@ export const I = {
 // Валюта кабинета продавца: по умолчанию рубли, выбор ₽ $ € в «Настройках» → «Отображение сумм» (решение Arthur 01.12, 6-й разбор).
 // Деньги хранятся в рублях; на экране пересчитываем по курсу. Курс пока фиксированный — до подключения платёжки.
 export const curStore = new AsyncLocalStorage();
-export const CURS = { USD: { sym: '$', rate: 1 / 80 }, RUB: { sym: '₽', rate: 1 }, EUR: { sym: '€', rate: 1 / 92 } };
+export const CURS = { USD: { sym: '$', get rate() { return 1 / usdRate(); } }, RUB: { sym: '₽', rate: 1 }, EUR: { sym: '€', rate: 1 / 92 } };
 export const curNow = () => (CURS[curStore.getStore()?.cur] ? curStore.getStore().cur : 'RUB');
 export const curSym = () => CURS[curNow()].sym;
 export const toCur = (n) => Math.round((n ?? 0) * CURS[curNow()].rate * 100) / 100;

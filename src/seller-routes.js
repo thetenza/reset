@@ -253,9 +253,10 @@ seller.get('/ads', (req, res) => {
   const mineCats = ADS.storeCats(req.store.id);
   const tree = categoryTree().filter((c) => mineCats.has(c.id));
   const mcat = tree.find((c) => c.id === req.query.cat) || tree[0] || null;
-  send(res, adsPage({ ...base(req), tab, plan: ADS.plan(req.store, 14, from), list: ADS.list(req.store), summary: ADS.summary(req.store), daily: ADS.daily(req.store),
+  // разбор 15: реклама всегда в долларах; ставки хранятся в ₽ и пересчитываются по курсу ЦБ
+  curStore.run({ ...(curStore.getStore() || {}), cur: 'USD' }, () => send(res, adsPage({ ...base(req), tab, plan: ADS.plan(req.store, 14, from), list: ADS.list(req.store), summary: ADS.summary(req.store), daily: ADS.daily(req.store),
     templates: ADS.templates(req.store), tree, mcat, market: tab === 'market' && mcat ? ADS.market(mcat.id, req.store.id) : [], balance: S.balance(req.store).available,
-    canTopup: config.demo || config.isPreview, flash: flashOf(req) }));
+    canTopup: config.demo || config.isPreview, flash: flashOf(req) })));
 });
 seller.post('/ads/plan', express.json({ limit: '512kb' }), (req, res) => {
   res.json(ADS.savePlan(req.store, req.body?.changes, S.balance(req.store).available));

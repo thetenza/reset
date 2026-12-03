@@ -1,3 +1,4 @@
+import { usdRate } from './fx.js';
 // Экран «Реклама» кабинета продавца (/seller/ads), ТЗ блок 9:
 // вверху сводка (баланс, запланировано на завтра, статус запуска, таймер до 00:00 МСК);
 // вкладки: «Ставки» (таблица товары × дни), «Мои рекламы», «Ставки в категориях», «Шаблоны ставок».
@@ -41,7 +42,7 @@ function planTab({ plan, templates, balance, nav = '' }) {
       <p class="rk-rfill-note">«Очистить строку» убирает ставки на все будущие дни товара.</p>
       <div class="rk-rfill-acts"><button type="button" class="sz-btn sz-btn-ghost" data-rfill-clear>Очистить строку</button><button type="button" class="sz-btn sz-btn-ink" data-rfill-go>Вписать</button></div>
     </div></details>`;
-  return html`<div class="rk-plan" data-ad-plan data-min="${AD.minBid}" data-max="${AD.maxBid}" data-balance="${balance}" data-step="${AD.stepSmall}" data-step-big="${AD.stepLarge}">
+  return html`<div class="rk-plan" data-ad-plan data-rate="${usdRate()}" data-min="${AD.minBid}" data-max="${AD.maxBid}" data-balance="${balance}" data-step="${AD.stepSmall}" data-step-big="${AD.stepLarge}">
     <div class="rk-top">${nav}
       <div class="rk-tools2">
         <label class="sz-search rk-search">${I.search}<input type="search" placeholder="Найти товар" data-ad-search aria-label="Поиск товара"></label>
@@ -50,6 +51,7 @@ function planTab({ plan, templates, balance, nav = '' }) {
     </div>
     <div class="rk-bar">
       ${templates.some((t) => t.products.length) ? html`<div class="rk-tpls"><span class="sz-muted">Шаблоны</span>${templates.filter((t) => t.products.length).map((t) => html`<button type="button" class="sz-btn sz-btn-ghost rk-tpl-go" data-tpl-apply data-bid="${t.bid_l3 || t.bid_l2}" data-days="${t.days}" data-products="${t.products.join(',')}" data-tip="${rub(t.bid_l3 || t.bid_l2)} в день на ${t.days} дн. с завтра, товаров: ${t.products.length}">${t.name}</button>`)}</div>` : html`<span></span>`}
+      <span class="rk-unit-sw"><span class="sz-muted">Вводить ставки в</span><span class="sz-seg" role="group" aria-label="Валюта ввода ставок"><button type="button" data-ad-unit="usd" class="is-on">$</button><button type="button" data-ad-unit="rub">₽</button></span></span>
       <span class="rk-nav" data-ad-count-wrap><span class="sz-muted rk-count" data-ad-count hidden>Товаров: ${rows.length}</span>${prev ? html`<a class="sz-btn sz-btn-ghost" href="/seller/ads?from=${prev}">${I.chevL} Раньше</a>` : ''}${next ? html`<a class="sz-btn sz-btn-ghost" href="/seller/ads?from=${next}">Следующие 14 дней ${I.chevR}</a>` : ''}</span>
     </div>
     <div class="sz-card rk-grid-wrap">
