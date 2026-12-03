@@ -335,7 +335,7 @@ export function topup(store, amountRaw, allowed) {
   const amount = Math.round(Number(String(amountRaw || '').replace(',', '.').replace(/\s/g, '')) * 100) / 100;
   if (!(amount >= TOPUP.min) || amount > TOPUP.max) return { ok: false, error: `Сумма пополнения — от ${TOPUP.min} до ${TOPUP.max.toLocaleString('ru-RU')} ₽.` };
   if (!allowed) return { ok: false, error: 'Оплата пополнения подключается. Скоро можно будет пополнить картой.' };
-  money(store.id, amount, 'topup', 'Пополнение баланса (предпросмотр: зачислено без оплаты)');
+  money(store.id, amount, 'topup', 'Пополнение баланса');
   return { ok: true, amount };
 }
 

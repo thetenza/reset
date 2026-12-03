@@ -1073,15 +1073,15 @@ body.sz-body { zoom: 1; }
   :root:not([data-side="mini"]) .sz-body { --sz-side: var(--sz-side-user, 236px); }
 }
 @media (min-width: 1101px) {
-  .sc { position: relative; grid-template-columns: var(--sc-list-w, 290px) minmax(0, 1fr) var(--sc-side-w, 320px); }
-  .sc:not(.has-side) { grid-template-columns: var(--sc-list-w, 290px) minmax(0, 1fr); }
-  .sc.side-off { grid-template-columns: var(--sc-list-w, 290px) minmax(0, 1fr) 0; }
+  .sc { position: relative; grid-template-columns: var(--sc-list-w, 280px) minmax(0, 1fr) var(--sc-side-w, 332px); }
+  .sc:not(.has-side) { grid-template-columns: var(--sc-list-w, 280px) minmax(0, 1fr); }
+  .sc.side-off { grid-template-columns: var(--sc-list-w, 280px) minmax(0, 1fr) 0; }
 }
 .sz-rz { position: absolute; z-index: 30; top: 0; bottom: 0; width: 10px; cursor: col-resize; touch-action: none; }
 .sz-rz::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; border-radius: 2px; background: transparent; transition: background .15s; }
 .sz-rz:hover::after, .sz-rz.is-drag::after { background: color-mix(in srgb, var(--accent) 70%, transparent); }
-.sz-rz[data-rz="list"] { left: calc(var(--sc-list-w, 290px) - 5px); }
-.sz-rz[data-rz="side"] { right: calc(var(--sc-side-w, 320px) - 5px); }
+.sz-rz[data-rz="list"] { left: calc(var(--sc-list-w, 280px) - 5px); }
+.sz-rz[data-rz="side"] { right: calc(var(--sc-side-w, 332px) - 5px); }
 .sz-rz[data-rz="menu"] { right: -9px; }
 .sc:not(.has-side) .sz-rz[data-rz="side"], .sc.side-off .sz-rz[data-rz="side"] { display: none; }
 :root[data-side="mini"] .sz-rz[data-rz="menu"] { display: none; }
@@ -1988,7 +1988,7 @@ details.case-fold:not([open]) .case-align { display: none; }
 .case-edge:hover::after, .case-edge.is-drag::after { background: color-mix(in srgb, var(--accent) 70%, transparent); }
 details.case-fold:not([open]) .case-edge { display: none; }
 body.sz-resizing-y { cursor: ns-resize; user-select: none; }
-.sc.is-disp { --sc-side-w: var(--sc-side-w-d, 320px); }
+.sc.is-disp { --sc-side-w: var(--sc-side-w-d, 332px); }
 
 /* разбор 8: отзыв покупателя компактно — звёзды крупнее, 1–2 строки, маленькая «Ответить» (ответ в окне) */
 .sc-rev-top { gap: 6px !important; padding: 12px 14px !important; }
@@ -2404,3 +2404,33 @@ body.sz-body > svg:not([class]) { position: absolute; width: 0; height: 0; overf
 .sz-body .sz-wd .sz-wd-lbl small { font-size: .82rem; font-weight: 400; color: var(--muted); }
 .sz-body .sz-wd .sz-wd-lbl small b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .sz-body .sz-t-tpl .sz-tr > template { display: none !important; }
+
+/* разбор 03.12: окно «Поддержка по спору» по умолчанию небольшое (видно сообщение и поле ввода), в каждом диалоге одинаковое */
+.sz-body .sc-side .case-list, .sz-body .sc-side .sc-ord:has(details.sc-dispute:not([open])) .case-list { height: var(--case-h, 210px) !important; }
+/* «Выровнять с чатом покупателя» слегка мигает в первых трёх спорах, пока не наведут или не нажмут */
+@keyframes sz-hint { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 106, 19, 0); background: transparent; } 50% { box-shadow: 0 0 0 4px rgba(255, 106, 19, .18); background: rgba(255, 106, 19, .12); } }
+.case-align.is-hint { animation: sz-hint 1.6s ease-in-out infinite; border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) { .case-align.is-hint { animation: none; box-shadow: 0 0 0 2px rgba(255, 106, 19, .35); } }
+
+/* разбор 03.12: чат поддержки — темы аккуратной сеткой, второй уровень (подтема) — как в больших площадках, для маршрутизации */
+.sz-body .sc-topics { display: block; padding: 10px 20px 0; max-width: 760px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+.sc-tp-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: .78rem; color: var(--muted); }
+.sc-tp-back { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; font: inherit; font-size: .8rem; font-weight: 600; color: var(--text); cursor: pointer; padding: 2px 4px; border-radius: 6px; }
+.sc-tp-back:hover { background: var(--sz-hover); }
+.sc-tp-back svg { width: 16px; height: 16px; }
+.sc-tp-grid, .sc-tp-sub { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.sc-tp, .sc-tp-s { display: flex; align-items: center; gap: 8px; min-width: 0; border: 0; cursor: pointer; font: inherit; font-size: .8rem; font-weight: 500; color: var(--text); text-align: left; background: var(--sz-panel); box-shadow: inset 0 0 0 1px var(--sz-line); border-radius: 12px; padding: 8px 10px; transition: background .15s; }
+.sc-tp span, .sc-tp-s span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-tp svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
+.sc-tp:hover, .sc-tp-s:hover { background: var(--sz-hover); }
+.sc-tp-sub { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sc-tp-s.is-on { box-shadow: inset 0 0 0 1.5px var(--text); }
+/* правая колонка: «Полезное» ниже первого экрана — до него нужно чуть пролистать */
+.sc-sup-top { display: flex; flex-direction: column; gap: 10px; min-height: calc(100vh - 110px); }
+.sz-body .sc-sup-hero b { font-size: 1.02rem; font-weight: 700; }
+.sz-body .sc-sup-card h3 { font-size: .74rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 12px; }
+.sz-body .sc-sup-list b { font-size: .9rem; }
+.sc-topics [hidden] { display: none !important; }
+/* разбор 03.12: смена темы в кабинетах — те же 0,2 с, что и на сайте, для всех блоков сразу */
+html.sz-theming *, html.sz-theming *::before, html.sz-theming *::after { transition: background-color .2s ease, color .2s ease, border-color .2s ease, box-shadow .2s ease, fill .2s ease, stroke .2s ease !important; }
+.sz-wd-net { font-style: normal; font-weight: 500; color: var(--muted); }

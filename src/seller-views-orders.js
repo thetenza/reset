@@ -231,31 +231,37 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
       <header class="sc-head">
         <a class="sz-ibtn sc-back" href="${base}" aria-label="Все чаты">${I.back}</a>
         <span class="sc-ava sc-ava-sys">${config.brand.slice(0, 1)}</span>
-        <div class="sc-head-t"><b>Поддержка ${config.brand}</b><span>Обычно отвечаем в течение часа</span></div>
+        <div class="sc-head-t"><b>Поддержка ${config.brand}</b><span>Служба поддержки площадки</span></div>
         <button type="button" class="sz-ibtn" data-chat-find aria-label="Поиск в чате">${I.search}</button>
       </header>
       <div class="sc-find" data-find-bar hidden><input type="search" placeholder="Найти в переписке" data-find-input aria-label="Найти в переписке"><span data-find-n></span><button type="button" class="sz-ibtn" data-find-prev aria-label="Предыдущее">${I.chevL}</button><button type="button" class="sz-ibtn" data-find-next aria-label="Следующее">${I.chevR}</button></div>
       <div class="sc-body" data-chat-body>${bubbles(support.messages, support.readUpTo)}</div>
-      <div class="sc-topics" aria-label="С чем помочь"><button type="button" class="sc-topic" data-topic="Вопрос по заказу № ">Вопрос по заказу</button><button type="button" class="sc-topic" data-topic="Вопрос по выплате: ">Выплата и баланс</button><button type="button" class="sc-topic" data-topic="Спор по заказу № ">Спор с покупателем</button><button type="button" class="sc-topic" data-topic="Товар не проходит модерацию: ">Товар на модерации</button><button type="button" class="sc-topic" data-topic="Вопрос по рекламе: ">Реклама</button><button type="button" class="sc-topic" data-topic="">Другое</button></div>
+      <div class="sc-topics" data-topics aria-label="Тема обращения">
+        <div class="sc-tp-h"><span data-tp-title>Выберите тему, так обращение попадёт к нужному сотруднику</span><button type="button" class="sc-tp-back" data-tp-back hidden>${I.chevL}Все темы</button></div>
+        <div class="sc-tp-grid" data-tp-grid><button type="button" class="sc-tp" data-tp="Заказ и покупатель" data-sub='["Покупатель не отвечает", "Покупатель просит возврат", "Спор с покупателем", "Срок автоподтверждения заказа"]'>${I.bag}<span>Заказ и покупатель</span></button><button type="button" class="sc-tp" data-tp="Товары" data-sub='["Товар не проходит модерацию", "Выдача и склад ключей", "Товар не в той категории"]'>${I.box}<span>Товары</span></button><button type="button" class="sc-tp" data-tp="Отзывы" data-sub='["Несправедливый отзыв", "Отзыв с оскорблениями"]'>${I.star}<span>Отзывы</span></button><button type="button" class="sc-tp" data-tp="Реклама" data-sub='["Ставки и места в категориях", "Списания за рекламу"]'>${I.bolt}<span>Реклама</span></button><button type="button" class="sc-tp" data-tp="Магазин и профиль" data-sub='["Магазин заблокирован", "Настройки магазина"]'>${I.store}<span>Магазин и профиль</span></button><button type="button" class="sc-tp" data-tp="Предложить категорию" data-sub='[]'>${I.plus}<span>Предложить категорию</span></button><button type="button" class="sc-tp" data-tp="Другой вопрос" data-sub="[]">${I.chat}<span>Другой вопрос</span></button></div>
+        <div class="sc-tp-sub" data-tp-sub hidden></div>
+      </div>
       ${composer(scripts)}
     </section>`;
     // разбор 21:54: чат поддержки — справа карточка «О поддержке», темы и полезные ссылки (полноценный бот — MVP 3)
     side = html`<aside class="sc-side sc-sup" data-sc-panel aria-label="О поддержке">
       <div class="sc-side-h"><b>О поддержке</b></div>
-      <section class="sc-sup-card sc-sup-hero"><span class="sc-ava sc-ava-sys">${config.brand.slice(0, 1)}</span><div><b>Поддержка ${config.brand}</b><span><i class="sc-sup-dot"></i>Отвечают люди, обычно в течение часа</span></div></section>
-      <section class="sc-sup-card"><h3>С чем поможем</h3>
-        <ul class="sc-sup-list">
-          <li><b>Заказы и споры</b><span>Покупатель не отвечает, просит возврат, открыл спор</span></li>
-          <li><b>Баланс и выплаты</b><span>Заявка на вывод, удержания, комиссия</span></li>
-          <li><b>Товары</b><span>Модерация, категория, выдача ключей</span></li>
-          <li><b>Реклама</b><span>Ставки, места в категориях, списания</span></li>
-        </ul>
-        <p class="sc-sup-tip">Укажите номер заказа и приложите скриншот, так ответим быстрее.</p>
-      </section>
+      <div class="sc-sup-top">
+        <section class="sc-sup-card sc-sup-hero"><span class="sc-ava sc-ava-sys">${config.brand.slice(0, 1)}</span><div><b>Поддержка ${config.brand}</b><span>Служба поддержки площадки</span></div></section>
+        <section class="sc-sup-card"><h3>С чем поможем</h3>
+          <ul class="sc-sup-list">
+            <li><b>Заказы и споры</b><span>Покупатель не отвечает, просит возврат, открыл спор</span></li>
+            <li><b>Товары</b><span>Модерация, категория, выдача ключей</span></li>
+            <li><b>Отзывы</b><span>Несправедливый отзыв или оскорбления</span></li>
+            <li><b>Реклама</b><span>Ставки, места в категориях, списания</span></li>
+          </ul>
+          <p class="sc-sup-tip">Укажите номер заказа и опишите, что произошло. Так мы быстрее разберёмся и поможем.</p>
+        </section>
+      </div>
       <section class="sc-sup-card"><h3>Полезное</h3>
         <a class="sc-sup-link" href="/docs/rules" target="_blank" rel="noopener" data-no-spa>Правила площадки ${I.ext}</a>
-        <a class="sc-sup-link" href="/docs/offer" target="_blank" rel="noopener" data-no-spa>Публичная оферта ${I.ext}</a>
-        <button type="button" class="sc-sup-link" data-bug-open>Сообщить об ошибке на сайте ${I.flag}</button>
+        <a class="sc-sup-link" href="/docs/seller-rules" target="_blank" rel="noopener" data-no-spa>Правила для продавцов ${I.ext}</a>
+        <button type="button" class="sc-sup-link" data-bug-open>Сообщить об ошибке ${I.flag}</button>
       </section>
     </aside>`;
   } else if (o) {

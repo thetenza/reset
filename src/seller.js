@@ -1314,7 +1314,7 @@ export function payouts(store, q = {}) {
   if (PAYOUT_STATUS[q.pstatus]) list = list.filter((p) => p.status === q.pstatus);
   return list;
 }
-export const PAYOUT_METHODS = { card: 'Банковская карта РФ', sbp: 'СБП по номеру телефона', usdt: 'USDT (TRC-20)' };
+export const PAYOUT_METHODS = { card: 'Банковская карта РФ', sbp: 'СБП по номеру телефона', usdt: 'USDT (TRC20)' };
 export const PAYOUT_STATUS = { pending: { label: 'В обработке', tone: 'blue' }, paid: { label: 'Выполнен', tone: 'green' }, rejected: { label: 'Отклонён', tone: 'gray' } };
 
 // Сохранённые счета для вывода (как на GGSEL): выбрать из списка, удалить ×, добавить новый

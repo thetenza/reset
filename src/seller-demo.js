@@ -398,7 +398,7 @@ function demoAds(store, [p1, p2, p3]) {
   const pay = db.prepare('INSERT INTO store_ad_money (store_id, campaign_id, amount, kind, note, created_at) VALUES (?,?,?,?,?,?)');
   const cat = (pid) => db.prepare('SELECT category_id FROM store_products WHERE id = ?').get(pid)?.category_id;
   // сегодня: ваши два товара
-  [[p1, 120], [p3, 40]].forEach(([pid, bid]) => { if (cat(pid)) { run.run(store.id, pid, cat(pid), today, bid, ADS.AD.k); pay.run(store.id, null, -bid, 'ad', 'Реклама на сегодня (демо)', now() - 6 * 3_600_000); } });
+  [[p1, 120], [p3, 40]].forEach(([pid, bid]) => { if (cat(pid)) { run.run(store.id, pid, cat(pid), today, bid, ADS.AD.k); pay.run(store.id, null, -bid, 'ad', 'Реклама на сегодня', now() - 6 * 3_600_000); } });
   // сегодня: товары других продавцов в тех же подкатегориях — без имён, только места и суммы
   const others = db.prepare("SELECT id, store_id, category_id FROM store_products WHERE store_id != ? AND status = 'active' AND category_id IN (?, ?, ?)").all(store.id, cat(p1), cat(p2), cat(p3));
   const bids = [260, 90, 75, 55, 35, 25, 15];

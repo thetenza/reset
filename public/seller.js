@@ -6,7 +6,8 @@
   // Смена темы без плавных переходов: иначе иконки меню на долю секунды «мигают» старым цветом.
   // плавная смена темы, как на сайте: все цвета меняются одновременно за 0,35 с
   // разбор 10: тема переключается как на витрине — мгновенно, анимируется только сам переключатель (без перекраски всех элементов)
-  const noFlash = () => {};
+  // разбор 03.12: смена темы как на сайте — всё плавно перетекает за 0,2 с (на сайте body: transition .2s)
+  const noFlash = () => { root.classList.add('sz-theming'); clearTimeout(noFlash.t); noFlash.t = setTimeout(() => root.classList.remove('sz-theming'), 320); };
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rub = (n) => `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(Math.round(n * 100) / 100)} ₽`;
@@ -1094,7 +1095,20 @@ document.addEventListener('click', (e) => {
 // Поддержка по спору (разбор 8): сворачивается, высота тянется за нижнюю границу (не выше чата покупателя),
 // «Выровнять» ставит окно вровень с чатом. Высота и свёрнутость запоминаются только для заказов в споре.
 (() => {
-  const KEY = 'sz-case-h'; const OPEN = 'sz-case-open';
+  const OPEN = 'sz-case-open';
+  // разбор 03.12: размер окна спора больше не запоминается (из-за этого растянутое окно переходило в другие диалоги и оставалось после перезагрузки)
+  try { localStorage.removeItem('sz-case-h'); localStorage.removeItem('reset:w-side-d'); } catch {}
+  // «Выровнять с чатом покупателя» слегка мигает в первых трёх спорах, пока на неё не наведут или не нажмут
+  const HINT = 'reset:align-hint';
+  const hint = (box) => {
+    const b = box.querySelector('[data-case-align]'); const id = box.closest('.sc')?.querySelector('.sc-conv')?.dataset.slChat; if (!b || !id) return;
+    let st; try { st = JSON.parse(get(HINT) || '{}'); } catch { st = {}; } st.seen = st.seen || []; st.done = st.done || [];
+    if (!st.seen.includes(id)) { if (st.seen.length >= 3) return; st.seen.push(id); set(HINT, JSON.stringify(st)); }
+    if (st.done.includes(id)) return;
+    b.classList.add('is-hint');
+    const stop = () => { b.classList.remove('is-hint'); let s2; try { s2 = JSON.parse(get(HINT) || '{}'); } catch { s2 = {}; } s2.seen = s2.seen || st.seen; s2.done = [...new Set([...(s2.done || []), id])]; set(HINT, JSON.stringify(s2)); };
+    b.addEventListener('mouseenter', stop, { once: true }); b.addEventListener('click', stop, { once: true });
+  };
   const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
   const parts = (box) => { const side = box.closest('.sc-side'); const list = box.querySelector('[data-case-list]'); return { side, list }; };
@@ -1106,7 +1120,7 @@ document.addEventListener('click', (e) => {
   const widen = (side) => {
     const sc = side.closest('.sc'); const conv = sc?.querySelector('.sc-conv'); if (!conv) return;
     const w = Math.round(Math.max(260, Math.min(480, (conv.getBoundingClientRect().width + side.getBoundingClientRect().width) / 2)));
-    document.documentElement.style.setProperty('--sc-side-w-d', `${w}px`); set('reset:w-side-d', String(w));
+    sc.style.setProperty('--sc-side-w-d', `${w}px`); sc.style.setProperty('--sc-side-w', `${w}px`); // разбор 03.12: только для этого диалога, не запоминаем
   };
   // разбор 10 (15:06): повторное нажатие «Выровнять» возвращает окно к размеру, который был до выравнивания
   const align = (box) => {
@@ -1114,29 +1128,30 @@ document.addEventListener('click', (e) => {
     if (box.dataset.aligned && box._prev) {
       const pv = box._prev; delete box.dataset.aligned; box._prev = null;
       const sc = side.closest('.sc'); sc?.classList.add('is-resetting'); setTimeout(() => sc?.classList.remove('is-resetting'), 400);
-      if (pv.w) { root.style.setProperty('--sc-side-w-d', pv.w); set('reset:w-side-d', parseInt(pv.w, 10)); } else { root.style.removeProperty('--sc-side-w-d'); set('reset:w-side-d', ''); }
-      if (pv.h) { list.style.setProperty('--case-h', pv.h); set(KEY, parseInt(pv.h, 10)); } else { list.style.removeProperty('--case-h'); set(KEY, ''); }
+      sc?.style.removeProperty('--sc-side-w-d'); sc?.style.removeProperty('--sc-side-w');
+      if (pv.h) list.style.setProperty('--case-h', pv.h); else list.style.removeProperty('--case-h');
       const b0 = box.querySelector('[data-case-align]'); if (b0) { b0.classList.remove('is-on'); if (b0.dataset.tip0) b0.dataset.tip = b0.dataset.tip0; } return;
     }
-    box._prev = { w: `${Math.round(side.getBoundingClientRect().width)}px`, h: list.style.getPropertyValue('--case-h') || `${Math.round(list.getBoundingClientRect().height)}px` }; box.dataset.aligned = '1'; // разбор 21:54: запоминаем ту ширину, что была на экране
+    box._prev = { h: list.style.getPropertyValue('--case-h') }; box.dataset.aligned = '1'; // разбор 21:54: запоминаем ту ширину, что была на экране
     const b1 = box.querySelector('[data-case-align]'); if (b1) { b1.classList.add('is-on'); b1.dataset.tip0 = b1.dataset.tip0 || b1.dataset.tip; b1.dataset.tip = 'Вернуть прежний размер'; }
     box.open = true; set(OPEN, '1'); widen(side);
-    const h = setH(box, room(box)); set(KEY, String(h));
+    setH(box, room(box));
     const head = side.querySelector('.sc-side-h');
     const top = box.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop - (head ? head.offsetHeight : 0) - 10;
     side.scrollTo({ top, behavior: 'smooth' });
     // разбор 21:54: поле «Написать поддержке» на одной линии с полем чата покупателя
     setTimeout(() => {
+      // разбор 03.12: линия над полем поддержки — вровень с верхней гранью поля чата покупателя
       const main = side.closest('.sc')?.querySelector('.sc-form-in'); const mini = box.querySelector('.case-form');
-      if (!main || !mini) return; const d = Math.round(main.getBoundingClientRect().bottom - mini.getBoundingClientRect().bottom);
-      if (Math.abs(d) > 1) { const cur = parseFloat(list.style.getPropertyValue('--case-h')) || list.getBoundingClientRect().height; const nh = Math.max(120, Math.round(cur + d)); list.style.setProperty('--case-h', `${nh}px`); set(KEY, String(nh)); }
+      if (!main || !mini) return; const d = Math.round(main.getBoundingClientRect().top - mini.getBoundingClientRect().top);
+      if (Math.abs(d) > 1) { const cur = parseFloat(list.style.getPropertyValue('--case-h')) || list.getBoundingClientRect().height; list.style.setProperty('--case-h', `${Math.max(120, Math.round(cur + d))}px`); }
     }, 450);
   };
   const apply = () => {
     document.querySelectorAll('.sc-side details[data-case]').forEach((box) => {
       if (box.dataset.caseOk) return; box.dataset.caseOk = '1';
       if (get(OPEN) === '0') box.open = false;
-      const h = Number(get(KEY)); const { list } = parts(box); if (h && list) list.style.setProperty('--case-h', `${h}px`);
+      hint(box);
       box.addEventListener('toggle', () => set(OPEN, box.open ? '1' : '0'));
       box.querySelector('[data-case-align]')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); align(box); });
       const edge = box.querySelector('[data-case-edge]');
@@ -1144,7 +1159,7 @@ document.addEventListener('click', (e) => {
         e.preventDefault(); edge.setPointerCapture(e.pointerId); edge.classList.add('is-drag'); document.body.classList.add('sz-resizing-y');
         const y0 = e.clientY; const b0 = box.getBoundingClientRect().height; let h = 0;
         const move = (ev) => { h = setH(box, b0 + ev.clientY - y0); };
-        const up = () => { edge.classList.remove('is-drag'); document.body.classList.remove('sz-resizing-y'); edge.removeEventListener('pointermove', move); if (h) set(KEY, String(h)); };
+        const up = () => { edge.classList.remove('is-drag'); document.body.classList.remove('sz-resizing-y'); edge.removeEventListener('pointermove', move); };
         edge.addEventListener('pointermove', move); edge.addEventListener('pointerup', up, { once: true });
       });
     });
@@ -1168,10 +1183,10 @@ document.addEventListener('click', (e) => {
 // Чат: «Вид по умолчанию» — сбросить размеры и раскрытие блоков в деталях заказа (разбор 9)
 document.addEventListener('click', (e) => {
   if (!e.target.closest?.('[data-sc-reset]')) return;
-  try { Object.keys(localStorage).filter((k) => k === 'sz-case-h' || k === 'sz-case-open' || k.startsWith('reset:w-side') || k.startsWith('reset:acc:')).forEach((k) => localStorage.removeItem(k)); } catch {}
+  try { Object.keys(localStorage).filter((k) => k === 'sz-case-h' || k === 'sz-case-open' || k.startsWith('reset:w-side') || k === 'reset:w-list' || k.startsWith('reset:acc:')).forEach((k) => localStorage.removeItem(k)); } catch {}
   // разбор 10: без перезагрузки — плавно возвращаем ширину, высоту окна поддержки и раскрытие блоков
   const sc = document.querySelector('.sc'); sc?.classList.add('is-resetting');
-  const root = document.documentElement; root.style.removeProperty('--sc-side-w'); root.style.removeProperty('--sc-side-w-d');
+  const root = document.documentElement; root.style.removeProperty('--sc-side-w'); root.style.removeProperty('--sc-side-w-d'); root.style.removeProperty('--sc-list-w'); sc?.style.removeProperty('--sc-side-w'); sc?.style.removeProperty('--sc-side-w-d');
   document.querySelectorAll('.sc-side [data-case-list]').forEach((l) => l.style.removeProperty('--case-h'));
   document.querySelectorAll('.sc-side details[data-case]').forEach((d) => { d.open = true; delete d.dataset.aligned; d._prev = null; const b = d.querySelector('[data-case-align]'); if (b) { b.classList.remove('is-on'); if (b.dataset.tip0) b.dataset.tip = b.dataset.tip0; } });
   document.querySelectorAll('.sc-side details[data-keep]').forEach((d) => { if (d.dataset.def) d.open = d.dataset.def === '1'; });
@@ -1211,9 +1226,20 @@ document.addEventListener('click', (e) => {
   document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-rk-st]'); if (!b) return; const box = b.closest('[data-rk-flt]'); box.querySelectorAll('[data-rk-st]').forEach((x) => x.classList.toggle('is-on', x === b)); run(box); });
 })();
 
-// разбор 21:54: чат поддержки — тема над полем ввода подставляет начало сообщения
-document.addEventListener('click', (e) => {
-  const t = e.target.closest?.('[data-topic]'); if (!t) return;
-  const ta = t.closest('.sc-conv')?.querySelector('textarea[name="body"]'); if (!ta) return;
-  ta.value = t.dataset.topic; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.dispatchEvent(new Event('input', { bubbles: true }));
-});
+// разбор 03.12: чат поддержки — тема → подтема; в начало сообщения ставится путь «Тема › Подтема», его видит поддержка в админке
+(() => {
+  const fill = (wrap, path) => { const ta = wrap.closest('.sc-conv')?.querySelector('textarea[name="body"]'); if (!ta) return;
+    const rest = ta.value.replace(/^Тема: [^\n]*\n?/, ''); ta.value = `Тема: ${path}\n${rest}`; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.dispatchEvent(new Event('input', { bubbles: true })); };
+  const back = (w) => { w.querySelector('[data-tp-grid]').hidden = false; w.querySelector('[data-tp-sub]').hidden = true; w.querySelector('[data-tp-back]').hidden = true; w.querySelector('[data-tp-title]').textContent = 'Выберите тему, так обращение попадёт к нужному сотруднику'; };
+  document.addEventListener('click', (e) => {
+    const w = e.target.closest?.('[data-topics]'); if (!w) return;
+    if (e.target.closest('[data-tp-back]')) { back(w); return; }
+    const s2 = e.target.closest('.sc-tp-s'); if (s2) { w.querySelectorAll('.sc-tp-s').forEach((x) => x.classList.toggle('is-on', x === s2)); fill(w, s2.dataset.path); return; }
+    const t = e.target.closest('[data-tp]'); if (!t) return;
+    let sub = []; try { sub = JSON.parse(t.dataset.sub || '[]'); } catch {}
+    if (!sub.length) { fill(w, t.dataset.tp); return; }
+    const box = w.querySelector('[data-tp-sub]'); box.textContent = '';
+    sub.forEach((x) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sc-tp-s'; b.dataset.path = `${t.dataset.tp} › ${x}`; const sp = document.createElement('span'); sp.textContent = x; b.append(sp); box.append(b); });
+    w.querySelector('[data-tp-grid]').hidden = true; box.hidden = false; w.querySelector('[data-tp-back]').hidden = false; w.querySelector('[data-tp-title]').textContent = t.dataset.tp;
+  });
+})();

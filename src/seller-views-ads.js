@@ -21,7 +21,7 @@ export const topupModal = (back, canTopup) => html`<template data-modal-tpl="top
     <input type="hidden" name="back" value="${back}">
     <label class="sz-field sz-big-field"><span class="visually-hidden">Сумма пополнения</span><span class="sz-money sz-money-lg"><input name="amount" inputmode="decimal" placeholder="Сумма пополнения" required data-topup-amount autocomplete="off"><i>₽</i></span>
       <small class="sz-muted">Мин. сумма пополнения — ${rub(TOPUP.min)}</small></label>
-    ${canTopup ? html`<p class="sz-muted sz-topup-note">Предпросмотр: деньги зачислятся сразу, без оплаты.</p>` : html`<p class="sz-muted sz-topup-note">Оплата картой подключается. Пока пополнить нельзя.</p>`}
+    ${canTopup ? '' : html`<p class="sz-muted sz-topup-note">Оплата картой подключается. Пока пополнить нельзя.</p>`}
     <div class="sz-topup-total"><span>Итого к пополнению</span><b data-topup-total>0 ₽</b></div>
     <div class="sz-form-foot sz-foot-2"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отменить</button><button class="sz-btn sz-btn-main" type="submit" ${canTopup ? '' : 'disabled'}>Пополнить</button></div>
   </form>

@@ -652,7 +652,7 @@ app.post('/api/support', limit('support', 60 * 60_000, 10), express.json({ limit
 });
 
 // ---------- Публичные документы ----------
-const docs = { rules: 'Правила', offer: 'Публичная оферта', privacy: 'Политика конфиденциальности' };
+const docs = { rules: 'Правила', 'seller-rules': 'Правила для продавцов', offer: 'Публичная оферта', privacy: 'Политика конфиденциальности' };
 app.get('/docs/:name', (req, res) => {
   const title = docs[req.params.name];
   if (!title) return res.status(404).send('Не найдено');

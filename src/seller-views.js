@@ -213,8 +213,8 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
           <h2 class="sz-h2">Заявка на вывод</h2>
           
           <div class="sz-field"><span>Способ вывода</span>
-            <div class="sz-wd-ways" role="radiogroup" aria-label="Способ вывода">${Object.entries(PAYOUT_METHODS).map(([k, t], i) => html`<label class="sz-wd-way"><input type="radio" name="method" value="${k}" data-wd-method ${i === 0 ? 'checked' : ''}><span>${raw(WD_ICO[k] || '')}<b>${WD_SHORT[k] || t}</b></span></label>`)}</div></div>
-          <label class="sz-field"><span class="sz-wd-lbl">Сумма вывода<small>Доступно <b>${rubR(b.available)}</b></small></span><span class="sz-money sz-wd-sum"><input name="amount" inputmode="decimal" placeholder="0" value="" required autocomplete="off" data-wd-amount data-max="${Math.min(PAYOUT_MAX, Math.floor(b.available))}"><i>₽</i><button type="button" class="sz-wd-all" data-wd-all>Всё</button></span>
+            <div class="sz-wd-ways" role="radiogroup" aria-label="Способ вывода">${Object.entries(PAYOUT_METHODS).filter(([k]) => k !== 'sbp').map(([k, t], i) => html`<label class="sz-wd-way"><input type="radio" name="method" value="${k}" data-wd-method ${i === 0 ? 'checked' : ''}><span>${raw(WD_ICO[k] || '')}<b>${WD_SHORT[k] || t}${k === 'usdt' ? html` <i class="sz-wd-net">(TRC20)</i>` : ''}</b></span></label>`)}</div></div>
+          <label class="sz-field"><span class="sz-wd-lbl">Сумма вывода<small>Доступно <b>${rubR(b.available)}</b></small></span><span class="sz-money sz-wd-sum"><input name="amount" inputmode="decimal" placeholder="0" value="" required autocomplete="off" data-wd-amount data-max="${Math.min(PAYOUT_MAX, Math.floor(b.available))}"><i>₽</i></span>
             <small class="sz-wd-hint"><span>От ${rubR(PAYOUT_MIN)} до ${rubR(PAYOUT_MAX)} за одну заявку</span></small></label>
           <div class="sz-field"><span>Выберите счёт для вывода</span>
             <details class="sz-wd-dd" data-wd-dd>
@@ -241,7 +241,7 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
 }
 
 // Окно вывода (разбор 7): способы — плитками с иконками
-const WD_SHORT = { card: 'Карта РФ', sbp: 'СБП', usdt: 'USDT TRC-20' };
+const WD_SHORT = { card: 'Карта РФ', sbp: 'СБП', usdt: 'USDT' }; // разбор 03.12: вывода на СБП нет, сеть USDT — серым
 const wdIco = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const WD_ICO = { card: wdIco('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h3"/>'), sbp: wdIco('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/>'), usdt: wdIco('<circle cx="12" cy="12" r="9"/><path d="M8 8h8M12 8v9M8.5 11.5c1 .6 2.2.9 3.5.9s2.5-.3 3.5-.9"/>') };
 const uaName = (ua = '') => { const u = String(ua); const os = /Windows/.test(u) ? 'Windows' : /Mac OS/.test(u) ? 'macOS' : /Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Linux/.test(u) ? 'Linux' : 'Устройство'; const br = /Edg\//.test(u) ? 'Edge' : /YaBrowser/.test(u) ? 'Яндекс Браузер' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'браузер'; return `${br}, ${os}`; };
