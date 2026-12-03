@@ -3813,13 +3813,8 @@ button.od-repeat { border: 0; font-family: inherit; cursor: pointer; }
 .bo-c .g7-who .g7-rate { flex: none; }
 .bo-c .g7-sold { color: var(--muted); white-space: nowrap; }
 /* ===== Разбор 17 ===== */
-/* Кнопка поддержки: объёмный градиент, мягкий глянец сверху и блик, который пробегает раз в 8 секунд и при наведении */
+/* Кнопка поддержки: объёмный градиент и мягкий глянец сверху (разбор 18: без пробегающего блика, глянец на 20% прозрачнее) */
 .sup-fab .sup-fab-bg { fill: url(#supG) !important; }
-.sup-fab .sup-fab-shine { transform-box: view-box; animation: supShine 8s ease-in-out .8s infinite both; }
-.sup-fab:hover .sup-fab-shine { animation: supShineH .9s ease-in-out 1 both; }
-@keyframes supShine { 0% { transform: translateX(0); } 14%, 100% { transform: translateX(72px); } }
-@keyframes supShineH { from { transform: translateX(0); } to { transform: translateX(72px); } }
-@media (prefers-reduced-motion: reduce) { .sup-fab .sup-fab-shine { animation: none; opacity: 0; } }
 /* «Лучшее предложение»: название жирнее, как в списке; магазин и оценка плотнее и чуть ниже */
 .g7-best-t { font-weight: 500; }
 .bo-c .g7-best-tm { gap: 6px; }
