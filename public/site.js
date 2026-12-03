@@ -58,14 +58,6 @@ document.querySelectorAll('[data-confirm]').forEach((b) => b.addEventListener('c
   sync();
 })();
 
-// Разбор 14: кружок цвета в подвале — 3 нажатия по кругу: оранжевый → оранжево-фиолетовый → фиолетовый → снова оранжевый (посмотреть, как смотрится)
-document.querySelectorAll('[data-accent-toggle]').forEach((b) => b.addEventListener('click', () => {
-  const root = document.documentElement; const order = ['', 'duo', 'violet'];
-  const next = order[(order.indexOf(root.dataset.accent || '') + 1) % order.length];
-  if (next) root.dataset.accent = next; else delete root.dataset.accent;
-  try { localStorage.setItem('reset:accent', next || 'orange'); } catch {}
-}));
-
 // Язык и валюта — один блок (пока только визуально, выбор запоминается)
 (() => {
   const box = document.querySelector('[data-region]');
