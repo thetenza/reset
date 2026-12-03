@@ -549,7 +549,8 @@ export function helpActions(o) {
   const d = db.prepare('SELECT * FROM order_disputes WHERE order_id = ?').get(o.id);
   const t = now();
   // спор закрыт без возврата — покупатель может открыть его снова, пока заказ не завершён
-  if (d) return { dispute: d, support: caseMsgs(o.id, 'buyer'), canDispute: d.status !== 'open' && o.status === 'delivered' };
+  const dAt = o.deliveredAt ? Date.parse(o.deliveredAt) : 0;
+  if (d) return { dispute: d, support: caseMsgs(o.id, 'buyer'), canDispute: d.status !== 'open' && o.status === 'delivered' && (!dAt || t - dAt < H48()), canClose: d.status === 'open' };
   const paidAt = o.paidAt ? Date.parse(o.paidAt) : 0;
   const deliveredAt = o.deliveredAt ? Date.parse(o.deliveredAt) : 0;
   return {
@@ -575,6 +576,20 @@ export function openDispute(userId, orderId, { kind, reason, text }) {
       .run(o.id, kind === 'dispute' ? 'По заказу открыт спор. Деньги заморожены до решения поддержки.' : 'Покупатель запросил возврат. Деньги заморожены до решения поддержки.', t);
   });
   return { ok: true, order: o, text: `${kind === 'dispute' ? 'Спор' : 'Запрос возврата'} по заказу № ${o.number}: ${DISPUTE_REASONS[reason]}${body ? `\n\n${body}` : ''}` };
+}
+// разбор 20: покупатель сам закрывает спор («вопрос решён») — деньги продавца размораживаются, заказ возвращается в прежний статус
+try { db.exec('ALTER TABLE order_disputes ADD COLUMN closed_by TEXT'); } catch {}
+export function closeDisputeByBuyer(userId, orderId) {
+  const r = orderFor(userId, orderId); if (r.error) return { ok: false, error: r.error };
+  const o = r.order; const d = db.prepare('SELECT * FROM order_disputes WHERE order_id = ?').get(o.id);
+  if (!d || d.status !== 'open') return { ok: false, error: 'not_open' };
+  const prev = ['delivered', 'completed', 'paid'].includes(d.prev_status) ? d.prev_status : 'delivered'; const t = now();
+  tx(() => {
+    db.prepare("UPDATE order_disputes SET status = 'closed', closed_by = 'buyer', closed_at = ? WHERE order_id = ?").run(t, o.id);
+    db.prepare("UPDATE orders SET status = ?, updated_at = ? WHERE id = ? AND status IN ('dispute','refunding')").run(prev, t, o.id);
+    db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at) VALUES (?, 'system', ?, ?)").run(o.id, 'Покупатель закрыл спор: вопрос решён.', t);
+  });
+  return { ok: true, order: o };
 }
 export const setDisputeTicket = (orderId, ticketId) => db.prepare('UPDATE order_disputes SET ticket_id = ? WHERE order_id = ?').run(ticketId, orderId);
 

@@ -248,7 +248,8 @@ export function savePlan(store, changes, available) {
     const day = String(c.day || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day <= today || day > last) { errors.push(`${day ? ddmm(day) : 'День'}: ставку можно поставить только на будущие дни, с завтрашнего.`); continue; }
     const bid = parseBid(c.bid);
-    if (Number.isNaN(bid) || (bid && (bid < AD.minBid || bid > AD.maxBid))) { errors.push(`Минимальная ставка — ${AD.minBid} ₽ за товар на день.`); continue; }
+    // разбор 20: ставки вводят в $, минимум 0,12 $ — по курсу это чуть меньше 10 ₽, принимаем с запасом
+    if (Number.isNaN(bid) || (bid && (bid < AD.minBid * 0.9 || bid > AD.maxBid))) { errors.push(`Минимальная ставка — ${AD.minBid} ₽ за товар на день.`); continue; }
     const cur = db.prepare("SELECT * FROM ad_days WHERE product_id = ? AND ctx = ? AND day = ? AND status = 'paid'").get(p.id, c.ctx, day);
     if (!cur && !bid) continue;
     if (bid && productIssue(p.id) && !cur) { errors.push(`«${p.title}»: ${productIssue(p.id).toLowerCase()}. Сначала исправьте товар.`); continue; }

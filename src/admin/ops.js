@@ -11,7 +11,7 @@ import { categoryTree, listProductRows } from '../catalog.js';
 import * as AC from './core.js';
 import { FEES, setting, saveSetting } from '../settings.js';
 import { adminV2, form, json, send, back, str, paginate, params, dateRange, dateInputs, resetLink, prodRow, prodState, PST, device, auditList, storeSections, dashRange, periodPick } from './index.js';
-import { pageHead, A, I, rub, fmtDT, timeShort, pill, copyId, empty, pager, qs, sortTh, tabs, kv, modalTpl, reasonField, staffChip, tip, thumb, toggle, bars, toCur, curSym } from './ui.js';
+import { pageHead, A, I, rub, fmtDT, timeShort, pill, copyId, empty, pager, qs, sortTh, tabs, kv, modalTpl, reasonField, staffChip, tip, thumb, toggle, bars, toCur, curSym, curSwitch } from './ui.js';
 const shortCur = (v) => { const n = toCur(v); return n >= 10000 ? `${Math.round(n / 1000)}к` : n >= 100 ? String(Math.round(n)) : String(Math.round(n * 10) / 10).replace('.', ','); };
 
 const cats = () => db.prepare('SELECT * FROM categories ORDER BY sort, name').all();
@@ -460,7 +460,7 @@ adminV2.get('/finance', (req, res) => {
         <p class="ad-h3">2. Отметьте, что перевели</p>
         <label class="sz-field"><span>Комментарий для продавца (необязательно)</span><input name="note" maxlength="200" placeholder="Например: перевод № 4821, Тинькофф"></label>
         <input type="hidden" name="action" value="paid"></div>`, `/admin/finance/payouts/${p.id}`, 'Я перевёл, отметить выплаченной');
-    return send(req, res, { title: 'Финансы', active: 'finance', body: html`${pageHead('Финансы')}
+    return send(req, res, { title: 'Финансы', active: 'finance', body: html`${pageHead('Финансы', curSwitch(req))}
       ${tabs(base, [['', 'Операции'], ['payouts', 'Заявки на вывод', cnt('pending')]], 'payouts')}
       <div class="ad-stats ad-stats-3">${[['Ждут выплаты', rub(waitSum), `${cnt('pending')} заявок`], ['Выплачено за 30 дней', rub(all.filter((p) => p.status === 'paid' && p.processed_at > Date.now() - 30 * 86_400_000).reduce((s, p) => s + p.amount, 0)), ''], ['Комиссия за вывод', `${feePct}%`, feePct ? 'удерживается из суммы' : 'перевод за счёт площадки']].map(([t, v, s2]) => html`<div class="sz-card ad-kpi"><small>${t}</small><b>${v}</b>${s2 ? html`<span>${s2}</span>` : ''}</div>`)}</div>
       <form class="sz-filters" method="get" action="${base}"><input type="hidden" name="tab" value="payouts">
@@ -497,7 +497,7 @@ adminV2.get('/finance', (req, res) => {
   const paid = db.prepare("SELECT COALESCE(SUM(amount),0) AS s FROM store_payouts WHERE status = 'paid' AND processed_at >= ? AND processed_at <= ?").get(a, B).s;
   const d = paginate(rows, P, [50, 100, 200]); const Q = { ...P, page: '' };
   const stores = db.prepare('SELECT id, name FROM stores ORDER BY name').all(); const filtered = ['q', 'type', 'store', 'from', 'to', 'amin', 'amax'].some((k) => P[k]);
-  send(req, res, { title: 'Финансы', active: 'finance', body: html`${pageHead('Финансы')}
+  send(req, res, { title: 'Финансы', active: 'finance', body: html`${pageHead('Финансы', curSwitch(req))}
     ${tabs(base, [['', 'Операции'], ['payouts', 'Заявки на вывод', db.prepare("SELECT COUNT(*) AS n FROM store_payouts WHERE status = 'pending'").get().n]], '')}
     <div class="ad-stats ad-stats-5">${[['Оборот', rub(ord.s), `${ord.n} заказов`], ['Комиссия площадки', rub(Math.round((storeOrd - toSellers) * 100) / 100), 'с продаж продавцов'], ['Продавцам', rub(toSellers), 'после комиссии'], ['Возвраты', rub(ord.r), ''], ['Выплачено продавцам', rub(paid), '']].map(([t, v, s]) => html`<div class="sz-card ad-kpi"><small>${t}</small><b>${v}</b>${s ? html`<span>${s}</span>` : ''}</div>`)}</div>
     <form class="sz-filters" method="get" action="${base}">
@@ -538,7 +538,7 @@ adminV2.get('/ads', (req, res) => {
   const link = (patch) => qs(base, { ...P, page: '', ...patch });
   const list = ADS.adminList();
   const nRun = list.filter((x) => x.today_bid > 0).length;
-  const head = html`${pageHead('Реклама', html`<form method="post" action="/admin/ads/toggle" class="ad-qtgl" data-tip="Выключите, чтобы остановить показы и приём новых ставок"><input type="hidden" name="key" value="enabled"><input type="hidden" name="back" value="${link({})}"><input type="hidden" name="on" value="0"><span>Реклама ${s.enabled ? 'включена' : 'выключена'}</span>${toggle('on', s.enabled, 'data-autosubmit')}</form>`, 'Закрытый аукцион на день: места по убыванию ставки, день начинается в 00:00 по Москве.')}
+  const head = html`${pageHead('Реклама', html`${curSwitch(req)}<form method="post" action="/admin/ads/toggle" class="ad-qtgl" data-tip="Выключите, чтобы остановить показы и приём новых ставок"><input type="hidden" name="key" value="enabled"><input type="hidden" name="back" value="${link({})}"><input type="hidden" name="on" value="0"><span>Реклама ${s.enabled ? 'включена' : 'выключена'}</span>${toggle('on', s.enabled, 'data-autosubmit')}</form>`, 'Закрытый аукцион на день: места по убыванию ставки, день начинается в 00:00 по Москве.')}
     ${tabs(base, [['', 'Ставки по дням'], ['sum', 'Сводка и топ магазинов'], ['now', 'Сейчас в рекламе', nRun], ['stop', 'Остановленные', ADS.adminStopped().length], ['set', 'Режимы и настройки']], tab)}`;
   const stores = db.prepare('SELECT DISTINCT s.id, s.name FROM ad_days d JOIN stores s ON s.id = d.store_id ORDER BY s.name').all();
   const storeSel = (list2 = stores) => html`<select name="store" data-autosubmit data-search aria-label="Магазин"><option value="">Все магазины (${list2.length})</option>${list2.map((x) => html`<option value="${x.id}" ${P.store === x.id ? 'selected' : ''}>${x.name}</option>`)}</select>`;

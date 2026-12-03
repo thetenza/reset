@@ -12,7 +12,7 @@ import * as AC from './core.js';
 import { topupBlock, showcaseBlock } from '../views.js';
 import * as catalog from '../catalog.js';
 import { adminV2, form, json, send, back, str, params, paginate, dateRange, dateInputs, resetLink, auditList, prodState } from './index.js';
-import { pageHead, A, I, rub, fmtDT, pill, empty, pager, qs, tabs, modalTpl, reasonField, staffChip, tip, thumb, toggle } from './ui.js';
+import { pageHead, A, I, rub, fmtDT, pill, empty, pager, qs, tabs, modalTpl, reasonField, staffChip, tip, thumb, toggle, curSwitch } from './ui.js';
 
 const big = express.urlencoded({ extended: false, limit: '16mb' });
 
@@ -437,6 +437,7 @@ adminV2.get('/settings', (req, res) => {
       ${area === 'maintenance' ? html`<p class="sz-muted ad-p">Когда сайт закрыт, вы как сотрудник всё равно видите сайт и админку.</p>` : ''}
       ${area === 'seller' ? html`<p class="sz-muted ad-p">Комиссия зависит от типа товара и задаётся у категории (раздел <a href="/admin/categories">«Категории»</a>). Реклама настраивается в разделе <a href="/admin/ads">«Реклама»</a>.</p>` : ''}`;
   }
+  if (area === 'public') body = html`<div class="sz-card ad-sets ad-set-cur"><div class="ad-set"><span class="ad-set-t"><b>Валюта сумм в админке</b><small>Только для вашего экрана: в чём показывать суммы в Финансах, Журнале и Рекламе. Внутри системы деньги не пересчитываются. Тот же переключатель есть в шапке этих разделов.</small></span><span class="ad-set-c">${curSwitch(req)}</span></div></div>${body}`;
   const nav = [...Object.entries(AREAS), ['tz', 'Все флаги (полный список)'], ['history', 'История изменений']];
   const search = html`<form class="ad-set-search" method="get" action="${base}"><input type="hidden" name="area" value="tz"><label class="sz-search-in">${I.search}<input type="search" name="q" placeholder="Поиск по всем настройкам" aria-label="Поиск по всем настройкам"></label></form>`;
   send(req, res, { title: 'Настройки и флаги', active: 'settings', body: html`

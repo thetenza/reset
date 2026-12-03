@@ -3991,3 +3991,4 @@ button.od-repeat { border: 0; font-family: inherit; cursor: pointer; }
 .conv-order.is-blink, .msg-instr.is-blink, .od-chat.beacon { outline: 2px solid transparent; outline-offset: 3px; animation: softRing 2.6s ease-in-out infinite !important; }
 @media (prefers-reduced-motion: reduce) { .conv-order.is-blink, .msg-instr.is-blink, .od-chat.beacon { animation: none !important; outline-color: color-mix(in srgb, var(--text) 25%, transparent); } }
 .conv-order-tip.is-out { opacity: 0; transform: translateY(-4px); transition: opacity .25s, transform .25s; }
+.case-close { margin: 8px 0 0; } .case-close .hw-btn { width: 100%; }

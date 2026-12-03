@@ -177,7 +177,7 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
   // разбор 18: карточки кликабельные — ведут к своим операциям
   const card = (k, t, v, sub, action = '', href = '') => (href
     ? html`<a class="sz-card sz-kpi sz-kpi-link" href="${href}"><div class="sz-kpi-h">${t}${tip(FTIPS[k])}<span class="sz-kpi-go">${I.chevR}</span></div><b class="sz-kpi-v" data-fit>${rub(v)}</b><span class="sz-delta">${sub}</span></a>`
-    : html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}${tip(FTIPS[k])}</div><b class="sz-kpi-v" data-fit>${rub(v)}</b><span class="sz-delta">${sub}</span>${action}</div>`);
+    : html`<div class="sz-card sz-kpi ${k === 'available' ? 'sz-kpi-link sz-kpi-has-cover' : ''}">${k === 'available' ? html`<a class="sz-kpi-cover" href="/seller/finance?mode=ops" aria-label="Баланс: все операции"></a>` : ''}<div class="sz-kpi-h">${t}${tip(FTIPS[k])}</div><b class="sz-kpi-v" data-fit>${rub(v)}</b><span class="sz-delta">${sub}</span>${action}</div>`);
   const hs = holdSums(store);
   const can = b.available >= PAYOUT_MIN && !b.inPayout;
   // страницы и «сколько показывать» (решение Arthur 01.12)
@@ -194,10 +194,10 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
       ${pageHead('Финансы')}
       ${flash(f)}
       <div class="sz-kpis">
-        ${card('available', 'Баланс', b.available, b.inPayout ? `В обработке вывод ${rub(b.inPayout)}` : 'Можно вывести или потратить на рекламу',
+        ${card('available', 'Баланс', b.available, b.inPayout ? `В обработке вывод ${rub(b.inPayout)}` : 'Доступно сейчас',
           html`<span class="sz-kpi-btn sz-kpi-btns"><button type="button" class="sz-btn sz-btn-ghost" data-modal-open="topup">Пополнить</button><button type="button" class="sz-btn sz-btn-main" data-modal-open="payout" ${can ? '' : 'disabled'}>Вывести</button></span>`)}
-        ${card('pending', 'К зачислению', b.pending, 'Деньги по текущим заказам', '', '/seller/finance?mode=holds&st=pending')}
-        ${card('frozen', 'Заморожено', b.frozen, 'Заказы в споре или на возврате', '', '/seller/finance?mode=holds&st=frozen')}
+        ${card('pending', 'Ожидает зачисления', b.pending, `Перейдут в баланс через ${HOLD_MS / 3_600_000} ч`, '', '/seller/finance?mode=holds&st=pending')}
+        ${card('frozen', 'Заморожено', b.frozen, 'Заказы в споре, ждут решения', '', '/seller/finance?mode=holds&st=frozen')}
         ${card('withdrawn', 'Выведено', b.withdrawn, 'За всё время', '', '/seller/finance?mode=payouts&pstatus=paid')}
       </div>
       <form class="sz-filters" method="get" action="/seller/finance">
@@ -228,17 +228,17 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
           <div class="sz-wd-avail"><span>Доступно для вывода</span><b>${rubB(b.available)}</b></div>
           <div class="sz-field"><span>Куда вывести</span>
             <div class="sz-wd-ways" role="radiogroup" aria-label="Способ вывода">${Object.entries(PAYOUT_METHODS).filter(([k]) => k !== 'sbp').map(([k, t], i) => html`<label class="sz-wd-way"><input type="radio" name="method" value="${k}" data-wd-method ${i === 0 ? 'checked' : ''}><span>${raw(WD_ICO[k] || '')}<b>${WD_SHORT[k] || t}${k === 'usdt' ? html` <i class="sz-wd-net">(TRC20)</i>` : ''}</b></span></label>`)}</div></div>
-          <div class="sz-field"><span>Счёт</span>
-            <div class="sz-wd-accrow" data-wd-accrow>
+          <div class="sz-field"><span data-wd-acclbl>Карта</span>
+            <div class="sz-wd-accrow ${accounts.length ? '' : 'no-acc'}" data-wd-accrow>
             <details class="sz-wd-dd" data-wd-dd>
-              <summary><span data-wd-current>${accounts.length ? 'Выберите счёт' : 'Добавьте счёт'}</span>${I.down || ''}</summary>
+              <summary><span data-wd-current>${accounts.length ? 'Выберите счёт' : 'Добавьте счёт'}</span><button type="button" class="sz-wd-unsel" data-wd-unsel aria-label="Снять выбор" data-tip="Снять выбор, ввести новый">${I.x}</button>${I.down || ''}</summary>
               <div class="sz-wd-list">
                 ${accounts.map((a, i) => html`<div class="sz-wd-acc" data-method="${a.method}"><label><input type="radio" name="account" value="${a.id}" ${i === 0 ? 'checked' : ''} data-wd-label="${PAYOUT_METHODS[a.method]} · ${maskDetails(a.details)}"><span><b>${maskDetails(a.details)}</b><small>${PAYOUT_METHODS[a.method]}</small></span></label>
-                  <button type="submit" class="sz-wd-x" formaction="/seller/finance/accounts/${a.id}/delete" formnovalidate data-confirm="Удалить счёт ${maskDetails(a.details)}? Чтобы выводить на него снова, его придётся добавить заново." aria-label="Удалить счёт" data-tip="Удалить счёт">${I.x}</button></div>`)}
+                  <button type="submit" class="sz-wd-x" formaction="/seller/finance/accounts/${a.id}/delete" formnovalidate data-confirm="Удалить счёт ${maskDetails(a.details)}? Чтобы выводить на него снова, его придётся добавить заново." aria-label="Удалить счёт" data-tip="Удалить счёт">${I.trash}</button></div>`)}
                 <label class="sz-wd-add"><input type="radio" name="account" value="new" ${accounts.length ? '' : 'checked'} data-wd-label="Новый счёт">${I.plus} Добавить новый счёт</label>
               </div>
             </details>
-            <label class="sz-wd-new" data-wd-new ${accounts.length ? raw('hidden') : ''}><span class="visually-hidden">Реквизиты</span><input name="details" maxlength="60" placeholder="Номер карты" autocomplete="off" data-wd-details></label>
+            <label class="sz-wd-new" data-wd-new><span class="visually-hidden">Реквизиты</span><input name="details" maxlength="60" placeholder="Номер карты" autocomplete="off" spellcheck="false" data-wd-details></label>
             </div>
           </div>
           <div class="sz-field" data-wd-box data-avail="${Math.floor(b.available)}" data-min="${PAYOUT_MIN}" data-max="${PAYOUT_MAX}"><span class="sz-wd-lbl">Сумма</span>
@@ -250,9 +250,9 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
             </div>
             <small class="sz-wd-hint"><span data-wd-limits>От ${rubR(PAYOUT_MIN)} до ${rubR(PAYOUT_MAX)} на карту за одну заявку</span></small></div>
           <div class="sz-wd-calc" data-wd-fee="${Number(setting('finance_payout_fee_pct')) || 0}" data-rate="${usdRate()}">
-            <div><span>Спишется с баланса</span><b data-wd-out>0,00 $</b></div>
-            <div><span>Комиссия за вывод</span><b data-wd-feev>${Number(setting('finance_payout_fee_pct')) ? `${String(setting('finance_payout_fee_pct')).replace('.', ',')}%` : 'Без комиссии'}</b></div>
-            <div data-wd-fx><span>Курс ЦБ</span><b data-wd-fxv></b></div>
+            <div><span>Спишется с баланса <small class="sz-wd-incl">включая комиссию</small></span><b data-wd-out>0,00 $</b></div>
+            <div class="sz-wd-minor"><span>Комиссия за вывод</span><b data-wd-feev>${Number(setting('finance_payout_fee_pct')) ? `${String(setting('finance_payout_fee_pct')).replace('.', ',')}%` : 'Без комиссии'}</b></div>
+            <div class="sz-wd-minor" data-wd-fx><span>Курс ЦБ</span><b data-wd-fxv></b></div>
             <div class="sz-wd-total"><span data-wd-totlbl>Придёт на карту</span><b data-wd-total>0 ₽</b></div>
           </div>
           <p class="sz-muted sz-wd-note">Проверяем вручную, обычно в течение суток. Новый счёт сохранится.</p>

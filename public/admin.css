@@ -997,3 +997,12 @@ html.sz-themeanim body.ad-body *:not(.ec-track):not(.ec-sun):not(.ec-moon), html
 .ad .ad-t-alines.is-store .sz-tr { grid-template-columns: minmax(200px, 2fr) minmax(130px, 1.1fr) 110px 160px 100px 250px !important; }
 .ad-act2 { display: flex; gap: 6px; justify-content: flex-end; }
 .ad-acard .ad-t-alines { border: 1px solid var(--sz-line); border-radius: 14px; overflow: hidden; }
+
+/* Разбор 19 — ЗАФИКСИРОВАНО (решение Arthur 03.12): цвета админки ровно как на витрине, в светлой и тёмной теме.
+   Берём токены витрины (--bg, --surface, --card, --text из styles.css), без лавандовых оттенков. Не менять. */
+body.ad-body { --sz-bg: var(--bg); --sz-panel: var(--card); --sz-line: color-mix(in srgb, var(--text) 9%, transparent); --sz-hover: color-mix(in srgb, var(--text) 6%, transparent); --sz-soft: color-mix(in srgb, var(--text) 4%, transparent); --ad-line2: color-mix(in srgb, var(--text) 18%, transparent); }
+:root[data-theme="dark"] body.ad-body { --sz-bg: var(--bg); --sz-panel: var(--surface); --sz-line: color-mix(in srgb, var(--text) 10%, transparent); --sz-hover: color-mix(in srgb, var(--text) 7%, transparent); --sz-soft: var(--card); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body.ad-body { --sz-bg: var(--bg); --sz-panel: var(--surface); --sz-line: color-mix(in srgb, var(--text) 10%, transparent); --sz-hover: color-mix(in srgb, var(--text) 7%, transparent); --sz-soft: var(--card); } }
+body.ad-body, body.ad-body .sz-main { background: var(--bg); }
+:root body.ad-body .sz-side { background: var(--surface); }
+.ad-set-cur { margin-bottom: 14px; }

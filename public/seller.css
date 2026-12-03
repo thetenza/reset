@@ -2716,3 +2716,92 @@ html[data-theme="dark"] .sz-body .sc-ava.sc-ava-r svg .lg1 { fill: #a594ff !impo
 .sz-body .sz-pg.is-on, .sz-body .sz-pager button.sz-pg.is-on { color: var(--sz-panel); background: var(--text); }
 .sz-body .sz-pager button.sz-pg:hover:not(.is-on) { background: var(--sz-hover); }
 .sz-body .sz-pg-size select { color: var(--text); background: var(--sz-panel); border: 1px solid var(--sz-line); }
+
+/* ===== ТЕМА ЗАФИКСИРОВАНА (разбор 20, решение Arthur): цвета кабинета = цвета витрины (public/styles.css :root).
+   Фон страницы — --surface-2 (светлая) / --bg (тёмная), карточки — --surface. НЕ МЕНЯТЬ без прямой просьбы Arthur. ===== */
+.sz-body { --sz-bg: var(--surface-2); --sz-panel: var(--surface); --sz-line: var(--border); --sz-hover: rgba(18, 18, 18, .05); --sz-soft: rgba(18, 18, 18, .035); }
+:root[data-theme="dark"] .sz-body { --sz-bg: var(--bg); --sz-panel: var(--surface); --sz-line: var(--border); --sz-hover: var(--surface-2); --sz-soft: rgba(255, 255, 255, .03); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sz-body { --sz-bg: var(--bg); --sz-panel: var(--surface); --sz-line: var(--border); --sz-hover: var(--surface-2); --sz-soft: rgba(255, 255, 255, .03); } }
+:root[data-theme="dark"] .sz-body .sz-side { background: var(--surface); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sz-body .sz-side { background: var(--surface); } }
+
+/* Разбор 20: в закрытом споре кнопки окна поддержки обычного цвета (красной была только иконка спора) */
+.sc-dispute .case-box svg, .sc-dispute .case-ro svg { color: inherit; }
+.sc-dispute .case-box .case-h button, .sc-dispute .case-box summary button { color: var(--muted); }
+details.sc-dispute.is-closed > summary > svg:first-child { color: #2f9e5b; }
+details.sc-dispute.is-closed.is-lost { background: var(--sz-soft); }
+details.sc-dispute.is-closed.is-lost > summary > svg:first-child { color: var(--muted); }
+.case-ro { border-style: solid; }
+/* список чатов: спор закрыт — весы зелёные */
+.sc-ava-disp.is-closed { color: #2f9e5b !important; }
+.sc-ava-disp.is-closed svg { color: #2f9e5b !important; }
+:root[data-theme="dark"] .sc-ava-disp.is-closed, :root[data-theme="dark"] .sc-ava-disp.is-closed svg { color: #4cc27f !important; }
+
+/* Разбор 20: уведомление — нейтральный серый фон (как наведение на пункт меню), без торчащих уголков, мягкое появление и сворачивание; оранжевая полоса снизу уходит в левый угол */
+.sz-body .sz-push, .sz-push { background: #f1f1f2 !important; border-radius: 12px !important; overflow: hidden !important; clip-path: none !important; isolation: isolate; box-shadow: 0 8px 24px rgba(0, 0, 0, .12), inset 0 0 0 1px var(--sz-line) !important; }
+:root[data-theme="dark"] .sz-push { background: var(--surface-2, #1f1f23) !important; box-shadow: 0 8px 24px rgba(0, 0, 0, .4), inset 0 0 0 1px var(--sz-line) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sz-push { background: var(--surface-2, #1f1f23) !important; } }
+.sz-push-bar { position: absolute !important; left: 0 !important; right: auto !important; bottom: 0 !important; width: 100% !important; height: 3px !important; border-radius: 0 !important; background: #ff6a13 !important; transform-origin: 0 50% !important; }
+@keyframes sz-soft-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes sz-soft-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(8px) scale(.96); } }
+.sz-push, :root:not([data-side="mini"]) .sz-push { animation: sz-soft-in .45s cubic-bezier(.22, 1, .36, 1) both !important; transform-origin: 20px 100% !important; }
+.sz-push > *, :root:not([data-side="mini"]) .sz-push > :not(.sz-push-bar) { animation: none !important; opacity: 1 !important; }
+.sz-push.is-out, :root:not([data-side="mini"]) .sz-push.is-out { animation: sz-soft-out .55s cubic-bezier(.4, 0, .2, 1) forwards !important; transition: none !important; }
+.sz-push-i svg { display: block; }
+@media (prefers-reduced-motion: reduce) { .sz-push, .sz-push.is-out { animation: none !important; } }
+
+/* Разбор 20: окно вывода — поля одной высоты, новый счёт всегда виден, длинный кошелёк не растягивает окно, комиссия и курс — второстепенно */
+.sz-body .sz-wd-accrow, .sz-body .sz-wd-accrow.is-new { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) !important; gap: 8px; align-items: stretch; }
+.sz-body .sz-wd-accrow.no-acc { grid-template-columns: minmax(0, 1fr) !important; } .sz-body .sz-wd-accrow.no-acc .sz-wd-dd { display: none; }
+.sz-body .sz-wd-accrow > * { min-width: 0; }
+.sz-body .sz-wd-dd > summary, .sz-body .sz-wd-new input { box-sizing: border-box; height: 44px !important; min-height: 44px !important; margin: 0 !important; }
+.sz-body .sz-wd-dd > summary { display: flex !important; align-items: center; gap: 6px; min-width: 0; padding: 0 10px 0 12px !important; }
+.sz-body .sz-wd-dd [data-wd-current] { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.sz-body .sz-wd-accrow.has-sel [data-wd-current] { color: var(--text); }
+.sz-body .sz-wd-unsel { display: none; flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; place-items: center; background: none; color: var(--muted); cursor: pointer; }
+.sz-body .sz-wd-unsel svg { width: 14px; height: 14px; } .sz-body .sz-wd-unsel:hover { color: var(--text); background: var(--sz-hover); }
+.sz-body .sz-wd-accrow.has-sel .sz-wd-unsel { display: grid; }
+.sz-body .sz-wd-new input { font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
+.sz-body .sz-wd-list b, .sz-body .sz-wd-list small { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sz-body .sz-wd-acc > label, .sz-body .sz-wd-acc > label > span { min-width: 0; }
+.sz-body .sz-wd-x svg { width: 15px; height: 15px; }
+.sz-body .sz-wd-calc .sz-wd-minor > span, .sz-body .sz-wd-calc .sz-wd-minor > b { font-size: .8rem !important; color: var(--muted) !important; font-weight: 400 !important; }
+.sz-body .sz-wd-incl { font-size: .74rem; color: var(--muted); font-weight: 400; margin-left: 4px; }
+.sz-body .sz-wd-avail, :root[data-theme="dark"] .sz-body .sz-wd-avail { background: var(--sz-hover) !important; border: 0 !important; }
+.sz-body .sz-wd-avail > span { font-weight: 500 !important; color: var(--muted) !important; }
+
+/* Разбор 20: пополнение — поле поуже, ₽ и итог видны в тёмной теме */
+.sz-body .sz-topup .sz-money-lg { display: block; max-width: 260px; }
+.sz-body .sz-topup-total > span { color: var(--text) !important; }
+.sz-body .sz-topup-total > b { color: var(--text) !important; }
+:root[data-theme="dark"] .sz-body .sz-topup .sz-money i { background: rgba(255, 106, 19, .22) !important; color: #ff9a5a !important; }
+:root[data-theme="dark"] .sz-body .sz-topup-total { background: var(--surface-2) !important; }
+/* Разбор 20: реклама — пустые клетки выглядят активными, рамки состояний толще, красное поверх зелёного */
+.rk-grid .rk-cell:not(:disabled) { background: var(--sz-panel) !important; border-color: color-mix(in srgb, var(--text) 18%, var(--sz-line)) !important; }
+.rk-grid .rk-cell::placeholder { color: color-mix(in srgb, var(--text) 45%, transparent) !important; }
+td.is-paid .rk-cell:not(.is-changed):not(.is-del):not(.is-bad) { background: color-mix(in srgb, #16a34a 14%, var(--sz-panel, #fff)) !important; border-color: #16a34a !important; box-shadow: inset 0 0 0 1px #16a34a !important; }
+.rk-grid .rk-cell.is-changed { border-color: #7c3aed !important; box-shadow: inset 0 0 0 1px #7c3aed !important; background: color-mix(in srgb, #7c3aed 10%, var(--sz-panel)) !important; }
+.rk-grid .rk-cell.is-del { border-color: #dc2626 !important; box-shadow: inset 0 0 0 1px #dc2626 !important; background: color-mix(in srgb, #dc2626 10%, var(--sz-panel)) !important; }
+.rk-grid .rk-cell.is-bad, td.is-paid .rk-cell.is-bad { border-color: #dc2626 !important; box-shadow: inset 0 0 0 1px #dc2626 !important; background: color-mix(in srgb, #dc2626 12%, var(--sz-panel)) !important; }
+/* Разбор 20: графики — кнопки «линия / столбики» квадратные */
+.ch-kind > button, .sz-off-h.ch-top .ch-kind button { width: 32px !important; height: 32px !important; min-height: 32px !important; padding: 0 !important; justify-content: center; display: inline-grid !important; place-items: center; }
+/* Разбор 20: пагинация в тёмной теме — наведение заметно, стрелки видны */
+:root[data-theme="dark"] .sz-body .sz-pager .sz-pg:not(.is-on):not(.is-off):hover { background: color-mix(in srgb, var(--text) 14%, transparent) !important; color: var(--text) !important; }
+:root[data-theme="dark"] .sz-body .sz-pager .sz-pg:not(.is-on) { color: var(--text); }
+
+/* Разбор 20: карточка «Баланс» целиком ведёт в «Операции», кнопки поверх */
+.sz-body .sz-kpi-has-cover { position: relative; cursor: pointer; }
+.sz-body .sz-kpi-cover { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.sz-body .sz-kpi-has-cover .sz-kpi-btns, .sz-body .sz-kpi-has-cover .sz-kpi-h [data-tip], .sz-body .sz-kpi-has-cover .sz-tip { position: relative; z-index: 2; }
+/* Разбор 20: серый фон и в тёмной теме (перекрывает лавандовое «стекло» разбора 19) */
+:root[data-theme="dark"] .sz-body .sz-push, :root[data-theme="dark"] .sz-push { background: var(--surface-2, #1f1f23) !important; box-shadow: 0 8px 24px rgba(0, 0, 0, .45), inset 0 0 0 1px var(--sz-line) !important; }
+.sz-body .sz-push, .sz-push { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.sz-push .sz-push-i { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+:root[data-theme="dark"] .sz-push .sz-push-i { color: var(--text); }
+/* Разбор 20: «Спор закрыт» — исход второй строкой, не сжимается в столбик */
+details.sc-dispute.is-closed > summary { flex-wrap: wrap; row-gap: 2px; }
+details.sc-dispute.is-closed > summary > svg:last-child { margin-left: auto; }
+details.sc-dispute.is-closed .sc-disp-out { order: 9; flex: 1 0 100%; padding-left: 24px; }
+details.sc-dispute.is-closed:not([open]) > summary { padding-bottom: 2px; }
+/* Разбор 20: «Как это работает» в рекламе — в тёмной теме был белый фон */
+.rk-rule { background: var(--sz-panel) !important; }

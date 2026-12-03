@@ -843,16 +843,32 @@
 
 
   // ---------- Окно вывода: счета по способу, «Добавить новый счёт» ----------
-  const WD_PH = { card: 'Номер карты', sbp: 'Телефон, например +79001234567', usdt: 'Адрес кошелька TRC-20' };
+  const WD_PH = { card: 'Новая карта: 0000 0000 0000 0000', sbp: 'Телефон, например +79001234567', usdt: 'Новый кошелёк TRC20: T…' };
   function wdSync(f) {
     const m = ($('[data-wd-method]:checked', f) || $('[data-wd-method]', f)).value;
     $$('.sz-wd-acc', f).forEach((a) => { a.hidden = a.dataset.method !== m; if (a.hidden) $('input', a).checked = false; });
     let cur = $('input[name="account"]:checked', f);
     if (!cur) { cur = $$('.sz-wd-acc:not([hidden]) input', f)[0] || $('input[name="account"][value="new"]', f); cur.checked = true; }
     $('[data-wd-current]', f).textContent = cur.dataset.wdLabel;
-    const isNew = cur.value === 'new'; const box = $('[data-wd-new]', f); box.hidden = !isNew; $('[data-wd-accrow]', f)?.classList.toggle('is-new', isNew);
-    const det = $('[data-wd-details]', f); det.required = isNew; det.placeholder = WD_PH[m] || '';
+    // разбор 20: поле нового счёта всегда на виду; выбран сохранённый — поле пустое, у выбранного свой × «снять выбор»
+    const isNew = cur.value === 'new'; const row = $('[data-wd-accrow]', f); row?.classList.add('is-new'); row?.classList.toggle('has-sel', !isNew);
+    $('[data-wd-current]', f).textContent = !isNew ? cur.dataset.wdLabel : $$('.sz-wd-acc:not([hidden])', f).length ? 'Сохранённые' : 'Сохранённых нет';
+    const det = $('[data-wd-details]', f); det.required = isNew; det.placeholder = WD_PH[m] || ''; det.maxLength = m === 'card' ? 23 : m === 'usdt' ? 34 : 20;
+    if (!isNew) det.value = '';
+    const lbl = $('[data-wd-acclbl]', f); if (lbl) lbl.textContent = m === 'usdt' ? 'Кошелёк' : 'Карта';
   }
+  // разбор 20: номер карты — пробел через каждые 4 цифры; ввод нового счёта снимает выбор сохранённого
+  document.addEventListener('input', (e) => {
+    const d = e.target.closest?.('[data-wd-details]'); if (!d) return; const f = d.closest('[data-wd]');
+    const m = $('[data-wd-method]:checked', f)?.value;
+    if (m === 'card') { const end = d.selectionStart === d.value.length; const v = d.value.replace(/\D/g, '').slice(0, 19).replace(/(\d{4})(?=\d)/g, '$1 '); if (v !== d.value) { d.value = v; if (end) d.setSelectionRange(v.length, v.length); } }
+    if (m === 'usdt') d.value = d.value.replace(/\s/g, '');
+    const nw = $('input[name="account"][value="new"]', f); if (d.value && nw && !nw.checked) { nw.checked = true; const keep = d.value; wdSync(f); d.value = keep; }
+  });
+  document.addEventListener('click', (e) => {
+    const x = e.target.closest?.('[data-wd-unsel]'); if (!x) return; e.preventDefault(); e.stopPropagation();
+    const f = x.closest('[data-wd]'); $('input[name="account"][value="new"]', f).checked = true; $('[data-wd-dd]', f).open = false; wdSync(f); $('[data-wd-details]', f).focus();
+  }, true);
   document.addEventListener('change', (e) => {
     const f = e.target.closest('[data-wd]'); if (!f) return;
     if (e.target.matches('[data-wd-method], input[name="account"]')) { wdSync(f); if (e.target.name === 'account') $('[data-wd-dd]', f).open = false; }
@@ -942,7 +958,7 @@
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-ad-unit]'); const R = adRoot(); if (!b || !R) return; const from = adUnit(); try { localStorage.setItem('reset:ad-unit', b.dataset.adUnit); } catch {} adUnitApply(R, from); });
   function adRecalc() {
     const R = adRoot(); if (!R) return;
-    const min = toU(+R.dataset.min, adUnit(), true); let pay = 0; let back = 0; let n = 0; let bad = 0; let nNew = 0; let nDel = 0; const pNew = new Set(); const pDel = new Set();
+    const min = Math.floor(+R.dataset.min / adRate() * 100) / 100; let pay = 0; /* разбор 20: минимум 0,12 $ (10 ₽ по курсу, вниз) */ let back = 0; let n = 0; let bad = 0; let nNew = 0; let nDel = 0; const pNew = new Set(); const pDel = new Set();
     $$('.rk-cell', R).forEach((c) => {
       const o = c.dataset.origU === undefined ? (+c.dataset.orig || 0) : (+c.dataset.origU || 0); const v = c.value.trim() === '' ? 0 : adNum(c.value);
       const wrong = Number.isNaN(v) || (v > 0 && v < min);
@@ -988,7 +1004,7 @@
   document.addEventListener('input', (e) => {
     if (e.target.matches('[data-topup-amount]')) { const v = adNum(e.target.value); const tot = e.target.closest('form')?.querySelector('[data-topup-total]'); if (tot) { const rate = Number(tot.closest('[data-rate]')?.dataset.rate) || 80; const u = Number.isNaN(v) ? 0 : Math.floor(v / rate * 100) / 100; tot.textContent = `${u.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`; } }
     if (!adRoot()) return;
-    if (e.target.matches('.rk-cell')) adRecalc();
+    if (e.target.matches('.rk-cell')) { const c = e.target; if (c.value.includes('.')) { const p = c.selectionStart; c.value = c.value.replace(/\./g, ','); c.setSelectionRange(p, p); } adRecalc(); } // разбор 20: точка сразу становится запятой
     if (e.target.matches('[data-ad-search]')) adFilter();
   });
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-ad-show]'); if (!b || !adRoot()) return; $$('[data-ad-show]', adRoot()).forEach((x) => x.classList.toggle('is-on', x === b)); adFilter(); });
