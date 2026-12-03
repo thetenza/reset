@@ -115,7 +115,10 @@
   function swap(next) {
     timers.forEach(clearInterval); timers = []; leaveHooks = [];
     closeModal(); document.body.classList.remove('side-open');
+    // смена диалога: список чатов остаётся на той же прокрутке, меняются только переписка и детали
+    const keep = [...document.querySelectorAll('.sc-list, .sc-list *')].filter((el) => el.scrollTop > 0).map((el) => [el.className, el.scrollTop]);
     $('[data-sl]').replaceWith(next);
+    keep.forEach(([c, t]) => { const el = [...document.querySelectorAll('.sc-list, .sc-list *')].find((x) => x.className === c); if (el) el.scrollTop = t; });
     init();
   }
   window.addEventListener('popstate', () => load(location.href, { push: false }));
@@ -126,7 +129,9 @@
     if (!a || a.target || a.hasAttribute('download') || a.closest('[data-no-spa]') || a.hasAttribute('data-no-spa')) return;
     const u = new URL(a.href, location.href);
     if (!inZone(u) || (u.hash && u.pathname === location.pathname && u.search === location.search)) return;
-    e.preventDefault(); load(u.href);
+    e.preventDefault();
+    if (a.matches('.sc-dlg')) { document.querySelectorAll('.sc-dlg.is-on').forEach((x) => x.classList.remove('is-on')); a.classList.add('is-on'); }
+    load(u.href);
   });
   document.addEventListener('submit', async (e) => {
     const form = e.target;

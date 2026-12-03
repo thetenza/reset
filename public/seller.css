@@ -2406,7 +2406,7 @@ body.sz-body > svg:not([class]) { position: absolute; width: 0; height: 0; overf
 .sz-body .sz-t-tpl .sz-tr > template { display: none !important; }
 
 /* разбор 03.12: окно «Поддержка по спору» по умолчанию небольшое (видно сообщение и поле ввода), в каждом диалоге одинаковое */
-.sz-body .sc-side .case-list, .sz-body .sc-side .sc-ord:has(details.sc-dispute:not([open])) .case-list { height: var(--case-h, 210px) !important; }
+.sz-body .sc-side .case-list, .sz-body .sc-side .sc-ord:has(details.sc-dispute:not([open])) .case-list { height: var(--case-h, 270px) !important; }
 /* «Выровнять с чатом покупателя» слегка мигает в первых трёх спорах, пока не наведут или не нажмут */
 @keyframes sz-hint { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 106, 19, 0); background: transparent; } 50% { box-shadow: 0 0 0 4px rgba(255, 106, 19, .18); background: rgba(255, 106, 19, .12); } }
 .case-align.is-hint { animation: sz-hint 1.6s ease-in-out infinite; border-radius: 8px; }
@@ -2456,3 +2456,22 @@ html.sz-theming *, html.sz-theming *::before, html.sz-theming *::after { transit
 .sz-body .sc-topics { max-width: 900px; }
 .sz-body .sz-wd-ways { grid-template-columns: repeat(2, 1fr); }
 .sz-body .sz-wd-way b { white-space: nowrap; }
+
+/* Разбор 14: чат поддержки — темы читаются целиком, «Полезное» сразу под карточками без прокрутки */
+.sz-body .sc-sup-top { min-height: 0; }
+.sz-body .sc-side.sc-sup { overflow: hidden; }
+.sz-body .sc-tp-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.sz-body .sc-tp-grid .sc-tp { flex: 0 0 auto; }
+.sz-body .sc-tp span, .sz-body .sc-tp-s span { overflow: visible; text-overflow: clip; }
+.sz-body .sc-tp-sub { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+/* подсказки в одну строку, если помещаются */
+.sz-hint { width: max-content; }
+/* «Выровнять»: заметное фиолетовое мигание */
+@keyframes sz-hint-v { 0%, 100% { box-shadow: 0 0 0 0 rgba(124, 92, 255, 0); background: transparent; color: inherit; } 50% { box-shadow: 0 0 0 5px rgba(124, 92, 255, .22); background: rgba(124, 92, 255, .18); color: #7c5cff; } }
+.sz-body .case-align.is-hint { animation: sz-hint-v 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .sz-body .case-align.is-hint { animation: none; box-shadow: 0 0 0 2px rgba(124, 92, 255, .45); } }
+/* шапка окна спора: заголовок и кнопки в одной строке, подпись «не видит» на всю ширину в одну строку */
+.sz-body details.case-fold > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; column-gap: 4px; row-gap: 2px; }
+.sz-body details.case-fold .case-h-t { display: contents; }
+.sz-body details.case-fold .case-h-t b { grid-row: 1; grid-column: 1; }
+.sz-body details.case-fold .case-h-t small { grid-row: 2; grid-column: 1 / -1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

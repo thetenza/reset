@@ -191,7 +191,6 @@ function historyBox(o, events = []) {
 }
 // разбор 03.12: темы обращений — из админки (support-topics.js), у частых тем второй уровень, как в больших площадках
 // разбор 03.12: значок поддержки — облачко с хвостиком и вопросом, как на сайте; в кабинете чёрно-белый
-const SUP_ICO = raw('<svg viewBox="0 0 48 48" aria-hidden="true"><path class="sup-bg" d="M25 4C36.6 4 46 12.9 46 24S36.6 44 25 44c-3.3 0-6.4-.7-9.2-2L5.5 45.2c-.9.3-1.7-.6-1.4-1.5l3-9.2C5 31.4 4 27.8 4 24 4 12.9 13.4 4 25 4z"/><path class="sup-fg" d="M15.6 19.2a4.4 4.4 0 0 1 8.6 1.2c0 2.9-4.3 3.4-4.3 6M19.9 31h.01M28 19h8M28 24.5h8M28 30h5" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>');
 const TOPIC_SUB = {
   's-order': ['Покупатель не отвечает', 'Покупатель просит возврат', 'Срок автоподтверждения заказа'],
   's-dispute': ['Покупатель открыл спор', 'Нужна помощь с решением'],
@@ -222,7 +221,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
       </div>
     </form>
     <div class="sc-items">
-      <a class="sc-dlg sc-pin ${support ? 'is-on' : ''} ${supportInfo.unread ? 'is-unread' : ''}" href="${base}/support"><span class="sc-ava sc-ava-sys sc-ava-sup">${SUP_ICO}</span>
+      <a class="sc-dlg sc-pin ${support ? 'is-on' : ''} ${supportInfo.unread ? 'is-unread' : ''}" href="${base}/support"><span class="sc-ava sc-ava-sys">${config.brand.slice(0, 1)}</span>
         <span class="sc-dlg-m"><span class="sc-dlg-top"><b>Поддержка ${config.brand}</b>${supportInfo.last ? html`<time>${timeShort(supportInfo.last.created_at)}</time>` : ''}</span>
           <span class="sc-last-row"><span class="sc-last">${supportInfo.last ? html`${supportInfo.last.sender === 'seller' ? 'Вы: ' : ''}${supportInfo.last.body || 'Фото'}` : 'Заказы, споры, товары, реклама'}</span>${supportInfo.unread ? html`<span class="sz-n">${supportInfo.unread}</span>` : ''}</span></span></a>
       ${dialogs.length ? dialogs.map((d) => html`<a class="sc-dlg ${o && o.id === d.id ? 'is-on' : ''} ${d.unread ? 'is-unread' : ''}" href="${base}/${d.id}" data-dlg-text="${`${d.title} ${d.buyer} ${d.buyerEmail || ''} ${d.number}`.toLowerCase()}">
@@ -242,7 +241,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
     center = html`<section class="sc-conv" data-sl-chat="support" data-api="/seller/api/support" data-read="${support.readUpTo}" data-ph="${JSON.stringify({ store_name: store.name })}">
       <header class="sc-head">
         <a class="sz-ibtn sc-back" href="${base}" aria-label="Все чаты">${I.back}</a>
-        <span class="sc-ava sc-ava-sys sc-ava-sup">${SUP_ICO}</span>
+        <span class="sc-ava sc-ava-sys">${config.brand.slice(0, 1)}</span>
         <div class="sc-head-t"><b>Поддержка ${config.brand}</b><span>Служба поддержки площадки</span></div>
         <button type="button" class="sz-ibtn" data-chat-find aria-label="Поиск в чате">${I.search}</button>
       </header>
@@ -259,7 +258,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
     side = html`<aside class="sc-side sc-sup" data-sc-panel aria-label="О поддержке">
       <div class="sc-side-h"><b>О поддержке</b></div>
       <div class="sc-sup-top">
-        <section class="sc-sup-card sc-sup-hero"><span class="sc-ava sc-ava-sys sc-ava-sup">${SUP_ICO}</span><div><b>Поддержка ${config.brand}</b><span>Служба поддержки площадки</span></div></section>
+        <section class="sc-sup-card sc-sup-hero"><span class="sc-ava sc-ava-sys">${config.brand.slice(0, 1)}</span><div><b>Поддержка ${config.brand}</b><span>Служба поддержки площадки</span></div></section>
         <section class="sc-sup-card"><h3>С чем поможем</h3>
           <ul class="sc-sup-list">
             <li><b>Заказы и споры</b><span>Покупатель не отвечает, просит возврат, открыл спор</span></li>
