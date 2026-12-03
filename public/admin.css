@@ -866,3 +866,20 @@ html.sz-themeanim body.ad-body *:not(.ec-track):not(.ec-sun):not(.ec-moon), html
 .ad-close-why label { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--sz-soft); border: 1px solid var(--sz-line); cursor: pointer; font-size: .92rem; }
 .ad-close-why label:has(input:checked) { border-color: color-mix(in srgb, var(--text) 35%, var(--sz-line)); background: var(--sz-hover); }
 .ad-close-why input { accent-color: var(--text); margin: 0; }
+
+/* Разбор 16: «Реклама» — ставки по дням, топ магазинов, остановленные */
+.ad-day-f { align-items: center; }
+.ad-day-nav { display: inline-flex; align-items: center; gap: 6px; }
+.ad-day-nav input[type=date] { width: 160px; }
+.ad-day-nav .sz-ibtn { font-size: 1.2rem; line-height: 1; text-decoration: none; color: var(--text); }
+.ad-day-f select[name=where] { min-width: 280px; }
+.ad-t-day .sz-tr { grid-template-columns: 64px minmax(220px, 2.4fr) minmax(120px, 1fr) minmax(160px, 1.4fr) 130px 120px; }
+.ad-t-day .sz-tr.is-top > b.sz-num:first-child { color: #ff6a13; }
+.ad-t-adsg .sz-tr { grid-template-columns: 48px minmax(220px, 2.4fr) minmax(120px, 1fr) 70px 110px 120px 130px; }
+.ad-t-adsp .sz-tr { grid-template-columns: 70px minmax(220px, 2.2fr) minmax(120px, 1fr) minmax(140px, 1.2fr) 80px 110px !important; }
+.ad-t-ads .sz-tr { grid-template-columns: minmax(220px, 2.4fr) minmax(120px, 1fr) minmax(140px, 1fr) 120px 150px auto !important; }
+.ad-t-stop .sz-tr { grid-template-columns: minmax(200px, 2fr) minmax(120px, 1fr) minmax(130px, 1fr) 150px 120px minmax(140px, 1.2fr) auto; }
+.ad-vb.is-color .ad-vb-c i { background: linear-gradient(180deg, #9d86ff, #7c5cff); }
+.ad-vb.is-color .ad-vb-c.is-hot i { background: linear-gradient(180deg, #ff9a52, #ff6a13); }
+@media (max-width: 1100px) { .ad-t-day .sz-tr, .ad-t-adsg .sz-tr, .ad-t-stop .sz-tr { grid-template-columns: 1fr 1fr; } }
+.ad-t-day .sz-tr > .st { justify-self: start; width: auto; }
