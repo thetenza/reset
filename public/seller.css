@@ -2434,3 +2434,5 @@ body.sz-body > svg:not([class]) { position: absolute; width: 0; height: 0; overf
 /* разбор 03.12: смена темы в кабинетах — те же 0,2 с, что и на сайте, для всех блоков сразу */
 html.sz-theming *, html.sz-theming *::before, html.sz-theming *::after { transition: background-color .2s ease, color .2s ease, border-color .2s ease, box-shadow .2s ease, fill .2s ease, stroke .2s ease !important; }
 .sz-wd-net { font-style: normal; font-weight: 500; color: var(--muted); }
+/* Смена темы в кабинетах — как на сайте: цвета плавно за 0,2 с, без моргания (класс ставит seller.js на 0,3 с) */
+.sz-theme-fade, .sz-theme-fade body, .sz-theme-fade body *:not(.eclipse):not(.eclipse *), .sz-theme-fade body *::before, .sz-theme-fade body *::after { transition: background-color .2s ease, color .2s ease, border-color .2s ease, fill .2s ease, stroke .2s ease, box-shadow .2s ease !important; }

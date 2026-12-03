@@ -76,14 +76,14 @@ const flags = {
 };
 const langs = [['ru', 'Русский'], ['en', 'English'], ['es', 'Español'], ['de', 'Deutsch'], ['pt', 'Português']];
 const glyph = (name, size = 22) => svgIcon(glyphs[name] || glyphs.bolt, size);
-// Значки сервисов во вкладках пополнения (упрощённые, заливкой)
+// Значки сервисов во вкладках пополнения: настоящие логотипы (Simple Icons, CC0), все в квадрате 24×24 и одного размера
 const brandIco = {
   steam: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z"/></svg>',
-  ps: '<svg viewBox="0 0 24 24" width="22" height="20" aria-hidden="true"><text x="12" y="17" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="13" fill="currentColor" font-style="italic">PS</text></svg>',
-  gta: '<svg viewBox="0 0 24 24" width="22" height="20" aria-hidden="true"><text x="12" y="18" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="16" fill="currentColor">VI</text></svg>',
-  xbox: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M7 6.5c2.6 1.8 4.2 3.8 5 5.5.8-1.7 2.4-3.7 5-5.5M6.5 17.5c1.6-2.8 3.6-4.8 5.5-6 1.9 1.2 3.9 3.2 5.5 6" fill="none" stroke="var(--ico-bg,#fff)" stroke-width="1.9" stroke-linecap="round"/></svg>',
-  tg: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M21.5 3.5L2.8 10.7c-.9.4-.9 1.6.1 1.9l4.6 1.5 1.8 5.6c.3.8 1.3 1 1.9.4l2.6-2.5 4.6 3.4c.7.5 1.7.1 1.9-.8L23 4.8c.2-1-.6-1.7-1.5-1.3zM9.6 14l8.2-6.5-6.6 7.6-.3 3z" fill="currentColor"/></svg>',
-  apple: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M16.6 12.8c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8s-1.8-.8-3-.8c-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 6.9 1.2 9.2.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2-1.1 2.8-2.3.9-1.3 1.2-2.5 1.3-2.6-.1 0-2.5-.9-2.5-3.5zM14.4 5.8c.6-.8 1.1-1.8 1-2.8-.9 0-2 .6-2.6 1.4-.6.7-1.1 1.7-1 2.7 1 .1 2-.5 2.6-1.3z" fill="currentColor"/></svg>',
+  ps: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8.984 2.596v17.547l3.915 1.261V6.688c0-.69.304-1.151.794-.991.636.18.76.814.76 1.505v5.875c2.441 1.193 4.362-.002 4.362-3.152 0-3.237-1.126-4.675-4.438-5.827-1.307-.448-3.728-1.186-5.39-1.502zm4.656 16.241l6.296-2.275c.715-.258.826-.625.246-.818-.586-.192-1.637-.139-2.357.123l-4.205 1.5V14.98l.24-.085s1.201-.42 2.913-.615c1.696-.18 3.785.03 5.437.661 1.848.601 2.04 1.472 1.576 2.072-.465.6-1.622 1.036-1.622 1.036l-8.544 3.107V18.86zM1.807 18.6c-1.9-.545-2.214-1.668-1.352-2.32.801-.586 2.16-1.052 2.16-1.052l5.615-2.013v2.313L4.205 17c-.705.271-.825.632-.239.826.586.195 1.637.15 2.343-.12L8.247 17v2.074c-.12.03-.256.044-.39.073-1.939.331-3.996.196-6.038-.479z"/></svg>',
+  gta: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M1.5 4h4.6l3.4 11.2L12.9 4h4.6l-5.6 16H7.1zM18.4 4H22.5v16h-4.1z"/></svg>',
+  xbox: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M4.102 21.033C6.211 22.881 8.977 24 12 24c3.026 0 5.789-1.119 7.902-2.967 1.877-1.912-4.316-8.709-7.902-11.417-3.582 2.708-9.779 9.505-7.898 11.417zm11.16-14.406c2.5 2.961 7.484 10.313 6.076 12.912C23.002 17.48 24 14.861 24 12.004c0-3.34-1.365-6.362-3.57-8.536 0 0-.027-.022-.082-.042-.063-.022-.152-.045-.281-.045-.592 0-1.985.434-4.805 3.246zM3.654 3.426c-.057.02-.082.041-.086.042C1.365 5.642 0 8.664 0 12.004c0 2.854.998 5.473 2.661 7.533-1.401-2.605 3.579-9.951 6.08-12.91-2.82-2.813-4.216-3.245-4.806-3.245-.131 0-.223.021-.281.046v-.002zM12 3.551S9.055 1.828 6.755 1.746c-.903-.033-1.454.295-1.521.339C7.379.646 9.659 0 11.984 0H12c2.334 0 4.605.646 6.766 2.085-.068-.046-.615-.372-1.52-.339C14.946 1.828 12 3.545 12 3.545v.006z"/></svg>',
+  tg: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>',
+  apple: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>',
 };
 
 const salesLabel = (n) => (n == null ? null : n < 100 ? 'Меньше 100 продаж' : `${new Intl.NumberFormat('ru-RU').format(n)} ${plural(n, 'продажа', 'продажи', 'продаж')}`);
@@ -123,7 +123,8 @@ function searchPinned() {
 // Плашки под шапкой: разделы и их популярные подкатегории по очереди, до 10 штук (компактно, как у маркетплейсов)
 function quickItems(categories, max = 10) {
   const out = categories.map((c) => ({ ...c, top: c.slug }));
-  if (out.length >= 6) return out; // 7 разделов (Arthur 02.12) — только они, без игр вперемешку
+  // Разделы (Arthur 02.12) и ещё одна плашка — GTA VI, под неё запуск (разбор 13: «ещё одна категория влезет»)
+  if (out.length >= 6) { const gta = categories.flatMap((c) => c.subs || []).find((x) => x.slug === 'gta'); return gta ? [{ ...gta, name: 'GTA VI', top: 'gta' }, ...out] : out; }
   const queues = categories.map((c) => (c.subs || []).map((x) => ({ ...x, top: c.slug, theme: x.theme || c.theme })));
   for (let round = 0; out.length < max && queues.some((q) => q.length); round++) for (const q of queues) if (q.length && out.length < max) out.push(q.shift());
   return out;
@@ -189,26 +190,32 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
   </nav>` : ''}
 <main id="main" class="${theme ? `theme-${theme}` : ''}">${body}</main>
 <footer class="site-footer">
-  <div class="wrap footer-row">
-    <a class="logo" href="/">${logo()}</a>
-    <nav class="footer-links" aria-label="Подвал">
+  <div class="wrap footer-grid">
+    <div class="footer-brand"><a class="logo" href="/">${logo()}</a><p class="muted small">Маркетплейс цифровых товаров: игры, пополнение, подписки и сервисы. Деньги хранятся у нас, пока вы не получите товар.</p></div>
+    <nav class="footer-col" aria-label="Покупателям"><b>Покупателям</b>
       <a href="${categories[0] ? `/c/${categories[0].slug}` : '/'}">Каталог</a>
-      <a href="/sell">Стать продавцом</a>
       <a href="/support">Помощь</a>
-      <a href="/docs/rules">Правила</a>
-      <a href="/support#contacts">Контакты</a>
-    </nav>
-    ${support ? html`<button type="button" class="footer-chat" data-sup-open aria-label="Написать в поддержку">${icon.chat}</button>` : html`<a class="footer-chat" href="/support" aria-label="Написать в поддержку">${icon.chat}</a>`}
+      <a href="/docs/rules">Как проходит сделка</a></nav>
+    <nav class="footer-col" aria-label="Продавцам"><b>Продавцам</b>
+      <a href="/sell">Стать продавцом</a>
+      <a href="/docs/seller-rules">Правила для продавцов</a></nav>
+    <nav class="footer-col" aria-label="Документы"><b>Документы</b>
+      <a href="/docs/rules">Правила площадки</a>
+      <a href="/docs/offer">Публичная оферта</a>
+      <a href="/docs/privacy">Политика конфиденциальности</a></nav>
+    <nav class="footer-col" aria-label="Связь"><b>Связь</b>
+      ${support ? html`<button type="button" class="footer-link" data-sup-open>Написать в поддержку</button>` : html`<a href="/support">Написать в поддержку</a>`}
+      <button type="button" class="footer-link foot-bug" data-bug-open>Сообщить об ошибке</button></nav>
   </div>
   <div class="wrap footer-bottom muted small">
-    <span>© ${new Date().getFullYear()} ${config.brand}. Оплата и выдача товаров — через Digiseller.</span>
-    <span><button type="button" class="accent-dot" data-accent-toggle aria-label="Переключить цвет оформления (оранжевый / зелёный)" title="Оранжевый / зелёный стиль"></button> <a href="/docs/offer">Оферта</a> · <a href="/docs/privacy">Конфиденциальность</a> · <button type="button" class="foot-bug" data-bug-open>Сообщить об ошибке</button>${S.email ? html` · <a href="mailto:${S.email}">${S.email}</a>` : ''}</span>
+    <span>© ${new Date().getFullYear()} ${config.brand}</span>
+    <span><button type="button" class="accent-dot" data-accent-toggle aria-label="Переключить цвет оформления (оранжевый / зелёный)" title="Оранжевый / зелёный стиль"></button>${S.email ? html` · <a href="mailto:${S.email}">${S.email}</a>` : ''}</span>
   </div>
 </footer>
 ${user ? '' : authModal()}
 ${reviewModal()}
 ${support ? supportWidget(user, support !== 'menu') : ''}
-${['/static/copytip.js', '/static/site.js', '/static/buyer.js', '/static/quickview.js', '/static/tips.js', '/static/bug.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
+${['/static/copytip.js', '/static/site.js', '/static/buyer.js', '/static/tips.js', '/static/bug.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
 </body>
 </html>`;
 }
@@ -230,7 +237,7 @@ export function productCard(p) {
       ${p.state === 'error' ? html`<div class="pcard-price pcard-price-err">Цена уточняется</div>`
         : p.live ? html`<div class="pcard-price">${formatPrice(p.live.price, p.live.currency).replace(',00', '')}${p.live.discount ? html` <s class="pcard-old">${formatPrice(p.live.fullPrice, p.live.currency).replace(',00', '')}</s>` : ''}</div>` : ''}
       <a class="pcard-title" href="${href}">${p.title}</a>
-      <div class="pcard-sales" ${sold ? raw(`title="${sold} — по данным Digiseller"`) : ''}>${sold ? salesShort(p.sales) : p.row.kind || ''}</div>
+      <div class="pcard-sales">${sold ? salesShort(p.sales) : p.row.kind || ''}</div>
       <a class="btn btn-buy" href="${href}">${p.state === 'available' ? 'Купить' : 'Подробнее'}</a>
     </div>
   </article>`;
@@ -291,7 +298,7 @@ export const showcaseBlock = (spot, topup) => (spot.length || topup.length ? htm
   <div class="glow glow-a" aria-hidden="true"></div><div class="glow glow-b" aria-hidden="true"></div>
   ${spot.length ? html`<div class="glass glass-orange spot-box" aria-label="Главные товары">
     ${spotCard(spot[0], true)}
-    <div class="spot-col">${spot.slice(1, 3).map((p) => spotCard(p))}</div>
+    <div class="spot-col ${spot.length > 3 ? 'spot-col4' : ''}">${spot.slice(1, 5).map((p) => spotCard(p))}</div>
   </div>` : ''}
 
   ${topupBlock(topup)}
@@ -320,7 +327,7 @@ export function homePage({ user, categories, featured, feedMore = false, demo, b
   if (setting('public_home_topup') === false) topup = [];
   return layout({
     user, categories, home: true, support: 'menu', // на главной кнопка поддержки закрывала пополнение; поддержка — в меню профиля
-    description: `${config.brand} — игры, подписки и пополнение сервисов. Оплата и получение через Digiseller.`,
+    description: `${config.brand} — игры, подписки, пополнение и сервисы с защищённой сделкой.`,
     scripts: ['/static/hero.js', '/static/topup.js'],
     body: html`
 ${banners.length ? html`<section class="wrap hero" data-hero aria-roledescription="карусель" aria-label="Анонсы">
@@ -488,10 +495,6 @@ const sortMenu = (sort, extra = {}) => {
   return html`<details class="dd sortdd"><summary class="sdd-btn">${icon.sort}<span>${SORTS[sort] || SORTS.popular}</span>${icon.chevD}</summary>
     <div class="dd-pop dd-right">${Object.entries(SORTS).map(([k, v]) => html`<a href="${q(k)}" class="${k === sort ? 'is-on' : ''}" data-soft>${v}</a>`)}</div></details>`;
 };
-// Лидер-блок (разбор 12): одна карточка на 1–3 товара — «Лучшее предложение» и ещё два места под ним
-const leadMini = (p) => html`<a class="g6-mini" href="/p/${p.row.slug}">
-  ${p.images[0] ? html`<img src="${p.images[0]}" alt="" loading="lazy">` : html`<span class="g6-mini-ph">${mark()}</span>`}
-  <span class="g6-mini-t">${p.title}</span><b>${formatPrice(p.live.price, p.live.currency).replace(/,00(?=\s)/, '')}</b></a>`;
 export function gamePage({ user, categories, game, cat, subs, list, best = null, side = [], sort, statOf = () => null, kindOf = () => '', platforms = [], platform = '' }) {
   const isType = cat.id !== game.id;
   const cross = crossOf(cat) || (isType ? null : crossOf(game));
@@ -507,9 +510,9 @@ export function gamePage({ user, categories, game, cat, subs, list, best = null,
   <div class="g6">
     <div class="g6-left">
       <div class="g5-frame">
-        <div class="gp-cover">
+        <div class="gp-cover g7-cover">
           ${game.cover ? html`<img src="${game.cover}" alt="${game.name}">` : html`<span class="media-placeholder big">${mark()}</span>`}
-          ${game.about ? html`<div class="gp-about" data-gp-about><p>${game.about}</p><button type="button" class="gp-more" data-gp-more>Подробнее ${raw('<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>')}</button></div>` : ''}
+          ${game.about ? html`<div class="g7-cap"><p title="${game.about}">${game.about}</p></div>` : ''}
         </div>
         <div class="g5-main">
           <h1>${title}</h1>
@@ -524,15 +527,13 @@ export function gamePage({ user, categories, game, cat, subs, list, best = null,
       </section>
     </div>
     <aside class="g6-side">
-      ${best ? html`<section class="g6-lead lb-lav" aria-label="Лучшее предложение">
-        <a class="g6-best" href="/p/${best.row.slug}">
-          <span class="g5-lab">Лучшее предложение</span>
-          <span class="g5-best-price">${priceOf(best)}</span>
-          <span class="g5-best-title">${best.title}</span>
+      ${best ? html`<a class="g7-best lb-lav" href="/p/${best.row.slug}" aria-label="Лучшее предложение: ${best.title}">
+        <span class="g7-best-img">${best.images[0] ? html`<img src="${best.images[0]}" alt="" loading="lazy">` : html`<span class="media-placeholder">${mark()}</span>`}<span class="g7-badge">★ Лучшее предложение</span></span>
+        <span class="g7-best-in">
+          <span class="g7-best-t">${best.title}</span>
           <small class="of-meta">${sellerLine(best, statOf(best))}</small>
-          <span class="g5-best-btn">Купить за ${formatPrice(best.live.price, best.live.currency).replace(/,00(?=\s)/, '')}</span></a>
-        ${side.length ? html`<div class="g6-minis">${side.map(leadMini)}</div>` : ''}
-      </section>` : ''}
+          <span class="g7-best-row"><span class="of-prices">${best.live?.discount ? html`<s>${formatPrice(best.live.fullPrice, best.live.currency).replace(/,00(?=\s)/, '')}</s>` : ''}<b class="of-price">${formatPrice(best.live.price, best.live.currency).replace(/,00(?=\s)/, '')}</b></span><span class="g7-best-btn">Купить</span></span>
+        </span></a>` : ''}
       ${safeCard()}
     </aside>
   </div>
@@ -581,22 +582,6 @@ export function searchPage({ user, categories, q, cats = [], fixed = null, list 
 }
 
 // ---------- Страница товара ----------
-// Блок продавца на странице товара (1.11): кто продаёт, рейтинг магазина, продажи, сколько на площадке
-const onSite = (ms) => {
-  const m = Math.floor((Date.now() - ms) / (30.44 * 86_400_000));
-  if (m < 1) return 'Новый магазин';
-  if (m < 12) return `На RESET ${m} мес.`;
-  const y = Math.floor(m / 12); return `На RESET ${y} ${plural(y, 'год', 'года', 'лет')}`;
-};
-function sellerBlock(store, st = {}) {
-  const num = (n) => new Intl.NumberFormat('ru-RU').format(n);
-  return html`<a class="pp-seller" href="/store/${store.slug}">
-    <span class="pp-seller-ava">${String(store.name || 'S').slice(0, 1).toUpperCase()}</span>
-    <span class="pp-seller-txt"><b>${store.name}</b><small>${st.rating ? html`<span class="pp-star">★</span> ${String(st.rating).replace('.', ',')} · ${num(st.reviews)} ${plural(st.reviews, 'отзыв', 'отзыва', 'отзывов')}` : 'Новый продавец'}</small></span>
-    <span class="pp-seller-go" aria-hidden="true">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>')}</span>
-  </a>
-  <div class="pp-seller-facts">${st.sales ? html`<span>${num(st.sales)} ${plural(st.sales, 'продажа', 'продажи', 'продаж')}</span>` : ''}${st.since ? html`<span>${onSite(st.since)}</span>` : ''}</div>`;
-}
 // разбор 9: коротко и без «откройте спор» — не подталкиваем к спору, сначала покупатель пишет продавцу
 const SAFE_ITEMS = ['Деньги получит продавец, только когда товар у вас', 'Если что-то не так, продавец поможет в чате заказа'];
 // Карточка под лидером, как у GGSEL: коротко, без слова «спор»
@@ -735,13 +720,14 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
     </div>
 
     <aside class="pp-buy" aria-label="Покупка">
-      <div class="pp-buy-card">
+      <div class="pp-buy-card fav-a">
         ${live ? html`<div class="pp-price-row"><div class="pp-price" data-price-out>${formatPrice(live.price, live.currency).replace(/,00(?=\s)/, '')}</div>${live.discount ? html`<s class="pp-old" data-old-out>${formatPrice(live.fullPrice, live.currency).replace(/,00(?=\s)/, '')}</s>` : ''}</div>
         ${live.discount ? html`<div class="pp-disc"><span class="pp-disc-pct">−${live.discount}%</span><span>Скидка ещё <b data-disc-left="${live.discountUntil}">${(() => { const m = Math.max(0, Math.round((live.discountUntil - Date.now()) / 60000)); return m >= 1440 ? `${Math.floor(m / 1440)} д ${Math.floor(m % 1440 / 60)} ч` : `${Math.floor(m / 60)} ч ${m % 60} мин`; })()}</b></span></div>` : ''}` : ''}
-        ${own ? sellerBlock(p.store, p.storeStats) : ''}
+        ${(() => { const sv = sellerOf(p, p.storeStats); const num = (n) => new Intl.NumberFormat('ru-RU', { notation: n >= 10000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(n);
+          return html`<div class="pp-store">${own ? html`<a class="pp-store-n" href="/store/${p.store.slug}">${sv.name}</a>` : html`<b class="pp-store-n">${sv.name}</b>`}${sv.rating ? html`<span class="pp-store-r">★ ${String(sv.rating).replace('.', ',')} <span class="muted">(${num(sv.reviews)})</span></span>` : ''}${p.sales ? html`<span class="pp-store-s">${num(p.sales)} ${plural(p.sales, 'продажа', 'продажи', 'продаж')}</span>` : ''}</div>`; })()}
         ${live ? html`<div id="buy-message" class="buy-message" role="status" aria-live="polite" hidden></div>
-        <button type="submit" form="buy-form" class="btn btn-wide pp-buy-btn" id="buy-btn" data-short ${canBuy ? '' : 'disabled'}>${canBuy ? 'Купить' : p.state === 'unavailable' ? 'Нет в наличии' : 'Недоступно'}</button>` : ''}
-        ${preview ? '' : html`<button type="button" class="pp-fav" data-fav="${p.row.slug}" aria-pressed="false">${icon.heart}<span>В избранное</span></button>`}
+        <div class="pp-buy-actions"><button type="submit" form="buy-form" class="btn btn-wide pp-buy-btn" id="buy-btn" data-short ${canBuy ? '' : 'disabled'}>${canBuy ? 'Купить' : p.state === 'unavailable' ? 'Нет в наличии' : 'Недоступно'}</button>
+        ${preview ? '' : html`<button type="button" class="pp-fav" data-fav="${p.row.slug}" aria-pressed="false" title="В избранное">${icon.heart}<span>В избранное</span></button>`}</div>` : ''}
       ${safeBox('')}
       </div>
     </aside>
@@ -795,7 +781,7 @@ function supportForm({ user, form = {}, topic = 'order', orderId = '', inline = 
   </form>`;
 }
 function supportWidget(user, fab = true) {
-  return html`${fab ? html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${raw('<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4 3.5V17h0a2 2 0 0 1-2-2z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" stroke-width="2.6"/></svg>')}</button>` : ''}
+  return html`${fab ? html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${raw('<svg class="sup-fab-ico" viewBox="0 0 48 48" width="52" height="52" aria-hidden="true"><path class="sup-fab-bg" d="M25 4C36.6 4 46 12.9 46 24S36.6 44 25 44c-3.3 0-6.4-.7-9.2-2L5.5 45.2c-.9.3-1.7-.6-1.4-1.5l3-9.2C5 31.4 4 27.8 4 24 4 12.9 13.4 4 25 4z"/><path class="sup-fab-fg" d="M15.6 19.2a4.4 4.4 0 0 1 8.6 1.2c0 2.9-4.3 3.4-4.3 6M19.9 31h.01M28 19h8M28 24.5h8M28 30h5" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')}</button>` : ''}
   <div class="sup" data-sup hidden>
     <div class="sup-box" role="dialog" aria-modal="false" aria-labelledby="sup-t">
       <div class="sup-head"><span class="sup-ava">${mark()}</span><div><b id="sup-t">Поддержка ${config.brand}</b><small>Отвечает человек${S.hours ? html`, ${S.hours}` : ''}. Ответ придёт на почту</small></div>

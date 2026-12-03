@@ -303,7 +303,7 @@ export function seedProducts() {
     set.run('PS5\nXbox\nPC\nТурция\nАргентина\nDeluxe = Deluxe', 'gta-keys');
     // Страница игры GTA (как у GGSEL) и плитки разделов; GTA и Пополнение PSN показываются ещё и в «Играх»
     const view = db.prepare('UPDATE categories SET layout = COALESCE(layout, ?), cover = COALESCE(cover, ?), about = COALESCE(about, ?), cross_sell = COALESCE(cross_sell, ?), also_in = COALESCE(also_in, ?) WHERE slug = ?');
-    view.run('game', '/static/img/tiles/gta.webp', 'Grand Theft Auto VI возвращает серию в Вайс-Сити. Здесь всё для игры в одном месте: ключи для PlayStation, Xbox и PC, деньги для GTA Online и прокачка аккаунта. Выберите тип товара — ниже появятся все предложения продавцов, от самых популярных.', null, 'games', 'gta');
+    view.run('game', '/static/img/tiles/gta.webp', 'Ключи, прокачка и аккаунты для PlayStation, Xbox и PC.', null, 'games', 'gta');
     view.run(null, '/static/img/tiles/gta.webp', null, 'Хотите сразу прокачанный аккаунт? | /c/gta-boost | Смотреть', null, 'gta-keys');
     view.run(null, '/static/img/tiles/gta.webp', null, null, null, 'gta-boost');
     view.run(null, '/static/img/tiles/steam.webp', null, null, null, 'games-steam');

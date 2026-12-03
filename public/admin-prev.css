@@ -3,3 +3,7 @@ html, body.ad-prev { overflow: hidden; }
 body.ad-prev { padding: 2px 0 28px; }
 body.ad-prev .showcase { margin-top: 18px; }
 .ad-prev-none { max-width: 1240px; margin: 24px auto; padding: 0 16px; color: var(--muted); text-align: center; }
+/* Разбор 13: выключенный блок — виден, но приглушён, поверх полоса «Выключен» */
+.is-off { position: relative; }
+.is-off > :not(.ad-off-band) { opacity: .45; filter: grayscale(.6); }
+.ad-off-band { position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-4deg); padding: 10px 22px; border-radius: 12px; background: rgba(20, 18, 24, .86); color: #fff; font: 600 15px/1.3 var(--font); white-space: nowrap; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); pointer-events: none; }

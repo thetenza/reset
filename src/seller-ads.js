@@ -366,3 +366,14 @@ export function adminStop(productId, ctx, reason) {
 
 export const moneySum = (storeId) => db.prepare('SELECT SUM(amount) AS s FROM store_ad_money WHERE store_id = ?').get(storeId).s || 0;
 export const moneyRows = (storeId, a, b) => db.prepare('SELECT * FROM store_ad_money WHERE store_id = ? AND created_at >= ? AND created_at < ? ORDER BY id DESC LIMIT 300').all(storeId, a, b);
+
+// Разбор 13 (Arthur): «Лучшее предложение» меняется при каждом открытии страницы — шанс товара пропорционален его весу
+// (ставка 100 против 10 — в 10 раз чаще; 100 против 99 — почти поровну). allowed — только товары текущего типа/платформы.
+export function leaderPick(catId, allowed = () => true, rnd = Math.random) {
+  const r = ranking(catId).filter((x) => x.weight > 0 && allowed(x.product_id));
+  const total = r.reduce((n, x) => n + x.weight, 0);
+  if (!total) return null;
+  let t = rnd() * total;
+  for (const x of r) { t -= x.weight; if (t <= 0) return x.product_id; }
+  return r[r.length - 1].product_id;
+}

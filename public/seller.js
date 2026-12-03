@@ -6,8 +6,8 @@
   // Смена темы без плавных переходов: иначе иконки меню на долю секунды «мигают» старым цветом.
   // плавная смена темы, как на сайте: все цвета меняются одновременно за 0,35 с
   // разбор 10: тема переключается как на витрине — мгновенно, анимируется только сам переключатель (без перекраски всех элементов)
-  // разбор 03.12: смена темы как на сайте — всё плавно перетекает за 0,2 с (на сайте body: transition .2s)
-  const noFlash = () => { root.classList.add('sz-theming'); clearTimeout(noFlash.t); noFlash.t = setTimeout(() => root.classList.remove('sz-theming'), 320); };
+  // Смена темы как на сайте: все цвета плавно переходят за 0,2 с (на сайте body: transition .2s), потом переходы снимаются
+  let themeT; const noFlash = () => { root.classList.add('sz-theme-fade'); clearTimeout(themeT); themeT = setTimeout(() => root.classList.remove('sz-theme-fade'), 320); };
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rub = (n) => `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(Math.round(n * 100) / 100)} ₽`;

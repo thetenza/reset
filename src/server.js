@@ -17,6 +17,7 @@ import './admin/platform.js';
 import './admin/load.js';
 import './admin/alerts.js';
 import './admin/bugs.js';
+import './admin/topics.js';
 import { caseChat } from './case-chat.js';
 import './admin/ledger.js';
 import * as money from './money.js';
@@ -137,7 +138,14 @@ app.get('/', async (req, res) => {
   const sort = ['popular', 'price_asc', 'price_desc'].includes(req.query.sort) ? req.query.sort : 'popular';
   let featured = cat ? (await catalog.categoryProducts(cat, { sort })).list.slice(0, 18) : await catalog.featured(18);
   if (!cat && sort !== 'popular') featured = [...featured].sort((a, b) => ((a.live?.price ?? 1e9) - (b.live?.price ?? 1e9)) * (sort === 'price_asc' ? 1 : -1));
-  const spot = await catalog.spotlight(readJson('spotlight.json', []));
+  const spot = await catalog.spotlight(readJson('spotlight.json', []), setting('public_home_topup') === false ? 5 : 3);
+  // Разбор 13: «Главные товары» выключены — первые места «Чаще покупают» получают товары с самыми большими ставками
+  if (!cat && sort === 'popular' && setting('public_home_spot') === false) {
+    const ads = ADS.promotedHome(3).map((id) => db.prepare('SELECT slug FROM store_products WHERE id = ?').get(id)?.slug)
+      .map((slug) => slug && seller.publicProduct(slug)).filter((sp) => sp && sp.status === 'active').map((sp) => seller.asResolved(sp));
+    const top = new Set(ads.map((p) => p.row.slug));
+    featured = [...ads, ...featured.filter((p) => !top.has(p.row.slug))].slice(0, 18);
+  }
   res.send(String(views.homePage({ user: req.user, categories: req.cats, featured, spot, demo: catalog.isDemoStorefront(), catFilter: cat?.slug || '', sort,
     feedMore: (await feedList(cat)).length > featured.length, banners: readJson('banners.json', []).slice(0, 6),
     tiles: readJson('tiles.json', []), topup: readJson('topup.json', []).filter((t) => !t.hidden) })));
@@ -211,10 +219,12 @@ app.get('/c/:slug', async (req, res) => {
     const statOf = statCache();
     // Лидер-блок свой у игры, у каждого типа товара и платформы: оплаченное продвижение → лидер из админки → самый продаваемый
     const popular = [...list].sort((a, b) => (b.sales ?? -1) - (a.sales ?? -1));
-    const adSlugs = ADS.promoted(cat.id).map((id) => db.prepare('SELECT slug FROM store_products WHERE id = ?').get(id)?.slug).filter(Boolean);
-    // Разбор 11: три места — «Лучшее предложение» в шапке и ещё два справа (кто выше в продвижении, потом лидеры админки, потом самые продаваемые)
-    const order = [...adSlugs.map((sl) => list.find((p) => p.row.slug === sl)), ...pickLeaders(cat, list), ...popular].filter(Boolean);
-    const top = [...new Map(order.map((p) => [p.row.slug, p])).values()].slice(0, 3);
+    // Разбор 13: одно место. Среди рекламы текущего типа — случайно по весу ставок; без рекламы — лидер админки, потом самый продаваемый
+    const slugOf = (id) => db.prepare('SELECT slug FROM store_products WHERE id = ?').get(id)?.slug;
+    const inList = new Set(list.map((p) => p.row.slug));
+    const adId = ADS.leaderPick(cat.id, (id) => inList.has(slugOf(id)));
+    const order = [adId && list.find((p) => p.row.slug === slugOf(adId)), ...pickLeaders(cat, list), ...popular].filter(Boolean);
+    const top = order.slice(0, 1);
     return res.send(String(views.gamePage({ user: req.user, categories: req.cats, game, cat, subs: gsubs, list, best: top[0] || null, side: top.slice(1), sort, statOf, kindOf, platforms, platform })));
   }
   const { list, facets } = await catalog.categoryProducts(cat, { attrs: filters, sort, q: pick });
@@ -652,7 +662,7 @@ app.post('/api/support', limit('support', 60 * 60_000, 10), express.json({ limit
 });
 
 // ---------- Публичные документы ----------
-const docs = { rules: 'Правила', 'seller-rules': 'Правила для продавцов', offer: 'Публичная оферта', privacy: 'Политика конфиденциальности' };
+const docs = { rules: 'Правила площадки', 'seller-rules': 'Правила для продавцов', offer: 'Публичная оферта', privacy: 'Политика конфиденциальности' };
 app.get('/docs/:name', (req, res) => {
   const title = docs[req.params.name];
   if (!title) return res.status(404).send('Не найдено');
