@@ -209,7 +209,7 @@ seller.get('/chats/:id', (req, res) => {
   const t = S.thread(req.store, req.params.id, 0, { markRead: !pre });
   if (t.error === 404) return notFound(req, res, 'Такого чата нет.');
   if (t.error === 403) return forbidden(req, res, 'Этот заказ из другого магазина.');
-  if (!pre) { S.markOrdersSeen(req.store, req.params.id); S.caseRead(req.params.id, 'seller'); }
+  if (!pre) { S.markOrdersSeen(req.store, req.params.id); S.caseRead(req.params.id, 'seller'); S.dispSeen(req.params.id); }
   const b = chatBase(req);
   const f = flashOf(req);
   send(res, V.chatsPage({ ...b, active: t, buyerTags: S.buyerTagIds(req.store, t.order.buyerId), history: S.buyerOrders(req.store, t.order.buyerId, 6), flash: f }));

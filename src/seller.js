@@ -363,6 +363,8 @@ function testPush(store) {
   if (t) { const [k, title, text] = TEST_PUSH[Math.floor(Math.random() * TEST_PUSH.length)]; event(store.id, k, title, text); }
   testAt.set(store.id, Date.now());
 }
+// разбор 21: уведомление без заказа ведёт туда, о чём оно (вывод — в выводы, склад — в товары)
+const EV_LINK = { finance: '/seller/finance?mode=payouts', credit: '/seller/finance', stock: '/seller/products', product: '/seller/products' };
 export function live(store, evAfter, msgAfter) {
   testPush(store); // разбор 03.12: на предпросмотре — тестовое уведомление раз в 30 с
   const maxEv = db.prepare('SELECT MAX(id) AS id FROM store_events WHERE store_id = ?').get(store.id).id || 0;
@@ -374,7 +376,7 @@ export function live(store, evAfter, msgAfter) {
   const prefs = notifyPrefs(store);
   const on = prefs.all !== 0; const badges = on && prefs.badges !== 0;
   return { ev: maxEv, msg: maxMsg, push: on ? prefs.push : 0, sound: on ? prefs.sound : 0,
-    items: [...ev.map((e) => ({ kind: e.kind, title: e.title, text: e.text || '', no: e.order_id ? orderNo(e.order_id) : null, link: e.order_id ? `/seller/chats/${e.order_id}` : '/seller/chats/notifications', at: e.created_at })),
+    items: [...ev.map((e) => ({ kind: e.kind, title: e.title, text: e.text || '', no: e.order_id ? orderNo(e.order_id) : null, link: e.order_id ? `/seller/chats/${e.order_id}` : EV_LINK[e.kind] || '/seller/chats/notifications', at: e.created_at })),
       ...msgs.map((m) => ({ kind: 'chat', order: m.order_id, title: 'Сообщение', no: orderNo(m.order_id), text: m.body || (m.images ? 'Фото' : ''), link: `/seller/chats/${m.order_id}`, at: m.created_at }))],
     counts: { orders: badges ? newOrders(store) : 0, chats: badges ? unreadTotal(store) : 0, events: unreadEvents(store) } };
 }
@@ -840,7 +842,7 @@ export function checkout(user, slug, options = {}, shownPrice) {
       if (key.id) db.prepare('UPDATE store_stock SET sold_at = ?, order_id = ? WHERE id = ?').run(t, id, key.id);
       message(id, 'system', key.kind === 'link' ? 'Ссылка выдана — она на странице заказа' : 'Автовыдача выполнена — товар на странице заказа', t + 1);
     }
-    event(p.store.id, 'order', `Новый заказ: ${p.title}`, `${price} ₽${variant ? ` · ${variant}` : ''}`, id);
+    event(p.store.id, 'order', `Новый заказ: ${p.title}`, `${Number(price).toLocaleString("ru-RU")} ₽${variant ? ` · ${variant}` : ''}`, id);
     const left = p.delivery_type === 'auto' ? p.stock.free - 1 : p.stock_mode === 'limited' ? (p.stock_limit ?? 1) - 1 : null;
     if (left !== null && p.low_stock_on && left < p.low_stock_n) event(p.store.id, 'stock', left ? `Заканчивается: ${p.title}` : `Нет в наличии: ${p.title}`, `Осталось ${left} шт.`);
     return { status: 'redirect', payUrl: `/account/messages/${id}?new=1`, orderId: id, storeId: p.store.id, productId: p.id, delivered: Boolean(key) };
@@ -1031,6 +1033,9 @@ setInterval(() => { try { autoComplete(); } catch {} }, 15_000).unref();
 
 const buyerName = (u, id) => u?.nickname || u?.name || `ID ${String(id || '').slice(4, 12)}`;
 const maskEmail = (e) => { const [a, d] = String(e || '').split('@'); return d ? `${a.slice(0, 1)}***@${d}` : ''; };
+// разбор 21: продавец посмотрел закрытый спор — зелёные весы в списке чатов гаснут
+try { db.exec('ALTER TABLE order_disputes ADD COLUMN seller_seen_at INTEGER'); } catch {}
+export const dispSeen = (orderId) => { try { db.prepare("UPDATE order_disputes SET seller_seen_at = ? WHERE order_id = ? AND status <> 'open'").run(Date.now(), orderId); } catch {} };
 export const caseRead = (orderId, side) => { try { db.prepare("UPDATE case_msgs SET read_at = ? WHERE order_id = ? AND side = ? AND sender = 'support' AND read_at IS NULL").run(now(), orderId, side); } catch {} };
 export function orderView(o) {
   const raw = parse(o.raw, {}) || {};
@@ -1223,7 +1228,7 @@ export function dialogs(store, q = {}) {
   const tagMap = {};
   db.prepare('SELECT bt.buyer_id, t.* FROM store_buyer_tags bt JOIN store_tags t ON t.id = bt.tag_id WHERE bt.store_id = ?').all(store.id).forEach((t) => { (tagMap[t.buyer_id] ||= []).push(t); });
   const disp = db.prepare("SELECT 1 FROM order_disputes WHERE order_id = ? AND kind <> 'refund' AND status = 'open'");
-  const dispClosed = db.prepare("SELECT 1 FROM order_disputes WHERE order_id = ? AND kind <> 'refund' AND status <> 'open'");
+  const dispClosed = db.prepare("SELECT 1 FROM order_disputes WHERE order_id = ? AND kind <> 'refund' AND status <> 'open' AND (seller_seen_at IS NULL OR seller_seen_at < COALESCE(closed_at, 0))");
   // разбор 9: маячок, если поддержка написала в спор, а продавец ещё не открыл
   const caseNew = (id) => { try { return db.prepare("SELECT COUNT(*) AS n FROM case_msgs WHERE order_id = ? AND side = 'seller' AND sender = 'support' AND read_at IS NULL").get(id).n; } catch { return 0; } };
   let list = rows.map((o) => ({ ...o, last: last.get(o.id) || null, unread: unread.get(o.id).n, tags: tagMap[o.buyerId] || [], caseNew: caseNew(o.id), dispClosed: Boolean(dispClosed.get(o.id)), inDispute: o.status === 'dispute' || (['paid', 'delivered'].includes(o.status) && Boolean(disp.get(o.id))) }));

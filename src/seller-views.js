@@ -196,7 +196,7 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
       <div class="sz-kpis">
         ${card('available', 'Баланс', b.available, b.inPayout ? `В обработке вывод ${rub(b.inPayout)}` : 'Доступно сейчас',
           html`<span class="sz-kpi-btn sz-kpi-btns"><button type="button" class="sz-btn sz-btn-ghost" data-modal-open="topup">Пополнить</button><button type="button" class="sz-btn sz-btn-main" data-modal-open="payout" ${can ? '' : 'disabled'}>Вывести</button></span>`)}
-        ${card('pending', 'Ожидает зачисления', b.pending, `Перейдут в баланс через ${HOLD_MS / 3_600_000} ч`, '', '/seller/finance?mode=holds&st=pending')}
+        ${card('pending', 'Ожидает зачисления', b.pending, `Холд ${HOLD_MS / 3_600_000} часов`, '', '/seller/finance?mode=holds&st=pending')}
         ${card('frozen', 'Заморожено', b.frozen, 'Заказы в споре, ждут решения', '', '/seller/finance?mode=holds&st=frozen')}
         ${card('withdrawn', 'Выведено', b.withdrawn, 'За всё время', '', '/seller/finance?mode=payouts&pstatus=paid')}
       </div>
@@ -233,9 +233,9 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
             <details class="sz-wd-dd" data-wd-dd>
               <summary><span data-wd-current>${accounts.length ? 'Выберите счёт' : 'Добавьте счёт'}</span><button type="button" class="sz-wd-unsel" data-wd-unsel aria-label="Снять выбор" data-tip="Снять выбор, ввести новый">${I.x}</button>${I.down || ''}</summary>
               <div class="sz-wd-list">
-                ${accounts.map((a, i) => html`<div class="sz-wd-acc" data-method="${a.method}"><label><input type="radio" name="account" value="${a.id}" ${i === 0 ? 'checked' : ''} data-wd-label="${PAYOUT_METHODS[a.method]} · ${maskDetails(a.details)}"><span><b>${maskDetails(a.details)}</b><small>${PAYOUT_METHODS[a.method]}</small></span></label>
+                ${accounts.map((a, i) => html`<div class="sz-wd-acc" data-method="${a.method}"><label><input type="radio" name="account" value="${a.id}" ${i === 0 ? 'checked' : ''} data-wd-label="${maskDetails(a.details)}"><span><b>${maskDetails(a.details)}</b><small>${PAYOUT_METHODS[a.method]}</small></span></label>
                   <button type="submit" class="sz-wd-x" formaction="/seller/finance/accounts/${a.id}/delete" formnovalidate data-confirm="Удалить счёт ${maskDetails(a.details)}? Чтобы выводить на него снова, его придётся добавить заново." aria-label="Удалить счёт" data-tip="Удалить счёт">${I.trash}</button></div>`)}
-                <label class="sz-wd-add"><input type="radio" name="account" value="new" ${accounts.length ? '' : 'checked'} data-wd-label="Новый счёт">${I.plus} Добавить новый счёт</label>
+                <label class="sz-wd-add" data-wd-add><input type="radio" name="account" value="new" ${accounts.length ? '' : 'checked'} data-wd-label="Новый счёт">${I.plus} Добавить новый счёт</label>
               </div>
             </details>
             <label class="sz-wd-new" data-wd-new><span class="visually-hidden">Реквизиты</span><input name="details" maxlength="60" placeholder="Номер карты" autocomplete="off" spellcheck="false" data-wd-details></label>
@@ -255,7 +255,6 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
             <div class="sz-wd-minor" data-wd-fx><span>Курс ЦБ</span><b data-wd-fxv></b></div>
             <div class="sz-wd-total"><span data-wd-totlbl>Придёт на карту</span><b data-wd-total>0 ₽</b></div>
           </div>
-          <p class="sz-muted sz-wd-note">Проверяем вручную, обычно в течение суток. Новый счёт сохранится.</p>
           <div class="sz-form-foot sz-foot-2"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отменить</button><button class="sz-btn sz-btn-main" type="submit">Вывести</button></div>
         </form>
       </template>
@@ -323,7 +322,7 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
         </div>
         <div class="sz-nrest">
           <div class="sz-card-h sz-nfmt-h">О чём сообщать <span class="sz-muted">в колокольчике</span></div>
-          <div class="sz-nlist">${Object.entries(NOTIFY).map(([k, l]) => html`<label class="sz-nrow"><span class="sz-evt-i sz-evt-c-${k}">${I[{ order: 'bag', dispute: 'info', refund: 'refund', review: 'star', stock: 'box', support: 'chat', finance: 'wallet', credit: 'wallet' }[k]]}</span><span>${l}</span><input type="checkbox" class="sz-tgl" name="n_${k}" value="1" ${notify[k] ? 'checked' : ''} data-notify></label>`)}</div>
+          <div class="sz-nlist">${Object.entries(NOTIFY).map(([k, l]) => html`<label class="sz-nrow"><span class="sz-evt-i sz-evt-c-${k}">${I[{ order: 'cart', dispute: 'scales', refund: 'refund', review: 'starC', stock: 'box', support: 'bubbles', finance: 'wallet', credit: 'wallet' }[k]]}</span><span>${l}</span><input type="checkbox" class="sz-tgl" name="n_${k}" value="1" ${notify[k] ? 'checked' : ''} data-notify></label>`)}</div>
           <div class="sz-card-h sz-nfmt-h">Как сообщать</div>
           <div class="sz-nlist">${Object.entries(NOTIFY_FMT).map(([k, l]) => html`<label class="sz-nrow"><span class="sz-evt-i">${I[k === 'push' ? 'bell' : 'ads']}</span><span>${l}<small class="sz-muted">${k === 'push' ? 'Карточка над колокольчиком, пока кабинет открыт' : 'Сигнал при новом заказе или сообщении'}</small></span><input type="checkbox" class="sz-tgl" name="n_${k}" value="1" ${notify[k] ? 'checked' : ''} data-notify></label>`)}</div>
         </div>
