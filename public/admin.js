@@ -240,3 +240,21 @@ document.addEventListener('change', (e) => { const s = e.target.closest?.('selec
     const dst = e.target.form?.querySelector('[data-slug-dst]'); if (dst && !dst.dataset.touched) dst.value = slug(e.target.value);
   });
 })();
+// Разбор 18: окна «Остановить/Вернуть рекламу» — быстрый выбор дней и живой итог
+(() => {
+  const upd = (box) => {
+    const list = box.querySelector('[data-dp-list]'); if (!list) return;
+    const on = [...list.querySelectorAll('input[name=days]')].filter((i) => i.checked);
+    const sum = on.reduce((n, i) => n + (parseFloat(i.closest('label').querySelector('em').textContent.replace(/[^\d,.-]/g, '').replace(',', '.')) || 0), 0);
+    const n = box.querySelector('[data-dp-n]'); if (n) n.textContent = on.length;
+    const s = box.querySelector('[data-dp-s]'); if (s) { const sym = (list.querySelector('em')?.textContent || '').replace(/[\d\s,.  -]/g, ''); s.textContent = `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(sum)} ${sym}`.trim(); }
+    const btn = box.closest('form')?.querySelector('.sz-form-foot .sz-btn:last-child'); if (btn) btn.disabled = !on.length;
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dp]'); if (!b) return;
+    const box = b.closest('form'); const rows = [...box.querySelectorAll('.ad-dp-row')];
+    rows.forEach((r) => { const i = r.querySelector('input'); const t = r.classList.contains('is-today'); i.checked = b.dataset.dp === 'all' || (b.dataset.dp === 'today' && t) || (b.dataset.dp === 'future' && !t); });
+    upd(box);
+  });
+  document.addEventListener('change', (e) => { if (e.target.matches('.ad-dp-row input')) upd(e.target.closest('form')); });
+})();

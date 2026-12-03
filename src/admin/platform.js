@@ -106,7 +106,11 @@ adminV2.get('/moderation', (req, res) => {
       ${r.text ? html`<p>${mark(r.text, r.hits)}</p>` : html`<p class="sz-muted">Без текста</p>`}
       ${r.seller_reply ? html`<p class="ad-rev-reply"><small>Ответ продавца</small>${r.seller_reply}</p>` : ''}
       ${r.hidden_at ? html`<p class="sz-muted ad-small">Скрыт: ${r.hidden_reason}</p>` : ''}
-      <div class="ad-rev-a"><a class="sz-btn sz-btn-ghost" href="/admin/orders/${r.order_id}">Заказ</a>${r.flag && !r.hidden_at && !r.mod_ok_at ? html`<form method="post" action="/admin/moderation/review/${r.order_id}/ok"><button class="sz-btn sz-btn-line">${I.check} Всё в порядке</button></form>` : ''}${r.hidden_at ? html`<form method="post" action="/admin/moderation/review/${r.order_id}/show"><button class="sz-btn sz-btn-line">Вернуть отзыв</button></form>`
+      <div class="ad-rev-a"><a class="sz-btn sz-btn-ghost" href="/admin/orders/${r.order_id}">Заказ</a><button type="button" class="sz-btn sz-btn-ghost" data-modal-open="re-${r.order_id}">${I.edit || ''} Изменить</button>${modalTpl(`re-${r.order_id}`, 'Изменить отзыв', html`<p class="sz-muted">Правка сразу появится на сайте. Покупатель и продавец не получат уведомления, в журнале действий останется «было → стало».</p>
+        <div class="ad-rate-pick" role="radiogroup" aria-label="Оценка">${[5, 4, 3, 2, 1].map((n) => html`<label><input type="radio" name="rating" value="${n}" ${n === r.rating ? 'checked' : ''}><span>${n} ★</span></label>`)}</div>
+        <label class="sz-field"><span>Текст отзыва</span><textarea name="text" rows="4" maxlength="2000">${r.text || ''}</textarea></label>
+        <label class="sz-field"><span>Ответ продавца</span><textarea name="reply" rows="3" maxlength="2000">${r.seller_reply || ''}</textarea></label>
+        ${reasonField('Например: убрали мат по просьбе покупателя')}`, `/admin/moderation/review/${r.order_id}/edit`, 'Сохранить')}${r.flag && !r.hidden_at && !r.mod_ok_at ? html`<form method="post" action="/admin/moderation/review/${r.order_id}/ok"><button class="sz-btn sz-btn-line">${I.check} Всё в порядке</button></form>` : ''}${r.hidden_at ? html`<form method="post" action="/admin/moderation/review/${r.order_id}/show"><button class="sz-btn sz-btn-line">Вернуть отзыв</button></form>`
         : html`<button type="button" class="sz-btn sz-btn-line ad-danger" data-modal-open="rh-${r.order_id}">Скрыть</button>${modalTpl(`rh-${r.order_id}`, 'Скрыть отзыв', html`<p class="sz-muted">Отзыв не будет показан на сайте. Автор и продавец увидят причину.</p>${reasonField('Например: оскорбления, реклама, контакты')}`, `/admin/moderation/review/${r.order_id}/hide`, 'Скрыть')}`}</div></article>`)}</div>`
       : empty(I.star, rf === 'check' ? 'Проверять нечего' : 'Отзывов пока нет', rf === 'check' ? 'Все отзывы прошли автопроверку.' : '')}`;
   } else {
@@ -135,7 +139,7 @@ adminV2.post('/moderation/words/:id/delete', form, (req, res) => {
 });
 try { db.exec('ALTER TABLE order_reviews ADD COLUMN mod_ok_at INTEGER'); } catch { /* уже есть */ }
 adminV2.post('/moderation/review/:id/:act', form, (req, res, next) => {
-  if (!['hide', 'show', 'ok'].includes(req.params.act)) return next();
+  if (!['hide', 'show', 'ok', 'edit'].includes(req.params.act)) return next();
   const r = db.prepare('SELECT * FROM order_reviews WHERE order_id = ?').get(req.params.id); const ret = '/admin/moderation?tab=reviews';
   if (!r) return res.redirect(ret);
   if (req.params.act === 'ok') { // Разбор 11.44: отзыв проверен — остаётся на сайте и уходит из очереди
@@ -144,10 +148,15 @@ adminV2.post('/moderation/review/:id/:act', form, (req, res, next) => {
     return back(res, ret, 'approved');
   }
   const reason = str(req.body.reason, 300);
+  if (req.params.act === 'edit') { // Разбор 18: ручная правка отзыва админом (оценка, текст, ответ продавца)
+    const rating = Math.min(5, Math.max(1, Number(req.body.rating) || r.rating)); const text = str(req.body.text, 2000) || null; const reply = str(req.body.reply, 2000) || null;
+    db.prepare('UPDATE order_reviews SET rating = ?, text = ?, seller_reply = ? WHERE order_id = ?').run(rating, text, reply, r.order_id);
+    AC.audit(req, 'Изменил отзыв', { area: 'moderation', type: 'order', id: r.order_id, label: `${rating}★`, reason: reason || null, before: { оценка: r.rating, текст: r.text, ответ: r.seller_reply }, after: { оценка: rating, текст: text, ответ: reply } });
+    return back(res, req.body.back && /^\/admin\//.test(req.body.back) ? req.body.back : ret, 'saved');
+  }
   if (req.params.act === 'hide') {
-    if (!reason) return back(res, ret, null, 'Укажите причину.');
     db.prepare('UPDATE order_reviews SET hidden_at = ?, hidden_reason = ? WHERE order_id = ?').run(now(), reason, r.order_id);
-    db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?, 'system', ?, ?, 'support')").run(r.order_id, `Поддержка скрыла отзыв: ${reason}`, now());
+    db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?, 'system', ?, ?, 'support')").run(r.order_id, `Поддержка скрыла отзыв${reason ? `: ${reason}` : ''}`, now());
   } else db.prepare('UPDATE order_reviews SET hidden_at = NULL, hidden_reason = NULL WHERE order_id = ?').run(r.order_id);
   AC.audit(req, req.params.act === 'hide' ? 'Скрыл отзыв' : 'Вернул отзыв', { area: 'moderation', type: 'order', id: r.order_id, label: `${r.rating}★ ${String(r.text || '').slice(0, 40)}`, reason: reason || null });
   back(res, ret, req.params.act === 'hide' ? 'hidden' : 'shown');
