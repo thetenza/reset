@@ -94,18 +94,25 @@
 
   // ---------- Переходы без перезагрузки ----------
   const inZone = (u) => u.origin === location.origin && u.pathname.startsWith(document.querySelector('[data-sl]')?.dataset.zone || '/seller');
-  async function leave() { for (const h of leaveHooks) { try { await h(); } catch {} } }
+  // разбор 21: «вкладки подсвечиваются, но не нажимаются» — переход ждал зависший запрос (автосохранение, заранее скачанный чат, долгий ответ сервера).
+  // Теперь у каждого шага есть предел ожидания, а при долгом ответе страница просто открывается обычным переходом.
+  const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
+  async function leave() { for (const h of leaveHooks) { try { await within(Promise.resolve().then(h), 1500); } catch {} } }
+  let loadSeq = 0; let curCtl = null;
   // разбор 15: чат открывается сразу — страницу диалога качаем заранее, при наведении, и держим 15 секунд
   const pres = new Map();
   const prefetch = (u) => { const k = new URL(u, location.href).href; const c = pres.get(k); if (c && Date.now() - c.t < 15000) return; const p = fetch(k, { credentials: 'same-origin', headers: { 'X-Prefetch': '1' } }).then(async (x) => ({ url: x.url, text: await x.text(), pre: true })); p.catch(() => pres.delete(k)); pres.set(k, { p, t: Date.now() }); };
   const takePre = (u) => { const k = new URL(u, location.href).href; const c = pres.get(k); pres.delete(k); return c && Date.now() - c.t < 15000 ? c.p.catch(() => null) : null; };
   document.addEventListener('pointerover', (e) => { const a = e.target.closest?.('a.sc-dlg[href]'); if (a && !a.classList.contains('is-on')) prefetch(a.href); });
   async function load(url, { push = true, method = 'GET', body = null } = {}) {
+    const my = ++loadSeq;
     await leave();
     root.classList.add('sz-loading');
+    curCtl?.abort(); const ctl = new AbortController(); curCtl = ctl; const slow = setTimeout(() => ctl.abort(), 12000); // новый клик отменяет прошлую загрузку — серверу меньше работы
     try {
       const pre = method === 'GET' && !body ? takePre(url) : null;
-      const r = (pre && await pre) || await fetch(url, { method, body, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {} }).then(async (x) => ({ url: x.url, text: await x.text() }));
+      const r = (pre && await within(pre, 3000)) || await fetch(url, { method, body, signal: ctl.signal, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {} }).then(async (x) => ({ url: x.url, text: await x.text() }));
+      if (my !== loadSeq) return; // пока грузилось, нажали другую вкладку — показываем её, а не эту
       const text = r.text;
       // открыли заранее загруженный чат — теперь отмечаем его прочитанным на сервере (в фоне)
       if (r.pre) fetch(url, { credentials: 'same-origin' }).catch(() => {});
@@ -120,7 +127,7 @@
       if (push) history.pushState({}, '', finalUrl.pathname + finalUrl.search);
       else if (method !== 'GET') history.replaceState({}, '', finalUrl.pathname + finalUrl.search);
       window.scrollTo(0, samePath ? y : 0);
-    } catch { location.href = url; } finally { root.classList.remove('sz-loading'); }
+    } catch { if (my === loadSeq) { if (method === 'GET') location.href = url; else toast('Сервер не ответил. Проверьте и повторите', false); } } finally { clearTimeout(slow); if (my === loadSeq) { root.classList.remove('sz-loading'); document.querySelectorAll('.sz-link.is-going').forEach((x) => x.classList.remove('is-going')); } }
   }
   function swap(next) {
     timers.forEach(clearInterval); timers = []; leaveHooks = [];
@@ -140,6 +147,8 @@
     const u = new URL(a.href, location.href);
     if (!inZone(u) || (u.hash && u.pathname === location.pathname && u.search === location.search)) return;
     e.preventDefault();
+    document.querySelectorAll('.sz-link.is-going').forEach((x) => x.classList.remove('is-going')); if (a.matches('.sz-link')) a.classList.add('is-going');
+    root.classList.add('sz-loading');
     if (a.matches('.sc-dlg')) {
       document.querySelectorAll('.sc-dlg.is-on').forEach((x) => x.classList.remove('is-on')); a.classList.add('is-on');
       // сразу показываем, к кому переключились; переписка и детали догружаются с колечком
@@ -205,7 +214,7 @@
     }
     if (!t.closest('[data-pop]')) closePops();
     if (!t.closest('details[data-menu], details.sz-dd')) $$('details[data-menu][open], details.sz-dd[open]').forEach((d) => d.removeAttribute('open'));
-    if (t.closest('[data-sz-theme]')) { const cur = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); const n = cur === 'dark' ? 'light' : 'dark'; noFlash(); root.dataset.theme = n; store.set('reset:theme', n); syncSegs(); return; }
+    if (t.closest('[data-sz-theme]')) { const cur = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); const n = cur === 'dark' ? 'light' : 'dark'; const apply = () => { root.dataset.theme = n; store.set('reset:theme', n); syncSegs(); }; if (document.body.classList.contains('ad-body') && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply); else { noFlash(); apply(); } return; } // разбор 20: в админке тема меняется одним мягким наплывом всей страницы, без мигания по элементам
     const ts = t.closest('[data-theme-set]');
     if (ts) { const v = ts.dataset.themeSet; noFlash(); if (v === 'system') { delete root.dataset.theme; try { localStorage.removeItem('reset:theme'); } catch {} } else { root.dataset.theme = v; store.set('reset:theme', v); } syncSegs(); return; }
     const ss = t.closest('[data-side-set]');
@@ -866,6 +875,8 @@
     const nw = $('input[name="account"][value="new"]', f); if (d.value && nw && !nw.checked) { nw.checked = true; const keep = d.value; wdSync(f); d.value = keep; }
   });
   document.addEventListener('click', (e) => {
+    // разбор 21: «Добавить новый счёт» — закрывает список и ставит курсор в поле нового счёта
+    const ad = e.target.closest?.('[data-wd-add]'); if (ad) { const f = ad.closest('[data-wd]'); setTimeout(() => { $('[data-wd-dd]', f).open = false; wdSync(f); const d = $('[data-wd-details]', f); d.focus(); d.classList.remove('is-hl'); void d.offsetWidth; d.classList.add('is-hl'); }, 0); return; }
     const x = e.target.closest?.('[data-wd-unsel]'); if (!x) return; e.preventDefault(); e.stopPropagation();
     const f = x.closest('[data-wd]'); $('input[name="account"][value="new"]', f).checked = true; $('[data-wd-dd]', f).open = false; wdSync(f); $('[data-wd-details]', f).focus();
   }, true);
@@ -928,7 +939,7 @@
   document.addEventListener('input', (e) => { const f = e.target.closest?.('[data-wd]'); if (!f) return; if (e.target.matches('[data-wd-pay]')) wdTotal(f, 'pay'); else if (e.target.matches('[data-wd-get]')) wdTotal(f, 'get'); });
   document.addEventListener('submit', (e) => { const f = e.target.closest?.('[data-wd]'); if (!f || !$('[data-wd-pay]', f)) return; wdTotal(f, 'get'); if (!$('[data-wd-amount]', f).value || f.dataset.wdErr) { e.preventDefault(); e.stopImmediatePropagation(); toast(f.dataset.wdErr || 'Впишите сумму вывода', false); } }, true);
   document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-wd-all]'); if (!b) return; const f = b.closest('[data-wd]'); const i = $('[data-wd-amount]', f); i.value = i.dataset.max > 0 ? i.dataset.max : ''; wdTotal(f); i.focus(); });
-  new MutationObserver(() => { $$('[data-wd]:not([data-wd-ok])').forEach((f) => { f.dataset.wdOk = '1'; wdSync(f); }); }).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(() => { $$('[data-wd]:not([data-wd-ok])').forEach((f) => { f.dataset.wdOk = '1'; wdSync(f); wdTotal(f, 'pay'); }); }).observe(document.body, { childList: true, subtree: true });
 
   // ---------- Реклама: таблица ставок товары × дни (/seller/ads) ----------
   const adRoot = () => $('[data-ad-plan]');
