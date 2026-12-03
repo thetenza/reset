@@ -3827,3 +3827,19 @@ button.od-repeat { border: 0; font-family: inherit; cursor: pointer; }
 .ol-1 .g7-sold::before, .ol-2 .g7-sold::before { content: '·'; margin-right: 4px; color: var(--muted); }
 .ol-2 .g7-rate .muted { display: none; }
 .ol-3 .g7-sold { position: absolute; top: 16px; right: 16px; line-height: 16px; font-size: .78rem; }
+/* ===== Разбор 19 ===== */
+/* Сердце «В избранное»: при добавлении — прыжок, кольцо и 6 искр; при снятии — лёгкое сжатие */
+[data-fav] { overflow: visible !important; }
+.fav-anim-on svg, .fav.fav-anim-on::after { animation: favJump .5s cubic-bezier(.3, 1.5, .5, 1) both; }
+.fav-anim-off svg { animation: favShrink .3s ease both; }
+@keyframes favJump { 0% { transform: scale(.55); } 45% { transform: scale(1.28); } 70% { transform: scale(.94); } 100% { transform: scale(1); } }
+@keyframes favShrink { 0% { transform: scale(1); } 45% { transform: scale(.72); } 100% { transform: scale(1); } }
+.fav-burst { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 2; }
+.fav-burst::before { content: ''; position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #ff6a13; opacity: 0; animation: favRing .5s ease-out both; }
+.fav-burst i { position: absolute; left: -2.5px; top: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: #ff6a13; transform: rotate(var(--a)) translateY(0); opacity: 0; animation: favSpark .55s ease-out .05s both; }
+.fav-burst i:nth-child(even) { background: #ffb26b; width: 4px; height: 4px; }
+@keyframes favRing { 0% { transform: scale(.3); opacity: .9; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes favSpark { 0% { transform: rotate(var(--a)) translateY(-6px) scale(1); opacity: 1; } 100% { transform: rotate(var(--a)) translateY(-22px) scale(.3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fav-anim-on svg, .fav-anim-off svg, .fav.fav-anim-on::after { animation: none; } }
+.pp-fav .fav-burst, [data-fav] .fav-burst { clip: auto !important; overflow: visible !important; width: 0 !important; height: 0 !important; position: absolute !important; }
+.fav-burst { left: 50% !important; top: 50% !important; }
