@@ -4,7 +4,7 @@ import * as M from '../money.js';
 import * as S from '../seller.js';
 import { db } from '../db.js';
 import { adminV2, send, params, paginate, dateRange, dateInputs, resetLink } from './index.js';
-import { pageHead, I, rub, fmtDT, pill, empty, pager, qs, tabs, tip, leftTime } from './ui.js';
+import { pageHead, I, rub, fmtDT, pill, empty, pager, qs, tabs, tip, leftTime, curSwitch } from './ui.js';
 
 const P_KEYS = ['tab', 'q', 'kind', 'store', 'acc', 'state', 'from', 'to', 'page', 'size'];
 const acc = (k) => M.ACCOUNTS[k]?.label || k;
@@ -122,7 +122,7 @@ adminV2.get('/ledger', (req, res) => {
   const tab = ['holds', 'accounts'].includes(P.tab) ? P.tab : '';
   const hs = M.holdSummary();
   send(req, res, { title: 'Журнал операций', active: 'ledger', body: html`
-    ${pageHead('Журнал операций', '', 'Каждое движение денег: откуда и куда. Здесь же холды по заказам и остатки на счетах площадки.')}
+    ${pageHead('Журнал операций', curSwitch(req), 'Каждое движение денег: откуда и куда. Здесь же холды по заказам и остатки на счетах площадки.')}
     ${demoNote}
     ${tabs(base, [['', 'Операции'], ['holds', 'Холды', hs.frozen.n || hs.hold.n], ['accounts', 'Счета и сверка']], tab)}
     ${tab === 'holds' ? holdsTab(P, base) : tab === 'accounts' ? accountsTab() : opsTab(P, base)}` });

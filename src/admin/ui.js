@@ -79,7 +79,6 @@ export function shell(req, { title, active, body, counts = {}, bare = false, wid
         <a class="ad-site" href="/" target="_blank" rel="noopener" data-no-spa title="Открыть сайт RESET в новой вкладке">${A.globe}<span>На сайт</span></a>
         <button type="button" class="eclipse" data-sz-theme role="switch" aria-label="Тёмная тема" title="Светлая / тёмная тема"><span class="ec-track"><span class="ec-sun"></span><span class="ec-moon"></span></span></button>
       </div>
-      <div class="ad-cur" role="group" aria-label="Валюта сумм в админке">${[['RUB', '₽'], ['USD', '$'], ['EUR', '€']].map(([c, sym]) => html`<a href="/admin/cur?c=${c}&back=${encodeURIComponent(req.originalUrl || '/admin')}" class="${curNow() === c ? 'is-on' : ''}" data-no-spa title="Показывать суммы в ${sym}">${sym}</a>`)}<small>валюта сумм</small></div>
       <div class="sz-pop-wrap sz-acc" data-pop>
         <button type="button" class="sz-acc-btn" data-pop-btn aria-label="Меню аккаунта" aria-expanded="false"><span class="sz-ava ad-ava c-${me.color}">${me.nick.slice(0, 1).toUpperCase()}</span><span class="sz-acc-t"><b>${me.nick}</b><small>${me.owner ? 'Владелец' : 'Сотрудник'}</small></span>${I.chevD}</button>
         <div class="sz-pop sz-acc-pop">
@@ -142,3 +141,6 @@ export const bars = (items, { fmt = (v) => v, cls = '' } = {}) => {
 
 // Выпадающий список-переход: выбор пункта сразу открывает ссылку (фильтры без кнопки «Применить»)
 export const dropdownLinks = (all, items, cur, urlOf, label = all) => html`<select data-go data-search aria-label="${label}"><option value="${urlOf('')}">${all}</option>${items.map(([v, t, q]) => html`<option value="${urlOf(v)}" ${v === cur ? 'selected' : ''} ${q ? raw(`data-q="${String(q).replace(/"/g, '')}"`) : ''}>${t}</option>`)}</select>`;
+
+// Разбор 19: переключатель валюты сумм — в шапке Финансов, Журнала, Рекламы и в Настройках (не в левом меню)
+export const curSwitch = (req) => html`<div class="ad-cur" role="group" aria-label="Валюта сумм в админке"><small>Суммы в</small>${[['RUB', '₽'], ['USD', '$'], ['EUR', '€']].map(([c, sym]) => html`<a href="/admin/cur?c=${c}&back=${encodeURIComponent(req.originalUrl || '/admin')}" class="${curNow() === c ? 'is-on' : ''}" data-no-spa data-tip="Показывать суммы в ${sym}">${sym}</a>`)}</div>`;
