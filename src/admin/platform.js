@@ -193,10 +193,14 @@ adminV2.get('/content', async (req, res) => {
 });
 // Предпросмотр ряда «Главные товары + Пополнение» ровно как на сайте: та же вёрстка и стили, в рамке на странице админки
 adminV2.get('/content/preview', async (req, res) => {
-  const spot = setting('public_home_spot') === false ? [] : await catalog.spotlight(homeContent('spotlight'));
-  const topup = setting('public_home_topup') === false ? [] : homeContent('topup').filter((x) => !x.hidden);
+  // Разбор 13: выключенный блок всё равно виден в админке (чтобы настроить заранее), поверх — полоса «Выключен»
+  const spot = await catalog.spotlight(homeContent('spotlight')); const topup = homeContent('topup').filter((x) => !x.hidden);
+  const band = '<div class="ad-off-band">Выключен — на сайте не показывается</div>';
+  let body = String(showcaseBlock(spot, topup));
+  if (setting('public_home_spot') === false) body = body.replace('class="glass glass-orange spot-box"', 'class="glass glass-orange spot-box is-off"').replace(/(class="glass glass-orange spot-box is-off"[^>]*>)/, `$1${band}`);
+  if (setting('public_home_topup') === false) body = body.replace('class="glass topup2"', 'class="glass topup2 is-off"').replace(/(class="glass topup2 is-off"[^>]*>)/, `$1${band}`);
   res.set('X-Frame-Options', 'SAMEORIGIN').set('Content-Security-Policy', "default-src 'self'; img-src 'self' https: data: blob:; style-src 'self'; script-src 'self'; frame-ancestors 'self'");
-  res.send(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script src="/static/theme.js"></script><link rel="stylesheet" href="/static/styles.css"><link rel="stylesheet" href="/static/admin-prev.css"></head><body class="ad-prev"><main id="main">${spot.length || topup.length ? String(showcaseBlock(spot, topup)) : '<p class="ad-prev-none">Оба блока выключены: после плиток сразу идёт лента «Чаще покупают».</p>'}</main>${topup.length ? '<script src="/static/topup.js" defer></script>' : ''}</body></html>`);
+  res.send(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script src="/static/theme.js"></script><link rel="stylesheet" href="/static/styles.css"><link rel="stylesheet" href="/static/admin-prev.css"></head><body class="ad-prev"><main id="main">${body}</main>${topup.length ? '<script src="/static/topup.js" defer></script>' : ''}</body></html>`);
 });
 const bigParse = express.urlencoded({ extended: true, limit: '16mb' });
 // Разбор 11.48: редактор пополнения как на GGSEL — вкладки слева (вкл/выкл, порядок), справа всё о вкладке:
@@ -216,7 +220,7 @@ function topupEditor(topup, ttRaw) {
   const head = html`<div class="ad-reg ad-reg-h"><span>Код</span><span>Валюта</span><span>Подпись</span>${t.kind === 'nominal' ? html`<span>Номиналы: «номинал = цена ₽», по строке</span>` : html`<span>Курс, ₽ за 1 ${tip('Сколько рублей платит покупатель за 1 единицу валюты региона. Для рублей — 1 или чуть больше (наценка).')}</span><span>Быстрые суммы</span><span>Мин</span><span>Макс</span>`}<span></span></div>`;
   const spotOn = setting('public_home_spot') !== false; const topOn = setting('public_home_topup') !== false;
   const flag = (key, on, title, text) => html`<form method="post" action="/admin/content/flag" class="sz-card ad-sc-flag ${on ? '' : 'is-off'}"><input type="hidden" name="key" value="${key}"><input type="hidden" name="on" value="0">
-    ${toggle('on', on, `data-autosubmit aria-label="Показывать блок «${title}»"`)}<div><b>${title}</b><small>${on ? text : 'Выключен: на сайте блока нет, соседний растягивается на всю ширину.'}</small></div></form>`;
+    ${toggle('on', on, `data-autosubmit aria-label="Показывать блок «${title}»"`)}<div><b>${title}</b><small>${on ? text : 'Выключен: на сайте блока нет. Ниже он показан, чтобы его можно было настроить заранее.'}</small></div></form>`;
   const KIND_HELP = { amount: ['Своя сумма', 'Покупатель сам вводит сумму. Как Steam.'], nominal: ['Номиналы', 'Готовые суммы карт: 250, 500, 1000. Как PSN и Xbox.'], options: ['Варианты', 'Кнопки на выбор: платформа, издание. Как ключи GTA.'] };
   const ICONS = { steam: 'Steam', ps: 'PlayStation', xbox: 'Xbox', gta: 'GTA', tg: 'Telegram', apple: 'Apple' };
   return html`<section id="topup" class="ad-sec">
