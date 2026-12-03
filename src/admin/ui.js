@@ -134,7 +134,7 @@ export const toggle = (name, on, attrs = '') => html`<input type="checkbox" clas
 export const bars = (items, { fmt = (v) => v, cls = '' } = {}) => {
   const max = Math.max(1, ...items.map((x) => x.v || 0));
   const n = items.length;
-  return html`<div class="ad-vb ${cls} n-${n}">
+  return html`<div class="ad-vb ${cls} n-${n} ${n > 60 ? 'is-dense' : n > 31 ? 'is-many' : ''}">
     <div class="ad-vb-plot">${items.map((x) => html`<div class="ad-vb-c ${x.hot ? 'is-hot' : ''} ${x.sep ? 'is-sep' : ''}" data-tip="${x.tip || ''}"><span>${x.v ? fmt(x.v) : ''}</span><i class="h-${x.v ? Math.max(1, Math.round((x.v / max) * 20)) * 5 : 0}"></i></div>`)}</div>
     <div class="ad-vb-x">${items.map((x) => html`<small>${x.label ?? ''}</small>`)}</div>
   </div>`;

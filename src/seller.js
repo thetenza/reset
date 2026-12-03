@@ -167,6 +167,10 @@ addCol('orders', 'seller_opened_at', 'INTEGER'); // продавец откры�
 addCol('orders', 'refund_amount', 'REAL');
 addCol('orders', 'store_product_id', 'TEXT');
 db.exec('CREATE INDEX IF NOT EXISTS orders_store ON orders(store_id, created_at)');
+// разбор 20: без этих индексов «Пользователи» в админке открывались 3 секунды (счёт покупок по каждому пользователю)
+db.exec('CREATE INDEX IF NOT EXISTS orders_user ON orders(user_id, paid_at)');
+db.exec('CREATE INDEX IF NOT EXISTS orders_status ON orders(status)');
+db.exec('CREATE INDEX IF NOT EXISTS orders_paid ON orders(paid_at)');
 addCol('store_products', 'params', "TEXT NOT NULL DEFAULT '[]'");
 addCol('store_products', 'i18n', "TEXT NOT NULL DEFAULT '{}'");
 addCol('store_products', 'manual_mode', "TEXT NOT NULL DEFAULT 'automatic_manual'");

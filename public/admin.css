@@ -1031,3 +1031,10 @@ body.ad-body, body.ad-body .sz-main { background: var(--bg); }
 .ad-mine:hover { color: var(--text); }
 .ad-mine.is-on { color: var(--text); font-weight: 600; }
 .ad-mine.is-on i { background: var(--ad-violet); border-color: var(--ad-violet); color: #fff; }
+/* Разбор 20: много столбиков (по 3 часа за месяц) — без зазоров, иначе график вылезал за край страницы */
+.ad-vb.is-many .ad-vb-plot, .ad-vb.is-many .ad-vb-x { gap: 2px; }
+.ad-vb.is-dense .ad-vb-plot, .ad-vb.is-dense .ad-vb-x { gap: 0; }
+.ad-vb.is-dense .ad-vb-c i { width: 80%; border-radius: 2px 2px 0 0; }
+.ad-vb.is-dense .ad-vb-c span, .ad-vb.is-many .ad-vb-c span { display: none; }
+.ad-vb-plot, .ad-vb-x { min-width: 0; overflow: hidden; }
+.ad-vb-x { overflow: visible; }
