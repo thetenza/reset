@@ -278,7 +278,7 @@ app.get('/search', async (req, res) => {
     if (!names.has(p.row.category_id)) names.set(p.row.category_id, c.id === p.row.category_id ? c.name : (req.cats.flatMap((x) => [x, ...(x.subs || [])]).find((x) => x.id === p.row.category_id)?.name || c.name));
     if (!seen.has(p.row.slug)) { seen.add(p.row.slug); list.push(p); }
   }
-  if (sort === 'popular') list.sort((a, b) => (b.sales || 0) - (a.sales || 0));
+  if (sort === 'popular' || sort === 'sales') list.sort((a, b) => (b.sales || 0) - (a.sales || 0));
   const statOf = statCache();
   res.send(String(views.searchPage({ user: req.user, categories: req.cats, q, cats, fixed, list, sort, statOf, kindOf: (p) => names.get(p.row.category_id) || '' })));
 });

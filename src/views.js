@@ -190,26 +190,24 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
   </nav>` : ''}
 <main id="main" class="${theme ? `theme-${theme}` : ''}">${body}</main>
 <footer class="site-footer">
-  <div class="wrap footer-grid">
+    <div class="wrap footer-grid">
     <div class="footer-brand"><a class="logo" href="/">${logo()}</a><p class="muted small">Маркетплейс цифровых товаров: игры, пополнение, подписки и сервисы. Деньги хранятся у нас, пока вы не получите товар.</p></div>
     <nav class="footer-col" aria-label="Покупателям"><b>Покупателям</b>
       <a href="${categories[0] ? `/c/${categories[0].slug}` : '/'}">Каталог</a>
-      <a href="/support">Помощь</a>
-      <a href="/docs/rules">Как проходит сделка</a></nav>
+      <a href="/docs/rules#deal">Как проходит сделка</a>
+      <a class="ft-rule" href="/docs/rules">Правила площадки</a></nav>
     <nav class="footer-col" aria-label="Продавцам"><b>Продавцам</b>
       <a href="/sell">Стать продавцом</a>
-      <a href="/docs/seller-rules">Правила для продавцов</a></nav>
-    <nav class="footer-col" aria-label="Документы"><b>Документы</b>
-      <a href="/docs/rules">Правила площадки</a>
-      <a href="/docs/offer">Публичная оферта</a>
-      <a href="/docs/privacy">Политика конфиденциальности</a></nav>
+      <a class="ft-rule" href="/docs/seller-rules">Правила для продавцов</a></nav>
     <nav class="footer-col" aria-label="Связь"><b>Связь</b>
       ${support ? html`<button type="button" class="footer-link" data-sup-open>Написать в поддержку</button>` : html`<a href="/support">Написать в поддержку</a>`}
-      <button type="button" class="footer-link foot-bug" data-bug-open>Сообщить об ошибке</button></nav>
+      <button type="button" class="footer-link foot-bug" data-bug-open>Сообщить об ошибке</button>
+      ${S.email ? html`<a href="mailto:${S.email}">${S.email}</a>` : ''}</nav>
   </div>
   <div class="wrap footer-bottom muted small">
     <span>© ${new Date().getFullYear()} ${config.brand}</span>
-    <span><button type="button" class="accent-dot" data-accent-toggle aria-label="Переключить цвет оформления (оранжевый / зелёный)" title="Оранжевый / зелёный стиль"></button>${S.email ? html` · <a href="mailto:${S.email}">${S.email}</a>` : ''}</span>
+    <span class="ft-legal-b">Пользуясь сайтом, вы принимаете <a href="/docs/offer">оферту</a> и <a href="/docs/privacy">политику конфиденциальности</a></span>
+    <span class="ft-legal-a"><a href="/docs/offer">Оферта</a> · <a href="/docs/privacy">Конфиденциальность</a></span>
   </div>
 </footer>
 ${user ? '' : authModal()}
@@ -458,6 +456,13 @@ const sellerLine = (p, st) => {
   const s = sellerOf(p, st); const num = (n) => new Intl.NumberFormat('ru-RU').format(n);
   return html`${p.sales ? html`${salesShort(p.sales)} ` : ''}от <b class="of-store">${s.name}</b>${s.rating ? html` <span class="of-star">★ ${String(s.rating).replace('.', ',')}</span> <span class="muted">(${num(s.reviews)})</span>` : ''}`;
 };
+// Разбор 16: под названием в «Лучшем предложении» — магазин с оценкой, ниже продажи (как в блоке покупки товара); большие числа коротко (12,4 тыс.)
+const compactNum = (n) => (n >= 10000 ? `${Math.floor(n / 1000)} тыс.` : n >= 1000 ? `${String(Math.floor(n / 100) / 10).replace('.', ',')} тыс.` : String(n));
+const bestLine = (p, st) => {
+  const s = sellerOf(p, st);
+  const sold = p.sales == null ? '' : p.sales < 100 ? '<100 продаж' : `${compactNum(p.sales)} ${p.sales >= 1000 ? 'продаж' : plural(p.sales, 'продажа', 'продажи', 'продаж')}`;
+  return html`<span class="g7-who"><b class="of-store">${s.name}</b>${s.rating ? html`<span class="g7-rate"> <span class="of-star">★ ${String(s.rating).replace('.', ',')}</span> <span class="muted">(${compactNum(s.reviews)})</span></span>` : ''}</span>${sold ? html`<span class="g7-sold">${sold}</span>` : ''}`;
+};
 function offerRow(p, kind, st) {
   const old = p.live?.discount ? formatPrice(p.live.fullPrice, p.live.currency).replace(/,00(?=\s)/, '') : '';
   return html`<li class="of-row of-row2"><a class="of-link" href="/p/${p.row.slug}" aria-label="${p.title}"></a>
@@ -527,12 +532,14 @@ export function gamePage({ user, categories, game, cat, subs, list, best = null,
       </section>
     </div>
     <aside class="g6-side">
-      ${best ? html`<a class="g7-best lb-lav" href="/p/${best.row.slug}" aria-label="Лучшее предложение: ${best.title}">
-        <span class="g7-best-img">${best.images[0] ? html`<img src="${best.images[0]}" alt="" loading="lazy">` : html`<span class="media-placeholder">${mark()}</span>`}<span class="g7-badge">★ Лучшее предложение</span></span>
+      ${best ? html`<a class="g7-best lb-lav bo-c" href="/p/${best.row.slug}" aria-label="Лучшее предложение: ${best.title}">
+        <span class="g7-best-img">${best.images[0] ? html`<img class="g7-bg" src="${best.images[0]}" alt="" aria-hidden="true"><img class="g7-fg" src="${best.images[0]}" alt="" loading="lazy">` : html`<span class="media-placeholder">${mark()}</span>`}<span class="g7-badge">★ Лучшее предложение</span></span>
         <span class="g7-best-in">
+          <span class="g7-best-tm">
           <span class="g7-best-t">${best.title}</span>
-          <small class="of-meta">${sellerLine(best, statOf(best))}</small>
-          <span class="g7-best-row"><span class="of-prices">${best.live?.discount ? html`<s>${formatPrice(best.live.fullPrice, best.live.currency).replace(/,00(?=\s)/, '')}</s>` : ''}<b class="of-price">${formatPrice(best.live.price, best.live.currency).replace(/,00(?=\s)/, '')}</b></span><span class="g7-best-btn">Купить</span></span>
+          <small class="of-meta g7-meta">${bestLine(best, statOf(best))}</small>
+          </span>
+          <span class="g7-best-row"><span class="of-prices g7-prices"><b class="of-price">${formatPrice(best.live.price, best.live.currency).replace(/,00(?=\s)/, '')}</b>${best.live?.discount ? html`<s>${formatPrice(best.live.fullPrice, best.live.currency).replace(/,00(?=\s)/, '')}</s>` : ''}</span><span class="g7-best-btn">Купить</span></span>
         </span></a>` : ''}
       ${safeCard()}
     </aside>
@@ -720,7 +727,7 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
     </div>
 
     <aside class="pp-buy" aria-label="Покупка">
-      <div class="pp-buy-card fav-a">
+      <div class="pp-buy-card fav-b">
         ${live ? html`<div class="pp-price-row"><div class="pp-price" data-price-out>${formatPrice(live.price, live.currency).replace(/,00(?=\s)/, '')}</div>${live.discount ? html`<s class="pp-old" data-old-out>${formatPrice(live.fullPrice, live.currency).replace(/,00(?=\s)/, '')}</s>` : ''}</div>
         ${live.discount ? html`<div class="pp-disc"><span class="pp-disc-pct">−${live.discount}%</span><span>Скидка ещё <b data-disc-left="${live.discountUntil}">${(() => { const m = Math.max(0, Math.round((live.discountUntil - Date.now()) / 60000)); return m >= 1440 ? `${Math.floor(m / 1440)} д ${Math.floor(m % 1440 / 60)} ч` : `${Math.floor(m / 60)} ч ${m % 60} мин`; })()}</b></span></div>` : ''}` : ''}
         ${(() => { const sv = sellerOf(p, p.storeStats); const num = (n) => new Intl.NumberFormat('ru-RU', { notation: n >= 10000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(n);
@@ -781,7 +788,7 @@ function supportForm({ user, form = {}, topic = 'order', orderId = '', inline = 
   </form>`;
 }
 function supportWidget(user, fab = true) {
-  return html`${fab ? html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${raw('<svg class="sup-fab-ico" viewBox="0 0 48 48" width="52" height="52" aria-hidden="true"><path class="sup-fab-bg" d="M25 4C36.6 4 46 12.9 46 24S36.6 44 25 44c-3.3 0-6.4-.7-9.2-2L5.5 45.2c-.9.3-1.7-.6-1.4-1.5l3-9.2C5 31.4 4 27.8 4 24 4 12.9 13.4 4 25 4z"/><path class="sup-fab-fg" d="M15.6 19.2a4.4 4.4 0 0 1 8.6 1.2c0 2.9-4.3 3.4-4.3 6M19.9 31h.01M28 19h8M28 24.5h8M28 30h5" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')}</button>` : ''}
+  return html`${fab ? html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${raw('<svg class="sup-fab-ico" viewBox="0 0 48 48" width="52" height="52" aria-hidden="true"><path class="sup-fab-bg" d="M25 4C36.6 4 46 12.9 46 24S36.6 44 25 44c-3.3 0-6.4-.7-9.2-2L5.5 45.2c-.9.3-1.7-.6-1.4-1.5l3-9.2C5 31.4 4 27.8 4 24 4 12.9 13.4 4 25 4z"/><path class="sup-fab-hl" d="M13.7 35.3A16 16 0 1 1 36.3 35.3" fill="none" stroke-width="1.8" stroke-linecap="round"/><g transform="translate(14.6 13.4) scale(.88)"><path class="sup-fab-in" d="M12 2.5c5.3 0 9.5 3.9 9.5 8.8s-4.2 8.8-9.5 8.8c-1.2 0-2.4-.2-3.5-.6L4 21.3l1.2-4A8.4 8.4 0 0 1 2.5 11.3C2.5 6.4 6.7 2.5 12 2.5Z"/><path class="sup-fab-q" d="M9.6 9.2a2.5 2.5 0 0 1 4.8.9c0 1.6-2.4 2-2.4 3.4" fill="none" stroke-width="2.1" stroke-linecap="round"/><circle class="sup-fab-qd" cx="12" cy="16.2" r="1.2"/></g></svg>')}</button>` : ''}
   <div class="sup" data-sup hidden>
     <div class="sup-box" role="dialog" aria-modal="false" aria-labelledby="sup-t">
       <div class="sup-head"><span class="sup-ava">${mark()}</span><div><b id="sup-t">Поддержка ${config.brand}</b><small>Отвечает человек${S.hours ? html`, ${S.hours}` : ''}. Ответ придёт на почту</small></div>
@@ -1220,7 +1227,7 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
   const d = help.dispute;
   return html`<div class="od">
     <div class="od-top2">
-        <section class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main"><b>${o.title}</b><small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-prod-r"><span class="od-price">${price(o.amount, o.currency)}</span>${repeat && o.slug ? html`<a class="od-repeat" href="/account/orders/${o.id}/repeat">Купить снова</a>` : ''}</span></section>
+        <section class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main">${o.slug ? html`<a class="od-title-link" href="/p/${o.slug}" title="Открыть страницу товара">${o.title}</a>` : html`<b>${o.title}</b>`}<small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-prod-r"><span class="od-price">${price(o.amount, o.currency)}</span>${repeat && o.slug ? (o.status === 'completed' ? html`<a class="od-repeat" href="/account/orders/${o.id}/repeat">Купить снова</a>` : html`<button type="button" class="od-repeat" data-toast-x="Повторить можно только завершённый заказ">Купить снова</button>`) : ''}</span></section>
         ${statusLine(o)}
     </div>
     <div class="od-grid">

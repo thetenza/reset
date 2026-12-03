@@ -19,7 +19,9 @@ export const favoriteSlugs = (userId) =>
 // Товар можно добавить, только если он существует и не скрыт (недоступное не переносим, 2.12.1 п.5)
 const productExists = (slug) => {
   const f = catalog.getRowBySlug(slug);
-  return Boolean(f.row && f.row.visibility !== 'hidden');
+  if (f.row && f.row.visibility !== 'hidden') return true;
+  // Разбор 14: товары магазинов продавцов тоже можно добавить в избранное
+  return Boolean(db.prepare("SELECT 1 FROM store_products WHERE slug = ? AND status = 'active'").get(slug));
 };
 
 export function setFavorite(userId, slug, on) {
@@ -353,7 +355,7 @@ export function seedDemoOrders(userId) {
   ];
   const fresh = !db.prepare("SELECT 1 FROM orders WHERE user_id = ? AND source = 'demo' LIMIT 1").get(userId);
   // DEMO (убрать перед запуском, см. docs/spec/LAUNCH-TODO.md): новому аккаунту сразу 3 товара в избранном
-  if (fresh) { const ins = db.prepare('INSERT OR IGNORE INTO favorites (user_id, product_slug, created_at) VALUES (?,?,?)'); ['demo-1', 'demo-15', 'demo-14'].forEach((sl, i) => { if (productExists(sl)) ins.run(userId, sl, t - i); }); }
+  if (fresh) { const ins = db.prepare('INSERT OR IGNORE INTO favorites (user_id, product_slug, created_at) VALUES (?,?,?)'); const ls = db.prepare("SELECT slug FROM store_products WHERE title LIKE 'GTA Online: прокачка аккаунта%' AND status = 'active' LIMIT 1").get()?.slug; [ls, 'demo-1', 'demo-15', 'demo-14'].filter(Boolean).forEach((sl, i) => { if (productExists(sl)) ins.run(userId, sl, t - i); }); }
   const has = db.prepare("SELECT 1 FROM orders WHERE source = 'demo' AND external_id = ?");
   tx(() => items.forEach((it, i) => {
     if (has.get(`${userId}:${i}`)) return;
