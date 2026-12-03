@@ -161,6 +161,44 @@ export function ensureAdminDemo() {
         insM.run(p.store_id, null, -spent, 'ad', `Реклама на ${day.split('-').reverse().slice(0, 2).join('.')}`, at + 2 * H + 60_000);
       }
     });
+    // 4в. Разбор 17: реклама в масштабе живой площадки — ~360 товаров у 36 магазинов, 80–100 тыс. ₽ ставок в день.
+    // Товары на паузе (status 'paused'): на витрину не попадают, в рекламе на сайте не участвуют — только для таблиц админки.
+    const insP2 = db.prepare("INSERT INTO store_products (id, store_id, slug, title, category_id, delivery_type, price, status, created_at, updated_at) VALUES (?,?,?,?,?,'auto',?,'paused',?,?)");
+    const parentOf = Object.fromEntries(db.prepare('SELECT id, parent_id FROM categories').all().map((c) => [c.id, c.parent_id]));
+    const VAR = ['', ', Турция', ', Казахстан', ' — быстрая выдача', ', Аргентина', ' (подарок)', ', Индия', ' — оптом'];
+    const VAR2 = ['', ' — быстрая выдача', ' (подарок)', ' — оптом', ' — автовыдача 24/7', ' — с гарантией', ' — дешевле всех'];
+    const big = [];
+    shops.forEach((s, si) => s.goods.forEach(([title, price, cat], gi) => {
+      const n = int(3, 7);
+      for (let v = 0; v < n; v += 1) {
+        const id = newId('sp'); const t = `${title}${(/[,(]/.test(title) ? VAR2 : VAR)[v]}`; const catId = catOf(title, cat, s.sec);
+        insP2.run(id, s.id, `demo-ad-${si}-${gi}-${v}-${id.slice(-5)}`, t, hasCat(catId) ? catId : null, Math.round(price * (0.85 + rnd() * 0.3)), s.at, s.at);
+        if (hasCat(catId)) big.push({ id, store_id: s.id, cat: catId, parent: parentOf[catId] || null, w: 15 + 1000 * Math.pow(rnd(), 3) * (0.6 + s.w / 2.6), on: 0.45 + rnd() * 0.5 });
+      }
+    }));
+    const money = new Map();
+    for (let k = 200; k >= -10; k -= 1) {
+      const dayT = t0 - k * DAY; const day = dk(dayT); const st = k > 0 ? 'done' : k === 0 ? 'running' : 'paid';
+      const hol = /-12-(2[5-9]|3[01])|-01-0[1-8]/.test(day) ? 2.2 : 1; const grow = 0.5 + 0.5 * (1 - Math.max(0, k) / 200);
+      const rows = [];
+      for (const p of big) {
+        if (rnd() > p.on * (k < 0 ? 0.9 - (-k) * 0.05 : 1)) continue;
+        const bid = Math.max(15, Math.round(p.w * hol * grow * (0.75 + rnd() * 0.5) / 5) * 5);
+        rows.push({ p, cat: p.cat, ctx: 'l3', bid });
+        if (p.parent && rnd() < 0.35) rows.push({ p, cat: p.parent, ctx: 'l2', bid: Math.max(10, Math.round(bid * 0.6 / 5) * 5) });
+      }
+      const byCat = new Map(); rows.forEach((r) => { const key = `${r.cat}|${r.ctx}`; if (!byCat.has(key)) byCat.set(key, []); byCat.get(key).push(r); });
+      byCat.forEach((list) => list.sort((a, b) => b.bid - a.bid).forEach((r, i) => { r.place = i + 1; }));
+      for (const r of rows) {
+        insAd.run(r.p.store_id, r.p.id, r.cat, r.ctx, day, r.bid, st, st === 'paid' ? null : r.place, r.bid);
+        if (st !== 'paid') { const key = `${r.p.store_id}|${day}`; money.set(key, (money.get(key) || 0) + r.bid); }
+      }
+    }
+    money.forEach((sum, key) => {
+      const [sid, day] = key.split('|'); const at = Date.parse(`${day}T00:00:00+03:00`) - 2 * H;
+      insM.run(sid, null, sum, 'topup', 'Пополнение для рекламы', at);
+      insM.run(sid, null, -sum, 'ad', `Реклама на ${day.split('-').reverse().slice(0, 2).join('.')}`, at + 2 * H + 60_000);
+    });
     // 5. Команда: ещё трое сотрудников
     const insT = db.prepare('INSERT OR IGNORE INTO admin_staff (email, nick, color, added_by, created_at) VALUES (?,?,?,?,?)');
     const TEAM = [['support1@reset.local', 'Марина', 'violet'], ['moder@reset.local', 'Игорь', 'teal'], ['finance@reset.local', 'Ольга', 'blue']];
