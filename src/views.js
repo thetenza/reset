@@ -119,7 +119,7 @@ function catalogPop(categories) {
   const cats = categories.filter((c) => c.subs?.length);
   return html`<div class="catalog-pop cv" data-cv data-view="a">
     <div class="cva">
-      <nav class="cva-secs" aria-label="Разделы">${cats.map((c, i) => html`<a class="cva-sec${i ? '' : ' is-on'}" href="/c/${c.slug}" data-cv-tab="${i}"><span class="cva-ico">${raw(QN_ICO[c.slug] || '')}</span><span class="cva-name">${c.name}</span><small>${c.subs.length}</small></a>`)}</nav>
+      <nav class="cva-secs" aria-label="Разделы"><span class="cva-cap">Разделы</span>${cats.map((c, i) => html`<a class="cva-sec${i ? '' : ' is-on'}" href="/c/${c.slug}" data-cv-tab="${i}"><span class="cva-ico">${raw(QN_ICO[c.slug] || '')}</span><span class="cva-name">${c.name}</span><small>${c.subs.length}</small></a>`)}</nav>
       <div class="cva-panes">${cats.map((c, i) => html`<section class="cva-pane" data-cv-pane="${i}"${i ? raw(' hidden') : ''}>
         <div class="cva-hrow"><b class="cva-h">${c.name}</b><a class="cva-all" href="/c/${c.slug}">Все ${c.subs.length} ${plural(c.subs.length, 'категория', 'категории', 'категорий')} ${icon.chevR}</a></div>
         <div class="cva-pop">${c.subs.slice(0, 7).map((x, k) => html`<a class="cva-tile" href="/c/${x.slug}">${cvIco(x, k, true)}<span>${x.name}</span></a>`)}</div>

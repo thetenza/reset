@@ -71,13 +71,13 @@
     const open = (nextUrl) => {
       next = nextUrl || null; lastFocus = document.activeElement;
       acct?.classList.remove('is-open');
-      modal.hidden = false; document.documentElement.classList.add('modal-open');
+      clearTimeout(modal._hideT); modal.hidden = false; document.documentElement.classList.add('modal-open');
       requestAnimationFrame(() => modal.classList.add('is-in'));
       show(''); step(email && !stepCode.hidden ? 'code' : 'choose');
     };
     const close = () => {
       modal.classList.remove('is-in'); document.documentElement.classList.remove('modal-open');
-      setTimeout(() => { modal.hidden = true; }, 220); lastFocus?.focus?.();
+      modal._hideT = setTimeout(() => { modal.hidden = true; }, 220); lastFocus?.focus?.();
     };
     window.resetAuth = { open };
 
@@ -198,7 +198,8 @@
       const slug = b.dataset.fav; const on = !favs.includes(slug);
       favs = on ? [slug, ...favs] : favs.filter((x) => x !== slug); sync();
       const card = b.closest('[data-fav-grid] .pcard');
-      if (card && !on) { card.classList.add('is-gone'); setTimeout(() => { card.remove(); counter(); if (!$('[data-fav-grid] .pcard')) { $('[data-fav-empty]').hidden = false; $('.acc-tools')?.remove(); } }, 260); }
+      // Убранная карточка остаётся бледной до обновления страницы: можно сразу вернуть, если нажали случайно
+      if (card) card.classList.toggle('is-gone', !on);
       counter();
       try {
         const j = await post('/api/favorites', { slug, on });
@@ -230,7 +231,7 @@
       s.addEventListener('mouseenter', () => paint(+form.rating.value, +s.dataset.star));
     });
     box.addEventListener('mouseleave', () => paint(+form.rating.value));
-    const close = () => { rv.classList.remove('is-in'); document.documentElement.classList.remove('modal-open'); setTimeout(() => { rv.hidden = true; }, 220); };
+    const close = () => { rv.classList.remove('is-in'); document.documentElement.classList.remove('modal-open'); rv._hideT = setTimeout(() => { rv.hidden = true; }, 220); };
     $$('[data-review-close]', rv).forEach((b) => b.addEventListener('click', close));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !rv.hidden) close(); });
   }
@@ -348,7 +349,11 @@
   const search = document.querySelector('[data-dlg-search]');
   if (search) search.addEventListener('input', () => {
     const q = search.value.trim().toLowerCase();
-    document.querySelectorAll('.dlg').forEach((d) => { d.hidden = q && !d.dataset.dlgText.includes(q); });
+    let shown = 0; document.querySelectorAll('.dlg').forEach((d) => { d.hidden = q && !d.dataset.dlgText.includes(q); if (!d.hidden) shown += 1; });
+    // Разбор 23: пустой результат поиска — короткая надпись вместо пустой колонки
+    const items = document.querySelector('.dlg-items'); let none = document.querySelector('.dlg-none');
+    if (!none && items) { none = document.createElement('p'); none.className = 'dlg-none'; none.textContent = 'Ничего не найдено'; items.append(none); }
+    if (none) none.hidden = shown > 0 || !q;
   });
   if (!wrap) return;
   let gen = 0; // при смене диалога старый опрос останавливается
@@ -632,7 +637,7 @@
   if (!sup) return;
   const f = sup.querySelector('[data-sup-form]');
   const open = (orderId) => {
-    sup.hidden = false; requestAnimationFrame(() => sup.classList.add('is-in'));
+    clearTimeout(sup._hideT); sup.hidden = false; requestAnimationFrame(() => sup.classList.add('is-in'));
     const dd = f.querySelector('[data-dd-orders]');
     if (orderId && dd) {
       const topic = f.querySelector('[data-dd]'); const li = topic.querySelector('li[data-v="order"]'); if (li) window.resetDd.pick(topic, li);
@@ -642,10 +647,10 @@
     syncOrders(f);
     setTimeout(() => f.message?.focus(), 60);
   };
-  const close = () => { sup.classList.remove('is-in'); setTimeout(() => { sup.hidden = true; }, 180); };
+  const close = () => { sup.classList.remove('is-in'); sup._hideT = setTimeout(() => { sup.hidden = true; }, 180); };
   document.addEventListener('click', (e) => {
     const o = e.target.closest('[data-sup-open]');
-    if (o) { e.preventDefault(); if (!sup.hidden && !o.dataset.order) close(); else open(o.dataset.order); return; }
+    if (o) { e.preventDefault(); if (sup.classList.contains('is-in') && !o.dataset.order) { if (Date.now() - (sup._openedAt || 0) > 400) close(); } else { sup._openedAt = Date.now(); open(o.dataset.order); } return; } // двойной клик не закрывает только что открытое окно
     if (e.target.closest('[data-sup-close]')) close();
     if (e.target.closest('[data-sup-again]')) { sup.querySelector('[data-sup-done]').hidden = true; f.hidden = false; f.message.focus(); }
   });
@@ -660,8 +665,8 @@
     hw.querySelectorAll('[data-hw-step]').forEach((s) => { s.hidden = s.dataset.hwStep !== key; });
     back.hidden = key === 'menu';
   };
-  const open = () => { show('menu'); hw.hidden = false; document.documentElement.classList.add('modal-open'); requestAnimationFrame(() => hw.classList.add('is-in')); };
-  const close = () => { hw.classList.remove('is-in'); document.documentElement.classList.remove('modal-open'); setTimeout(() => { hw.hidden = true; }, 180); };
+  const open = () => { show('menu'); clearTimeout(hw._hideT); hw.hidden = false; document.documentElement.classList.add('modal-open'); requestAnimationFrame(() => hw.classList.add('is-in')); };
+  const close = () => { hw.classList.remove('is-in'); document.documentElement.classList.remove('modal-open'); hw._hideT = setTimeout(() => { hw.hidden = true; }, 180); };
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-hw-open]')) { hw = document.querySelector('[data-hw]'); if (hw) open(); return; }
     if (!hw || hw.hidden) return;
@@ -752,7 +757,7 @@ function msgHints() {
     document.querySelectorAll('.conv-body .msg-instr').forEach((x) => x.classList.add('is-blink'));
     // нажатие гасит мигание через общий обработчик [data-scroll-details] → detSeen()
     if (msgHints.tipGone === k || b.querySelector('.conv-order-tip')) return;
-    b.insertAdjacentHTML('beforeend', '<span class="conv-order-tip" role="status">Ваш товар, инструкция и оценка — под чатом.<b>Нажмите для быстрого спуска</b></span>');
+    b.insertAdjacentHTML('beforeend', '<span class="conv-order-tip" role="status">Ваш товар, инструкция и оценка — под чатом<b>Нажмите для быстрого спуска</b></span>');
     // подсказка уходит при наведении на кнопку или сама через 30 с; мигание — до нажатия
     const hideTip = () => { msgHints.tipGone = k; document.querySelectorAll('.conv-order-tip').forEach((t) => { t.classList.add('is-out'); setTimeout(() => t.remove(), 250); }); };
     b.addEventListener('mousemove', hideTip, { once: true }); // именно движение мыши по кнопке, а не появление кнопки под курсором
