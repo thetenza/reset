@@ -126,7 +126,7 @@ export function dashboardPage({ user, store, d, counts, q }) {
   const series = on ? d.series.map((x) => ({ ...x, gmv: toCur(x.gmv) })) : d.series.map((x) => ({ t: x.t, gmv: 0, views: 0, checkouts: 0, orders: 0, cr: 0 }));
   const sel = new Set(d.selected);
   const chart = (key, title, body, foot) => (setting(`cab_seller_chart_${key}`) === false ? '' : html`<section class="sz-card ch-card" data-chart="${key}">
-    <div class="ch-head"><b>${title}</b>${html`${key === 'pie' ? '' : html`<span class="sz-seg ch-kind" role="group" aria-label="Вид графика"><button type="button" data-ch-kind="line" class="is-on" aria-label="Линия" data-tip="Линия">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 6-6 4 4 8-8"/></svg>')}</button><button type="button" data-ch-kind="bar" aria-label="Столбики" data-tip="Столбики">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 20v-8M12 20V6M18 20v-11"/></svg>')}</button></span>`}${on ? html`<button type="button" class="sz-ibtn" data-chart-expand aria-label="Развернуть">${I.expand}${I.shrink}</button>` : ''}`}</div>
+    <div class="ch-head"><b>${title}</b>${html`${on ? html`<button type="button" class="sz-ibtn" data-chart-expand aria-label="Развернуть">${I.expand}${I.shrink}</button>` : ''}`}</div>
     <div class="ch-body">${body}</div>${foot ? html`<div class="ch-foot">${foot}</div>` : ''}</section>`);
   const total = (k) => series.reduce((s, x) => s + (x[k] || 0), 0);
   return shell({
@@ -152,7 +152,7 @@ export function dashboardPage({ user, store, d, counts, q }) {
         ${setting('cab_seller_attn') ? html`<section class="sz-card sz-attn2" aria-label="Требует внимания"><div class="sz-card-h">Требует внимания</div>
           ${att.map(([href, icon, t, n]) => html`<a href="${href}" class="${n ? 'is-hot' : ''}">${icon}<span>${t}</span><b>${n}</b>${I.chevR}</a>`)}</section>` : ''}
       </div>
-      ${on ? '' : html`<div class="sz-off-h"><b>Графики</b><span>пока не настроены, включим позже</span></div>`}
+      <div class="sz-off-h ch-top"><b>Графики</b>${on ? '' : html`<span>пока не настроены, включим позже</span>`}${html`<span class="sz-seg ch-kind" role="group" aria-label="Вид графика"><button type="button" data-ch-kind="line" class="is-on" aria-label="Линия" data-tip="Линия">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 6-6 4 4 8-8"/></svg>')}</button><button type="button" data-ch-kind="bar" aria-label="Столбики" data-tip="Столбики">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 20v-8M12 20V6M18 20v-11"/></svg>')}</button></span>`}</div>
       <div class="ch-grid2 ${on ? '' : 'sz-off sz-off3'}" data-charts ${on ? '' : raw('aria-hidden="true"')}>
         ${chart('gmv', 'Сумма продаж', lineChart(series, [{ key: 'gmv', label: 'Сумма', color: 'c0', fill: true, unit: ` ${curSym()}` }], r.gran), html`Итого за период: <b>${on ? rub(d.cur.gmv) : rub(0)}</b>`)}
         ${chart('orders', 'Заказы', lineChart(series, [{ key: 'views', label: 'Просмотры', color: 'c0' }, { key: 'checkouts', label: 'Переходы на оплату', color: 'c1' }, { key: 'orders', label: 'Заказы', color: 'c2' }], r.gran),
@@ -194,10 +194,10 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
       ${pageHead('Финансы')}
       ${flash(f)}
       <div class="sz-kpis">
-        ${card('available', 'Баланс', b.available, b.inPayout ? `В обработке вывод ${rub(b.inPayout)}` : `Вывод на карту от ${rubR(PAYOUT_MIN)}`,
+        ${card('available', 'Баланс', b.available, b.inPayout ? `В обработке вывод ${rub(b.inPayout)}` : 'Можно вывести или потратить на рекламу',
           html`<span class="sz-kpi-btn sz-kpi-btns"><button type="button" class="sz-btn sz-btn-ghost" data-modal-open="topup">Пополнить</button><button type="button" class="sz-btn sz-btn-main" data-modal-open="payout" ${can ? '' : 'disabled'}>Вывести</button></span>`)}
-        ${card('pending', 'К зачислению', b.pending, hs.waiting ? html`Ждёт выдачи ${rub(hs.waiting)} · на проверке ${rub(hs.hold)}` : b.nextAt ? `Ближайшее через ${leftTime(b.nextAt - now)}` : `Через ${HOLD_MS / 3_600_000}\u00a0ч после выдачи`, '', '/seller/finance?mode=holds&st=pending')}
-        ${card('frozen', 'Заморожено', b.frozen, b.frozen ? 'По заказам в споре' : 'Споров нет', '', '/seller/finance?mode=holds&st=frozen')}
+        ${card('pending', 'К зачислению', b.pending, 'Деньги по текущим заказам', '', '/seller/finance?mode=holds&st=pending')}
+        ${card('frozen', 'Заморожено', b.frozen, 'Заказы в споре или на возврате', '', '/seller/finance?mode=holds&st=frozen')}
         ${card('withdrawn', 'Выведено', b.withdrawn, 'За всё время', '', '/seller/finance?mode=payouts&pstatus=paid')}
       </div>
       <form class="sz-filters" method="get" action="/seller/finance">
@@ -224,19 +224,12 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
         </div>${pagerEl}` : empty(I.wallet, 'Выводов пока нет', `Когда на балансе будет от ${rub(PAYOUT_MIN)}, нажмите «Вывести».`))}
       <template data-modal-tpl="payout">
         <form class="sz-form sz-wd" method="post" action="/seller/finance/payout" data-wd>
-          <h2 class="sz-h2">Заявка на вывод</h2>
+          <h2 class="sz-h2">Вывод средств</h2>
           <div class="sz-wd-avail"><span>Доступно для вывода</span><b>${rubB(b.available)}</b></div>
-          <div class="sz-field"><span>Способ вывода</span>
+          <div class="sz-field"><span>Куда вывести</span>
             <div class="sz-wd-ways" role="radiogroup" aria-label="Способ вывода">${Object.entries(PAYOUT_METHODS).filter(([k]) => k !== 'sbp').map(([k, t], i) => html`<label class="sz-wd-way"><input type="radio" name="method" value="${k}" data-wd-method ${i === 0 ? 'checked' : ''}><span>${raw(WD_ICO[k] || '')}<b>${WD_SHORT[k] || t}${k === 'usdt' ? html` <i class="sz-wd-net">(TRC20)</i>` : ''}</b></span></label>`)}</div></div>
-          <div class="sz-field" data-wd-box data-avail="${Math.floor(b.available)}" data-min="${PAYOUT_MIN}" data-max="${PAYOUT_MAX}"><span class="sz-wd-lbl">Сумма</span>
-            <input type="hidden" name="amount" value="" data-wd-amount>
-            <div class="sz-wd-two">
-              <label class="sz-wd-f"><small>Спишется с баланса</small><span class="sz-money sz-wd-sum"><input inputmode="decimal" placeholder="0" value="" autocomplete="off" data-wd-pay aria-label="Спишется с баланса, долларов"><i>$</i></span></label>
-              <span class="sz-wd-sw" aria-hidden="true">${raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>')}</span>
-              <label class="sz-wd-f"><small data-wd-getlbl>Придёт на карту</small><span class="sz-money sz-wd-sum"><input inputmode="decimal" placeholder="0" value="" autocomplete="off" data-wd-get aria-label="Придёт на счёт"><i data-wd-unit>₽</i></span></label>
-            </div>
-            <small class="sz-wd-hint"><span data-wd-limits>Мин. ${rubR(PAYOUT_MIN)}, макс. ${rubR(PAYOUT_MAX)} за одну заявку</span></small></div>
-          <div class="sz-field"><span>Выберите счёт для вывода</span>
+          <div class="sz-field"><span>Счёт</span>
+            <div class="sz-wd-accrow" data-wd-accrow>
             <details class="sz-wd-dd" data-wd-dd>
               <summary><span data-wd-current>${accounts.length ? 'Выберите счёт' : 'Добавьте счёт'}</span>${I.down || ''}</summary>
               <div class="sz-wd-list">
@@ -246,7 +239,16 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
               </div>
             </details>
             <label class="sz-wd-new" data-wd-new ${accounts.length ? raw('hidden') : ''}><span class="visually-hidden">Реквизиты</span><input name="details" maxlength="60" placeholder="Номер карты" autocomplete="off" data-wd-details></label>
+            </div>
           </div>
+          <div class="sz-field" data-wd-box data-avail="${Math.floor(b.available)}" data-min="${PAYOUT_MIN}" data-max="${PAYOUT_MAX}"><span class="sz-wd-lbl">Сумма</span>
+            <input type="hidden" name="amount" value="" data-wd-amount>
+            <div class="sz-wd-two">
+              <label class="sz-wd-f"><small>Спишется с баланса</small><span class="sz-money sz-wd-sum"><input inputmode="decimal" placeholder="0" value="" autocomplete="off" data-wd-pay aria-label="Спишется с баланса, долларов"><i>$</i></span></label>
+              <span class="sz-wd-sw" aria-hidden="true">${raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>')}</span>
+              <label class="sz-wd-f"><small data-wd-getlbl>Придёт на карту</small><span class="sz-money sz-wd-sum"><input inputmode="decimal" placeholder="0" value="" autocomplete="off" data-wd-get aria-label="Придёт на счёт"><i data-wd-unit>₽</i></span></label>
+            </div>
+            <small class="sz-wd-hint"><span data-wd-limits>От ${rubR(PAYOUT_MIN)} до ${rubR(PAYOUT_MAX)} на карту за одну заявку</span></small></div>
           <div class="sz-wd-calc" data-wd-fee="${Number(setting('finance_payout_fee_pct')) || 0}" data-rate="${usdRate()}">
             <div><span>Спишется с баланса</span><b data-wd-out>0,00 $</b></div>
             <div><span>Комиссия за вывод</span><b data-wd-feev>${Number(setting('finance_payout_fee_pct')) ? `${String(setting('finance_payout_fee_pct')).replace('.', ',')}%` : 'Без комиссии'}</b></div>

@@ -5,7 +5,7 @@ import { html, raw } from './html.js';
 import { config } from './config.js';
 import { payCode, OSTATUS, TAG_COLORS, FEE_PCT, SLA_MS, HOLD_MS, canDeleteReview, REPLY_EDITS, chatEdit } from './seller.js';
 import { supportTopics } from './support-topics.js';
-import { RESET_PATH } from './logo.js';
+import { RESET_PATH, LOGO2 } from './logo.js';
 import { I, rub, fmtDT, timeShort, leftTime, pill, thumb, flash, copyId, qs, pager, sortTh, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 const stars = (n) => html`<span class="sz-rate" aria-label="${n} из 5">${n} ${I.star}</span>`;
@@ -51,6 +51,14 @@ const DISP_ICO = {
   chat: raw('<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#24252b" d="M4.5 3h10A2.5 2.5 0 0 1 17 5.5v5a2.5 2.5 0 0 1-2.5 2.5H8l-3 2.6V13h-.5A2.5 2.5 0 0 1 2 10.5v-5A2.5 2.5 0 0 1 4.5 3z"/><path fill="#c9cbd1" d="M5 6.2h7.5v1.3H5zM5 8.7h5v1.3H5z"/><path fill="#ff6a1a" d="M10.5 9.5h9A2.5 2.5 0 0 1 22 12v4.5a2.5 2.5 0 0 1-2.5 2.5H19v2.4L16.2 19h-5.7A2.5 2.5 0 0 1 8 16.5V12a2.5 2.5 0 0 1 2.5-2.5z"/><path fill="#fff" d="M11 12.6h8v1.3h-8zM11 15.1h6v1.3h-6z"/></svg>'),
   scales: raw('<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" class="sz-scales"><path d="M12 6.2V19" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M4.2 6.9 12 5.6l7.8 1.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/><circle cx="12" cy="4.2" r="2" fill="currentColor"/><path d="M8.2 20.2h7.6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4.4 7.4 2.1 12.6M4.4 7.4l2.3 5.2M19.6 7.4l-2.3 5.2M19.6 7.4l2.3 5.2" stroke="currentColor" stroke-width="1" opacity=".55"/><path d="M1.4 12.6h6a3 3 0 0 1-6 0Z" class="sz-pan"/><path d="M16.6 12.6h6a3 3 0 0 1-6 0Z" class="sz-pan"/></svg>'),
 };
+// разбор 19: спор закрыт — метка «Спор закрыт», блок свёрнут, внутри та же переписка с поддержкой (сутки можно писать, потом только чтение)
+function closedDispute(o) {
+  const d = o.dispute; const ro = Date.now() > d.writeUntil;
+  return html`<details class="sc-dispute is-closed" data-keep="dispute-closed"><summary>${I.check}<b>Спор закрыт</b><span class="sc-disp-out">${d.outcome}</span>${I.chevD}</summary>
+    <small>Открыт ${fmtDT(d.created_at)}, закрыт ${fmtDT(d.closedAt)}. ${ro ? 'Переписка с поддержкой сохранена для истории.' : `Если нужно, напишите поддержке до ${fmtDT(d.writeUntil)}.`}</small>
+    ${caseBox(`/seller/orders/${o.id}/support-msg`, o.caseMsgs || [], 'seller', 'Покупатель эту переписку не видит', { attach: true, fold: true, lock: { ro, at: d.closedAt, until: d.writeUntil }, open: !ro })}
+  </details>`;
+}
 const dispIco = (kind, cls = '') => html`<span class="sz-disp sz-disp-${kind} ${cls}" data-tip="Заказ в споре" aria-label="Заказ в споре">${DISP_ICO[kind]}</span>`;
 
 // ---------- Заказы ----------
@@ -144,7 +152,7 @@ const composer = (scripts) => html`
         </div>
       </form>`;
 
-const EVT_ICON = { order: 'bag', dispute: 'info', refund: 'refund', review: 'star', stock: 'key', finance: 'wallet', credit: 'wallet', product: 'box', support: 'chat' };
+const EVT_ICON = { chat: 'bubbles', order: 'bag', dispute: 'scales', refund: 'refund', review: 'star', stock: 'key', finance: 'wallet', credit: 'wallet', product: 'box', support: 'bubbles' };
 const EVT_GROUP = { order: 'Продажи', dispute: 'Споры', refund: 'Возвраты', review: 'Отзывы', stock: 'Остатки товаров', product: 'Остатки товаров', finance: 'Финансы', credit: 'Финансы', support: 'Поддержка' };
 const evtLink = (e) => (e.order_id ? `/seller/chats/${e.order_id}` : e.kind === 'finance' || e.kind === 'credit' ? '/seller/finance' : e.kind === 'stock' || e.kind === 'product' ? '/seller/products' : '/seller/chats/notifications');
 export function eventItems(list, { grouped = false } = {}) {
@@ -193,7 +201,8 @@ function historyBox(o, events = []) {
 // разбор 03.12: темы обращений — из админки (support-topics.js), у частых тем второй уровень, как в больших площадках
 // разбор 03.12: значок поддержки — облачко с хвостиком и вопросом, как на сайте; в кабинете чёрно-белый
 // разбор 15: в чатах продавца у поддержки — знак R из логотипа
-const SUP_R = raw(`<svg viewBox="0 0 1111 1280" aria-hidden="true"><path d="${RESET_PATH}"/></svg>`);
+// разбор 19: знак поддержки — тот же R, что в логотипе сайта (с «ногой»), только в фиолетовых тонах
+const SUP_R = raw(`<svg viewBox="0 0 ${LOGO2.markW || 417} ${LOGO2.h}" aria-hidden="true"><path class="lg1" fill-rule="evenodd" d="${LOGO2.orange}"/><path class="lg2" d="${LOGO2.light}"/></svg>`);
 const TOPIC_SUB = {
   's-order': ['Покупатель не отвечает', 'Покупатель просит возврат', 'Срок автоподтверждения заказа'],
   's-dispute': ['Покупатель открыл спор', 'Нужна помощь с решением'],
@@ -315,11 +324,11 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
           <div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button class="sz-btn sz-btn-ink" type="submit">Оформить возврат</button></div>
         </form></template>` : ''}<button type="button" class="sz-ibtn" data-sc-side aria-label="Закрыть детали заказа" data-tip="Закрыть">${I.x}</button></span></div>
       <section class="sc-box sc-ord">
-        <div class="sc-ord-top">${deliveredCtl || html`<span></span>`}${pill(o.dispute && ['paid', 'delivered'].includes(o.status) ? { label: 'В споре', tone: 'red' } : o.statusInfo)}</div>
+        <div class="sc-ord-top">${deliveredCtl || html`<span></span>`}${pill(o.dispute?.closed ? { label: 'Заказ завершён', tone: 'green' } : o.dispute && ['paid', 'delivered'].includes(o.status) ? { label: 'В споре', tone: 'red' } : o.statusInfo)}</div>
         <div class="sc-prod">${thumb(o.image, 'sc-prod-img')}<div><a href="${o.slug ? `/p/${o.slug}` : '#'}" target="_blank" rel="noopener" data-no-spa>${o.title}</a><span>${rub(o.amount)}</span></div></div>
         ${sla.map(([t, v]) => html`<div class="sc-sla">${I.clock}<span>${v}</span></div>`)}
-        ${o.dispute ? html`<details class="sc-dispute ${o.dispute.kind === 'refund' ? 'is-refund' : ''}" data-keep="dispute"><summary>${o.dispute.kind === 'refund' ? I.info : dispIco('scales')}<b>${o.dispute.kind === 'refund' ? 'Покупатель просит вернуть деньги' : 'Покупатель открыл спор'}</b>${I.chevD}</summary><small>${o.status === 'dispute' ? 'Напишите покупателю в чате и узнайте, что случилось. Помогите решить вопрос или оформите возврат в меню «…». Если не договоритесь, подключится поддержка.' : `Спор открыт ${fmtDT(o.dispute.created_at)}`}</small></details>` : ''}
-        ${o.dispute ? caseBox(`/seller/orders/${o.id}/support-msg`, o.caseMsgs || [], 'seller', 'Покупатель эту переписку не видит', { attach: true, fold: true }) : ''}
+        ${o.dispute?.closed ? closedDispute(o) : o.dispute ? html`<details class="sc-dispute ${o.dispute.kind === 'refund' ? 'is-refund' : ''}" data-keep="dispute"><summary>${o.dispute.kind === 'refund' ? I.info : dispIco('scales')}<b>${o.dispute.kind === 'refund' ? 'Покупатель просит вернуть деньги' : 'Покупатель открыл спор'}</b>${I.chevD}</summary><small>${o.status === 'dispute' ? 'Напишите покупателю в чате и узнайте, что случилось. Помогите решить вопрос или оформите возврат в меню «…». Если не договоритесь, подключится поддержка.' : `Спор открыт ${fmtDT(o.dispute.created_at)}`}</small></details>` : ''}
+        ${o.dispute && !o.dispute.closed ? caseBox(`/seller/orders/${o.id}/support-msg`, o.caseMsgs || [], 'seller', 'Покупатель эту переписку не видит', { attach: true, fold: true }) : ''}
         ${o.refundAmount != null ? html`<div class="sc-sla">${I.refund}<span>Оформлен возврат ${rub(o.refundAmount)}${o.refundAmount < o.amount ? ` из ${rub(o.amount)}` : ''}</span></div>` : ''}
       </section>
       ${o.review ? html`<section class="sc-box sc-rev sc-rev-top">

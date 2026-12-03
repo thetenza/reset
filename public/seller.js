@@ -40,7 +40,9 @@
       $$('[data-c]', mbody).forEach((b) => b.addEventListener('click', () => { done = true; resolve(b.dataset.c === '1'); closeModal(); }));
     });
   }
-  modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('[data-modal-close]')) closeModal(); });
+  // разбор 19: закрываем по клику на фон, только если и нажали на фоне (выделение текста, отпущенное снаружи, не закрывает)
+  let downOnBg = false; modal.addEventListener('pointerdown', (e) => { downOnBg = e.target === modal; });
+  modal.addEventListener('click', (e) => { if ((e.target === modal && downOnBg) || e.target.closest('[data-modal-close]')) closeModal(); downOnBg = false; });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeModal(); closePops(); } });
 
   // Окно «Когда отправить» (автосообщения)
@@ -848,7 +850,7 @@
     let cur = $('input[name="account"]:checked', f);
     if (!cur) { cur = $$('.sz-wd-acc:not([hidden]) input', f)[0] || $('input[name="account"][value="new"]', f); cur.checked = true; }
     $('[data-wd-current]', f).textContent = cur.dataset.wdLabel;
-    const isNew = cur.value === 'new'; const box = $('[data-wd-new]', f); box.hidden = !isNew;
+    const isNew = cur.value === 'new'; const box = $('[data-wd-new]', f); box.hidden = !isNew; $('[data-wd-accrow]', f)?.classList.toggle('is-new', isNew);
     const det = $('[data-wd-details]', f); det.required = isNew; det.placeholder = WD_PH[m] || '';
   }
   document.addEventListener('change', (e) => {
@@ -887,17 +889,21 @@
     if (hid) hid.value = payRub ? String(payRub) : '';
     const money = usd ? usdF : rubF;
     $('[data-wd-out]', f).textContent = usdF(payUsd);
-    const fv = $('[data-wd-feev]', f); if (fv && pct) fv.textContent = `${String(pct * 100).replace('.', ',')}% · ${money(fee)}`;
+    const feeUsd = usd ? fee : Math.max(0, Math.round((payUsd - get / rate) * 100) / 100);
+    const fv = $('[data-wd-feev]', f); if (fv && pct) fv.textContent = `${String(pct * 100).replace('.', ',')}% · ${usdF(feeUsd)}`;
     $('[data-wd-total]', f).textContent = money(get);
-    const fx = $('[data-wd-fx]', f); if (fx) { fx.hidden = usd; $('[data-wd-fxv]', f).textContent = `1 $ = ${rate.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ₽`; }
+    const fx = $('[data-wd-fx]', f); if (fx) { fx.hidden = false; $('[data-wd-fxv]', f).textContent = usd ? 'не нужен, вывод в $' : `1 $ = ${rate.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ₽`; }
     const un = $('[data-wd-unit]', f); if (un) un.textContent = usd ? '$' : '₽';
     const wb = $('[data-wd-box]', f); const lim = $('[data-wd-limits]', f);
     ['[data-wd-getlbl]', '[data-wd-totlbl]'].forEach((s) => { const l = $(s, f); if (l) l.textContent = usd ? 'Придёт в USDT' : 'Придёт на карту'; });
     // разбор 18: сумма не меньше минимума, не больше максимума и не больше баланса — иначе кнопка не отправит
     if (wb && lim) {
       const mn = +wb.dataset.min; const mx = +wb.dataset.max; const av = +wb.dataset.avail;
-      const base = usd ? `Мин. ${usdF(Math.ceil(mn / rate * 100) / 100)}, макс. ${usdF(Math.floor(mx / rate * 100) / 100)} за одну заявку` : `Мин. ${rubF(mn)}, макс. ${rubF(mx)} за одну заявку`;
-      const err = !payRub ? '' : payRub > mx ? `Больше максимума: за одну заявку можно вывести до ${usd ? usdF(Math.floor(mx / rate * 100) / 100) : rubF(mx)}` : payRub > av ? 'Не хватает баланса' : payRub < mn ? `Меньше минимума: от ${usd ? usdF(Math.ceil(mn / rate * 100) / 100) : rubF(mn)}` : '';
+      // разбор 19: лимиты — по сумме, которая придёт (без комиссии), чтобы 100 000 ₽ на карту проходило
+      const mnU = Math.ceil(mn / rate * 100) / 100; const mxU = Math.floor(mx / rate * 100) / 100;
+      const base = usd ? `От ${usdF(mnU)} до ${usdF(mxU)} за одну заявку` : `От ${rubF(mn)} до ${rubF(mx)} на карту за одну заявку`;
+      const gotR = usd ? get * rate : get;
+      const err = !payRub ? '' : gotR > mx + 0.5 ? `За одну заявку — не больше ${usd ? usdF(mxU) : rubF(mx)}. Остальное выведите следующей заявкой` : payRub > av ? 'Не хватает баланса' : gotR < mn - 0.5 ? `Минимум ${usd ? usdF(mnU) : rubF(mn)}` : '';
       lim.textContent = err || base; lim.closest('.sz-wd-hint')?.classList.toggle('is-err', !!err);
       f.dataset.wdErr = err; [inPay, inGet].forEach((i) => i?.closest('.sz-money')?.classList.toggle('is-err', !!err));
     }
@@ -910,7 +916,8 @@
 
   // ---------- Реклама: таблица ставок товары × дни (/seller/ads) ----------
   const adRoot = () => $('[data-ad-plan]');
-  const adNum = (v) => { const n = Number(String(v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
+  // разбор 19: «4,83 $» и «5 ₽» тоже читаются — значки валют и пробелы убираем
+  const adNum = (v) => { const n = Number(String(v).replace(/[^\d.,-]/g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
   const adRows = () => $$('[data-row]', adRoot()).filter((r) => !r.hidden);
   // разбор 15: реклама в долларах; ставку можно вводить в $ или ₽, на сервер уходит ₽ по курсу ЦБ
   const adRate = () => +adRoot()?.dataset.rate || 80;
@@ -941,7 +948,7 @@
       const wrong = Number.isNaN(v) || (v > 0 && v < min);
       const del = !wrong && o > 0 && v === 0;
       c.classList.toggle('is-changed', !wrong && v !== o && !del); c.classList.toggle('is-del', del); c.classList.toggle('is-bad', wrong);
-      c.placeholder = del ? String(o) : '—';
+      c.placeholder = del ? String(o) : '0 $';
       if (wrong) { bad++; return; }
       if (v !== o) { n++; const pid = c.closest('tr').dataset.p; if (del) { nDel++; pDel.add(pid); } else { nNew++; pNew.add(pid); } if (v > o) pay += v - o; else back += o - v; }
     });
@@ -1349,8 +1356,9 @@ document.addEventListener('click', (e) => {
 (() => {
   const KEY = 'reset:ch-kind';
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
-  const apply = () => { const st = load(); document.querySelectorAll('.ch-card[data-chart]').forEach((c) => { const k = st[c.dataset.chart] || 'line'; c.classList.toggle('is-bars', k === 'bar'); c.querySelectorAll('[data-ch-kind]').forEach((b) => b.classList.toggle('is-on', b.dataset.chKind === k)); }); };
-  document.addEventListener('click', (e) => { const b = e.target.closest('[data-ch-kind]'); if (!b) return; const c = b.closest('.ch-card'); const st = load(); st[c.dataset.chart] = b.dataset.chKind; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} apply(); });
+  // разбор 19: один общий переключатель для всех графиков
+  const apply = () => { const k = load().all || 'line'; document.querySelectorAll('.ch-card[data-chart]').forEach((c) => c.classList.toggle('is-bars', k === 'bar')); document.querySelectorAll('[data-ch-kind]').forEach((b) => b.classList.toggle('is-on', b.dataset.chKind === k)); };
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-ch-kind]'); if (!b) return; try { localStorage.setItem(KEY, JSON.stringify({ all: b.dataset.chKind })); } catch {} apply(); });
   new MutationObserver(() => { if (document.querySelector('.ch-card[data-chart]:not([data-kind-ok])')) { document.querySelectorAll('.ch-card[data-chart]').forEach((c) => { c.dataset.kindOk = '1'; }); apply(); } }).observe(document.documentElement, { childList: true, subtree: true });
   apply();
 })();
@@ -1377,7 +1385,7 @@ document.addEventListener('click', (e) => {
     };
     const y = st.y; const m = st.m; const ny = m === 11 ? y + 1 : y; const nm = (m + 1) % 12;
     const preset = [['Сегодня', 0], ['7 дней', 6], ['30 дней', 29], ['3 месяца', 90], ['Год', 364]];
-    pop.innerHTML = `<div class="sz-cal-top"><button type="button" class="sz-ibtn" data-cal-nav="-1" aria-label="Раньше">‹</button><span>${st.b ? 'Период выбран' : 'Выберите конец периода'}</span><button type="button" class="sz-ibtn" data-cal-nav="1" aria-label="Позже">›</button></div>
+    pop.innerHTML = `<div class="sz-cal-top"><button type="button" class="sz-ibtn" data-cal-nav="-1" aria-label="Раньше"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span>${st.b ? 'Выберите начало, затем конец периода' : 'Теперь выберите конец периода'}</span><button type="button" class="sz-ibtn" data-cal-nav="1" aria-label="Позже"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div>
       <div class="sz-cal-ms">${month(y, m)}${month(ny, nm)}</div>
       <div class="sz-cal-foot"><div class="sz-cal-pre">${preset.map(([t, n]) => `<button type="button" data-cal-pre="${n}">${t}</button>`).join('')}</div><button type="button" class="sz-btn sz-btn-main" data-cal-go ${st.b ? '' : 'disabled'}>Применить</button></div>`;
   }

@@ -1211,12 +1211,12 @@ function dealBlock(o) {
 // Используется и на странице заказа, и в «Сообщениях» под перепиской (решение Arthur 30.11).
 // Спор: личная переписка стороны с поддержкой (решение Arthur 01.12) — у покупателя и у продавца одинаковый блок
 const caseImgs = (m) => { try { const a = m.images ? JSON.parse(m.images) : []; return a.length ? html`<span class="msg-imgs case-imgs n${Math.min(a.length, 4)}">${a.map((u) => chatPhoto(u, html`<a href="${u}" target="_blank" rel="noopener" data-img-open><img src="${u}" alt="Фото" loading="lazy"></a>`))}</span>` : ''; } catch { return ''; } };
-export function caseBox(action, msgs, me, note, { attach = false, fold = false } = {}) {
+export function caseBox(action, msgs, me, note, { attach = false, fold = false, lock = null, open = true } = {}) {
   const head = html`<b>Поддержка по спору</b><small>${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 13)} ${note}</small>`;
   // кабинет продавца (разбор 8): окно сворачивается как блок спора, «Выровнять» ставит его вровень с чатом покупателя
-  if (fold) return html`<details class="case-box case-fold" data-case open>
+  if (fold) return html`<details class="case-box case-fold ${lock ? 'is-closed' : ''}" data-case ${open ? raw('open') : ''}>
     <summary class="case-h"><span class="case-h-t">${head}</span>${msgs.some((m) => m.sender !== me && !m.read_at) ? html`<span class="case-new" data-tip="Новое сообщение от поддержки" aria-label="Новое сообщение от поддержки"></span>` : ''}<button type="button" class="case-align" data-case-align data-tip="Выровнять с чатом покупателя" aria-label="Выровнять с чатом покупателя">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v6M9 6l3 3 3-3M12 21v-6M9 18l3-3 3 3M4 12h16"/></svg>')}</button><span class="case-chev" aria-hidden="true">${raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>')}</span></summary>
-    ${caseBody(action, msgs, me, attach)}
+    ${caseBody(action, msgs, me, attach, lock)}
     <span class="case-edge" data-case-edge data-tip="Потяните, чтобы изменить высоту" aria-hidden="true"></span>
   </details>`;
   return html`<section class="case-box" data-case>
@@ -1224,12 +1224,13 @@ export function caseBox(action, msgs, me, note, { attach = false, fold = false }
     ${caseBody(action, msgs, me, attach)}
   </section>`;
 }
-function caseBody(action, msgs, me, attach) {
+function caseBody(action, msgs, me, attach, lock = null) {
   return html`
     <div class="case-list" data-case-list>${msgs.length ? [...msgs].reverse().map((m) => html`<div class="case-m ${m.sender === me ? 'is-me' : ''}">${m.sender === me ? '' : html`<i>Поддержка RESET</i>`}${caseImgs(m)}${m.body}<time>${timeShort(m.created_at)}</time></div>`)
       : html`<p class="case-empty">Поддержка напишет сюда, если понадобятся подробности. Можете сами объяснить, что случилось.</p>`}</div>
+    ${lock?.ro ? html`<div class="case-ro">${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 15)}<span><b>Только для чтения</b><small>Спор закрыт ${fmtDT(lock.at)}. Писать сюда можно было сутки после закрытия</small></span></div>` : html`${lock ? html`<p class="case-left">Спор закрыт. Написать поддержке можно до ${fmtDT(lock.until)}</p>` : ''}
     <div class="case-pics" data-case-pics hidden></div>
-    <form class="case-form" method="post" action="${action}" data-case-form>${attach ? html`<label class="case-clip" data-tip="Прикрепить фото" aria-label="Прикрепить фото">${raw('<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>')}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden data-case-file></label>` : ''}<textarea name="body" rows="1" maxlength="2000" required placeholder="Написать поддержке" aria-label="Сообщение поддержке"></textarea><button type="submit" class="case-send" aria-label="Отправить">${raw('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M3.5 20.2 21 12 3.5 3.8l.02 6.38L15 12 3.52 13.82z"/></svg>')}</button></form>`;
+    <form class="case-form" method="post" action="${action}" data-case-form>${attach ? html`<label class="case-clip" data-tip="Прикрепить фото" aria-label="Прикрепить фото">${raw('<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>')}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden data-case-file></label>` : ''}<textarea name="body" rows="1" maxlength="2000" required placeholder="Написать поддержке" aria-label="Сообщение поддержке"></textarea><button type="submit" class="case-send" aria-label="Отправить">${raw('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M3.5 20.2 21 12 3.5 3.8l.02 6.38L15 12 3.52 13.82z"/></svg>')}</button></form>`}`;
 }
 // Статус заказа одной строкой (вместо блока «Безопасная сделка», решение Arthur 01.12): коротко и без цветных рамок
 function statusLine(o) {
