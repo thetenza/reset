@@ -3812,3 +3812,23 @@ button.od-repeat { border: 0; font-family: inherit; cursor: pointer; }
 .bo-c .g7-who .of-store { overflow: hidden; text-overflow: ellipsis; min-width: 2.5em; }
 .bo-c .g7-who .g7-rate { flex: none; }
 .bo-c .g7-sold { color: var(--muted); white-space: nowrap; }
+/* ===== Разбор 17 ===== */
+/* Кнопка поддержки: объёмный градиент, мягкий глянец сверху и блик, который пробегает раз в 8 секунд и при наведении */
+.sup-fab .sup-fab-bg { fill: url(#supG) !important; }
+.sup-fab .sup-fab-shine { transform-box: view-box; animation: supShine 8s ease-in-out .8s infinite both; }
+.sup-fab:hover .sup-fab-shine { animation: supShineH .9s ease-in-out 1 both; }
+@keyframes supShine { 0% { transform: translateX(0); } 14%, 100% { transform: translateX(72px); } }
+@keyframes supShineH { from { transform: translateX(0); } to { transform: translateX(72px); } }
+@media (prefers-reduced-motion: reduce) { .sup-fab .sup-fab-shine { animation: none; opacity: 0; } }
+/* «Лучшее предложение»: название жирнее, как в списке; магазин и оценка плотнее и чуть ниже */
+.g7-best-t { font-weight: 500; }
+.bo-c .g7-best-tm { gap: 6px; }
+.bo-c .g7-who { gap: 3px; margin-top: 2px; }
+.bo-c .g7-who .g7-rate { margin-left: 2px; }
+/* Варианты «Лучшего предложения» в одну строку (для выбора): ol-1, ol-2, ol-3 */
+.ol-1 .g7-meta, .ol-2 .g7-meta { display: flex !important; align-items: baseline; gap: 4px; white-space: nowrap; overflow: hidden; }
+.ol-1 .g7-who, .ol-2 .g7-who { min-width: 0; flex: 0 1 auto; margin: 0; }
+.ol-1 .g7-sold, .ol-2 .g7-sold { flex: none; }
+.ol-1 .g7-sold::before, .ol-2 .g7-sold::before { content: '·'; margin-right: 4px; color: var(--muted); }
+.ol-2 .g7-rate .muted { display: none; }
+.ol-3 .g7-sold { position: absolute; top: 16px; right: 16px; line-height: 16px; font-size: .78rem; }
