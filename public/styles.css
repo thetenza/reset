@@ -3656,3 +3656,129 @@ a.pp-store-n:hover { color: #ff6a13; }
 .showcase-one .spot-box:has(.spot-col4) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) !important; }
 .spot-col.spot-col4 { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px; }
 @media (max-width: 900px) { .spot-col.spot-col4 { grid-template-columns: minmax(0, 1fr); } }
+/* ===== Разбор 14 ===== */
+/* Главная без «Пополнения»: большой товар той же высоты, что при трёх товарах; четыре маленьких подстраиваются под него */
+.showcase-one .spot-box:has(.spot-col4) { grid-template-columns: minmax(0, 392px) minmax(0, 1fr) !important; align-items: start; }
+.spot-col.spot-col4 { height: 0; min-height: 100%; grid-template-rows: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
+.spot-col.spot-col4 .spot { min-height: 0 !important; overflow: hidden; }
+.spot-col.spot-col4 .spot .spot-media { height: calc(100% - 16px) !important; align-self: center !important; }
+.spot-col.spot-col4 .spot-title { -webkit-line-clamp: 2 !important; }
+@media (max-width: 900px) { .showcase-one .spot-box:has(.spot-col4) { grid-template-columns: minmax(0, 1fr) !important; } .spot-col.spot-col4 { height: auto; } }
+.spot-box:has(.spot-col4) .spot-big { width: 100%; min-width: 0; }
+@media (min-width: 901px) {
+  .showcase-one .spot-box:has(.spot-col4) { grid-template-columns: 357px minmax(0, 1fr) !important; }
+  .spot-box:has(.spot-col4) .spot-big { width: 357px; height: 357px !important; aspect-ratio: auto !important; }
+  .spot-col.spot-col4 { height: 357px; min-height: 0; }
+}
+/* «Лучшее предложение»: жирная цена слева, зачёркнутая справа; картинка мягко переходит в фон карточки */
+.g7-prices { display: inline-flex; align-items: baseline; gap: 10px; }
+.g7-prices s { order: 0 !important; margin: 0 !important; }
+.g7-best-img { overflow: hidden; }
+.g7-best-img .g7-bg { display: none; }
+.g7-best-img .g7-fg { position: relative; z-index: 1; }
+.g7-best-img::after { content: ''; position: absolute; z-index: 2; left: 0; right: 0; bottom: -1px; height: 42%; background: linear-gradient(to bottom, transparent, #f1e6fb 92%); pointer-events: none; }
+.g7-badge { z-index: 3; }
+[data-theme="dark"] .g7-best-img::after { background: linear-gradient(to bottom, transparent, #2d2640 92%); }
+.g7-best.lb-lav { background: linear-gradient(180deg, #f1e6fb 0%, #f6ecf6 55%, #fff1e8 100%); }
+[data-theme="dark"] .g7-best.lb-lav { background: linear-gradient(180deg, #2d2640, #302733 60%, #33271f); }
+/* вариант Б: квадратная картинка целиком, по бокам — она же размытая */
+.bo-b .g7-best-img .g7-bg { display: block; position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); object-fit: cover; filter: blur(22px) saturate(1.2); opacity: .9; }
+.bo-b .g7-best-img .g7-fg { width: auto; height: 100%; aspect-ratio: 1; margin: 0 auto; object-fit: cover; }
+.bo-b .g7-best-img::after { height: 30%; }
+/* вариант В: без большой картинки — маленький квадрат слева от названия */
+.bo-c .g7-best-img { position: absolute; left: 16px; top: 52px; width: 84px; height: 84px; aspect-ratio: 1; border-radius: 16px; }
+.bo-c .g7-best-img::after { display: none; }
+.bo-c .g7-badge { position: fixed; display: none; }
+.bo-c { position: relative; padding-top: 44px; }
+.bo-c::before { content: '★ Лучшее предложение'; position: absolute; left: 16px; top: 14px; font-size: .78rem; font-weight: 600; color: #6a3fd6; }
+.bo-c .g7-best-in { padding-top: 8px; }
+.bo-c .g7-best-t, .bo-c .of-meta { margin-left: 98px; min-height: 0; }
+.bo-c .g7-best-t { min-height: 3.2em; }
+/* вариант Г: совсем без картинки */
+.bo-d .g7-best-img { display: none; }
+.bo-d { position: relative; padding-top: 40px; }
+.bo-d::before { content: '★ Лучшее предложение'; position: absolute; left: 16px; top: 16px; font-size: .78rem; font-weight: 600; color: #6a3fd6; }
+.bo-d .g7-best-t { font-size: 1.12rem; font-weight: 600; }
+
+/* Обложка игры: градиент плотнее, подпись крупнее и тем же шрифтом, что цены */
+.g7-cap { padding: 70px 16px 14px; background: linear-gradient(to top, rgba(12, 8, 22, .94) 0%, rgba(12, 8, 22, .78) 38%, rgba(12, 8, 22, .35) 72%, transparent 100%); }
+.g7-cap p { font-family: "Onest", var(--font); font-weight: 500; font-size: .95rem; line-height: 1.32; letter-spacing: -.005em; text-shadow: 0 1px 8px rgba(0, 0, 0, .35); }
+
+/* Кнопки «Купить» чуть тоньше: список, лучшее предложение, страница товара */
+.of-buy, .of-row2 .of-buy { font-weight: 550 !important; }
+.of-row2 .of-buy { min-height: 44px; }
+.g7-best-btn { font-weight: 550; padding: 11px 22px; }
+.pp-buy-btn { font-weight: 600 !important; min-height: 50px; }
+
+/* Блок покупки: стеклянный фон, чтобы выделялся; сердце ближе к «Купить» */
+.pp-buy-card { background: linear-gradient(160deg, rgba(240, 232, 255, .72), rgba(255, 255, 255, .55) 55%, rgba(255, 240, 230, .62)) !important; backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3); border: 1px solid rgba(255, 255, 255, .85) !important; box-shadow: 0 10px 34px rgba(80, 50, 140, .10), inset 0 1px 0 rgba(255, 255, 255, .9) !important; }
+[data-theme="dark"] .pp-buy-card { background: linear-gradient(160deg, rgba(70, 58, 100, .45), rgba(40, 36, 52, .55) 55%, rgba(80, 52, 40, .38)) !important; border-color: rgba(255, 255, 255, .10) !important; box-shadow: 0 10px 34px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .06) !important; }
+.pp-buy-actions { gap: 6px; }
+.fav-a .pp-fav { background: rgba(255, 255, 255, .7); }
+[data-theme="dark"] .fav-a .pp-fav { background: rgba(255, 255, 255, .08); }
+.pp-fav svg { color: #ff6a13; }
+/* Б: сердце кружком в углу у цены (как на скрине 3 слева) */
+.fav-b .pp-fav { top: 20px; right: 20px; width: 46px; height: 46px; min-height: 46px; background: rgba(255, 255, 255, .7); }
+.fav-b .pp-price-row { padding-right: 56px; }
+/* В: строка «В избранное» под «Купить» */
+.fav-c .pp-buy-actions { gap: 10px; }
+.fav-c .pp-fav { gap: 7px; font-weight: 500; color: var(--text); padding: 2px 0; }
+.fav-c .pp-fav svg { width: 18px; height: 18px; }
+/* никакой вспышки и рамки при нажатии */
+.pp-fav, .pp-fav.is-flash, .pp-fav.is-flash span, .pp-fav.is-flash svg { animation: none !important; outline: none; }
+
+/* Галочки и радиокнопки: выбранное — тем же цветом, что и остальные выбранные пункты (чёрный на светлой теме, белый на тёмной) */
+.pp-form .choice::before, .pp-form .seg.seg-list .choice::before { width: 18px; height: 18px; }
+.pp-form .choice:has(input[type=checkbox]:checked)::before, .pp-form .seg.seg-list .choice:has(input[type=checkbox]:checked)::before { background-color: var(--text) !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.2 4.2L18.5 7.8'/%3E%3C/svg%3E") !important; background-size: 14px !important; background-position: center !important; background-repeat: no-repeat !important; box-shadow: none !important; -webkit-mask: none !important; opacity: 1 !important; }
+[data-theme="dark"] .pp-form .choice:has(input[type=checkbox]:checked)::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23161320' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.2 4.2L18.5 7.8'/%3E%3C/svg%3E") !important; }
+.pp-form .seg.seg-list .choice:has(input[type=radio]:checked)::before { background: radial-gradient(circle, var(--surface) 0 3px, var(--text) 3.5px) !important; box-shadow: none !important; }
+/* вариант: оранжевые (для сравнения на картинке) */
+.chk-orange .pp-form .choice:has(input[type=checkbox]:checked)::before { background-color: #ff6a13 !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.2 4.2L18.5 7.8'/%3E%3C/svg%3E") !important; }
+.chk-orange .pp-form .seg.seg-list .choice:has(input[type=radio]:checked)::before { background: radial-gradient(circle, #fff 0 3px, #ff6a13 3.5px) !important; }
+.chk-ring .pp-form .seg.seg-list .choice:has(input[type=radio]:checked)::before { background: radial-gradient(circle, var(--text) 0 4px, transparent 4.5px) !important; box-shadow: inset 0 0 0 2px var(--text) !important; }
+
+/* Покупки: название товара в заказе — ссылка на страницу товара */
+.od-title-link { font-weight: 700; color: var(--text); text-decoration: none; }
+.od-title-link:hover { color: #ff6a13; text-decoration: underline; text-underline-offset: 3px; }
+button.od-repeat { border: 0; font-family: inherit; cursor: pointer; }
+.toast-x { margin-left: 6px; border: 0; background: none; color: var(--muted); font-size: 1.1rem; line-height: 1; cursor: pointer; padding: 2px 4px; border-radius: 6px; }
+.toast-x:hover { color: var(--text); background: var(--surface-2); }
+.fav-b .pp-fav { background: rgba(20, 10, 40, .06); }
+[data-theme="dark"] .fav-b .pp-fav { background: rgba(255, 255, 255, .08); }
+.g7-cap p { font-size: .9rem; -webkit-line-clamp: 3; }
+/* Кнопка поддержки: пузырь как на скрине 5 — только «?» поменьше и блик */
+.sup-fab .sup-fab-bg { fill: #ff6a13; }
+.sup-fab .sup-fab-hl { stroke: rgba(255, 255, 255, .55); }
+/* Подвал: правила на виду, оферта и политика — мелко внизу. Варианты: ft-a / ft-b (основной) / ft-c */
+.footer-grid { grid-template-columns: minmax(240px, 1.6fr) repeat(3, minmax(0, 1fr)); }
+.footer-bottom { align-items: center; gap: 14px; }
+.ft-rules, .ft-legal-a, .ft-legal-c, .ft-legal-b { display: none; }
+.ft-legal-b { font-size: .72rem; color: color-mix(in srgb, var(--muted) 70%, transparent); }
+.ft-legal-b a, .ft-legal-a a { color: inherit; text-decoration: none; }
+.ft-legal-b a:hover, .ft-legal-a a:hover { text-decoration: underline; }
+.ft-b .ft-legal-b { display: inline; }
+.ft-a .ft-legal-a { display: inline; font-size: .74rem; margin-left: auto; opacity: .7; }
+.footer-col a.ft-rule { font-weight: 600; }
+/* В: правила крупными плашками сверху, документы спрятаны в свёрнутое «Документы» */
+.ft-c .ft-rules { display: flex; gap: 10px; margin-bottom: 22px; }
+.ft-c .ft-rules a { padding: 10px 16px; border-radius: 12px; background: var(--surface-2); color: var(--text); text-decoration: none; font-weight: 600; font-size: .92rem; }
+.ft-c .ft-rules a:hover { background: color-mix(in srgb, #ff6a13 12%, var(--surface-2)); }
+.ft-c .footer-col a.ft-rule { display: none; }
+.ft-c .ft-legal-c { display: block; font-size: .72rem; margin-left: auto; }
+.ft-legal-c summary { cursor: pointer; list-style: none; opacity: .6; } .ft-legal-c summary::-webkit-details-marker { display: none; }
+.ft-legal-c[open] { display: flex; gap: 10px; } .ft-legal-c a { color: var(--muted); text-decoration: none; }
+@media (max-width: 900px) { .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Кружок цвета (для сравнения): оранжево-фиолетовый и фиолетовый стиль */
+.accent-dot { background: conic-gradient(#ff6a13 0 33%, #c2489e 0 66%, #7c4dff 0); }
+:root[data-accent="duo"] { --accent: #e8572e; --accent-2: #b54bd0; --grad: linear-gradient(135deg, #ff8a3d 0%, #e0483f 45%, #8b5cf6 100%); --accent-soft: #f6ebfb; --link: #9b4fd6; }
+:root[data-accent="violet"] { --accent: #7c4dff; --accent-2: #9b7bff; --grad: linear-gradient(135deg, #a78bfa 0%, #7c4dff 55%, #6236e6 100%); --accent-soft: #efe9ff; --link: #6a3fe0; }
+:root[data-accent="duo"] .lg1 { fill: #ff6a13; } :root[data-accent="duo"] .lg2 { fill: #8b5cf6; }
+:root[data-accent="violet"] .lg1 { fill: #7c4dff; } :root[data-accent="violet"] .lg2 { fill: #b9a2ff; }
+:root[data-accent="duo"] .pp-buy-btn, :root[data-accent="duo"] .g7-best-btn, :root[data-accent="duo"] .tp2-btn { background: linear-gradient(135deg, #ff7a2a, #9b5cf6) !important; color: #fff !important; }
+:root[data-accent="violet"] .pp-buy-btn, :root[data-accent="violet"] .g7-best-btn, :root[data-accent="violet"] .tp2-btn { background: #7c4dff !important; color: #fff !important; }
+:root[data-accent="duo"] .sup-fab .sup-fab-bg { fill: #c2489e; } :root[data-accent="violet"] .sup-fab .sup-fab-bg { fill: #7c4dff; }
+:root[data-accent="duo"] .sup-fab .sup-fab-ico { filter: drop-shadow(0 8px 16px rgba(160, 70, 200, .35)); } :root[data-accent="violet"] .sup-fab .sup-fab-ico { filter: drop-shadow(0 8px 16px rgba(124, 77, 255, .35)); }
+:root[data-accent="duo"] .glass-orange, :root[data-accent="violet"] .glass-orange { border-color: color-mix(in srgb, var(--accent) 45%, transparent) !important; }
+:root[data-accent="duo"] .pp-fav svg { color: #c2489e; } :root[data-accent="violet"] .pp-fav svg { color: #7c4dff; }
+:root[data-accent="duo"] .showcase .glass.glass-orange { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 0 0 1.5px rgba(214, 90, 140, .8), 0 0 30px rgba(230, 90, 60, .3), 0 0 70px rgba(150, 80, 255, .35) !important; }
+:root[data-accent="violet"] .showcase .glass.glass-orange { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 0 0 1.5px rgba(140, 100, 255, .8), 0 0 30px rgba(124, 77, 255, .4), 0 0 70px rgba(124, 77, 255, .25) !important; }

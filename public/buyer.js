@@ -707,14 +707,18 @@ document.addEventListener('click', (e) => {
 });
 
 // Маленькое уведомление снизу по центру — одно на весь сайт
-window.resetToast = (text, warn = false) => {
+window.resetToast = (text, warn = false, closable = false) => {
   document.querySelectorAll('.toast').forEach((t) => t.remove());
   const n = document.createElement('div'); n.className = `toast${warn ? ' is-warn' : ''}`; n.setAttribute('role', 'status');
   n.innerHTML = warn ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></svg>'
     : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   n.append(document.createTextNode(text)); document.body.append(n);
-  setTimeout(() => n.classList.add('is-out'), warn ? 4200 : 2200); setTimeout(() => n.remove(), warn ? 4600 : 2600);
+  // Разбор 14: подсказка с крестиком держится 10 секунд
+  const ms = closable ? 10000 : warn ? 4200 : 2200;
+  if (closable) { const x = document.createElement('button'); x.type = 'button'; x.className = 'toast-x'; x.setAttribute('aria-label', 'Закрыть'); x.textContent = '×'; x.onclick = () => n.remove(); n.append(x); }
+  setTimeout(() => n.classList.add('is-out'), ms); setTimeout(() => n.remove(), ms + 400);
 };
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-toast-x]'); if (b) window.resetToast(b.dataset.toastX, true, true); });
 
 // «Сообщения»: чат по высоте экрана, чтобы поле ввода было видно сразу, а снизу выглядывала полоска «ниже детали заказа».
 // Кнопка «Детали заказа» мигает, пока покупатель её не заметит (наведение или клик) — потом в этом диалоге больше никогда.

@@ -80,7 +80,8 @@ const glyph = (name, size = 22) => svgIcon(glyphs[name] || glyphs.bolt, size);
 const brandIco = {
   steam: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z"/></svg>',
   ps: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8.984 2.596v17.547l3.915 1.261V6.688c0-.69.304-1.151.794-.991.636.18.76.814.76 1.505v5.875c2.441 1.193 4.362-.002 4.362-3.152 0-3.237-1.126-4.675-4.438-5.827-1.307-.448-3.728-1.186-5.39-1.502zm4.656 16.241l6.296-2.275c.715-.258.826-.625.246-.818-.586-.192-1.637-.139-2.357.123l-4.205 1.5V14.98l.24-.085s1.201-.42 2.913-.615c1.696-.18 3.785.03 5.437.661 1.848.601 2.04 1.472 1.576 2.072-.465.6-1.622 1.036-1.622 1.036l-8.544 3.107V18.86zM1.807 18.6c-1.9-.545-2.214-1.668-1.352-2.32.801-.586 2.16-1.052 2.16-1.052l5.615-2.013v2.313L4.205 17c-.705.271-.825.632-.239.826.586.195 1.637.15 2.343-.12L8.247 17v2.074c-.12.03-.256.044-.39.073-1.939.331-3.996.196-6.038-.479z"/></svg>',
-  gta: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M1.5 4h4.6l3.4 11.2L12.9 4h4.6l-5.6 16H7.1zM18.4 4H22.5v16h-4.1z"/></svg>',
+  // Разбор 14: «VI» как на обложке игры — закатный градиент с тёмной обводкой
+  gta: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" class="vi-ico"><defs><linearGradient id="viGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d5be0"/><stop offset=".38" stop-color="#b43fd6"/><stop offset=".62" stop-color="#ff4fa0"/><stop offset="1" stop-color="#ffb04a"/></linearGradient></defs><g fill="url(#viGrad)" stroke="#3b0b55" stroke-width="1.3" stroke-linejoin="round"><path d="M.9 3.4h5l2.5 8.6 2.5-8.6h5l-5.3 17.2H6.2z"/><path d="M16.7 3.4h5.5v17.2h-5.5z"/></g><path d="M1.9 4.1h3.6M12 4.1h3.6M17.5 4.1h4" stroke="#ffb02e" stroke-width=".9"/></svg>',
   xbox: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M4.102 21.033C6.211 22.881 8.977 24 12 24c3.026 0 5.789-1.119 7.902-2.967 1.877-1.912-4.316-8.709-7.902-11.417-3.582 2.708-9.779 9.505-7.898 11.417zm11.16-14.406c2.5 2.961 7.484 10.313 6.076 12.912C23.002 17.48 24 14.861 24 12.004c0-3.34-1.365-6.362-3.57-8.536 0 0-.027-.022-.082-.042-.063-.022-.152-.045-.281-.045-.592 0-1.985.434-4.805 3.246zM3.654 3.426c-.057.02-.082.041-.086.042C1.365 5.642 0 8.664 0 12.004c0 2.854.998 5.473 2.661 7.533-1.401-2.605 3.579-9.951 6.08-12.91-2.82-2.813-4.216-3.245-4.806-3.245-.131 0-.223.021-.281.046v-.002zM12 3.551S9.055 1.828 6.755 1.746c-.903-.033-1.454.295-1.521.339C7.379.646 9.659 0 11.984 0H12c2.334 0 4.605.646 6.766 2.085-.068-.046-.615-.372-1.52-.339C14.946 1.828 12 3.545 12 3.545v.006z"/></svg>',
   tg: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>',
   apple: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>',
@@ -189,27 +190,27 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
     ${quickItems(categories).map((c) => html`<a href="/c/${c.slug}" class="qn qn-${c.theme} qn-s-${c.top}" title="${c.short || c.name}"><span class="qn-ico">${raw(QN_ICO[c.slug] || `<b>${c.name.slice(0, 1)}</b>`)}</span><span class="qn-txt"><b>${c.name}</b></span></a>`)}
   </nav>` : ''}
 <main id="main" class="${theme ? `theme-${theme}` : ''}">${body}</main>
-<footer class="site-footer">
+<footer class="site-footer ft-b">
+  <div class="wrap ft-rules"><a href="/docs/rules">Правила площадки</a><a href="/docs/seller-rules">Правила для продавцов</a></div>
   <div class="wrap footer-grid">
     <div class="footer-brand"><a class="logo" href="/">${logo()}</a><p class="muted small">Маркетплейс цифровых товаров: игры, пополнение, подписки и сервисы. Деньги хранятся у нас, пока вы не получите товар.</p></div>
     <nav class="footer-col" aria-label="Покупателям"><b>Покупателям</b>
       <a href="${categories[0] ? `/c/${categories[0].slug}` : '/'}">Каталог</a>
-      <a href="/support">Помощь</a>
-      <a href="/docs/rules">Как проходит сделка</a></nav>
+      <a href="/docs/rules#deal">Как проходит сделка</a>
+      <a class="ft-rule" href="/docs/rules">Правила площадки</a></nav>
     <nav class="footer-col" aria-label="Продавцам"><b>Продавцам</b>
       <a href="/sell">Стать продавцом</a>
-      <a href="/docs/seller-rules">Правила для продавцов</a></nav>
-    <nav class="footer-col" aria-label="Документы"><b>Документы</b>
-      <a href="/docs/rules">Правила площадки</a>
-      <a href="/docs/offer">Публичная оферта</a>
-      <a href="/docs/privacy">Политика конфиденциальности</a></nav>
+      <a class="ft-rule" href="/docs/seller-rules">Правила для продавцов</a></nav>
     <nav class="footer-col" aria-label="Связь"><b>Связь</b>
       ${support ? html`<button type="button" class="footer-link" data-sup-open>Написать в поддержку</button>` : html`<a href="/support">Написать в поддержку</a>`}
-      <button type="button" class="footer-link foot-bug" data-bug-open>Сообщить об ошибке</button></nav>
+      <button type="button" class="footer-link foot-bug" data-bug-open>Сообщить об ошибке</button>
+      ${S.email ? html`<a href="mailto:${S.email}">${S.email}</a>` : ''}</nav>
   </div>
   <div class="wrap footer-bottom muted small">
-    <span>© ${new Date().getFullYear()} ${config.brand}</span>
-    <span><button type="button" class="accent-dot" data-accent-toggle aria-label="Переключить цвет оформления (оранжевый / зелёный)" title="Оранжевый / зелёный стиль"></button>${S.email ? html` · <a href="mailto:${S.email}">${S.email}</a>` : ''}</span>
+    <span>© ${new Date().getFullYear()} ${config.brand}<span class="ft-legal-b"> · Пользуясь сайтом, вы принимаете <a href="/docs/offer">оферту</a> и <a href="/docs/privacy">политику конфиденциальности</a></span></span>
+    <span class="ft-legal-a"><a href="/docs/offer">Оферта</a> · <a href="/docs/privacy">Конфиденциальность</a></span>
+    <details class="ft-legal-c"><summary>Документы</summary><a href="/docs/offer">Публичная оферта</a><a href="/docs/privacy">Политика конфиденциальности</a></details>
+    <span><button type="button" class="accent-dot" data-accent-toggle aria-label="Переключить цвет оформления" title="Цвет оформления"></button></span>
   </div>
 </footer>
 ${user ? '' : authModal()}
@@ -528,11 +529,11 @@ export function gamePage({ user, categories, game, cat, subs, list, best = null,
     </div>
     <aside class="g6-side">
       ${best ? html`<a class="g7-best lb-lav" href="/p/${best.row.slug}" aria-label="Лучшее предложение: ${best.title}">
-        <span class="g7-best-img">${best.images[0] ? html`<img src="${best.images[0]}" alt="" loading="lazy">` : html`<span class="media-placeholder">${mark()}</span>`}<span class="g7-badge">★ Лучшее предложение</span></span>
+        <span class="g7-best-img">${best.images[0] ? html`<img class="g7-bg" src="${best.images[0]}" alt="" aria-hidden="true"><img class="g7-fg" src="${best.images[0]}" alt="" loading="lazy">` : html`<span class="media-placeholder">${mark()}</span>`}<span class="g7-badge">★ Лучшее предложение</span></span>
         <span class="g7-best-in">
           <span class="g7-best-t">${best.title}</span>
           <small class="of-meta">${sellerLine(best, statOf(best))}</small>
-          <span class="g7-best-row"><span class="of-prices">${best.live?.discount ? html`<s>${formatPrice(best.live.fullPrice, best.live.currency).replace(/,00(?=\s)/, '')}</s>` : ''}<b class="of-price">${formatPrice(best.live.price, best.live.currency).replace(/,00(?=\s)/, '')}</b></span><span class="g7-best-btn">Купить</span></span>
+          <span class="g7-best-row"><span class="of-prices g7-prices"><b class="of-price">${formatPrice(best.live.price, best.live.currency).replace(/,00(?=\s)/, '')}</b>${best.live?.discount ? html`<s>${formatPrice(best.live.fullPrice, best.live.currency).replace(/,00(?=\s)/, '')}</s>` : ''}</span><span class="g7-best-btn">Купить</span></span>
         </span></a>` : ''}
       ${safeCard()}
     </aside>
@@ -781,7 +782,7 @@ function supportForm({ user, form = {}, topic = 'order', orderId = '', inline = 
   </form>`;
 }
 function supportWidget(user, fab = true) {
-  return html`${fab ? html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${raw('<svg class="sup-fab-ico" viewBox="0 0 48 48" width="52" height="52" aria-hidden="true"><path class="sup-fab-bg" d="M25 4C36.6 4 46 12.9 46 24S36.6 44 25 44c-3.3 0-6.4-.7-9.2-2L5.5 45.2c-.9.3-1.7-.6-1.4-1.5l3-9.2C5 31.4 4 27.8 4 24 4 12.9 13.4 4 25 4z"/><path class="sup-fab-fg" d="M15.6 19.2a4.4 4.4 0 0 1 8.6 1.2c0 2.9-4.3 3.4-4.3 6M19.9 31h.01M28 19h8M28 24.5h8M28 30h5" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')}</button>` : ''}
+  return html`${fab ? html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${raw('<svg class="sup-fab-ico" viewBox="0 0 48 48" width="52" height="52" aria-hidden="true"><path class="sup-fab-bg" d="M25 4C36.6 4 46 12.9 46 24S36.6 44 25 44c-3.3 0-6.4-.7-9.2-2L5.5 45.2c-.9.3-1.7-.6-1.4-1.5l3-9.2C5 31.4 4 27.8 4 24 4 12.9 13.4 4 25 4z"/><path class="sup-fab-hl" d="M34.5 12.5a14 14 0 0 1 5 7.5" fill="none" stroke-width="2.2" stroke-linecap="round"/><path class="sup-fab-fg" d="M21.2 20.3a3.9 3.9 0 0 1 7.6 1c0 2.6-3.8 3-3.8 5.4M25 31.2h.01" fill="none" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/></svg>')}</button>` : ''}
   <div class="sup" data-sup hidden>
     <div class="sup-box" role="dialog" aria-modal="false" aria-labelledby="sup-t">
       <div class="sup-head"><span class="sup-ava">${mark()}</span><div><b id="sup-t">Поддержка ${config.brand}</b><small>Отвечает человек${S.hours ? html`, ${S.hours}` : ''}. Ответ придёт на почту</small></div>
@@ -1220,7 +1221,7 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
   const d = help.dispute;
   return html`<div class="od">
     <div class="od-top2">
-        <section class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main"><b>${o.title}</b><small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-prod-r"><span class="od-price">${price(o.amount, o.currency)}</span>${repeat && o.slug ? html`<a class="od-repeat" href="/account/orders/${o.id}/repeat">Купить снова</a>` : ''}</span></section>
+        <section class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main">${o.slug ? html`<a class="od-title-link" href="/p/${o.slug}" title="Открыть страницу товара">${o.title}</a>` : html`<b>${o.title}</b>`}<small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-prod-r"><span class="od-price">${price(o.amount, o.currency)}</span>${repeat && o.slug ? (o.status === 'completed' ? html`<a class="od-repeat" href="/account/orders/${o.id}/repeat">Купить снова</a>` : html`<button type="button" class="od-repeat" data-toast-x="Повторить можно только завершённый заказ">Купить снова</button>`) : ''}</span></section>
         ${statusLine(o)}
     </div>
     <div class="od-grid">

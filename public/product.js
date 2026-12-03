@@ -220,10 +220,3 @@ document.addEventListener('click', (e) => {
   };
   tick();
 })();
-
-// Разбор 12: «В избранное» — короткая вспышка слова и сердца при нажатии (сама отметка — в buyer.js)
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('.pp-fav'); if (!b) return;
-  b.classList.remove('is-flash'); void b.offsetWidth; b.classList.add('is-flash');
-  setTimeout(() => b.classList.remove('is-flash'), 950);
-});

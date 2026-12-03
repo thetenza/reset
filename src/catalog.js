@@ -229,9 +229,10 @@ const sorters = {
   popular: (a, b) => (b.sales ?? -1) - (a.sales ?? -1),
   price_asc: (a, b) => minPrice(a) - minPrice(b),
   price_desc: (a, b) => (b.live?.price ?? -1) - (a.live?.price ?? -1),
-  new: (a, b) => (b.row.created_at ?? 0) - (a.row.created_at ?? 0),
+  sales: (a, b) => (b.sales ?? -1) - (a.sales ?? -1),
 };
-export const SORTS = { popular: 'Популярные', price_asc: 'Сначала дешевле', price_desc: 'Сначала дороже', new: 'Новые' };
+// Разбор 14: «По умолчанию» — свой порядок площадки (реклама и лидеры первыми), «Больше продаж» — только по числу продаж
+export const SORTS = { popular: 'По умолчанию', sales: 'Больше продаж', price_asc: 'Сначала дешевле', price_desc: 'Сначала дороже' };
 
 // Товары категории с фильтрами по характеристикам, цене и сортировкой.
 export async function categoryProducts(category, { attrs = {}, sort = 'popular', priceMax = null, q = '', withOut = false } = {}) {
