@@ -3918,3 +3918,59 @@ button.od-repeat { border: 0; font-family: inherit; cursor: pointer; }
   .catalog-pop.cv { position: fixed; top: 64px; left: 12px; right: 12px; z-index: 200; max-height: calc(100dvh - 80px); overflow-y: auto; }
   .cv .cvc { width: auto; }
 }
+
+/* ===== Разбор 21 ===== */
+/* Код в сообщении: без всплывающих плашек — на секунду зелёная рамка и галочка (как в кабинете продавца) */
+.fm-copy.is-done::after { content: none !important; }
+.fm-copy.is-done { border-style: solid; border-color: color-mix(in srgb, #16a34a 55%, transparent); background: color-mix(in srgb, #16a34a 12%, transparent); }
+.fm-copy.is-done::before { content: "✓ "; color: #16a34a; font-weight: 700; }
+/* Каталог: только вид A. «Все N категорий» — заметная кнопка справа от названия раздела и ссылка справа снизу */
+.cv .cvc, .cv .cv-top { display: none !important; }
+.cv .cva { display: grid !important; }
+.cva-hrow { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 4px 12px 8px; }
+.cva-hrow .cva-h { margin: 0; font-size: 1.15rem; }
+.cva-all { display: inline-flex; align-items: center; gap: 2px; padding: 7px 8px 7px 14px; border-radius: 99px; font-size: .86rem; font-weight: 600; background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text) !important; white-space: nowrap; }
+.cva-all:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
+.cva-all svg, .cva-more svg { width: 16px; height: 16px; }
+.cva-pane { display: flex; flex-direction: column; min-height: 100%; }
+.cva-pane[hidden] { display: none; }
+.cva-more { align-self: flex-end; margin-top: auto; padding: 10px 6px 2px; display: inline-flex; align-items: center; gap: 2px; font-size: .86rem; font-weight: 600; color: var(--muted) !important; }
+.cva-more:hover { color: var(--text) !important; }
+@media (max-width: 760px) {
+  .cv .cva { grid-template-columns: 1fr; width: auto; }
+  .cva-secs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; border-right: 0; border-bottom: 1px solid var(--border); padding: 10px; }
+  .cva-secs::-webkit-scrollbar { display: none; }
+  .cva-sec { flex: none; padding: 7px 12px; border-radius: 99px; background: color-mix(in srgb, var(--text) 5%, transparent); font-size: .86rem; }
+  .cva-sec small { display: none; }
+  .cva-panes { padding: 12px 10px; min-height: 0; }
+  .cva-pop { flex-wrap: wrap; gap: 2px; }
+  .cva-tile { width: calc(25% - 2px); padding: 6px 2px; }
+  .cv-img-l { width: 52px; height: 52px; }
+  .cva-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Категория: «Лучшее предложение» ближе к карточке «Все сделки защищены» (как отступ сверху) */
+.g6-side { gap: 14px !important; }
+/* «Купить» в списке предложений категории — чуть тоньше */
+.of-row .of-buy { height: 40px !important; min-height: 0 !important; }
+/* Карточки предложений и «Все сделки защищены»: своё стекло — лёгкий серо-лавандовый оттенок и объём, чтобы отделялись от фона */
+.of-row, .gp-safe-card {
+  background: linear-gradient(180deg, #ffffff 0%, #f5f4f9 100%) !important;
+  border-color: transparent !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), 0 0 0 1px #e8e5ef, 0 6px 18px rgba(40, 24, 90, .06) !important;
+}
+:root[data-theme="dark"] .of-row, :root[data-theme="dark"] .gp-safe-card {
+  background: linear-gradient(180deg, #1f1f24 0%, #1a1a1e 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px #2f2f36, 0 6px 18px rgba(0, 0, 0, .25) !important;
+}
+/* Тёмная тема: текст «Лучшего предложения» светлее */
+:root[data-theme="dark"] .g7-best .g7-meta, :root[data-theme="dark"] .g7-best .g7-sold, :root[data-theme="dark"] .g7-best .muted, :root[data-theme="dark"] .g7-best s { color: #cdc9d4 !important; }
+:root[data-theme="dark"] .g7-best .g7-badge { color: #c4b2ff !important; }
+.g6-side .gp-safe-card { margin-top: 0 !important; }
+/* Мигание после покупки: плавнее и медленнее; «Показать инструкцию» мигает вместе с «Детали заказа» */
+@keyframes detSoft { 0%, 100% { opacity: 0; } 50% { opacity: .42; } }
+.conv-order.is-blink::after, .msg-instr.is-blink::after, .beacon::after { animation: detSoft 2.6s ease-in-out infinite !important; }
+.msg-instr.is-blink { position: relative; }
+.msg-instr.is-blink::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; border: 2px solid var(--text); pointer-events: none; opacity: 0; }
+.conv-order-tip b { display: block; margin-top: 2px; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .msg-instr.is-blink::after { animation: none !important; opacity: .3; } }
+:root[data-theme="dark"] .g7-best.bo-c::before, :root[data-theme="dark"] .g7-best.bo-d::before { color: #c4b2ff !important; }

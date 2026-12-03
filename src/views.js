@@ -113,29 +113,19 @@ const QN_ICO = {
   software: svg('<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 8.5h18M8.5 13l-2 2 2 2M15.5 13l2 2-2 2"/>'),
   social: svg('<circle cx="9" cy="9" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="10" r="2.3"/><path d="M15.5 14.6A4.5 4.5 0 0 1 21 19"/>'),
 };
-// Разбор 20: каталог в двух видах — A (разделы слева, игры справа) и C (компактный: поиск, разделы кнопками, список).
-// Кнопка «Вид» в панели переключает их, чтобы Arthur сравнил; выбор помнит браузер (reset:catView)
+// Каталог (разборы 20–21): вид A — разделы слева, справа популярные игры плитками и список остальных; «Все N категорий» — кнопкой справа сверху и ссылкой справа снизу
 const cvIco = (x, i, big) => (x.cover ? html`<img class="cv-img${big ? ' cv-img-l' : ''}" src="${x.cover}" alt="" loading="lazy">` : html`<span class="cv-img cv-l${i % 8}${big ? ' cv-img-l' : ''}" aria-hidden="true">${x.name.replace(/[^A-Za-zА-Яа-яЁё0-9]/g, '').slice(0, 1)}</span>`);
 function catalogPop(categories) {
   const cats = categories.filter((c) => c.subs?.length);
-  return html`<div class="catalog-pop cv" data-cv>
-    <div class="cv-top"><span class="cv-sw" role="group" aria-label="Вид каталога"><span>Вид</span><button type="button" data-cv-set="a">A</button><button type="button" data-cv-set="c">C</button></span></div>
+  return html`<div class="catalog-pop cv" data-cv data-view="a">
     <div class="cva">
       <nav class="cva-secs" aria-label="Разделы">${cats.map((c, i) => html`<a class="cva-sec${i ? '' : ' is-on'}" href="/c/${c.slug}" data-cv-tab="${i}"><span class="cva-ico">${raw(QN_ICO[c.slug] || '')}</span><span class="cva-name">${c.name}</span><small>${c.subs.length}</small></a>`)}</nav>
       <div class="cva-panes">${cats.map((c, i) => html`<section class="cva-pane" data-cv-pane="${i}"${i ? raw(' hidden') : ''}>
-        <a class="cva-h" href="/c/${c.slug}"><b>${c.name}</b><span>Все ${c.subs.length} →</span></a>
+        <div class="cva-hrow"><b class="cva-h">${c.name}</b><a class="cva-all" href="/c/${c.slug}">Все ${c.subs.length} ${plural(c.subs.length, 'категория', 'категории', 'категорий')} ${icon.chevR}</a></div>
         <div class="cva-pop">${c.subs.slice(0, 7).map((x, k) => html`<a class="cva-tile" href="/c/${x.slug}">${cvIco(x, k, true)}<span>${x.name}</span></a>`)}</div>
         ${c.subs.length > 7 ? html`<div class="cva-list">${c.subs.slice(7, 22).map((x, k) => html`<a class="cv-lnk" href="/c/${x.slug}">${cvIco(x, k + 7)}<span>${x.name}</span></a>`)}</div>` : ''}
+        <a class="cva-more" href="/c/${c.slug}">Весь раздел «${c.name}» ${icon.chevR}</a>
       </section>`)}</div>
-    </div>
-    <div class="cvc">
-      <label class="cvc-q">${icon.search}<input type="search" placeholder="Найти в каталоге: игра, сервис, подписка" aria-label="Найти в каталоге" data-cv-q autocomplete="off" spellcheck="false"></label>
-      <div class="cvc-chips">${cats.map((c, i) => html`<button type="button" class="cvc-chip${i ? '' : ' is-on'}" data-cv-tab="${i}">${c.name}</button>`)}</div>
-      ${cats.map((c, i) => html`<section class="cvc-pane" data-cv-pane="${i}"${i ? raw(' hidden') : ''}>
-        <div class="cvc-list">${c.subs.map((x, k) => html`<a class="cv-lnk" href="/c/${x.slug}" data-cv-name="${x.name.toLowerCase()}">${cvIco(x, k)}<span>${x.name}</span></a>`)}</div>
-        <a class="cv-all" href="/c/${c.slug}">Весь раздел «${c.name}» (${c.subs.length}) →</a>
-      </section>`)}
-      <div class="cvc-res" data-cv-res hidden></div>
     </div>
   </div>`;
 }
@@ -1266,7 +1256,7 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
         ${canRate(o) ? html`<section class="cp-sec od-rate">${rateBox(o, back)}</section>` : ''}
         ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит') : ''}
         <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
-        ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat" href="/account/messages/${o.id}" data-beacon="${o.unread ? '1' : null}">${icon.chat} Чат с продавцом${o.unread ? html`<span class="acct-badge od-chat-n" aria-label="Непрочитанных: ${o.unread}">${o.unread}</span>` : ''}</a>` : ''}
+        ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat" href="/account/messages/${o.id}" data-beacon="${o.unread ? '1' : null}" data-fresh="${o.fresh ? '1' : null}">${icon.chat} Чат с продавцом${o.unread ? html`<span class="acct-badge od-chat-n" aria-label="Непрочитанных: ${o.unread}">${o.unread}</span>` : ''}</a>` : ''}
         ${o.store ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat od-store" href="${o.storeSlug ? `/store/${o.storeSlug}` : '/catalog'}">${svgIcon('<path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M4 10v10h16V10"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/>', 16)} Перейти в магазин продавца</a>` : ''}
       </div>
     </div>
@@ -1531,7 +1521,7 @@ export function messagesPage({ user, categories, dialogs = [], active, orderMode
         <a class="conv-back" href="/account/messages" aria-label="Все диалоги">${icon.back}</a>
         ${thumb(o, 'dlg-img')}
         <div class="conv-info">${o.storeSlug ? html`<a class="conv-store" href="/store/${o.storeSlug}"><b>${o.store}</b></a>` : html`<b>${o.store}</b>`}<span>${o.title} · ${price(o.amount, o.currency)}</span></div>
-        <a class="acc-btn acc-btn-ghost conv-order" href="#order-details" data-scroll-details aria-label="Детали заказа">${icon.key} <span>Детали заказа</span></a>
+        <a class="acc-btn acc-btn-ghost conv-order" href="#order-details" data-scroll-details aria-label="Детали заказа"${active?.hint ? raw(' data-hint="1"') : ''}>${icon.key} <span>Детали заказа</span></a>
       </header>
       <div class="conv-body" data-chat-body>
         ${active.messages.length ? active.messages.map((m) => bubble(m, active.readUpTo, { instr: o.instruction && m.id === firstSeller })) : html`<div class="conv-empty" data-chat-empty>Напишите продавцу — вопрос по заказу, активации или выдаче. Переписка сохранится здесь.</div>`}

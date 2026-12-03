@@ -337,7 +337,8 @@
   });
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-copy]'); if (!b) return;
-    try { await navigator.clipboard.writeText(b.dataset.copy); window.copyTip?.(b); b.classList.add('is-done'); setTimeout(() => b.classList.remove('is-done'), 1400); } catch {}
+    // разбор 21: у кода в сообщении одно «Скопировано» — сама плашка на секунду становится зелёной с галочкой
+    try { await navigator.clipboard.writeText(b.dataset.copy); if (!b.classList.contains('fm-copy')) window.copyTip?.(b); b.classList.add('is-done'); setTimeout(() => b.classList.remove('is-done'), 1400); } catch {}
   });
 })();
 
@@ -727,7 +728,7 @@ const detIsSeen = () => { try { return localStorage.getItem(detKey()) === '1'; }
 function detSeen() {
   const k = detKey(); if (!k) return;
   try { localStorage.setItem(k, '1'); } catch {}
-  document.querySelectorAll('.conv-order.is-blink').forEach((b) => b.classList.remove('is-blink'));
+  document.querySelectorAll('.conv-order.is-blink, .msg-instr.is-blink').forEach((b) => b.classList.remove('is-blink'));
   document.querySelectorAll('.conv-order-tip').forEach((t) => t.remove());
 }
 function msgFit() {
@@ -742,11 +743,19 @@ function msgHints() {
   msgFit();
   const k = detKey(); const btn = document.querySelector('.conv-order');
   if (!k || !btn) return;
-  if (!detIsSeen()) {
-    btn.classList.add('is-blink');
-    if (!btn.querySelector('.conv-order-tip')) btn.insertAdjacentHTML('beforeend', '<span class="conv-order-tip" role="status">Ваш товар, инструкция и оценка — под чатом. Нажмите, чтобы перейти</span>');
-    btn.addEventListener('mouseenter', detSeen, { once: true });
-  }
+  // Разбор 21: только на первых 3 заказах; через 2,5 с (успеть прочитать приветствие) мигают «Детали заказа» и «Показать инструкцию»,
+  // пока покупатель не нажмёт одну из них; подсказка «Ваш товар… под чатом» появляется вместе с миганием
+  if (btn.dataset.hint !== '1' || detIsSeen() || btn.classList.contains('is-blink') || msgHints.pending === k) return;
+  msgHints.pending = k;
+  setTimeout(() => {
+    msgHints.pending = null;
+    const b = document.querySelector('.conv-order');
+    if (!b || detKey() !== k || detIsSeen()) return;
+    b.classList.add('is-blink');
+    document.querySelectorAll('.conv-body .msg-instr').forEach((x) => x.classList.add('is-blink'));
+    if (!b.querySelector('.conv-order-tip')) b.insertAdjacentHTML('beforeend', '<span class="conv-order-tip" role="status">Ваш товар, инструкция и оценка — под чатом.<b>Нажмите, чтобы перейти</b></span>');
+    b.addEventListener('click', detSeen, { once: true });
+  }, 2500);
 }
 window.addEventListener('resize', msgFit);
 window.addEventListener('reset:dialog', msgHints);

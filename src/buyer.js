@@ -177,6 +177,7 @@ function toView(o) {
     amount: o.amount,
     currency: o.currency || 'RUB',
     status: o.status,
+    fresh: o.linked_via !== 'demo', // настоящий заказ (не пример): «Чат с продавцом» мигает, пока на него не наведут
     statusInfo: STATUS[o.status] || { label: o.status, tone: 'gray' },
     paidAt: o.paid_at,
     deliveredAt: o.delivered_at,
@@ -393,7 +394,10 @@ export function thread(userId, orderId, afterId = 0) {
   db.prepare("UPDATE order_messages SET read_at = ? WHERE order_id = ? AND sender != 'buyer' AND read_at IS NULL").run(now(), r.order.id);
   const messages = db.prepare(`SELECT ${MSG_COLS} FROM order_messages WHERE order_id = ? AND id > ? ORDER BY id`).all(r.order.id, Number(afterId) || 0).map(msgView);
   const readUpTo = db.prepare("SELECT MAX(id) AS id FROM order_messages WHERE order_id = ? AND sender = 'buyer' AND read_at IS NOT NULL").get(r.order.id).id || 0;
-  return { order: r.order, messages, readUpTo, typing: (typingUntil.get(r.order.id) || 0) > now() };
+  // Разбор 21: подсказка «Детали заказа / Показать инструкцию» мигает только на первых 3 заказах покупателя (примеры-демо не считаем)
+  const own = db.prepare("SELECT created_at FROM orders WHERE id = ?").get(r.order.id);
+  const rank = own ? db.prepare("SELECT COUNT(*) AS n FROM orders WHERE user_id = ? AND COALESCE(linked_via, '') != 'demo' AND created_at <= ?").get(userId, own.created_at).n : 99;
+  return { order: r.order, messages, readUpTo, typing: (typingUntil.get(r.order.id) || 0) > now(), hint: rank >= 1 && rank <= 3 };
 }
 
 const DEMO_REPLIES = [
