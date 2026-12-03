@@ -13,7 +13,7 @@ const talk = (orderId, start, lines) => lines.forEach(([who, text, min], i) => s
 const buy = (u, slug, sel) => {
   const first = S.checkout(u, slug, sel);
   const r = first.status === 'price_changed' ? S.checkout(u, slug, sel, first.price) : first;
-  return r.payUrl ? r.payUrl.split('/').pop() : null;
+  return r.orderId || (r.payUrl ? r.payUrl.split('?')[0].split('/').pop() : null); // разбор 19: ссылка оплаты теперь /account/messages/ID?new=1
 };
 const back = (orderId, hours) => {
   const t = now() - hours * H; const iso = new Date(t).toISOString();

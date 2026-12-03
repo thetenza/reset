@@ -25,7 +25,7 @@ const demoUser = (email, nickname) => {
 const buy = (u, slug, sel) => {
   const first = S.checkout(u, slug, sel);
   const r = first.status === 'price_changed' ? S.checkout(u, slug, sel, first.price) : first;
-  return r.payUrl ? r.payUrl.split('/').pop() : null;
+  return r.orderId || (r.payUrl ? r.payUrl.split('?')[0].split('/').pop() : null); // разбор 19: ссылка оплаты теперь /account/messages/ID?new=1
 };
 
 export function ensureDemoStore(user) {
