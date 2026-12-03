@@ -2497,5 +2497,36 @@ html.sz-theming *, html.sz-theming *::before, html.sz-theming *::after { transit
 .sz-body .sz-wd-f > small { font-size: .8rem; color: var(--muted); }
 .sz-body .sz-wd-sw { height: 46px; display: grid; place-items: center; color: var(--muted); }
 /* реклама: переключатель «Вводить ставки в $ / ₽» */
-.sz-body .rk-unit-sw { display: inline-flex; align-items: center; gap: 8px; font-size: .86rem; margin-left: auto; }
+.sz-body .rk-unit-sw[hidden] { display: none; } .sz-body .rk-unit-sw { display: inline-flex; align-items: center; gap: 8px; font-size: .86rem; margin-left: auto; }
 .sz-body .rk-unit-sw .sz-seg button { min-width: 36px; }
+
+/* Разбор 17: знак R у поддержки — фиолетовый, в 1,5 раза меньше, на мягкой лавандовой подложке (обе темы) */
+.sz-body .sc-ava.sc-ava-r { background: rgba(124, 92, 255, .12) !important; box-shadow: none !important; color: #7c5cff !important; }
+.sz-body .sc-ava.sc-ava-r svg { width: 31% !important; height: auto; fill: #7c5cff !important; }
+html[data-theme="dark"] .sz-body .sc-ava.sc-ava-r, .sz-dark .sz-body .sc-ava.sc-ava-r { background: rgba(124, 92, 255, .2) !important; }
+html[data-theme="dark"] .sz-body .sc-ava.sc-ava-r svg { fill: #a594ff !important; }
+/* смена чата: поле ввода — часть интерфейса, не гаснет */
+.sz-body .sc-switching .sc-conv > .sc-form { opacity: 1 !important; }
+
+/* Разбор 17: уведомление как Dynamic Island — точка из колокольчика → полоска → карточка; обратно сворачивается в колокольчик */
+@keyframes sz-isl-in {
+  0% { opacity: 0; transform: translateY(44px) scale(.9); clip-path: inset(calc(100% - 22px) calc(100% - 22px) 0 0 round 11px); }
+  22% { opacity: 1; transform: translateY(0) scale(1); clip-path: inset(calc(100% - 22px) calc(100% - 22px) 0 0 round 11px); }
+  55% { clip-path: inset(calc(100% - 22px) 0 0 0 round 11px); }
+  100% { opacity: 1; transform: none; clip-path: inset(0 0 0 0 round 12px); }
+}
+@keyframes sz-isl-out {
+  0% { opacity: 1; transform: none; clip-path: inset(0 0 0 0 round 12px); }
+  45% { clip-path: inset(calc(100% - 22px) 0 0 0 round 11px); }
+  78% { opacity: 1; transform: translateY(0); clip-path: inset(calc(100% - 22px) calc(100% - 22px) 0 0 round 11px); }
+  100% { opacity: 0; transform: translateY(44px) scale(.85); clip-path: inset(calc(100% - 22px) calc(100% - 22px) 0 0 round 11px); }
+}
+@keyframes sz-isl-txt { 0%, 55% { opacity: 0; transform: translateY(3px); } 100% { opacity: 1; transform: none; } }
+@keyframes sz-bell-ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(14deg); } 45% { transform: rotate(-11deg); } 70% { transform: rotate(6deg); } 85% { transform: rotate(-3deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-side="mini"]) .sz-push { transform-origin: 11px 100%; animation: sz-isl-in .62s cubic-bezier(.22, 1, .36, 1) both !important; }
+  :root:not([data-side="mini"]) .sz-push > :not(.sz-push-bar) { animation: sz-isl-txt .62s ease both; }
+  :root:not([data-side="mini"]) .sz-push.is-out { animation: sz-isl-out .5s cubic-bezier(.55, 0, .7, .3) forwards !important; transition: none !important; }
+  :root:not([data-side="mini"]) .sz-push.is-out > :not(.sz-push-bar) { animation: none; opacity: 0; transition: opacity .12s; }
+  [data-bell].is-ring svg { animation: sz-bell-ring .6s ease; transform-origin: 50% 10%; }
+}

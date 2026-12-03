@@ -10,7 +10,7 @@ import { config } from './config.js';
 import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_MAX, maskDetails, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, WEEKDAYS, NOTIFY, NOTIFY_FMT, DPERIODS, asResolved } from './seller.js';
 import { topupModal } from './seller-views-ads.js';
 import { holdsBlock } from './money-views.js';
-import { I, rub, rubR, toCur, curSym, curNow, balNow, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect } from './seller-ui.js';
+import { I, rub, rubR, rubB, toCur, curSym, curNow, balNow, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect } from './seller-ui.js';
 
 export * from './seller-views-products.js';
 export * from './seller-views-orders.js';
@@ -181,7 +181,7 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
       ${pageHead('Финансы')}
       ${flash(f)}
       <div class="sz-kpis">
-        ${card('available', 'Баланс', b.available, b.inPayout ? `В обработке вывод ${rub(b.inPayout)}` : `Вывод от ${rub(PAYOUT_MIN)}`,
+        ${card('available', 'Баланс', b.available, b.inPayout ? `В обработке вывод ${rub(b.inPayout)}` : `Вывод на карту от ${rubR(PAYOUT_MIN)}`,
           html`<span class="sz-kpi-btn sz-kpi-btns"><button type="button" class="sz-btn sz-btn-ghost" data-modal-open="topup">Пополнить</button><button type="button" class="sz-btn sz-btn-main" data-modal-open="payout" ${can ? '' : 'disabled'}>Вывести</button></span>`)}
         ${card('pending', 'К зачислению', b.pending, b.nextAt ? `Ближайшее через ${leftTime(b.nextAt - now)}` : `Через ${HOLD_MS / 3_600_000}\u00a0ч после выдачи`)}
         ${card('frozen', 'Заморожено', b.frozen, b.frozen ? 'По заказам в споре' : 'Споров нет')}
@@ -215,13 +215,14 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
           
           <div class="sz-field"><span>Способ вывода</span>
             <div class="sz-wd-ways" role="radiogroup" aria-label="Способ вывода">${Object.entries(PAYOUT_METHODS).filter(([k]) => k !== 'sbp').map(([k, t], i) => html`<label class="sz-wd-way"><input type="radio" name="method" value="${k}" data-wd-method ${i === 0 ? 'checked' : ''}><span>${raw(WD_ICO[k] || '')}<b>${WD_SHORT[k] || t}${k === 'usdt' ? html` <i class="sz-wd-net">(TRC20)</i>` : ''}</b></span></label>`)}</div></div>
-          <div class="sz-field"><span class="sz-wd-lbl">Сумма вывода<small>Доступно <b>${rubR(b.available)}</b></small></span>
+          <div class="sz-field" data-wd-box data-avail="${Math.floor(b.available)}" data-min="${PAYOUT_MIN}" data-max="${PAYOUT_MAX}"><span class="sz-wd-lbl">Сумма вывода<small>Баланс для вывода <b>${rubB(b.available)}</b></small></span>
+            <input type="hidden" name="amount" value="" data-wd-amount>
             <div class="sz-wd-two">
-              <label class="sz-wd-f"><small>Спишется с баланса</small><span class="sz-money sz-wd-sum"><input name="amount" inputmode="numeric" placeholder="0" value="" required autocomplete="off" data-wd-amount data-max="${Math.min(PAYOUT_MAX, Math.floor(b.available))}"><i>₽</i></span></label>
+              <label class="sz-wd-f"><small>Спишется с баланса</small><span class="sz-money sz-wd-sum"><input inputmode="decimal" placeholder="0" value="" autocomplete="off" data-wd-pay aria-label="Спишется с баланса, долларов"><i>$</i></span></label>
               <span class="sz-wd-sw" aria-hidden="true">${raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>')}</span>
               <label class="sz-wd-f"><small>Придёт на счёт</small><span class="sz-money sz-wd-sum"><input inputmode="decimal" placeholder="0" value="" autocomplete="off" data-wd-get aria-label="Придёт на счёт"><i data-wd-unit>₽</i></span></label>
             </div>
-            <small class="sz-wd-hint"><span>Впишите любое из двух чисел, второе посчитается само. От ${rubR(PAYOUT_MIN)} до ${rubR(PAYOUT_MAX)} за одну заявку</span></small></div>
+            <small class="sz-wd-hint"><span data-wd-limits>Мин. ${rubR(PAYOUT_MIN)}, макс. ${rubR(PAYOUT_MAX)} на счёт за одну заявку</span></small></div>
           <div class="sz-field"><span>Выберите счёт для вывода</span>
             <details class="sz-wd-dd" data-wd-dd>
               <summary><span data-wd-current>${accounts.length ? 'Выберите счёт' : 'Добавьте счёт'}</span>${I.down || ''}</summary>
@@ -234,9 +235,9 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
             <label class="sz-wd-new" data-wd-new ${accounts.length ? raw('hidden') : ''}><span class="visually-hidden">Реквизиты</span><input name="details" maxlength="60" placeholder="Номер карты" autocomplete="off" data-wd-details></label>
           </div>
           <div class="sz-wd-calc" data-wd-fee="${Number(setting('finance_payout_fee_pct')) || 0}" data-rate="${usdRate()}">
-            <div><span>Спишется с баланса</span><b data-wd-out>0 ₽</b></div>
+            <div><span>Спишется с баланса</span><b data-wd-out>0,00 $</b></div>
             <div><span>Комиссия за вывод</span><b data-wd-feev>${Number(setting('finance_payout_fee_pct')) ? `${String(setting('finance_payout_fee_pct')).replace('.', ',')}%` : 'Без комиссии'}</b></div>
-            <div data-wd-fx hidden><span>Перевод в доллары по курсу ЦБ</span><b data-wd-fxv></b></div>
+            <div data-wd-fx><span>Курс ЦБ</span><b data-wd-fxv></b></div>
             <div class="sz-wd-total"><span>Зачислится на счёт</span><b data-wd-total>0 ₽</b></div>
           </div>
           <p class="sz-muted sz-wd-note">Проверяем вручную, обычно в течение суток. Новый счёт сохранится.</p>
@@ -287,11 +288,6 @@ export function settingsPage({ user, store, counts, flash: f, tab, automsgs, scr
         <div class="sz-card sz-cab-theme">
           <div class="sz-card-h">Тема</div>
           <div class="sz-seg" data-theme-seg>${[['system', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, l]) => html`<button type="button" data-theme-set="${k}">${l}</button>`)}</div>
-          <div class="sz-card-h sz-cur-h">Валюта баланса <small class="sz-muted">«Баланс» в меню и «Финансы»</small></div>
-          <div class="sz-seg sz-cur-seg">${[['RUB', '₽ Рубли'], ['USD', '$ Доллары'], ['EUR', '€ Евро']].map(([k, l]) => html`<a href="/seller/currency?k=bal&c=${k}" class="${balNow() === k ? 'is-on' : ''}" data-no-spa>${l}</a>`)}</div>
-          <div class="sz-card-h sz-cur-h">Валюта цен <small class="sz-muted">товары, заказы и суммы в чатах</small></div>
-          <div class="sz-seg sz-cur-seg">${[['RUB', '₽ Рубли'], ['USD', '$ Доллары'], ['EUR', '€ Евро']].map(([k, l]) => html`<a href="/seller/currency?c=${k}" class="${curNow() === k ? 'is-on' : ''}" data-no-spa>${l}</a>`)}</div>
-          <p class="sz-muted sz-cur-note">Меняет только то, как суммы видны вам в кабинете. Покупатели на сайте всегда видят цены в рублях.</p>
         </div>
         <div class="sz-card sz-form">
           <div class="sz-card-h">Безопасность</div>

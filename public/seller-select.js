@@ -175,10 +175,14 @@ document.addEventListener('change', (e) => {
   const beep = () => {
     try {
       ctx ||= new (window.AudioContext || window.webkitAudioContext)();
-      const o = ctx.createOscillator(); const g = ctx.createGain(); const t = ctx.currentTime;
-      o.type = 'sine'; o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1320, t + 0.09);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
-      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.3);
+      const t = ctx.currentTime;
+      // разбор 17: мягкий «стеклянный» звук — две тихие ноты с плавным затуханием (было резкое пищание)
+      [[659.25, 0], [987.77, 0.11]].forEach(([f, d]) => {
+        const o = ctx.createOscillator(); const g = ctx.createGain(); const lp = ctx.createBiquadFilter();
+        o.type = 'sine'; o.frequency.setValueAtTime(f, t + d); lp.type = 'lowpass'; lp.frequency.value = 2400;
+        g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.045, t + d + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.55);
+        o.connect(lp).connect(g).connect(ctx.destination); o.start(t + d); o.stop(t + d + 0.6);
+      });
     } catch {}
   };
   // Компактное уведомление: выезжает над колокольчиком в меню и плавно исчезает. Одновременно одно, остальные — счётчиком «ещё N».
@@ -192,7 +196,9 @@ document.addEventListener('change', (e) => {
     const label = LBL[it.kind] || it.title; const no = it.no ? `№ ${it.no}` : '';
     const line = it.kind === 'chat' || LBL[it.kind] === undefined ? it.text : (it.text || it.title);
     n.innerHTML = `<span class="sz-push-i"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICO[it.kind] || '<circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16h.01"/>'}</svg></span><span class="sz-push-m"><span class="sz-push-h"><b>${esc(label)}</b>${no ? `<span class="sz-push-no">· ${esc(no)}</span>` : ''}${more ? `<em>+${more}</em>` : ''}</span>${line ? `<span class="sz-push-t">${esc(line.replace(/\s+/g, ' ').slice(0, 140))}</span>` : ''}</span><button type="button" class="sz-push-x" aria-label="Закрыть">×</button><i class="sz-push-bar"></i>`;
-    const out = () => { n.classList.add('is-out'); setTimeout(() => n.remove(), 440); }; // разбор 03.12: успевает «залезть» в колокольчик
+    const ring = () => { const b = document.querySelector('[data-bell]'); if (!b) return; b.classList.remove('is-ring'); void b.offsetWidth; b.classList.add('is-ring'); setTimeout(() => b.classList.remove('is-ring'), 650); };
+    const out = () => { if (n.classList.contains('is-out')) return; n.classList.add('is-out'); setTimeout(ring, 380); setTimeout(() => n.remove(), 520); }; // сворачивается обратно в колокольчик
+    ring();
     n.querySelector('.sz-push-x').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); out(); });
     n.querySelector('.sz-push-bar').addEventListener('animationend', out);
     n.addEventListener('click', () => setTimeout(out, 50));

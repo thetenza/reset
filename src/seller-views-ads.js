@@ -5,7 +5,7 @@ import { usdRate } from './fx.js';
 import { html, raw } from './html.js';
 import { setting } from './settings.js';
 import { qtip } from './views.js';
-import { I, rub, pill, thumb, flash, shell, pageHead, empty, tip, toCur, curSym } from './seller-ui.js';
+import { I, rub, rubR, pill, thumb, flash, shell, pageHead, empty, tip, toCur, curSym } from './seller-ui.js';
 import { AD, DAY_STATUS, addDays, TOPUP } from './seller-ads.js';
 import { lineChart } from './seller-views.js';
 
@@ -21,9 +21,9 @@ export const topupModal = (back, canTopup) => html`<template data-modal-tpl="top
     <h2 class="sz-h2">Пополнение баланса</h2>
     <input type="hidden" name="back" value="${back}">
     <label class="sz-field sz-big-field"><span class="visually-hidden">Сумма пополнения</span><span class="sz-money sz-money-lg"><input name="amount" inputmode="decimal" placeholder="Сумма пополнения" required data-topup-amount autocomplete="off"><i>₽</i></span>
-      <small class="sz-muted">Мин. сумма пополнения — ${rub(TOPUP.min)}</small></label>
+      <small class="sz-muted">Мин. сумма пополнения — ${rubR(TOPUP.min)}. Рубли зачисляются на баланс в долларах по курсу ЦБ</small></label>
     ${canTopup ? '' : html`<p class="sz-muted sz-topup-note">Оплата картой подключается. Пока пополнить нельзя.</p>`}
-    <div class="sz-topup-total"><span>Итого к пополнению</span><b data-topup-total>0 ₽</b></div>
+    <div class="sz-topup-total" data-rate="${usdRate()}"><span>Зачислится на баланс</span><b data-topup-total>0,00 $</b></div>
     <div class="sz-form-foot sz-foot-2"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отменить</button><button class="sz-btn sz-btn-main" type="submit" ${canTopup ? '' : 'disabled'}>Пополнить</button></div>
   </form>
 </template>`;
@@ -51,7 +51,7 @@ function planTab({ plan, templates, balance, nav = '' }) {
     </div>
     <div class="rk-bar">
       ${templates.some((t) => t.products.length) ? html`<div class="rk-tpls"><span class="sz-muted">Шаблоны</span>${templates.filter((t) => t.products.length).map((t) => html`<button type="button" class="sz-btn sz-btn-ghost rk-tpl-go" data-tpl-apply data-bid="${t.bid_l3 || t.bid_l2}" data-days="${t.days}" data-products="${t.products.join(',')}" data-tip="${rub(t.bid_l3 || t.bid_l2)} в день на ${t.days} дн. с завтра, товаров: ${t.products.length}">${t.name}</button>`)}</div>` : html`<span></span>`}
-      <span class="rk-unit-sw"><span class="sz-muted">Вводить ставки в</span><span class="sz-seg" role="group" aria-label="Валюта ввода ставок"><button type="button" data-ad-unit="usd" class="is-on">$</button><button type="button" data-ad-unit="rub">₽</button></span></span>
+      <span class="rk-unit-sw" hidden><span class="sz-muted">Вводить ставки в</span><span class="sz-seg" role="group" aria-label="Валюта ввода ставок"><button type="button" data-ad-unit="usd" class="is-on">$</button><button type="button" data-ad-unit="rub">₽</button></span></span>
       <span class="rk-nav" data-ad-count-wrap><span class="sz-muted rk-count" data-ad-count hidden>Товаров: ${rows.length}</span>${prev ? html`<a class="sz-btn sz-btn-ghost" href="/seller/ads?from=${prev}">${I.chevL} Раньше</a>` : ''}${next ? html`<a class="sz-btn sz-btn-ghost" href="/seller/ads?from=${next}">Следующие 14 дней ${I.chevR}</a>` : ''}</span>
     </div>
     <div class="sz-card rk-grid-wrap">

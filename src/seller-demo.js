@@ -98,6 +98,8 @@ export function ensureDemoStore(user) {
       if (!db.prepare("SELECT 1 FROM case_msgs WHERE order_id = ? AND side = 'seller' AND sender = 'support'").get(r.order_id)) caseTalk(r.order_id, [['seller', 'support', 'Здравствуйте! Покупатель пишет, что ключ уже нашёл. Подтвердите, пожалуйста, что выдача прошла на странице заказа, и спор закроем.', 1]], Date.now() - 20 * 60_000);
     } } catch (e) { console.error('[demo] спор:', e.message); }
     try { demoAds(store, [p1.id, p2.id, p3.id]); } catch (e) { console.error('[demo] реклама:', e.message); }
+    // разбор 17: «как будто много народу» — десятки заказов, чатов и споров
+    try { demoBulk(store, { P2, P3: S.publicProduct(S.productFor(store, p3.id).product.slug), id }); } catch (e) { console.error('[demo] много заказов:', e.message); }
     // Просмотры и переходы к оплате за 90 дней: просмотров всегда больше, чем переходов, переходов больше, чем заказов
     try {
       const up = db.prepare('INSERT INTO store_product_stats (product_id, day, views, checkouts) VALUES (?, ?, ?, ?) ON CONFLICT(product_id, day) DO UPDATE SET views = views + excluded.views, checkouts = checkouts + excluded.checkouts');
@@ -119,6 +121,55 @@ const H = 3_600_000;
 const code = (n) => Array.from({ length: n }, () => Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('')).join('-');
 const keys = (count, parts = 3) => Array.from({ length: count }, () => code(parts)).join('\n');
 // Переписка по заказу: [кто, текст, минут от начала]; время сообщений и заказа сдвигается в прошлое
+// DEMO (разбор 17): 30 покупателей — завершённые заказы с отзывами, 12 споров с перепиской поддержки, ждущие ответа чаты
+const NICKS = ['NightRider', 'Sasha_K', 'GTAfan777', 'mike.rs', 'Dimon_PS5', 'kira_play', 'LosSantosKing', 'Artyom88', 'v1per', 'Polina_G', 'Tommy_V', 'egor.dev', 'BlazeX', 'Ната', 'Kostya_RP', 'Fenix', 'olga_m', 'ProBoost', 'Stas_2005', 'Ghost_RU', 'Marat', 'ice.cube', 'Valera_X', 'Lisa_Play', 'Rocket', 'DenchikPro', 'Nikita_LS', 'MaxPayne', 'Sonya_V', 'TurboGleb'];
+const ASK = [['b', 'Здравствуйте! Оплатил, жду выполнения', 1], ['b', 'Добрый день! Сколько по времени займёт?', 2], ['b', 'Привет, данные указал верно, можно начинать?', 1], ['b', 'Здравствуйте, а это безопасно для аккаунта?', 2]];
+const ANS = [['s', 'Здравствуйте! Принял, начинаю. Обычно 1–3 часа', 4], ['s', 'Добрый день! Да, всё безопасно, работаем вручную без читов', 6], ['s', 'Привет! Данные верные, приступаю', 3]];
+const DONE = [['s', 'Готово, проверяйте 🙂', 90], ['s', 'Всё зачислено, спасибо за заказ!', 120]];
+const THANKS = [['b', 'Пришло, спасибо!', 12], ['b', 'Всё отлично, огонь', 20], ['b', 'Супер, быстро 👍', 8]];
+const DISP = [
+  ['Прошло уже 5 часов, ничего не пришло. Верните деньги', 'not_received', 'Заказ не выполнен в срок'],
+  ['Зачислили 50 млн вместо 100', 'mismatch', 'Выполнено не полностью'],
+  ['После прокачки слетел уровень обратно', 'not_working', 'Результат пропал'],
+  ['Продавец не отвечает больше суток', 'not_received', 'Продавец не отвечает'],
+];
+const REV = [[5, 'Всё быстро и честно, рекомендую'], [5, 'Лучший продавец, беру не первый раз'], [4, 'Сделали, но дольше обещанного'], [5, 'Отличный сервис'], [3, 'Нормально, но пришлось ждать'], [5, 'Огонь, всё пришло за час']];
+function demoBulk(store, { P2, P3, id }) {
+  const pick = (a, i) => a[i % a.length];
+  NICKS.forEach((nick, i) => {
+    const b = demoUser(`demo-bulk${i + 1}@reset.local`, nick);
+    const usP2 = i % 3 !== 0;
+    const P = usP2 ? P2 : P3;
+    const sel = usP2
+      ? { [id(P2, 'Валюта')]: i % 2 ? 'm100' : 'm50', [id(P2, 'Уровень')]: i % 4 ? 'l100' : 'l200', [id(P2, 'Логин Rockstar')]: `${nick.toLowerCase().replace(/[^a-z0-9]/g, '') || 'player'}_rs`, [id(P2, 'Пароль')]: 'Demo-2026' }
+      : { [id(P3, 'Сколько денег')]: String([200, 500, 1500, 3000][i % 4]), [id(P3, 'Логин Rockstar')]: `${nick.toLowerCase().replace(/[^a-z0-9]/g, '') || 'player'}_rs` };
+    const o = buy(b, P.slug, sel); if (!o) return;
+    const daysAgo = i < 12 ? 2 + (i % 18) : i < 24 ? (i % 4) * 0.4 + 0.3 : 0.05 + (i % 5) * 0.08;
+    const start = Date.now() - daysAgo * 86_400_000;
+    backdate(o, start);
+    if (i < 12) { // завершён, у многих отзыв
+      talk(store, o, b.id, start, [pick(ASK, i), pick(ANS, i), pick(DONE, i), pick(THANKS, i)]);
+      deliver(store, o);
+      db.prepare('UPDATE store_ledger SET available_at = ? WHERE order_id = ?').run(Date.now() - 3600_000, o);
+      S.autoComplete();
+      if (i % 4 !== 3) { const [st, tx] = pick(REV, i); if (buyer.leaveReview(b.id, o, st, tx).ok) S.onReview(o); }
+    } else if (i < 24) { // спор
+      const [txt, reason, why] = pick(DISP, i);
+      talk(store, o, b.id, start, [pick(ASK, i), pick(ANS, i + 1), ['b', txt, 180 + (i % 5) * 40]]);
+      deliver(store, o);
+      if (buyer.openDispute(b.id, o, { kind: 'dispute', reason, text: why }).ok) S.onDispute(o);
+      const t0 = Date.now() - (daysAgo * 86_400_000) / 2;
+      const lines = [['buyer', 'support', `Здравствуйте! Видим спор: «${why}». Опишите, пожалуйста, что именно не так, и приложите скриншот`, 5], ['buyer', 'buyer', 'Скрин в чате заказа. Денег на аккаунте нет', 9],
+        ['seller', 'support', `Здравствуйте! Покупатель открыл спор: «${why}». Пришлите, пожалуйста, подтверждение выполнения (скриншот или видео)`, 12]];
+      if (i % 3 === 0) lines.push(['seller', 'seller', 'Добрый день, всё выполнено, сейчас пришлю видео', 15]);
+      caseTalk(o, lines, t0);
+    } else { // ждут ответа продавца
+      talk(store, o, b.id, start, [pick(ASK, i), ['b', 'Ау, вы тут?', 15]]);
+      S.onBuyerMessage(o);
+    }
+  });
+  S.sendDue();
+}
 function talk(store, orderId, buyerId, startMs, lines) {
   for (const [who, text] of lines) {
     if (who === 'b') buyer.sendMessage(buyerId, orderId, text);
@@ -390,26 +441,26 @@ export function ensureDemoMarket() {
 // DEMO (разбор 8): реклама выглядит рабочей — баланс побольше, 2 шаблона, ставки на сегодня у вас и у других
 // продавцов («Места в категориях») и план на неделю вперёд. Убрать перед запуском вместе с остальным демо.
 function demoAds(store, [p1, p2, p3]) {
-  ADS.topup(store, 9200, true);
-  ADS.saveTemplate(store, { name: 'Главный товар', bid_l3: '150', days: '7', products: [p1] });
-  ADS.saveTemplate(store, { name: 'Второстепенные товары', bid_l3: '30', days: '7', products: [p2, p3] });
+  ADS.topup(store, 250000, true);
+  ADS.saveTemplate(store, { name: 'Главный товар', bid_l3: '1500', days: '7', products: [p1] });
+  ADS.saveTemplate(store, { name: 'Второстепенные товары', bid_l3: '400', days: '7', products: [p2, p3] });
   const today = ADS.dayKey();
   const run = db.prepare("INSERT INTO ad_days (campaign_id, store_id, product_id, category_id, ctx, day, bid, status, k) VALUES ('',?,?,?,'l3',?,?,'running',?)");
   const pay = db.prepare('INSERT INTO store_ad_money (store_id, campaign_id, amount, kind, note, created_at) VALUES (?,?,?,?,?,?)');
   const cat = (pid) => db.prepare('SELECT category_id FROM store_products WHERE id = ?').get(pid)?.category_id;
   // сегодня: ваши два товара
-  [[p1, 120], [p3, 40]].forEach(([pid, bid]) => { if (cat(pid)) { run.run(store.id, pid, cat(pid), today, bid, ADS.AD.k); pay.run(store.id, null, -bid, 'ad', 'Реклама на сегодня', now() - 6 * 3_600_000); } });
+  [[p1, 1200], [p3, 450]].forEach(([pid, bid]) => { if (cat(pid)) { run.run(store.id, pid, cat(pid), today, bid, ADS.AD.k); pay.run(store.id, null, -bid, 'ad', 'Реклама на сегодня', now() - 6 * 3_600_000); } });
   // сегодня: товары других продавцов в тех же подкатегориях — без имён, только места и суммы
   const others = db.prepare("SELECT id, store_id, category_id FROM store_products WHERE store_id != ? AND status = 'active' AND category_id IN (?, ?, ?)").all(store.id, cat(p1), cat(p2), cat(p3));
-  const bids = [260, 90, 75, 55, 35, 25, 15];
+  const bids = [2600, 1900, 1400, 900, 650, 400, 250];
   others.forEach((o, i) => run.run(o.store_id, o.id, o.category_id, today, bids[i % bids.length], ADS.AD.k));
   // и прямые ставки других продавцов в родительской категории — чтобы в «Местах» было видно и прямую ставку, и добавку
   const parentOf = (cid) => db.prepare('SELECT parent_id FROM categories WHERE id = ?').get(cid)?.parent_id;
   const runL2 = db.prepare("INSERT INTO ad_days (campaign_id, store_id, product_id, category_id, ctx, day, bid, status, k) VALUES ('',?,?,?,'l2',?,?,'running',?)");
-  others.slice(0, 3).forEach((o, i) => { const pc = parentOf(o.category_id); if (pc) runL2.run(o.store_id, o.id, pc, today, [60, 30, 20][i], ADS.AD.k); });
+  others.slice(0, 3).forEach((o, i) => { const pc = parentOf(o.category_id); if (pc) runL2.run(o.store_id, o.id, pc, today, [600, 350, 200][i], ADS.AD.k); });
   // план вперёд: главный товар — 150 ₽ на 7 дней, второстепенные — 30 ₽ на 3 дня
   const ch = [];
-  for (let d = 1; d <= 7; d += 1) ch.push({ product: p1, ctx: 'l3', day: ADS.addDays(today, d), bid: 150 });
-  for (let d = 1; d <= 3; d += 1) { ch.push({ product: p3, ctx: 'l3', day: ADS.addDays(today, d), bid: 30 }); ch.push({ product: p2, ctx: 'l3', day: ADS.addDays(today, d), bid: 30 }); }
+  for (let d = 1; d <= 7; d += 1) ch.push({ product: p1, ctx: 'l3', day: ADS.addDays(today, d), bid: 1500 });
+  for (let d = 1; d <= 3; d += 1) { ch.push({ product: p3, ctx: 'l3', day: ADS.addDays(today, d), bid: 400 }); ch.push({ product: p2, ctx: 'l3', day: ADS.addDays(today, d), bid: 450 }); }
   ADS.savePlan(store, ch, 1e9);
 }

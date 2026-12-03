@@ -24,7 +24,8 @@ export const sellerRoutes = express.Router();
 // валюта кабинета из куки (по умолчанию рубли) — rub() в разметке берёт её отсюда
 // Две настройки (разбор 7): sz_cur_bal — баланс («Доступно к выводу», «Финансы»), sz_cur — всё остальное (цены товаров, суммы в заказах и чатах).
 // Только отображение в своём кабинете: на сайте цены всегда в рублях.
-sellerRoutes.use('/seller', (req, res, next) => curStore.run({ cur: req.cookies?.sz_cur, bal: req.cookies?.sz_cur_bal }, next));
+// разбор 17 (как на GGSEL): цены, заказы и оплаты — в ₽, баланс, финансы и реклама — в $. Переключатели валют скрыты (на будущее).
+sellerRoutes.use('/seller', (req, res, next) => curStore.run({ cur: 'RUB', bal: 'USD' }, next));
 sellerRoutes.get('/seller/currency', (req, res) => {
   const c = ['USD', 'RUB', 'EUR'].includes(req.query.c) ? req.query.c : 'RUB';
   res.cookie(req.query.k === 'bal' ? 'sz_cur_bal' : 'sz_cur', c, { maxAge: 365 * 86400_000, sameSite: 'lax', httpOnly: true, secure: req.secure });
@@ -202,11 +203,12 @@ seller.get('/api/support', (req, res) => {
 });
 seller.post('/api/support', limit('ssup', 60_000, 20, 'user'), express.json({ limit: '8mb' }), (req, res) => res.json(SUP.supportSend(req.store, req.body?.body, req.body?.images)));
 seller.get('/chats/:id', (req, res) => {
-  const t = S.thread(req.store, req.params.id);
+  // разбор 17: предзагрузка при наведении ничего не отмечает прочитанным — только настоящее открытие чата
+  const pre = req.get('X-Prefetch') === '1';
+  const t = S.thread(req.store, req.params.id, 0, { markRead: !pre });
   if (t.error === 404) return notFound(req, res, 'Такого чата нет.');
   if (t.error === 403) return forbidden(req, res, 'Этот заказ из другого магазина.');
-  S.markOrdersSeen(req.store, req.params.id);
-  S.caseRead(req.params.id, 'seller');
+  if (!pre) { S.markOrdersSeen(req.store, req.params.id); S.caseRead(req.params.id, 'seller'); }
   const b = chatBase(req);
   const f = flashOf(req);
   send(res, V.chatsPage({ ...b, active: t, buyerTags: S.buyerTagIds(req.store, t.order.buyerId), history: S.buyerOrders(req.store, t.order.buyerId, 6), flash: f }));

@@ -95,7 +95,7 @@
   async function leave() { for (const h of leaveHooks) { try { await h(); } catch {} } }
   // разбор 15: чат открывается сразу — страницу диалога качаем заранее, при наведении, и держим 15 секунд
   const pres = new Map();
-  const prefetch = (u) => { const k = new URL(u, location.href).href; const c = pres.get(k); if (c && Date.now() - c.t < 15000) return; const p = fetch(k, { credentials: 'same-origin' }).then(async (x) => ({ url: x.url, text: await x.text() })); p.catch(() => pres.delete(k)); pres.set(k, { p, t: Date.now() }); };
+  const prefetch = (u) => { const k = new URL(u, location.href).href; const c = pres.get(k); if (c && Date.now() - c.t < 15000) return; const p = fetch(k, { credentials: 'same-origin', headers: { 'X-Prefetch': '1' } }).then(async (x) => ({ url: x.url, text: await x.text(), pre: true })); p.catch(() => pres.delete(k)); pres.set(k, { p, t: Date.now() }); };
   const takePre = (u) => { const k = new URL(u, location.href).href; const c = pres.get(k); pres.delete(k); return c && Date.now() - c.t < 15000 ? c.p.catch(() => null) : null; };
   document.addEventListener('pointerover', (e) => { const a = e.target.closest?.('a.sc-dlg[href]'); if (a && !a.classList.contains('is-on')) prefetch(a.href); });
   async function load(url, { push = true, method = 'GET', body = null } = {}) {
@@ -105,6 +105,8 @@
       const pre = method === 'GET' && !body ? takePre(url) : null;
       const r = (pre && await pre) || await fetch(url, { method, body, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {} }).then(async (x) => ({ url: x.url, text: await x.text() }));
       const text = r.text;
+      // открыли заранее загруженный чат — теперь отмечаем его прочитанным на сервере (в фоне)
+      if (r.pre) fetch(url, { credentials: 'same-origin' }).catch(() => {});
       const doc = new DOMParser().parseFromString(text, 'text/html');
       const next = doc.querySelector('[data-sl]');
       const finalUrl = new URL(r.url);
@@ -859,29 +861,43 @@
   const wdNum = (el) => Math.floor(Number(String(el?.value || '').replace(/\s/g, '').replace(',', '.')) || 0);
   const wdFmt = (x) => (x ? x.toLocaleString('ru-RU') : '');
   const wdFee = (v, pct) => Math.ceil(v * pct / 100);
-  const wdTotal = (f, from = 'out') => {
-    const box = $('[data-wd-fee]', f); const pct = Number(box?.dataset.wdFee) || 0; const rate = Number(box?.dataset.rate) || 80;
+  // разбор 17 (как на GGSEL): баланс в $, на карту РФ приходят ₽, в USDT — $. Комиссия — ровно % от суммы, что придёт,
+  // округление вверх в пользу площадки; рубли без копеек. Внутри баланс хранится в ₽ — на сервер уходит списание в ₽.
+  const wdParse = (el) => Number(String(el?.value || '').replace(/\s/g, '').replace(',', '.')) || 0;
+  const usdF = (x) => `${x.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
+  const rubF = (x) => `${Math.round(x).toLocaleString('ru-RU')} ₽`;
+  const wdTotal = (f, from = 'pay') => {
+    const box = $('[data-wd-fee]', f); const pct = (Number(box?.dataset.wdFee) || 0) / 100; const rate = Number(box?.dataset.rate) || 80;
     const usd = $('[data-wd-method]:checked', f)?.value === 'usdt';
-    const inOut = $('[data-wd-amount]', f); const inGet = $('[data-wd-get]', f);
-    // в доллары — с центами, вниз (в пользу площадки); рубли — без копеек
-    const toGet = (rubLeft) => (usd ? Math.floor(rubLeft / rate * 100) / 100 : rubLeft);
-    let out; let get;
-    if (from === 'get') {
-      get = usd ? Math.floor((Number(String(inGet?.value || '').replace(/\s/g, '').replace(',', '.')) || 0) * 100) / 100 : wdNum(inGet);
-      const need = usd ? Math.ceil(get * rate) : get;
-      out = need ? Math.ceil(need / (1 - pct / 100)) : 0; while (out && toGet(out - wdFee(out, pct)) < get) out += 1; while (out > 1 && toGet(out - 1 - wdFee(out - 1, pct)) >= get) out -= 1;
-      if (inOut) inOut.value = wdFmt(out);
-    } else { out = wdNum(inOut); get = Math.max(0, toGet(out - wdFee(out, pct))); if (inGet) inGet.value = usd ? (get ? String(get).replace('.', ',') : '') : wdFmt(get); }
-    const fee = wdFee(out, pct); const r = (x) => `${x.toLocaleString('ru-RU')} ₽`; const d = (x) => `${x.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
-    const o = $('[data-wd-out]', f); if (o) o.textContent = r(out);
-    if (pct) $('[data-wd-feev]', f).textContent = out ? `${String(pct).replace('.', ',')}% · ${r(fee)}` : `${String(pct).replace('.', ',')}%`;
-    const fx = $('[data-wd-fx]', f); if (fx) { fx.hidden = !usd; $('[data-wd-fxv]', f).textContent = `${r(out - fee)} → ${d(get)}`; }
+    const inPay = $('[data-wd-pay]', f); const inGet = $('[data-wd-get]', f); const hid = $('[data-wd-amount]', f);
+    let get; let fee; let payRub; let payUsd;
+    if (usd) {
+      if (from === 'get') get = Math.floor(wdParse(inGet) * 100) / 100;
+      else if (from === 'pay') get = Math.floor(wdParse(inPay) / (1 + pct) * 100) / 100;
+      else get = Math.floor(wdParse(inGet) * 100) / 100;
+      fee = Math.ceil(get * pct * 100) / 100; payUsd = Math.round((get + fee) * 100) / 100; payRub = Math.ceil(payUsd * rate);
+    } else {
+      if (from === 'get') get = Math.floor(wdParse(inGet));
+      else if (from === 'pay') get = Math.floor(Math.floor(wdParse(inPay) * rate) / (1 + pct));
+      else get = Math.floor(wdParse(inGet));
+      fee = Math.ceil(get * pct); payRub = get + fee; payUsd = Math.ceil(payRub / rate * 100) / 100;
+    }
+    if (from !== 'pay' && inPay) inPay.value = payUsd ? String(payUsd.toFixed(2)).replace('.', ',') : '';
+    if (from !== 'get' && inGet) inGet.value = get ? (usd ? String(get.toFixed(2)).replace('.', ',') : get.toLocaleString('ru-RU')) : '';
+    if (hid) hid.value = payRub ? String(payRub) : '';
+    const money = usd ? usdF : rubF;
+    $('[data-wd-out]', f).textContent = usdF(payUsd);
+    const fv = $('[data-wd-feev]', f); if (fv && pct) fv.textContent = `${String(pct * 100).replace('.', ',')}% · ${money(fee)}`;
+    $('[data-wd-total]', f).textContent = money(get);
+    const fx = $('[data-wd-fx]', f); if (fx) { fx.hidden = usd; $('[data-wd-fxv]', f).textContent = `1 $ = ${rate.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ₽`; }
     const un = $('[data-wd-unit]', f); if (un) un.textContent = usd ? '$' : '₽';
-    $('[data-wd-total]', f).textContent = usd ? d(get) : r(get);
+    const wb = $('[data-wd-box]', f); const lim = $('[data-wd-limits]', f);
+    if (wb && lim) { const mn = +wb.dataset.min; const mx = +wb.dataset.max; lim.textContent = usd ? `Мин. ${usdF(Math.ceil(mn / rate * 100) / 100)}, макс. ${usdF(Math.floor(mx / rate * 100) / 100)} на счёт за одну заявку` : `Мин. ${rubF(mn)}, макс. ${rubF(mx)} на счёт за одну заявку`; }
+    if (wb && inPay) inPay.setCustomValidity(payRub > +wb.dataset.avail ? 'Не хватает баланса' : '');
   };
-  document.addEventListener('change', (e) => { const f = e.target.closest?.('[data-wd]'); if (f && e.target.matches('[data-wd-method]')) wdTotal(f, 'out'); });
-  document.addEventListener('input', (e) => { const f = e.target.closest?.('[data-wd]'); if (!f) return; if (e.target.matches('[data-wd-amount]')) wdTotal(f, 'out'); else if (e.target.matches('[data-wd-get]')) wdTotal(f, 'get'); });
-  document.addEventListener('submit', (e) => { const f = e.target.closest?.('[data-wd]'); const i = f && $('[data-wd-amount]', f); if (i) i.value = String(wdNum(i)); }, true);
+  document.addEventListener('change', (e) => { const f = e.target.closest?.('[data-wd]'); if (f && e.target.matches('[data-wd-method]')) wdTotal(f, 'pay'); });
+  document.addEventListener('input', (e) => { const f = e.target.closest?.('[data-wd]'); if (!f) return; if (e.target.matches('[data-wd-pay]')) wdTotal(f, 'pay'); else if (e.target.matches('[data-wd-get]')) wdTotal(f, 'get'); });
+  document.addEventListener('submit', (e) => { const f = e.target.closest?.('[data-wd]'); if (!f || !$('[data-wd-pay]', f)) return; wdTotal(f, 'get'); if (!$('[data-wd-amount]', f).value) { e.preventDefault(); e.stopImmediatePropagation(); toast('Впишите сумму вывода', false); } }, true);
   document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-wd-all]'); if (!b) return; const f = b.closest('[data-wd]'); const i = $('[data-wd-amount]', f); i.value = i.dataset.max > 0 ? i.dataset.max : ''; wdTotal(f); i.focus(); });
   new MutationObserver(() => { $$('[data-wd]:not([data-wd-ok])').forEach((f) => { f.dataset.wdOk = '1'; wdSync(f); }); }).observe(document.body, { childList: true, subtree: true });
 
@@ -891,7 +907,8 @@
   const adRows = () => $$('[data-row]', adRoot()).filter((r) => !r.hidden);
   // разбор 15: реклама в долларах; ставку можно вводить в $ или ₽, на сервер уходит ₽ по курсу ЦБ
   const adRate = () => +adRoot()?.dataset.rate || 80;
-  const adUnit = () => { try { return localStorage.getItem('reset:ad-unit') === 'rub' ? 'rub' : 'usd'; } catch { return 'usd'; } };
+  // разбор 17: переключатель «$ / ₽» спрятан (идея на будущее) — ставки всегда в $
+  const adUnit = () => 'usd';
   const toU = (r, u = adUnit(), up = false) => (u === 'usd' ? (up ? Math.ceil(r / adRate() * 100) : Math.round(r / adRate() * 100)) / 100 : r);
   const fromU = (v, u = adUnit()) => (u === 'usd' ? Math.round(v * adRate() * 100) / 100 : v);
   const fmtU = (v) => (v ? String(v).replace('.', ',') : '');
@@ -955,7 +972,7 @@
     adRecalc();
   }
   document.addEventListener('input', (e) => {
-    if (e.target.matches('[data-topup-amount]')) { const v = adNum(e.target.value); const tot = e.target.closest('form')?.querySelector('[data-topup-total]'); if (tot) tot.textContent = rub(Number.isNaN(v) ? 0 : v); }
+    if (e.target.matches('[data-topup-amount]')) { const v = adNum(e.target.value); const tot = e.target.closest('form')?.querySelector('[data-topup-total]'); if (tot) { const rate = Number(tot.closest('[data-rate]')?.dataset.rate) || 80; const u = Number.isNaN(v) ? 0 : Math.floor(v / rate * 100) / 100; tot.textContent = `${u.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`; } }
     if (!adRoot()) return;
     if (e.target.matches('.rk-cell')) adRecalc();
     if (e.target.matches('[data-ad-search]')) adFilter();
@@ -1162,9 +1179,9 @@ document.addEventListener('click', (e) => {
   // разбор 03.12: размер окна спора больше не запоминается (из-за этого растянутое окно переходило в другие диалоги и оставалось после перезагрузки)
   try { localStorage.removeItem('sz-case-h'); localStorage.removeItem('reset:w-side-d'); } catch {}
   // «Выровнять с чатом покупателя» слегка мигает в первых трёх спорах, пока на неё не наведут или не нажмут
-  const HINT = 'reset:align-hint';
+  const HINT = 'reset:align-hint2'; // новый ключ: счётчик «первых 2 споров» начинается заново
   const hint = (box) => {
-    const b = box.querySelector('[data-case-align]'); const id = box.closest('.sc')?.querySelector('.sc-conv')?.dataset.slChat; if (!b || !id) return;
+    const b = box.querySelector('[data-case-align]'); const id = box.closest('.sc')?.querySelector('.sc-conv')?.dataset.slChat; if (!b || !id || b.classList.contains('is-hint')) return;
     let st; try { st = JSON.parse(get(HINT) || '{}'); } catch { st = {}; } st.seen = st.seen || []; st.done = st.done || [];
     if (!st.seen.includes(id)) { if (st.seen.length >= 2) return; st.seen.push(id); set(HINT, JSON.stringify(st)); }
     if (st.done.includes(id)) return;
@@ -1214,8 +1231,9 @@ document.addEventListener('click', (e) => {
     document.querySelectorAll('.sc-side details[data-case]').forEach((box) => {
       if (box.dataset.caseOk) return; box.dataset.caseOk = '1';
       if (get(OPEN) === '0') box.open = false;
-      hint(box);
-      box.addEventListener('toggle', () => set(OPEN, box.open ? '1' : '0'));
+      // разбор 17: мигание считаем, только когда окно спора раскрыто и кнопку видно
+      if (box.open) hint(box);
+      box.addEventListener('toggle', () => { set(OPEN, box.open ? '1' : '0'); if (box.open) hint(box); });
       box.querySelector('[data-case-align]')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); align(box); });
       const edge = box.querySelector('[data-case-edge]');
       edge?.addEventListener('pointerdown', (e) => {
@@ -1261,7 +1279,9 @@ document.addEventListener('click', (e) => {
 (() => {
   const seen = (box) => {
     box.querySelectorAll('.case-new').forEach((d) => { d.classList.add('is-gone'); setTimeout(() => d.remove(), 250); });
-    document.querySelectorAll('.sc-dlg.is-on .sc-ava-disp.has-new').forEach((x) => { x.classList.remove('has-new'); x.dataset.tip = 'Заказ в споре'; });
+    // гасим маячок только у того чата, чьё окно спора видно (а не у «активного» — при переключении он уже другой)
+    const id = box.closest('.sc')?.querySelector('.sc-conv')?.dataset.slChat; if (!id || document.querySelector('.sc-switching')) return;
+    document.querySelectorAll(`.sc-dlg[href$="/${CSS.escape(id)}"] .sc-ava-disp.has-new`).forEach((x) => { x.classList.remove('has-new'); x.dataset.tip = 'Заказ в споре'; });
   };
   const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => {
     if (!e.isIntersecting) return; const box = e.target.closest('details[data-case]');
