@@ -113,6 +113,32 @@ const QN_ICO = {
   software: svg('<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 8.5h18M8.5 13l-2 2 2 2M15.5 13l2 2-2 2"/>'),
   social: svg('<circle cx="9" cy="9" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="10" r="2.3"/><path d="M15.5 14.6A4.5 4.5 0 0 1 21 19"/>'),
 };
+// Разбор 20: каталог в двух видах — A (разделы слева, игры справа) и C (компактный: поиск, разделы кнопками, список).
+// Кнопка «Вид» в панели переключает их, чтобы Arthur сравнил; выбор помнит браузер (reset:catView)
+const cvIco = (x, i, big) => (x.cover ? html`<img class="cv-img${big ? ' cv-img-l' : ''}" src="${x.cover}" alt="" loading="lazy">` : html`<span class="cv-img cv-l${i % 8}${big ? ' cv-img-l' : ''}" aria-hidden="true">${x.name.replace(/[^A-Za-zА-Яа-яЁё0-9]/g, '').slice(0, 1)}</span>`);
+function catalogPop(categories) {
+  const cats = categories.filter((c) => c.subs?.length);
+  return html`<div class="catalog-pop cv" data-cv>
+    <div class="cv-top"><span class="cv-sw" role="group" aria-label="Вид каталога"><span>Вид</span><button type="button" data-cv-set="a">A</button><button type="button" data-cv-set="c">C</button></span></div>
+    <div class="cva">
+      <nav class="cva-secs" aria-label="Разделы">${cats.map((c, i) => html`<a class="cva-sec${i ? '' : ' is-on'}" href="/c/${c.slug}" data-cv-tab="${i}"><span class="cva-ico">${raw(QN_ICO[c.slug] || '')}</span><span class="cva-name">${c.name}</span><small>${c.subs.length}</small></a>`)}</nav>
+      <div class="cva-panes">${cats.map((c, i) => html`<section class="cva-pane" data-cv-pane="${i}"${i ? raw(' hidden') : ''}>
+        <a class="cva-h" href="/c/${c.slug}"><b>${c.name}</b><span>Все ${c.subs.length} →</span></a>
+        <div class="cva-pop">${c.subs.slice(0, 7).map((x, k) => html`<a class="cva-tile" href="/c/${x.slug}">${cvIco(x, k, true)}<span>${x.name}</span></a>`)}</div>
+        ${c.subs.length > 7 ? html`<div class="cva-list">${c.subs.slice(7, 22).map((x, k) => html`<a class="cv-lnk" href="/c/${x.slug}">${cvIco(x, k + 7)}<span>${x.name}</span></a>`)}</div>` : ''}
+      </section>`)}</div>
+    </div>
+    <div class="cvc">
+      <label class="cvc-q">${icon.search}<input type="search" placeholder="Найти в каталоге: игра, сервис, подписка" aria-label="Найти в каталоге" data-cv-q autocomplete="off" spellcheck="false"></label>
+      <div class="cvc-chips">${cats.map((c, i) => html`<button type="button" class="cvc-chip${i ? '' : ' is-on'}" data-cv-tab="${i}">${c.name}</button>`)}</div>
+      ${cats.map((c, i) => html`<section class="cvc-pane" data-cv-pane="${i}"${i ? raw(' hidden') : ''}>
+        <div class="cvc-list">${c.subs.map((x, k) => html`<a class="cv-lnk" href="/c/${x.slug}" data-cv-name="${x.name.toLowerCase()}">${cvIco(x, k)}<span>${x.name}</span></a>`)}</div>
+        <a class="cv-all" href="/c/${c.slug}">Весь раздел «${c.name}» (${c.subs.length}) →</a>
+      </section>`)}
+      <div class="cvc-res" data-cv-res hidden></div>
+    </div>
+  </div>`;
+}
 // Поиск: закреплённые админом подсказки (1.6.3.2), строка «Название = /ссылка» или просто «Название» (тогда — поиск)
 function searchPinned() {
   return String(setting('public_search_pinned') || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 3).map((l) => {
@@ -152,9 +178,7 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
     <a class="logo" href="/" aria-label="${config.brand} — на главную">${logo()}</a>
     <details class="catalog-menu">
       <summary class="btn btn-catalog"><span class="cat-ico-wrap" aria-hidden="true"><span class="ci-grid">${icon.grid}</span><span class="ci-close">${svgIcon('<path d="M6 6l12 12M18 6L6 18"/>', 18)}</span></span><span class="cat-label">Каталог</span></summary>
-      <div class="catalog-pop">
-        ${categories.map((c) => html`<div class="catalog-group"><a class="catalog-item" href="/c/${c.slug}"><span class="cat-ico cat-ico-${c.theme}">${c.name.slice(0, 1)}</span><span><b>${c.name}</b>${c.short ? html`<small>${c.short}</small>` : ''}</span></a>${c.subs?.length ? html`<div class="catalog-subs">${c.subs.map((x) => html`<a href="/c/${x.slug}">${x.name}</a>`)}</div>` : ''}</div>`)}
-      </div>
+      ${catalogPop(categories)}
     </details>
     <form class="search" action="/search" method="get" role="search">
       ${icon.search}<input type="search" name="q" value="${q}" placeholder="Найти игру, подписку или сервис" aria-label="Поиск товаров" minlength="2" maxlength="80" autocomplete="off" spellcheck="false" data-sugg-input aria-controls="sugg" aria-expanded="false">
@@ -788,7 +812,7 @@ function supportForm({ user, form = {}, topic = 'order', orderId = '', inline = 
   </form>`;
 }
 function supportWidget(user, fab = true) {
-  return html`${fab ? html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${raw('<svg class="sup-fab-ico" viewBox="0 0 48 48" width="52" height="52" aria-hidden="true"><path class="sup-fab-bg" fill="url(#supG)" d="M25 4C36.6 4 46 12.9 46 24S36.6 44 25 44c-3.3 0-6.4-.7-9.2-2L5.5 45.2c-.9.3-1.7-.6-1.4-1.5l3-9.2C5 31.4 4 27.8 4 24 4 12.9 13.4 4 25 4z"/><defs><linearGradient id="supG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa057"/><stop offset=".55" stop-color="#ff6a13"/><stop offset="1" stop-color="#ec4a08"/></linearGradient><linearGradient id="supGl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".44"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="supC"><path d="M25 4C36.6 4 46 12.9 46 24S36.6 44 25 44c-3.3 0-6.4-.7-9.2-2L5.5 45.2c-.9.3-1.7-.6-1.4-1.5l3-9.2C5 31.4 4 27.8 4 24 4 12.9 13.4 4 25 4z"/></clipPath></defs><g clip-path="url(#supC)"><path class="sup-fab-gloss" d="M25 5.5c-10.4 0-19 7.6-19.5 17.3C9.8 17 16.8 13.6 25 13.6s15.2 3.4 19.5 9.2C44 13.1 35.4 5.5 25 5.5z" fill="url(#supGl)"/></g><g transform="translate(14.6 13.4) scale(.88)"><path class="sup-fab-in" d="M12 2.5c5.3 0 9.5 3.9 9.5 8.8s-4.2 8.8-9.5 8.8c-1.2 0-2.4-.2-3.5-.6L4 21.3l1.2-4A8.4 8.4 0 0 1 2.5 11.3C2.5 6.4 6.7 2.5 12 2.5Z"/><path class="sup-fab-q" d="M9.6 9.2a2.5 2.5 0 0 1 4.8.9c0 1.6-2.4 2-2.4 3.4" fill="none" stroke-width="2.1" stroke-linecap="round"/><circle class="sup-fab-qd" cx="12" cy="16.2" r="1.2"/></g></svg>')}</button>` : ''}
+  return html`${fab ? html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${raw('<svg class="sup-fab-ico" viewBox="0 0 48 48" width="52" height="52" aria-hidden="true"><path class="sup-fab-bg" fill="#ff6a13" d="M25 4C36.6 4 46 12.9 46 24S36.6 44 25 44c-3.3 0-6.4-.7-9.2-2L5.5 45.2c-.9.3-1.7-.6-1.4-1.5l3-9.2C5 31.4 4 27.8 4 24 4 12.9 13.4 4 25 4z"/><g transform="translate(14.6 13.4) scale(.88)"><path class="sup-fab-in" d="M12 2.5c5.3 0 9.5 3.9 9.5 8.8s-4.2 8.8-9.5 8.8c-1.2 0-2.4-.2-3.5-.6L4 21.3l1.2-4A8.4 8.4 0 0 1 2.5 11.3C2.5 6.4 6.7 2.5 12 2.5Z"/><path class="sup-fab-q" d="M9.6 9.2a2.5 2.5 0 0 1 4.8.9c0 1.6-2.4 2-2.4 3.4" fill="none" stroke-width="2.1" stroke-linecap="round"/><circle class="sup-fab-qd" cx="12" cy="16.2" r="1.2"/></g></svg>')}</button>` : ''}
   <div class="sup" data-sup hidden>
     <div class="sup-box" role="dialog" aria-modal="false" aria-labelledby="sup-t">
       <div class="sup-head"><span class="sup-ava">${mark()}</span><div><b id="sup-t">Поддержка ${config.brand}</b><small>Отвечает человек${S.hours ? html`, ${S.hours}` : ''}. Ответ придёт на почту</small></div>
@@ -1241,7 +1265,7 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
         ${canRate(o) ? html`<section class="cp-sec od-rate">${rateBox(o, back)}</section>` : ''}
         ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит') : ''}
         <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
-        ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat" href="/account/messages/${o.id}">${icon.chat} Чат с продавцом${o.unread ? html`<span class="acct-badge od-chat-n" aria-label="Непрочитанных: ${o.unread}">${o.unread}</span>` : ''}</a>` : ''}
+        ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat" href="/account/messages/${o.id}" data-beacon="${o.unread ? '1' : null}">${icon.chat} Чат с продавцом${o.unread ? html`<span class="acct-badge od-chat-n" aria-label="Непрочитанных: ${o.unread}">${o.unread}</span>` : ''}</a>` : ''}
         ${o.store ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat od-store" href="${o.storeSlug ? `/store/${o.storeSlug}` : '/catalog'}">${svgIcon('<path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M4 10v10h16V10"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/>', 16)} Перейти в магазин продавца</a>` : ''}
       </div>
     </div>

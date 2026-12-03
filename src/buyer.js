@@ -558,3 +558,37 @@ export function openDispute(userId, orderId, { kind, reason, text }) {
   return { ok: true, order: o, text: `${kind === 'dispute' ? 'Спор' : 'Запрос возврата'} по заказу № ${o.number}: ${DISPUTE_REASONS[reason]}${body ? `\n\n${body}` : ''}` };
 }
 export const setDisputeTicket = (orderId, ticketId) => db.prepare('UPDATE order_disputes SET ticket_id = ? WHERE order_id = ?').run(ticketId, orderId);
+
+// DEMO (убрать перед запуском, см. docs/spec/LAUNCH-TODO.md): пока нет Digiseller, покупка товара витрины
+// сразу создаёт оплаченный заказ — чтобы можно было пройти путь покупки. После оплаты ведём в чат с продавцом.
+const DEMO_INSTANT = new Set(['Ключ', 'Код', 'Карта']);
+const demoCode = () => Array.from({ length: 4 }, () => crypto.randomBytes(2).toString('hex').toUpperCase()).join('-');
+export function demoCheckout(user, slug, options = {}, shownPrice) {
+  if (!config.demo) return null;
+  if (!user) return { status: 'error', code: 'auth', message: 'Войдите, чтобы купить: вход по почте занимает полминуты.' };
+  const found = catalog.getRowBySlug(slug);
+  const row = found.row;
+  if (!row) return { status: 'error', code: 'not_found', message: 'Товар не найден.' };
+  if (!(Number(shownPrice) > 0)) return { status: 'error', message: 'Не удалось проверить цену. Обновите страницу.' };
+  const price = Math.round(Number(shownPrice) * 100) / 100;
+  const instant = DEMO_INSTANT.has(row.kind);
+  const t = now(); const iso = new Date(t).toISOString(); const id = newId('ord');
+  const store = row.demo_seller?.name || config.brand;
+  const variant = null;
+  const raw = { slug: row.slug, title: row.title, store, variant, demoBuy: true,
+    delivery: instant ? { kind: 'key', value: demoCode() } : null,
+    instruction: instant ? 'Откройте магазин платформы → «Активировать код» → введите код из блока выше.' : null,
+    snapshot: { title: row.title, price, description: row.description } };
+  tx(() => {
+    db.prepare(`INSERT INTO orders (id, source, external_id, product_id, external_product_id, variant, amount, currency, status, refunded, paid_at,
+      delivered_at, completed_at, user_id, linked_via, raw, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(id, 'demo', `${user.id}:buy:${id}`, null, row.slug, null, price, 'RUB', instant ? 'delivered' : 'paid', 0, iso,
+        instant ? iso : null, null, user.id, 'checkout', JSON.stringify(raw), t, t);
+    const ins = db.prepare('INSERT INTO order_messages (order_id, sender, body, created_at, read_at) VALUES (?,?,?,?,?)');
+    ins.run(id, 'system', 'Заказ оплачен.', t, t);
+    ins.run(id, 'seller', instant
+      ? 'Здравствуйте! Спасибо за покупку. Код уже выдан: он и инструкция — в «Деталях заказа» ниже.'
+      : 'Здравствуйте! Заказ принял, выполню в течение часа. Напишите, если появятся вопросы.', t + 1, null);
+  });
+  return { status: 'redirect', payUrl: `/account/messages/${id}?new=1` };
+}
