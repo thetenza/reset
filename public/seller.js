@@ -98,7 +98,7 @@
   // Теперь у каждого шага есть предел ожидания, а при долгом ответе страница просто открывается обычным переходом.
   const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
   async function leave() { for (const h of leaveHooks) { try { await within(Promise.resolve().then(h), 1500); } catch {} } }
-  let loadSeq = 0;
+  let loadSeq = 0; let curCtl = null;
   // разбор 15: чат открывается сразу — страницу диалога качаем заранее, при наведении, и держим 15 секунд
   const pres = new Map();
   const prefetch = (u) => { const k = new URL(u, location.href).href; const c = pres.get(k); if (c && Date.now() - c.t < 15000) return; const p = fetch(k, { credentials: 'same-origin', headers: { 'X-Prefetch': '1' } }).then(async (x) => ({ url: x.url, text: await x.text(), pre: true })); p.catch(() => pres.delete(k)); pres.set(k, { p, t: Date.now() }); };
@@ -108,7 +108,7 @@
     const my = ++loadSeq;
     await leave();
     root.classList.add('sz-loading');
-    const ctl = new AbortController(); const slow = setTimeout(() => ctl.abort(), 12000);
+    curCtl?.abort(); const ctl = new AbortController(); curCtl = ctl; const slow = setTimeout(() => ctl.abort(), 12000); // новый клик отменяет прошлую загрузку — серверу меньше работы
     try {
       const pre = method === 'GET' && !body ? takePre(url) : null;
       const r = (pre && await within(pre, 3000)) || await fetch(url, { method, body, signal: ctl.signal, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {} }).then(async (x) => ({ url: x.url, text: await x.text() }));
@@ -127,7 +127,7 @@
       if (push) history.pushState({}, '', finalUrl.pathname + finalUrl.search);
       else if (method !== 'GET') history.replaceState({}, '', finalUrl.pathname + finalUrl.search);
       window.scrollTo(0, samePath ? y : 0);
-    } catch { if (my === loadSeq) { if (method === 'GET') location.href = url; else toast('Сервер не ответил. Проверьте и повторите', false); } } finally { clearTimeout(slow); if (my === loadSeq) root.classList.remove('sz-loading'); }
+    } catch { if (my === loadSeq) { if (method === 'GET') location.href = url; else toast('Сервер не ответил. Проверьте и повторите', false); } } finally { clearTimeout(slow); if (my === loadSeq) { root.classList.remove('sz-loading'); document.querySelectorAll('.sz-link.is-going').forEach((x) => x.classList.remove('is-going')); } }
   }
   function swap(next) {
     timers.forEach(clearInterval); timers = []; leaveHooks = [];
@@ -147,6 +147,8 @@
     const u = new URL(a.href, location.href);
     if (!inZone(u) || (u.hash && u.pathname === location.pathname && u.search === location.search)) return;
     e.preventDefault();
+    document.querySelectorAll('.sz-link.is-going').forEach((x) => x.classList.remove('is-going')); if (a.matches('.sz-link')) a.classList.add('is-going');
+    root.classList.add('sz-loading');
     if (a.matches('.sc-dlg')) {
       document.querySelectorAll('.sc-dlg.is-on').forEach((x) => x.classList.remove('is-on')); a.classList.add('is-on');
       // сразу показываем, к кому переключились; переписка и детали догружаются с колечком
