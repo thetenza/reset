@@ -1009,7 +1009,7 @@
       $$('tr[data-p]', R).forEach((tr) => { if (ids.has(tr.dataset.p) && $('.rk-cell:not([disabled])', tr)) { adFillRow(tr, toU(+t.dataset.bid), +t.dataset.days); n += 1; } });
       toast(n ? `Вписано товарам: ${n}. Проверьте и нажмите «Сохранить»` : 'Товары шаблона сейчас нельзя рекламировать', Boolean(n)); return;
     }
-    if (t.matches('[data-ad-reset]')) { $$('.rk-cell', R).forEach((c) => { c.value = c.dataset.orig; }); adRecalc(); return; }
+    if (t.matches('[data-ad-reset]')) { $$('.rk-cell', R).forEach((c) => { c.value = fmtU(+c.dataset.origU || 0); }); adRecalc(); return; }
     if (t.matches('[data-ad-save]')) {
       const changes = [];
       $$('.rk-cell', R).forEach((c) => { if (c.classList.contains('is-changed') || c.classList.contains('is-del')) { const tr = c.closest('tr'); changes.push({ product: tr.dataset.p, ctx: tr.dataset.ctx, day: c.dataset.day, bid: c.value.trim() === '' ? 0 : fromU(adNum(c.value)) }); } });
