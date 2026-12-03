@@ -1066,7 +1066,7 @@ export function orders(store, q = {}) {
   autoComplete();
   const [a, b] = periodRange(q.period || 'all', q.from, q.to);
   let list = db.prepare('SELECT * FROM orders WHERE store_id = ? AND created_at >= ? AND created_at < ? ORDER BY created_at DESC LIMIT 2000').all(store.id, a, b).map(orderView);
-  const unread = db.prepare("SELECT order_id, COUNT(*) AS n FROM order_messages WHERE sender = 'buyer' AND read_at IS NULL AND order_id IN (SELECT id FROM orders WHERE store_id = ?) GROUP BY order_id").all(store.id);
+  const unread = db.prepare("SELECT order_id, COUNT(*) AS n FROM order_messages m WHERE sender = 'buyer' AND read_at IS NULL AND id > COALESCE((SELECT MAX(s2.id) FROM order_messages s2 WHERE s2.order_id = m.order_id AND s2.sender = 'seller'), 0) AND order_id IN (SELECT id FROM orders WHERE store_id = ?) GROUP BY order_id").all(store.id);
   const um = Object.fromEntries(unread.map((x) => [x.order_id, x.n]));
   list.forEach((o) => { o.unread = um[o.id] || 0; });
   const counts = { all: list.length };
@@ -1214,7 +1214,7 @@ export function toggleTag(store, buyerId, tagId) {
 export function dialogs(store, q = {}) {
   const rows = db.prepare('SELECT * FROM orders WHERE store_id = ? ORDER BY created_at DESC LIMIT 500').all(store.id).map(orderView);
   const last = db.prepare("SELECT sender, body, created_at, kind FROM order_messages WHERE order_id = ? ORDER BY sender = 'system', id DESC LIMIT 1");
-  const unread = db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender = 'buyer' AND read_at IS NULL");
+  const unread = db.prepare("SELECT COUNT(*) AS n FROM order_messages m WHERE order_id = ? AND sender = 'buyer' AND read_at IS NULL AND id > COALESCE((SELECT MAX(s2.id) FROM order_messages s2 WHERE s2.order_id = m.order_id AND s2.sender = 'seller'), 0)");
   const tagMap = {};
   db.prepare('SELECT bt.buyer_id, t.* FROM store_buyer_tags bt JOIN store_tags t ON t.id = bt.tag_id WHERE bt.store_id = ?').all(store.id).forEach((t) => { (tagMap[t.buyer_id] ||= []).push(t); });
   const disp = db.prepare("SELECT 1 FROM order_disputes WHERE order_id = ? AND kind <> 'refund'");
@@ -1263,7 +1263,7 @@ export function editMessage(store, orderId, mid, rawBody) {
   return { ok: true };
 }
 export const unreadTotal = (store) => (store ? db.prepare(`SELECT COUNT(DISTINCT m.order_id) AS n FROM order_messages m JOIN orders o ON o.id = m.order_id
-  WHERE o.store_id = ? AND m.sender = 'buyer' AND m.read_at IS NULL`).get(store.id).n : 0);
+  WHERE o.store_id = ? AND m.sender = 'buyer' AND m.read_at IS NULL AND m.id > COALESCE((SELECT MAX(s2.id) FROM order_messages s2 WHERE s2.order_id = m.order_id AND s2.sender = 'seller'), 0)`).get(store.id).n : 0);
 
 export function thread(store, orderId, afterId = 0, { markRead = true } = {}) {
   const r = orderFor(store, orderId);
@@ -1395,6 +1395,13 @@ function dashRange(q) {
     const [y, m] = q.month.split('-').map(Number);
     const a = Date.UTC(y, m - 1, 1) - MSK; const b = Date.UTC(y, m, 1) - MSK;
     return { a, b, prevA: Date.UTC(y, m - 2, 1) - MSK, prevB: a, gran: 'day', month: q.month };
+  }
+  // разбор 18: свой период из календаря (from–to, даты по Москве)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(q.from || '') && /^\d{4}-\d{2}-\d{2}$/.test(q.to || '')) {
+    let a = Date.parse(`${q.from}T00:00:00Z`) - MSK; let b = Date.parse(`${q.to}T00:00:00Z`) - MSK + 86_400_000;
+    if (b < a) [a, b] = [b - 86_400_000, a + 86_400_000];
+    b = Math.min(b, t + 1); const days = Math.max(1, Math.round((b - a) / 86_400_000)); const len = b - a;
+    return { a, b, prevA: a - len, prevB: a, gran: days <= 1 ? 'hour' : days <= 31 ? 'day' : days <= 182 ? 'week' : 'month', from: q.from, to: q.to };
   }
   const key = DPERIODS[q.period] ? q.period : 'd30';
   const days = { d7: 7, d30: 30, m3: 91, m6: 182, y1: 365 }[key];

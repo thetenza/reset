@@ -9,8 +9,8 @@ import { layout, productCard } from './views.js';
 import { config } from './config.js';
 import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_MAX, maskDetails, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, WEEKDAYS, NOTIFY, NOTIFY_FMT, DPERIODS, asResolved } from './seller.js';
 import { topupModal } from './seller-views-ads.js';
-import { holdsBlock } from './money-views.js';
-import { I, rub, rubR, rubB, toCur, curSym, curNow, balNow, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect } from './seller-ui.js';
+import { holdsBlock, holdSums } from './money-views.js';
+import { I, rub, rubR, rubB, toCur, curSym, curNow, balNow, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect, pager } from './seller-ui.js';
 
 export * from './seller-views-products.js';
 export * from './seller-views-orders.js';
@@ -67,8 +67,11 @@ export function lineChart(series, lines, gran, unit = '') {
     const pts = series.map((s, i) => `${x(i).toFixed(1)},${y(s[l.key]).toFixed(1)}`).join(' ');
     return `${l.fill ? `<polygon points="${x(0)},${y(0)} ${pts} ${x(n - 1)},${y(0)}" class="ch-fill ch-f-${l.color}"/>` : ''}<polyline points="${pts}" class="ch-line ch-s-${l.color}"/>`;
   }).join('');
+  // разбор 18: тот же график столбиками (переключатель «Линия / Столбики» в шапке карточки)
+  const bw = Math.max(2, Math.min(28, (n > 1 ? step : 60) * 0.7)); const one = bw / lines.length;
+  const bars = `<g class="ch-bars">${series.map((s, i) => lines.map((l, k) => { const v = s[l.key] ?? 0; const yy = y(v); return `<rect x="${(x(i) - bw / 2 + k * one).toFixed(1)}" y="${yy.toFixed(1)}" width="${Math.max(1, one - 1).toFixed(1)}" height="${Math.max(0, y(0) - yy).toFixed(1)}" rx="2" class="ch-bar ch-b-${l.color}"/>`; }).join('')).join('')}</g>`;
   const cols = series.map((s, i) => `<rect x="${x(i) - Math.max(step, 8) / 2}" y="${T}" width="${Math.max(step, 8)}" height="${H - T - B}" class="ch-hit" data-x="${x(i)}" data-label="${xLabel(s.t, gran)}" data-vals="${lines.map((l) => `${l.color}~${l.label}: ${s[l.key] == null ? '—' : nfmt(s[l.key])}${l.unit ?? unit}`).join('|')}"/>`).join('');
-  return raw(`<svg class="ch" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img">${grid}${xs}${paths}<line class="ch-cursor" x1="0" x2="0" y1="${T}" y2="${H - B}"/>${cols}</svg>`);
+  return raw(`<svg class="ch" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img">${grid}${xs}<g class="ch-lines">${paths}</g>${bars}<line class="ch-cursor" x1="0" x2="0" y1="${T}" y2="${H - B}"/>${cols}</svg>`);
 }
 export function pieChart(pie) {
   const total = pie.reduce((s, p) => s + p.value, 0);
@@ -91,6 +94,16 @@ function delta(v, inverse = false) {
   return html`<span class="sz-delta ${cls}">${v > 0 ? '+' : ''}${nfmt(v)}% к прошлому периоду</span>`;
 }
 
+// Разбор 18: календарь периода — кнопка с датами, по клику два месяца, выбор «с — по» кликами (public/seller.js, data-cal)
+const dkey = (ms) => new Date(ms + MSK).toISOString().slice(0, 10);
+const dlabel = (k) => { const [y, m, d] = k.split('-').map(Number); return `${d} ${['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'][m - 1]} ${y}`; };
+export function calPicker(base, keep, r) {
+  const from = r.from || dkey(r.a); const to = r.to || dkey(Math.min(r.b, Date.now()) - 1);
+  return html`<details class="sz-cal ${r.from || r.month ? 'is-on' : ''}" data-cal data-from="${from}" data-to="${to}" data-base="${qs(base, keep)}">
+    <summary class="sz-btn sz-btn-line">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>')}<span>${from === to ? dlabel(from) : `${dlabel(from)} — ${dlabel(to)}`}</span></summary>
+    <div class="sz-cal-pop" data-cal-pop></div>
+  </details>`;
+}
 export function dashboardPage({ user, store, d, counts, q }) {
   const r = d.range;
   const params = { period: r.key || '', month: r.month || '', products: d.selected };
@@ -112,7 +125,7 @@ export function dashboardPage({ user, store, d, counts, q }) {
   const series = on ? d.series.map((x) => ({ ...x, gmv: toCur(x.gmv) })) : d.series.map((x) => ({ t: x.t, gmv: 0, views: 0, checkouts: 0, orders: 0, cr: 0 }));
   const sel = new Set(d.selected);
   const chart = (key, title, body, foot) => (setting(`cab_seller_chart_${key}`) === false ? '' : html`<section class="sz-card ch-card" data-chart="${key}">
-    <div class="ch-head"><b>${title}</b>${on ? html`<button type="button" class="sz-ibtn" data-chart-expand aria-label="Развернуть">${I.expand}${I.shrink}</button>` : ''}</div>
+    <div class="ch-head"><b>${title}</b>${html`${key === 'pie' ? '' : html`<span class="sz-seg ch-kind" role="group" aria-label="Вид графика"><button type="button" data-ch-kind="line" class="is-on" aria-label="Линия" data-tip="Линия">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 6-6 4 4 8-8"/></svg>')}</button><button type="button" data-ch-kind="bar" aria-label="Столбики" data-tip="Столбики">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 20v-8M12 20V6M18 20v-11"/></svg>')}</button></span>`}${on ? html`<button type="button" class="sz-ibtn" data-chart-expand aria-label="Развернуть">${I.expand}${I.shrink}</button>` : ''}`}</div>
     <div class="ch-body">${body}</div>${foot ? html`<div class="ch-foot">${foot}</div>` : ''}</section>`);
   const total = (k) => series.reduce((s, x) => s + (x[k] || 0), 0);
   return shell({
@@ -120,21 +133,17 @@ export function dashboardPage({ user, store, d, counts, q }) {
     body: html`
       ${pageHead('Дашборд')}
       <form class="sz-filters" method="get" action="/seller">
-        <div class="sz-seg">${Object.entries(DPERIODS).map(([k, t]) => html`<a href="${qs('/seller', { products: d.selected }, { period: k })}" class="${!r.month && r.key === k ? 'is-on' : ''}">${t}</a>`)}</div>
+        <div class="sz-seg">${Object.entries(DPERIODS).map(([k, t]) => html`<a href="${qs('/seller', { products: d.selected }, { period: k })}" class="${!r.month && !r.from && r.key === k ? 'is-on' : ''}">${t}</a>`)}</div>
         <details class="sz-dd" data-dd>
           <summary class="sz-btn sz-btn-line">${I.box}${d.selected.length ? `Товары: ${d.selected.length}` : 'Все товары'}${I.chevD}</summary>
           <div class="sz-dd-pop">
             <label class="sz-search-in">${I.search}<input type="search" placeholder="Поиск товара" data-dd-search aria-label="Поиск товара"></label>
             <div class="sz-dd-list">${d.products.length ? d.products.map((p) => html`<label class="sz-chk" data-dd-item="${p.title.toLowerCase()}"><input type="checkbox" name="products" value="${p.id}" ${sel.has(p.id) ? 'checked' : ''}><span>${p.title}</span></label>`) : html`<p class="sz-muted sz-pad">Товаров пока нет</p>`}</div>
-            ${r.month ? html`<input type="hidden" name="month" value="${r.month}">` : html`<input type="hidden" name="period" value="${r.key}">`}
+            ${r.from ? html`<input type="hidden" name="from" value="${r.from}"><input type="hidden" name="to" value="${r.to}">` : r.month ? html`<input type="hidden" name="month" value="${r.month}">` : html`<input type="hidden" name="period" value="${r.key}">`}
             <div class="sz-dd-foot"><a class="sz-btn sz-btn-ghost" href="${qs('/seller', { period: r.key, month: r.month })}">Все товары</a><button class="sz-btn sz-btn-ink" type="submit">Применить</button></div>
           </div>
         </details>
-        <div class="sz-month ${r.month ? 'is-on' : ''}" title="История по месяцам">
-          <a class="sz-ibtn" href="${qs('/seller', { products: d.selected }, { month: shift(-1) })}" aria-label="Предыдущий месяц">${I.chevL}</a>
-          <a class="sz-month-t" href="${qs('/seller', { products: d.selected }, { month: monthKey })}">${MONTHS[mm - 1]} ${my}</a>
-          <a class="sz-ibtn" href="${qs('/seller', { products: d.selected }, { month: shift(1) })}" aria-label="Следующий месяц">${I.chevR}</a>
-        </div>
+        ${calPicker('/seller', { products: d.selected }, r)}
         <a class="sz-btn sz-btn-ghost" href="/seller">Сбросить</a>
       </form>
       <div class="sz-dtop">
@@ -164,17 +173,20 @@ const FTIPS = {
 export function financePage({ user, store, b, ledger, payouts, accounts = [], canTopup, counts, flash: f, params }) {
   const mode = ['payouts', 'holds'].includes(params.mode) ? params.mode : 'ops';
   const now = Date.now();
-  const card = (k, t, v, sub, action = '') => html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}${tip(FTIPS[k])}</div><b class="sz-kpi-v" data-fit>${rub(v)}</b><span class="sz-delta">${sub}</span>${action}</div>`;
+  // разбор 18: карточки кликабельные — ведут к своим операциям
+  const card = (k, t, v, sub, action = '', href = '') => (href
+    ? html`<a class="sz-card sz-kpi sz-kpi-link" href="${href}"><div class="sz-kpi-h">${t}${tip(FTIPS[k])}<span class="sz-kpi-go">${I.chevR}</span></div><b class="sz-kpi-v" data-fit>${rub(v)}</b><span class="sz-delta">${sub}</span></a>`
+    : html`<div class="sz-card sz-kpi"><div class="sz-kpi-h">${t}${tip(FTIPS[k])}</div><b class="sz-kpi-v" data-fit>${rub(v)}</b><span class="sz-delta">${sub}</span>${action}</div>`);
+  const hs = holdSums(store);
   const can = b.available >= PAYOUT_MIN && !b.inPayout;
   // страницы и «сколько показывать» (решение Arthur 01.12)
-  const per = [10, 20, 50, 100].includes(Number(params.per)) ? Number(params.per) : 20;
+  // разбор 18: одна пагинация на все разделы — внизу справа (pager из seller-ui)
+  const size = [10, 20, 50, 100].includes(Number(params.size)) ? Number(params.size) : 20;
   const all = mode === 'payouts' ? payouts : ledger;
-  const pages = Math.max(1, Math.ceil(all.length / per)); const page = Math.min(pages, Math.max(1, Number(params.page) || 1));
-  const cut = (list) => list.slice((page - 1) * per, page * per);
-  const pq = { mode, period: params.period, type: params.type, pstatus: params.pstatus, per: per === 20 ? '' : per };
-  const pager = all.length ? html`<div class="sz-pager2"><span class="sz-muted">Показывать по</span><span class="sz-seg sz-seg-sm">${[10, 20, 50, 100].map((n) => html`<a href="${qs('/seller/finance', pq, { per: n === 20 ? '' : n, page: '' })}" class="${per === n ? 'is-on' : ''}">${n}</a>`)}</span>
-    ${pages > 1 ? html`<nav class="sz-pages" aria-label="Страницы">${page > 1 ? html`<a href="${qs('/seller/finance', pq, { page: page - 1 })}" aria-label="Назад">${I.chevL}</a>` : ''}${Array.from({ length: pages }, (_, i) => i + 1).filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 2).map((n, i, a) => html`${i && n - a[i - 1] > 1 ? html`<span class="sz-muted">…</span>` : ''}<a href="${qs('/seller/finance', pq, { page: n === 1 ? '' : n })}" class="${n === page ? 'is-on' : ''}">${n}</a>`)}${page < pages ? html`<a href="${qs('/seller/finance', pq, { page: page + 1 })}" aria-label="Дальше">${I.chevR}</a>` : ''}</nav>` : ''}
-    <span class="sz-muted">Всего: ${all.length}</span></div>` : '';
+  const pages = Math.max(1, Math.ceil(all.length / size)); const page = Math.min(pages, Math.max(1, Number(params.page) || 1));
+  const cut = (list) => list.slice((page - 1) * size, page * size);
+  const pq = { mode, period: params.period, type: params.type, pstatus: params.pstatus, size: size === 20 ? '' : size };
+  const pagerEl = pager('/seller/finance', pq, { total: all.length, pages, page, size });
   return shell({
     user, store, counts, title: 'Финансы', active: 'finance',
     body: html`
@@ -183,9 +195,9 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
       <div class="sz-kpis">
         ${card('available', 'Баланс', b.available, b.inPayout ? `В обработке вывод ${rub(b.inPayout)}` : `Вывод на карту от ${rubR(PAYOUT_MIN)}`,
           html`<span class="sz-kpi-btn sz-kpi-btns"><button type="button" class="sz-btn sz-btn-ghost" data-modal-open="topup">Пополнить</button><button type="button" class="sz-btn sz-btn-main" data-modal-open="payout" ${can ? '' : 'disabled'}>Вывести</button></span>`)}
-        ${card('pending', 'К зачислению', b.pending, b.nextAt ? `Ближайшее через ${leftTime(b.nextAt - now)}` : `Через ${HOLD_MS / 3_600_000}\u00a0ч после выдачи`)}
-        ${card('frozen', 'Заморожено', b.frozen, b.frozen ? 'По заказам в споре' : 'Споров нет')}
-        ${card('withdrawn', 'Выведено', b.withdrawn, 'За всё время')}
+        ${card('pending', 'К зачислению', b.pending, hs.waiting ? html`Ждёт выдачи ${rub(hs.waiting)} · на проверке ${rub(hs.hold)}` : b.nextAt ? `Ближайшее через ${leftTime(b.nextAt - now)}` : `Через ${HOLD_MS / 3_600_000}\u00a0ч после выдачи`, '', '/seller/finance?mode=holds&st=pending')}
+        ${card('frozen', 'Заморожено', b.frozen, b.frozen ? 'По заказам в споре' : 'Споров нет', '', '/seller/finance?mode=holds&st=frozen')}
+        ${card('withdrawn', 'Выведено', b.withdrawn, 'За всё время', '', '/seller/finance?mode=payouts&pstatus=paid')}
       </div>
       <form class="sz-filters" method="get" action="/seller/finance">
         <div class="sz-seg">${[['ops', 'Операции'], ['holds', 'Холды'], ['payouts', 'Выводы']].map(([k, t]) => html`<a href="${qs('/seller/finance', { period: params.period }, { mode: k })}" class="${mode === k ? 'is-on' : ''}">${t}</a>`)}</div>
@@ -195,34 +207,34 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
           : mode === 'holds' ? '' : html`<select name="pstatus" data-autosubmit aria-label="Статус"><option value="">Все статусы</option>${Object.entries(PAYOUT_STATUS).map(([k, s]) => html`<option value="${k}" ${params.pstatus === k ? 'selected' : ''}>${s.label}</option>`)}</select>`}
         ${params.period || params.type || params.pstatus ? html`<a class="sz-btn sz-btn-ghost" href="/seller/finance?mode=${mode}">Сбросить</a>` : ''}
       </form>
-      ${mode === 'holds' ? holdsBlock(store) : mode === 'ops' ? (ledger.length ? html`<div class="sz-card sz-table sz-t-fin">
+      ${mode === 'holds' ? holdsBlock(store, params) : mode === 'ops' ? (ledger.length ? html`<div class="sz-card sz-table sz-t-fin">
           <div class="sz-tr sz-th"><span>Дата</span><span>Операция</span><span>Заказ или заявка</span><span class="sz-r">Сумма</span></div>
           ${cut(ledger).map((e) => html`<div class="sz-tr">
             <span data-label="Дата">${fmtDT(e.created_at)}</span>
             <span data-label="Операция"><b>${LEDGER_KIND[e.type]}</b>${e.type === 'sale_pending' ? html`<small>${e.available_at > 8e15 ? 'Зачислим через 48 ч после выдачи' : `Зачислим через ${leftTime(e.available_at - now)}`}</small>` : e.note ? html`<small>${e.note}</small>` : ''}</span>
             <span data-label="Заказ">${e.order_id ? html`<a href="/seller/orders?q=${e.order_id}">№ ${orderNo(e.order_id)}</a>` : e.payout_id ? html`<a href="/seller/finance?mode=payouts" data-tip="Заявка на вывод">Заявка № ${orderNo(e.payout_id)}</a>` : '—'}</span>
             <span class="sz-r sz-sum ${e.amount < 0 ? 'is-neg' : e.amount > 0 ? 'is-pos' : ''}" data-label="Сумма">${e.amount > 0 ? '+' : e.amount < 0 ? '−' : ''}${rub(Math.abs(e.amount))}</span></div>`)}
-        </div>${pager}` : empty(I.wallet, 'Операций пока нет', 'После первой продажи здесь появится начисление.'))
+        </div>${pagerEl}` : empty(I.wallet, 'Операций пока нет', 'После первой продажи здесь появится начисление.'))
       : (payouts.length ? html`<div class="sz-card sz-table sz-t-pay">
           <div class="sz-tr sz-th"><span>Дата</span><span>Способ</span><span>Реквизиты</span><span>Статус</span><span class="sz-r">Сумма</span></div>
           ${cut(payouts).map((p) => html`<div class="sz-tr"><span data-label="Дата">${fmtDT(p.created_at)}<small>Заявка № ${orderNo(p.id)}</small></span><span data-label="Способ">${PAYOUT_METHODS[p.method]}</span>
             <span data-label="Реквизиты"><code>${p.details.replace(/.(?=.{4})/g, '•')}</code></span><span data-label="Статус">${pill(PAYOUT_STATUS[p.status])}${p.admin_note ? html`<small>${p.admin_note}</small>` : ''}</span>
             <span class="sz-r sz-sum" data-label="Сумма">${rub(p.amount)}</span></div>`)}
-        </div>${pager}` : empty(I.wallet, 'Выводов пока нет', `Когда на балансе будет от ${rub(PAYOUT_MIN)}, нажмите «Вывести».`))}
+        </div>${pagerEl}` : empty(I.wallet, 'Выводов пока нет', `Когда на балансе будет от ${rub(PAYOUT_MIN)}, нажмите «Вывести».`))}
       <template data-modal-tpl="payout">
         <form class="sz-form sz-wd" method="post" action="/seller/finance/payout" data-wd>
           <h2 class="sz-h2">Заявка на вывод</h2>
-          
+          <div class="sz-wd-avail"><span>Доступно для вывода</span><b>${rubB(b.available)}</b></div>
           <div class="sz-field"><span>Способ вывода</span>
             <div class="sz-wd-ways" role="radiogroup" aria-label="Способ вывода">${Object.entries(PAYOUT_METHODS).filter(([k]) => k !== 'sbp').map(([k, t], i) => html`<label class="sz-wd-way"><input type="radio" name="method" value="${k}" data-wd-method ${i === 0 ? 'checked' : ''}><span>${raw(WD_ICO[k] || '')}<b>${WD_SHORT[k] || t}${k === 'usdt' ? html` <i class="sz-wd-net">(TRC20)</i>` : ''}</b></span></label>`)}</div></div>
-          <div class="sz-field" data-wd-box data-avail="${Math.floor(b.available)}" data-min="${PAYOUT_MIN}" data-max="${PAYOUT_MAX}"><span class="sz-wd-lbl">Сумма вывода<small>Баланс для вывода <b>${rubB(b.available)}</b></small></span>
+          <div class="sz-field" data-wd-box data-avail="${Math.floor(b.available)}" data-min="${PAYOUT_MIN}" data-max="${PAYOUT_MAX}"><span class="sz-wd-lbl">Сумма</span>
             <input type="hidden" name="amount" value="" data-wd-amount>
             <div class="sz-wd-two">
               <label class="sz-wd-f"><small>Спишется с баланса</small><span class="sz-money sz-wd-sum"><input inputmode="decimal" placeholder="0" value="" autocomplete="off" data-wd-pay aria-label="Спишется с баланса, долларов"><i>$</i></span></label>
               <span class="sz-wd-sw" aria-hidden="true">${raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>')}</span>
-              <label class="sz-wd-f"><small>Придёт на счёт</small><span class="sz-money sz-wd-sum"><input inputmode="decimal" placeholder="0" value="" autocomplete="off" data-wd-get aria-label="Придёт на счёт"><i data-wd-unit>₽</i></span></label>
+              <label class="sz-wd-f"><small data-wd-getlbl>Придёт на карту</small><span class="sz-money sz-wd-sum"><input inputmode="decimal" placeholder="0" value="" autocomplete="off" data-wd-get aria-label="Придёт на счёт"><i data-wd-unit>₽</i></span></label>
             </div>
-            <small class="sz-wd-hint"><span data-wd-limits>Мин. ${rubR(PAYOUT_MIN)}, макс. ${rubR(PAYOUT_MAX)} на счёт за одну заявку</span></small></div>
+            <small class="sz-wd-hint"><span data-wd-limits>Мин. ${rubR(PAYOUT_MIN)}, макс. ${rubR(PAYOUT_MAX)} за одну заявку</span></small></div>
           <div class="sz-field"><span>Выберите счёт для вывода</span>
             <details class="sz-wd-dd" data-wd-dd>
               <summary><span data-wd-current>${accounts.length ? 'Выберите счёт' : 'Добавьте счёт'}</span>${I.down || ''}</summary>
@@ -238,7 +250,7 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
             <div><span>Спишется с баланса</span><b data-wd-out>0,00 $</b></div>
             <div><span>Комиссия за вывод</span><b data-wd-feev>${Number(setting('finance_payout_fee_pct')) ? `${String(setting('finance_payout_fee_pct')).replace('.', ',')}%` : 'Без комиссии'}</b></div>
             <div data-wd-fx><span>Курс ЦБ</span><b data-wd-fxv></b></div>
-            <div class="sz-wd-total"><span>Зачислится на счёт</span><b data-wd-total>0 ₽</b></div>
+            <div class="sz-wd-total"><span data-wd-totlbl>Придёт на карту</span><b data-wd-total>0 ₽</b></div>
           </div>
           <p class="sz-muted sz-wd-note">Проверяем вручную, обычно в течение суток. Новый счёт сохранится.</p>
           <div class="sz-form-foot sz-foot-2"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отменить</button><button class="sz-btn sz-btn-main" type="submit">Вывести</button></div>

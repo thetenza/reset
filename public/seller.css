@@ -2502,7 +2502,7 @@ html.sz-theming *, html.sz-theming *::before, html.sz-theming *::after { transit
 
 /* Разбор 17: знак R у поддержки — фиолетовый, в 1,5 раза меньше, на мягкой лавандовой подложке (обе темы) */
 .sz-body .sc-ava.sc-ava-r { background: rgba(124, 92, 255, .12) !important; box-shadow: none !important; color: #7c5cff !important; }
-.sz-body .sc-ava.sc-ava-r svg { width: 31% !important; height: auto; fill: #7c5cff !important; }
+.sz-body .sc-ava.sc-ava-r svg { width: 46% !important; height: auto; fill: #7c5cff !important; }
 html[data-theme="dark"] .sz-body .sc-ava.sc-ava-r, .sz-dark .sz-body .sc-ava.sc-ava-r { background: rgba(124, 92, 255, .2) !important; }
 html[data-theme="dark"] .sz-body .sc-ava.sc-ava-r svg { fill: #a594ff !important; }
 /* смена чата: поле ввода — часть интерфейса, не гаснет */
@@ -2530,3 +2530,95 @@ html[data-theme="dark"] .sz-body .sc-ava.sc-ava-r svg { fill: #a594ff !important
   :root:not([data-side="mini"]) .sz-push.is-out > :not(.sz-push-bar) { animation: none; opacity: 0; transition: opacity .12s; }
   [data-bell].is-ring svg { animation: sz-bell-ring .6s ease; transform-origin: 50% 10%; }
 }
+
+/* Разбор 18: уведомление — фон отличается от панели, оранжевая полоска; «джинн» как в macOS: вытягивается воронкой из колокольчика и всасывается обратно */
+.sz-body .sz-push, .sz-push { background: var(--sz-bg, #f3f2ef) !important; box-shadow: 0 10px 28px rgba(0, 0, 0, .16), 0 0 0 1px var(--sz-line) !important; }
+:root[data-theme="dark"] .sz-push { background: #232329 !important; }
+.sz-push-bar { background: #ff6a13 !important; height: 2px; }
+@keyframes sz-genie2-in {
+  0% { opacity: .2; transform: translateY(40px); clip-path: polygon(0 100%, 22px 100%, 22px 100%, 22px 100%, 0 100%, 0 100%); }
+  30% { opacity: 1; transform: translateY(14px); clip-path: polygon(0 62%, 38% 62%, 30% 80%, 22px 100%, 0 100%, 0 80%); }
+  65% { transform: translateY(0); clip-path: polygon(0 4%, 92% 4%, 80% 50%, 30% 100%, 0 100%, 0 50%); }
+  100% { opacity: 1; transform: none; clip-path: polygon(0 0, 100% 0, 100% 50%, 100% 100%, 0 100%, 0 50%); }
+}
+@keyframes sz-genie2-out {
+  0% { opacity: 1; transform: none; clip-path: polygon(0 0, 100% 0, 100% 50%, 100% 100%, 0 100%, 0 50%); }
+  35% { clip-path: polygon(0 4%, 92% 4%, 80% 50%, 30% 100%, 0 100%, 0 50%); }
+  70% { opacity: 1; transform: translateY(14px); clip-path: polygon(0 62%, 38% 62%, 30% 80%, 22px 100%, 0 100%, 0 80%); }
+  100% { opacity: 0; transform: translateY(40px); clip-path: polygon(0 100%, 22px 100%, 22px 100%, 22px 100%, 0 100%, 0 100%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-side="mini"]) .sz-push { animation: sz-genie2-in .6s cubic-bezier(.3, .8, .3, 1) both !important; border-radius: 12px; }
+  :root:not([data-side="mini"]) .sz-push.is-out { animation: sz-genie2-out .5s cubic-bezier(.6, 0, .8, .4) forwards !important; }
+  :root:not([data-side="mini"]) .sz-push.is-out > :not(.sz-push-bar) { opacity: 1; }
+}
+/* Разбор 18: графики — «Линия / Столбики» */
+.ch .ch-bars { display: none; }
+.ch-card.is-bars .ch .ch-bars { display: inline; }
+.ch-card.is-bars .ch .ch-lines { display: none; }
+rect.ch-bar.ch-b-c0 { fill: var(--text); } rect.ch-bar.ch-b-c1 { fill: #ff6a13; } rect.ch-bar.ch-b-c2 { fill: #7c5cff; }
+.ch-head { gap: 8px; } .ch-head > b { margin-right: auto; }
+.ch-kind > button { min-height: 28px !important; padding: 0 8px !important; }
+
+/* Разбор 18: календарь периода */
+.sz-cal{position:relative;display:inline-block}
+.sz-cal>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.sz-cal>summary::-webkit-details-marker{display:none}
+.sz-cal.is-on>summary{background:var(--sz-hover,rgba(120,110,160,.12))}
+.sz-cal-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:60;background:var(--sz-panel,#fff);border:1px solid var(--sz-line,rgba(0,0,0,.08));border-radius:16px;box-shadow:0 16px 40px rgba(20,16,40,.16);padding:14px;width:max-content}
+.sz-cal-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;font-size:13px;color:var(--sz-muted,#6b6b78)}
+.sz-cal-ms{display:flex;gap:20px}
+.sz-cal-m>b{display:block;text-align:center;font-size:14px;margin-bottom:6px}
+.sz-cal-w,.sz-cal-g{display:grid;grid-template-columns:repeat(7,34px);gap:2px 0}
+.sz-cal-w i{font-style:normal;font-size:11px;text-align:center;color:var(--sz-muted,#6b6b78);padding:4px 0}
+.sz-cal-g button{height:32px;border:0;background:none;font:inherit;font-size:13px;color:inherit;cursor:pointer;border-radius:0}
+.sz-cal-g button:hover:not([disabled]){background:var(--sz-hover,rgba(120,110,160,.12));border-radius:8px}
+.sz-cal-g button.is-in{background:rgba(139,111,224,.14)}
+.sz-cal-g button.is-a{border-radius:8px 0 0 8px}.sz-cal-g button.is-b{border-radius:0 8px 8px 0}
+.sz-cal-g button.is-a.is-b{border-radius:8px}
+.sz-cal-g button.is-a,.sz-cal-g button.is-b{background:#8b6fe0;color:#fff;font-weight:600}
+.sz-cal-g button.is-today{font-weight:700}
+.sz-cal-g button[disabled]{opacity:.35;cursor:default}
+.sz-cal-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--sz-line,rgba(0,0,0,.08))}
+.sz-cal-pre{display:flex;flex-wrap:wrap;gap:6px}
+.sz-cal-pre button{border:0;background:var(--sz-hover,rgba(120,110,160,.1));border-radius:999px;padding:6px 10px;font:inherit;font-size:12px;color:inherit;cursor:pointer}
+.sz-cal-pre button:hover{background:rgba(139,111,224,.18)}
+@media (max-width:700px){.sz-cal-ms{flex-direction:column}.sz-cal-pop{right:auto;left:0}}
+
+/* Разбор 18: пагинация во всех разделах — внизу справа */
+.sz-body .sz-pager { justify-content: flex-end; }
+.sz-body .sz-pager button.sz-pg { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.sz-body .sz-pager[hidden] { display: none; }
+/* Разбор 18: финансы — карточки-ссылки */
+.sz-body a.sz-kpi-link { color: inherit; text-decoration: none; transition: background .15s; }
+.sz-body a.sz-kpi-link:hover { background: var(--sz-hover); }
+.sz-body .sz-kpi-go { margin-left: auto; display: inline-flex; color: var(--muted); }
+.sz-body .sz-kpi-go svg { width: 16px; height: 16px; }
+.sz-body a.mn-chip { color: inherit; text-decoration: none; cursor: pointer; }
+.sz-body a.mn-chip:hover { background: var(--sz-hover); }
+.sz-body a.mn-chip.is-on { background: var(--sz-panel); box-shadow: inset 0 0 0 1.5px var(--text); }
+.sz-body .mn-help { margin: 0 0 12px; font-size: .88rem; }
+.sz-body .mn-help > summary { cursor: pointer; color: var(--muted); width: max-content; }
+.sz-body .mn-help > summary:hover { color: var(--text); }
+.sz-body .mn-help dl { display: grid; gap: 8px; margin: 10px 0 0; padding: 14px 16px; border-radius: 14px; background: var(--sz-panel); border: 1px solid var(--sz-line); }
+.sz-body .mn-help dl > div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: baseline; }
+.sz-body .mn-help dd { margin: 0; }
+@media (max-width: 700px) { .sz-body .mn-help dl > div { grid-template-columns: 1fr; gap: 4px; } }
+/* Разбор 18: окно вывода — шире, «Доступно» отдельной строкой, курс серым, ошибка лимита */
+.sz-body .sz-wd { width: min(560px, 100%); }
+.sz-body .sz-wd-avail { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 16px; border-radius: 14px; background: var(--sz-soft); font-size: .92rem; }
+.sz-body .sz-wd-avail > span { color: var(--muted); }
+.sz-body .sz-wd-avail > b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.sz-body .sz-wd-calc [data-wd-fx] > span, .sz-body .sz-wd-calc [data-wd-fx] > b { color: var(--muted); font-weight: 400; }
+.sz-body .sz-wd-hint.is-err, .sz-body .sz-wd-hint.is-err span { color: #e5484d; }
+.sz-body .sz-wd .sz-money.is-err { box-shadow: inset 0 0 0 1.5px #e5484d; }
+.sz-body .mn-chip-green i { background: #2f9e5b; } .sz-body .mn-chip-gray i { background: #9a9aa6; }
+.sz-body .sz-topup-lbl { font-size: .95rem; font-weight: 600; margin-bottom: 6px; display: block; }
+/* Разбор 18: красная точка в окне поддержки по спору мигает так же, как у значка весов */
+.sz-body .case-new:not(.is-gone) { animation: szPing3 1.6s ease-out infinite; }
+@keyframes szPing3 { 0% { box-shadow: 0 0 0 0 rgba(229,72,77,.55); } 70%, 100% { box-shadow: 0 0 0 6px rgba(229,72,77,0); } }
+@media (prefers-reduced-motion: reduce) { .sz-body .case-new { animation: none; } }
+.sz-body .mn-help dt .mn-chip { padding: 4px 10px; font-size: .82rem; }
+.sz-body .sz-modal-card:has(.sz-wd) { width: min(580px, calc(100vw - 32px)); max-width: none; }
+.sz-body .sz-wd { width: 100%; gap: 14px !important; }
+.sz-body .sz-wd .sz-wd-note { margin: -4px 0 0; }

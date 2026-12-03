@@ -20,10 +20,10 @@ export const topupModal = (back, canTopup) => html`<template data-modal-tpl="top
   <form class="sz-form sz-topup" method="post" action="/seller/finance/topup" data-topup>
     <h2 class="sz-h2">Пополнение баланса</h2>
     <input type="hidden" name="back" value="${back}">
-    <label class="sz-field sz-big-field"><span class="visually-hidden">Сумма пополнения</span><span class="sz-money sz-money-lg"><input name="amount" inputmode="decimal" placeholder="Сумма пополнения" required data-topup-amount autocomplete="off"><i>₽</i></span>
-      <small class="sz-muted">Мин. сумма пополнения — ${rubR(TOPUP.min)}. Рубли зачисляются на баланс в долларах по курсу ЦБ</small></label>
+    <label class="sz-field sz-big-field"><span class="sz-topup-lbl">Сумма к оплате, в рублях</span><span class="sz-money sz-money-lg"><input name="amount" inputmode="decimal" placeholder="0" required data-topup-amount autocomplete="off"><i>₽</i></span>
+      <small class="sz-muted">Вы платите в рублях, на баланс приходят доллары по курсу ЦБ. Минимум ${rubR(TOPUP.min)}</small></label>
     ${canTopup ? '' : html`<p class="sz-muted sz-topup-note">Оплата картой подключается. Пока пополнить нельзя.</p>`}
-    <div class="sz-topup-total" data-rate="${usdRate()}"><span>Зачислится на баланс</span><b data-topup-total>0,00 $</b></div>
+    <div class="sz-topup-total" data-rate="${usdRate()}"><span>Зачислится на баланс, в долларах</span><b data-topup-total>0,00 $</b></div>
     <div class="sz-form-foot sz-foot-2"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отменить</button><button class="sz-btn sz-btn-main" type="submit" ${canTopup ? '' : 'disabled'}>Пополнить</button></div>
   </form>
 </template>`;
@@ -84,7 +84,7 @@ function planTab({ plan, templates, balance, nav = '' }) {
       <p>Ставка — за товар на сутки, от ${rub(AD.minBid)}. Чем больше ставка, тем выше товар. Чужие ставки не видны.</p>
       <p><b>Ставка в подкатегории помогает и в категории выше.</b> Например, товар стоит в подкатегории «Ключи», а она входит в категорию «Игры». Ставка в «Ключах» поднимает товар в «Ключах» на полную сумму, а в «Играх» добавляет 10% от ставки. Если у магазина таких ставок несколько, вторая добавляет 5%, третья 2,5%, и дальше каждая вдвое меньше.</p>
       <p><b>Пример</b>: категория «Игры», в ней подкатегория «Ключи».</p>
-      <ol class="rk-steps"><li>Продавец 1 ставит 100 ₽ прямо в «Игры».</li><li>Продавец 2 ставит 100 ₽ в «Ключи». В «Играх» его товар получает коэффициент ×1,10: засчитывается 10% этой ставки.</li><li>Ещё Продавец 2 ставит 20 ₽ прямо в «Игры». Вместе с коэффициентом это слабее, чем 100 ₽ Продавца 1.</li><li>Итог в «Играх»: Продавец 1 выше, Продавец 2 ниже. В «Ключах» Продавец 2 первый.</li></ol>
+      <ol class="rk-steps"><li>Продавец 1 ставит 1,00 $ прямо в «Игры».</li><li>Продавец 2 ставит 1,00 $ в «Ключи». В «Играх» его товар получает коэффициент ×1,10: засчитывается 10% этой ставки.</li><li>Ещё Продавец 2 ставит 0,20 $ прямо в «Игры». Вместе с коэффициентом это слабее, чем 1,00 $ Продавца 1.</li><li>Итог в «Играх»: Продавец 1 выше, Продавец 2 ниже. В «Ключах» Продавец 2 первый.</li></ol>
     </details>
   </div>`;
 }
