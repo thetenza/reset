@@ -3854,10 +3854,10 @@ button.od-repeat { border: 0; font-family: inherit; cursor: pointer; }
 .fav-anim-off svg { animation: favShrink .26s ease both !important; }
 @keyframes favPop { 0% { transform: scale(.85); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
 .fav-burst { display: none !important; }
-/* Маячок: мягкая пульсация, пока на кнопку не наведут или не нажмут */
-.beacon { animation: beacon 1.8s ease-in-out infinite; }
-@keyframes beacon { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 106, 19, 0), 0 0 0 0 rgba(255, 106, 19, 0); } 50% { box-shadow: 0 0 0 2px rgba(255, 106, 19, .55), 0 0 0 7px rgba(255, 106, 19, .12); } }
-@media (prefers-reduced-motion: reduce) { .beacon { animation: none; box-shadow: 0 0 0 3px rgba(255, 106, 19, .2); } }
+/* Маячок «Чат с продавцом» в заказе — то же слабое «сердцебиение», что у «Детали заказа» в чате */
+.beacon { position: relative; }
+.beacon::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; border: 2px solid var(--text); pointer-events: none; opacity: 0; animation: detBeat 2.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .beacon::after { animation: none; opacity: .3; } }
 /* Каталог: вид A и вид C (переключатель «Вид» в правом верхнем углу панели) */
 .catalog-pop.cv { display: block; padding: 0; gap: 0; width: auto; overflow: hidden; }
 .cv .cv-top { position: absolute; top: 10px; right: 12px; z-index: 2; }

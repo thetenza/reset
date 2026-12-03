@@ -223,11 +223,10 @@ document.addEventListener('click', (e) => {
 });
 
 // Разбор 20: «маячок» — кнопка мягко пульсирует, пока на неё не наведут или не нажмут
-// (после оплаты: «Детали заказа» в чате; «Чат с продавцом» в заказе, если есть непрочитанное)
+// («Детали заказа» в чате мигают сами — buyer.js; здесь «Чат с продавцом» в заказе после оплаты и при непрочитанном)
 (() => {
   const url = new URL(location.href);
   if (url.searchParams.get('new') === '1') {
-    document.querySelectorAll('.conv-order').forEach((el) => { el.dataset.beacon = '1'; });
     const oid = (location.pathname.match(/\/account\/messages\/([\w-]+)/) || [])[1];
     if (oid) try { localStorage.setItem(`reset:chatBeacon:${oid}`, '1'); } catch { /* приватный режим */ }
     url.searchParams.delete('new'); history.replaceState(history.state, '', url.pathname + url.search + url.hash);
