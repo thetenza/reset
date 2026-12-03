@@ -141,13 +141,13 @@ export function demoReviews(slug, kind = 'Ключ', from = 0) {
   return out;
 }
 // Три главных товара для блока на главной (в демо). Реальные задаются в config/spotlight.json по адресам товаров.
-export const DEMO_SPOTLIGHT = ['demo-1', 'demo-9', 'demo-10'];
+export const DEMO_SPOTLIGHT = ['demo-1', 'demo-9', 'demo-10', 'demo-15', 'demo-14'];
 const demoActive = () => config.demo && !db.prepare("SELECT 1 FROM products WHERE visibility = 'visible' LIMIT 1").get();
 
 // ---------- Живые данные с кешем ----------
 async function loadLive(row, { fresh = false } = {}) {
   if (!row.digiseller_id) throw new ds.DigisellerError('Товар не связан с Digiseller');
-  if (config.demo) throw new ds.DigisellerError('Digiseller не подключён (демо-режим)');
+  if (config.demo) throw new ds.DigisellerError('Оплата временно недоступна. Попробуйте позже.');
   const cached = db.prepare('SELECT * FROM product_cache WHERE product_id = ?').get(row.id);
   if (!fresh && cached && cached.data && now() - cached.fetched_at < config.digiseller.cacheTtlSec * 1000) {
     return JSON.parse(cached.data);
@@ -272,8 +272,9 @@ export function latestStat(productId, metric) {
 }
 
 // Блок «главные товары» на главной: config/spotlight.json — массив адресов товаров (slug)
-export async function spotlight(slugs = []) {
+// n = 3, а если «Пополнение» на главной выключено — 5 (разбор 13: блок растягивается на всю ширину)
+export async function spotlight(slugs = [], n = 3) {
   const all = await visibleResolved();
   const want = demoActive() ? DEMO_SPOTLIGHT : slugs;
-  return want.map((sl) => all.find((p) => p.row.slug === sl)).filter(Boolean).slice(0, 3);
+  return want.map((sl) => all.find((p) => p.row.slug === sl)).filter(Boolean).slice(0, n);
 }

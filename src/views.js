@@ -123,7 +123,8 @@ function searchPinned() {
 // Плашки под шапкой: разделы и их популярные подкатегории по очереди, до 10 штук (компактно, как у маркетплейсов)
 function quickItems(categories, max = 10) {
   const out = categories.map((c) => ({ ...c, top: c.slug }));
-  if (out.length >= 6) return out; // 7 разделов (Arthur 02.12) — только они, без игр вперемешку
+  // Разделы (Arthur 02.12) и ещё одна плашка — GTA VI, под неё запуск (разбор 13: «ещё одна категория влезет»)
+  if (out.length >= 6) { const gta = categories.flatMap((c) => c.subs || []).find((x) => x.slug === 'gta'); return gta ? [{ ...gta, name: 'GTA VI', top: 'gta' }, ...out] : out; }
   const queues = categories.map((c) => (c.subs || []).map((x) => ({ ...x, top: c.slug, theme: x.theme || c.theme })));
   for (let round = 0; out.length < max && queues.some((q) => q.length); round++) for (const q of queues) if (q.length && out.length < max) out.push(q.shift());
   return out;
@@ -189,26 +190,32 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
   </nav>` : ''}
 <main id="main" class="${theme ? `theme-${theme}` : ''}">${body}</main>
 <footer class="site-footer">
-  <div class="wrap footer-row">
-    <a class="logo" href="/">${logo()}</a>
-    <nav class="footer-links" aria-label="Подвал">
+  <div class="wrap footer-grid">
+    <div class="footer-brand"><a class="logo" href="/">${logo()}</a><p class="muted small">Маркетплейс цифровых товаров: игры, пополнение, подписки и сервисы. Деньги хранятся у нас, пока вы не получите товар.</p></div>
+    <nav class="footer-col" aria-label="Покупателям"><b>Покупателям</b>
       <a href="${categories[0] ? `/c/${categories[0].slug}` : '/'}">Каталог</a>
-      <a href="/sell">Стать продавцом</a>
       <a href="/support">Помощь</a>
-      <a href="/docs/rules">Правила</a>
-      <a href="/support#contacts">Контакты</a>
-    </nav>
-    ${support ? html`<button type="button" class="footer-chat" data-sup-open aria-label="Написать в поддержку">${icon.chat}</button>` : html`<a class="footer-chat" href="/support" aria-label="Написать в поддержку">${icon.chat}</a>`}
+      <a href="/docs/rules">Как проходит сделка</a></nav>
+    <nav class="footer-col" aria-label="Продавцам"><b>Продавцам</b>
+      <a href="/sell">Стать продавцом</a>
+      <a href="/docs/seller-rules">Правила для продавцов</a></nav>
+    <nav class="footer-col" aria-label="Документы"><b>Документы</b>
+      <a href="/docs/rules">Правила площадки</a>
+      <a href="/docs/offer">Публичная оферта</a>
+      <a href="/docs/privacy">Политика конфиденциальности</a></nav>
+    <nav class="footer-col" aria-label="Связь"><b>Связь</b>
+      ${support ? html`<button type="button" class="footer-link" data-sup-open>Написать в поддержку</button>` : html`<a href="/support">Написать в поддержку</a>`}
+      <button type="button" class="footer-link foot-bug" data-bug-open>Сообщить об ошибке</button></nav>
   </div>
   <div class="wrap footer-bottom muted small">
-    <span>© ${new Date().getFullYear()} ${config.brand}. Оплата и выдача товаров — через Digiseller.</span>
-    <span><button type="button" class="accent-dot" data-accent-toggle aria-label="Переключить цвет оформления (оранжевый / зелёный)" title="Оранжевый / зелёный стиль"></button> <a href="/docs/offer">Оферта</a> · <a href="/docs/privacy">Конфиденциальность</a> · <button type="button" class="foot-bug" data-bug-open>Сообщить об ошибке</button>${S.email ? html` · <a href="mailto:${S.email}">${S.email}</a>` : ''}</span>
+    <span>© ${new Date().getFullYear()} ${config.brand}</span>
+    <span><button type="button" class="accent-dot" data-accent-toggle aria-label="Переключить цвет оформления (оранжевый / зелёный)" title="Оранжевый / зелёный стиль"></button>${S.email ? html` · <a href="mailto:${S.email}">${S.email}</a>` : ''}</span>
   </div>
 </footer>
 ${user ? '' : authModal()}
 ${reviewModal()}
 ${support ? supportWidget(user, support !== 'menu') : ''}
-${['/static/copytip.js', '/static/site.js', '/static/buyer.js', '/static/quickview.js', '/static/tips.js', '/static/bug.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
+${['/static/copytip.js', '/static/site.js', '/static/buyer.js', '/static/tips.js', '/static/bug.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
 </body>
 </html>`;
 }
@@ -230,7 +237,7 @@ export function productCard(p) {
       ${p.state === 'error' ? html`<div class="pcard-price pcard-price-err">Цена уточняется</div>`
         : p.live ? html`<div class="pcard-price">${formatPrice(p.live.price, p.live.currency).replace(',00', '')}${p.live.discount ? html` <s class="pcard-old">${formatPrice(p.live.fullPrice, p.live.currency).replace(',00', '')}</s>` : ''}</div>` : ''}
       <a class="pcard-title" href="${href}">${p.title}</a>
-      <div class="pcard-sales" ${sold ? raw(`title="${sold} — по данным Digiseller"`) : ''}>${sold ? salesShort(p.sales) : p.row.kind || ''}</div>
+      <div class="pcard-sales">${sold ? salesShort(p.sales) : p.row.kind || ''}</div>
       <a class="btn btn-buy" href="${href}">${p.state === 'available' ? 'Купить' : 'Подробнее'}</a>
     </div>
   </article>`;
@@ -291,7 +298,7 @@ export const showcaseBlock = (spot, topup) => (spot.length || topup.length ? htm
   <div class="glow glow-a" aria-hidden="true"></div><div class="glow glow-b" aria-hidden="true"></div>
   ${spot.length ? html`<div class="glass glass-orange spot-box" aria-label="Главные товары">
     ${spotCard(spot[0], true)}
-    <div class="spot-col">${spot.slice(1, 3).map((p) => spotCard(p))}</div>
+    <div class="spot-col ${spot.length > 3 ? 'spot-col4' : ''}">${spot.slice(1, 5).map((p) => spotCard(p))}</div>
   </div>` : ''}
 
   ${topupBlock(topup)}
@@ -320,7 +327,7 @@ export function homePage({ user, categories, featured, feedMore = false, demo, b
   if (setting('public_home_topup') === false) topup = [];
   return layout({
     user, categories, home: true, support: 'menu', // на главной кнопка поддержки закрывала пополнение; поддержка — в меню профиля
-    description: `${config.brand} — игры, подписки и пополнение сервисов. Оплата и получение через Digiseller.`,
+    description: `${config.brand} — игры, подписки, пополнение и сервисы с защищённой сделкой.`,
     scripts: ['/static/hero.js', '/static/topup.js'],
     body: html`
 ${banners.length ? html`<section class="wrap hero" data-hero aria-roledescription="карусель" aria-label="Анонсы">
@@ -488,10 +495,6 @@ const sortMenu = (sort, extra = {}) => {
   return html`<details class="dd sortdd"><summary class="sdd-btn">${icon.sort}<span>${SORTS[sort] || SORTS.popular}</span>${icon.chevD}</summary>
     <div class="dd-pop dd-right">${Object.entries(SORTS).map(([k, v]) => html`<a href="${q(k)}" class="${k === sort ? 'is-on' : ''}" data-soft>${v}</a>`)}</div></details>`;
 };
-// Лидер-блок (разбор 12): одна карточка на 1–3 товара — «Лучшее предложение» и ещё два места под ним
-const leadMini = (p) => html`<a class="g6-mini" href="/p/${p.row.slug}">
-  ${p.images[0] ? html`<img src="${p.images[0]}" alt="" loading="lazy">` : html`<span class="g6-mini-ph">${mark()}</span>`}
-  <span class="g6-mini-t">${p.title}</span><b>${formatPrice(p.live.price, p.live.currency).replace(/,00(?=\s)/, '')}</b></a>`;
 export function gamePage({ user, categories, game, cat, subs, list, best = null, side = [], sort, statOf = () => null, kindOf = () => '', platforms = [], platform = '' }) {
   const isType = cat.id !== game.id;
   const cross = crossOf(cat) || (isType ? null : crossOf(game));
@@ -507,9 +510,9 @@ export function gamePage({ user, categories, game, cat, subs, list, best = null,
   <div class="g6">
     <div class="g6-left">
       <div class="g5-frame">
-        <div class="gp-cover">
+        <div class="gp-cover g7-cover">
           ${game.cover ? html`<img src="${game.cover}" alt="${game.name}">` : html`<span class="media-placeholder big">${mark()}</span>`}
-          ${game.about ? html`<div class="gp-about" data-gp-about><p>${game.about}</p><button type="button" class="gp-more" data-gp-more>Подробнее ${raw('<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>')}</button></div>` : ''}
+          ${game.about ? html`<div class="g7-cap"><p title="${game.about}">${game.about}</p></div>` : ''}
         </div>
         <div class="g5-main">
           <h1>${title}</h1>
@@ -524,15 +527,13 @@ export function gamePage({ user, categories, game, cat, subs, list, best = null,
       </section>
     </div>
     <aside class="g6-side">
-      ${best ? html`<section class="g6-lead lb-lav" aria-label="Лучшее предложение">
-        <a class="g6-best" href="/p/${best.row.slug}">
-          <span class="g5-lab">Лучшее предложение</span>
-          <span class="g5-best-price">${priceOf(best)}</span>
-          <span class="g5-best-title">${best.title}</span>
+      ${best ? html`<a class="g7-best lb-lav" href="/p/${best.row.slug}" aria-label="Лучшее предложение: ${best.title}">
+        <span class="g7-best-img">${best.images[0] ? html`<img src="${best.images[0]}" alt="" loading="lazy">` : html`<span class="media-placeholder">${mark()}</span>`}<span class="g7-badge">★ Лучшее предложение</span></span>
+        <span class="g7-best-in">
+          <span class="g7-best-t">${best.title}</span>
           <small class="of-meta">${sellerLine(best, statOf(best))}</small>
-          <span class="g5-best-btn">Купить за ${formatPrice(best.live.price, best.live.currency).replace(/,00(?=\s)/, '')}</span></a>
-        ${side.length ? html`<div class="g6-minis">${side.map(leadMini)}</div>` : ''}
-      </section>` : ''}
+          <span class="g7-best-row"><span class="of-prices">${best.live?.discount ? html`<s>${formatPrice(best.live.fullPrice, best.live.currency).replace(/,00(?=\s)/, '')}</s>` : ''}<b class="of-price">${formatPrice(best.live.price, best.live.currency).replace(/,00(?=\s)/, '')}</b></span><span class="g7-best-btn">Купить</span></span>
+        </span></a>` : ''}
       ${safeCard()}
     </aside>
   </div>
@@ -581,22 +582,6 @@ export function searchPage({ user, categories, q, cats = [], fixed = null, list 
 }
 
 // ---------- Страница товара ----------
-// Блок продавца на странице товара (1.11): кто продаёт, рейтинг магазина, продажи, сколько на площадке
-const onSite = (ms) => {
-  const m = Math.floor((Date.now() - ms) / (30.44 * 86_400_000));
-  if (m < 1) return 'Новый магазин';
-  if (m < 12) return `На RESET ${m} мес.`;
-  const y = Math.floor(m / 12); return `На RESET ${y} ${plural(y, 'год', 'года', 'лет')}`;
-};
-function sellerBlock(store, st = {}) {
-  const num = (n) => new Intl.NumberFormat('ru-RU').format(n);
-  return html`<a class="pp-seller" href="/store/${store.slug}">
-    <span class="pp-seller-ava">${String(store.name || 'S').slice(0, 1).toUpperCase()}</span>
-    <span class="pp-seller-txt"><b>${store.name}</b><small>${st.rating ? html`<span class="pp-star">★</span> ${String(st.rating).replace('.', ',')} · ${num(st.reviews)} ${plural(st.reviews, 'отзыв', 'отзыва', 'отзывов')}` : 'Новый продавец'}</small></span>
-    <span class="pp-seller-go" aria-hidden="true">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>')}</span>
-  </a>
-  <div class="pp-seller-facts">${st.sales ? html`<span>${num(st.sales)} ${plural(st.sales, 'продажа', 'продажи', 'продаж')}</span>` : ''}${st.since ? html`<span>${onSite(st.since)}</span>` : ''}</div>`;
-}
 // разбор 9: коротко и без «откройте спор» — не подталкиваем к спору, сначала покупатель пишет продавцу
 const SAFE_ITEMS = ['Деньги получит продавец, только когда товар у вас', 'Если что-то не так, продавец поможет в чате заказа'];
 // Карточка под лидером, как у GGSEL: коротко, без слова «спор»
@@ -735,13 +720,14 @@ export function productPage({ p, cat, categories, reviews, user, preview = null 
     </div>
 
     <aside class="pp-buy" aria-label="Покупка">
-      <div class="pp-buy-card">
+      <div class="pp-buy-card fav-a">
         ${live ? html`<div class="pp-price-row"><div class="pp-price" data-price-out>${formatPrice(live.price, live.currency).replace(/,00(?=\s)/, '')}</div>${live.discount ? html`<s class="pp-old" data-old-out>${formatPrice(live.fullPrice, live.currency).replace(/,00(?=\s)/, '')}</s>` : ''}</div>
         ${live.discount ? html`<div class="pp-disc"><span class="pp-disc-pct">−${live.discount}%</span><span>Скидка ещё <b data-disc-left="${live.discountUntil}">${(() => { const m = Math.max(0, Math.round((live.discountUntil - Date.now()) / 60000)); return m >= 1440 ? `${Math.floor(m / 1440)} д ${Math.floor(m % 1440 / 60)} ч` : `${Math.floor(m / 60)} ч ${m % 60} мин`; })()}</b></span></div>` : ''}` : ''}
-        ${own ? sellerBlock(p.store, p.storeStats) : ''}
+        ${(() => { const sv = sellerOf(p, p.storeStats); const num = (n) => new Intl.NumberFormat('ru-RU', { notation: n >= 10000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(n);
+          return html`<div class="pp-store">${own ? html`<a class="pp-store-n" href="/store/${p.store.slug}">${sv.name}</a>` : html`<b class="pp-store-n">${sv.name}</b>`}${sv.rating ? html`<span class="pp-store-r">★ ${String(sv.rating).replace('.', ',')} <span class="muted">(${num(sv.reviews)})</span></span>` : ''}${p.sales ? html`<span class="pp-store-s">${num(p.sales)} ${plural(p.sales, 'продажа', 'продажи', 'продаж')}</span>` : ''}</div>`; })()}
         ${live ? html`<div id="buy-message" class="buy-message" role="status" aria-live="polite" hidden></div>
-        <button type="submit" form="buy-form" class="btn btn-wide pp-buy-btn" id="buy-btn" data-short ${canBuy ? '' : 'disabled'}>${canBuy ? 'Купить' : p.state === 'unavailable' ? 'Нет в наличии' : 'Недоступно'}</button>` : ''}
-        ${preview ? '' : html`<button type="button" class="pp-fav" data-fav="${p.row.slug}" aria-pressed="false">${icon.heart}<span>В избранное</span></button>`}
+        <div class="pp-buy-actions"><button type="submit" form="buy-form" class="btn btn-wide pp-buy-btn" id="buy-btn" data-short ${canBuy ? '' : 'disabled'}>${canBuy ? 'Купить' : p.state === 'unavailable' ? 'Нет в наличии' : 'Недоступно'}</button>
+        ${preview ? '' : html`<button type="button" class="pp-fav" data-fav="${p.row.slug}" aria-pressed="false" title="В избранное">${icon.heart}<span>В избранное</span></button>`}</div>` : ''}
       ${safeBox('')}
       </div>
     </aside>
@@ -795,7 +781,7 @@ function supportForm({ user, form = {}, topic = 'order', orderId = '', inline = 
   </form>`;
 }
 function supportWidget(user, fab = true) {
-  return html`${fab ? html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${raw('<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4 3.5V17h0a2 2 0 0 1-2-2z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" stroke-width="2.6"/></svg>')}</button>` : ''}
+  return html`${fab ? html`<button type="button" class="sup-fab" data-sup-open aria-label="Написать в поддержку" title="Поддержка">${raw('<svg class="sup-fab-ico" viewBox="0 0 48 48" width="52" height="52" aria-hidden="true"><path class="sup-fab-bg" d="M25 4C36.6 4 46 12.9 46 24S36.6 44 25 44c-3.3 0-6.4-.7-9.2-2L5.5 45.2c-.9.3-1.7-.6-1.4-1.5l3-9.2C5 31.4 4 27.8 4 24 4 12.9 13.4 4 25 4z"/><path class="sup-fab-fg" d="M15.6 19.2a4.4 4.4 0 0 1 8.6 1.2c0 2.9-4.3 3.4-4.3 6M19.9 31h.01M28 19h8M28 24.5h8M28 30h5" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')}</button>` : ''}
   <div class="sup" data-sup hidden>
     <div class="sup-box" role="dialog" aria-modal="false" aria-labelledby="sup-t">
       <div class="sup-head"><span class="sup-ava">${mark()}</span><div><b id="sup-t">Поддержка ${config.brand}</b><small>Отвечает человек${S.hours ? html`, ${S.hours}` : ''}. Ответ придёт на почту</small></div>
