@@ -1006,3 +1006,7 @@ body.ad-body { --sz-bg: var(--bg); --sz-panel: var(--card); --sz-line: color-mix
 body.ad-body, body.ad-body .sz-main { background: var(--bg); }
 :root body.ad-body .sz-side { background: var(--surface); }
 .ad-set-cur { margin-bottom: 14px; }
+/* Разбор 21: «Все дни вперёд» и история — дни разделены жирной линией, подпись дня один раз */
+.ad-t-acard .sz-tr.ad-day-start { border-top: 2px solid color-mix(in srgb, var(--text) 35%, transparent) !important; }
+.ad-t-acard .sz-tr.ad-day-alt { background: color-mix(in srgb, var(--text) 3%, transparent); }
+.ad-t-acard .ad-day-l { font-weight: 650; }

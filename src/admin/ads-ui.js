@@ -47,7 +47,9 @@ export function adsCard({ productId, storeId, backTo, boost = null, csrf = '' })
     const run = mine(['running']); const plan = mine(['paid']).filter((d) => d.day > today); const stp = mine(['stopped']);
     return { ...g, run: run.reduce((n, d) => n + d.bid, 0), plan, planSum: plan.reduce((n, d) => n + d.bid, 0), stp };
   }).sort((x, y) => y.run - x.run || y.planSum - x.planSum);
-  const t = (d) => html`<div class="sz-tr"><span>${d.day === today ? 'Сегодня' : `${wd(d.day)}, ${ddmm(d.day)}`}</span>${storeId ? html`<a href="/admin/products/s/${d.product_id}#ads">${d.title || 'Товар'}</a>` : ''}<span>${catA(d)}</span><span>${dayPill(d.status)}</span><span class="ad-c">${d.place || '—'}</span><b>${rub(d.bid)}</b></div>`;
+  // разбор 21: дни разделены жирной линией, день подписан один раз, дни через один чуть подкрашены
+  const t = (d, i, a) => { const first = !i || a[i - 1].day !== d.day; const k = a.slice(0, i + 1).filter((x, j) => !j || a[j - 1].day !== x.day).length;
+    return html`<div class="sz-tr ${first && i ? 'ad-day-start' : ''} ${k % 2 ? '' : 'ad-day-alt'}"><span class="ad-day-l">${first ? (d.day === today ? 'Сегодня' : `${wd(d.day)}, ${ddmm(d.day)}`) : ''}</span>${storeId ? html`<a href="/admin/products/s/${d.product_id}#ads">${d.title || 'Товар'}</a>` : ''}<span>${catA(d)}</span><span>${dayPill(d.status)}</span><span class="ad-c">${d.place || '—'}</span><b>${rub(d.bid)}</b></div>`; };
   const head = html`<div class="sz-tr sz-th"><span>День</span>${storeId ? html`<span>Товар</span>` : ''}<span>Где</span><span>Статус</span><span class="ad-c">Место</span><span>Ставка</span></div>`;
   const cls = `sz-table ad-tbl ad-t-acard ${storeId ? 'is-store' : ''}`;
   return html`<section class="sz-card ad-acard" id="ads"><div class="ad-sec-h"><h2 class="sz-h2">Реклама</h2><a class="sz-btn sz-btn-ghost" href="/admin/ads?tab=now&st=all">Вся реклама площадки ${I.chevR || ''}</a></div>
