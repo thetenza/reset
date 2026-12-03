@@ -148,7 +148,8 @@ adminV2.get('/support', (req, res) => {
         <form class="ad-ws-search" method="get" action="${base}"><input type="hidden" name="type" value="${P.type}"><input type="hidden" name="state" value="${P.state}">
           <label class="sz-search-in">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Почта, номер заказа, текст" data-debounce aria-label="Поиск обращений"></label></form>
         <nav class="ad-chips">${[['', 'Все'], ['buyer', 'Покупатели'], ['seller', 'Продавцы'], ['dispute', 'Споры']].map(([k, t]) => html`<a href="${qs(base, { ...L, type: k })}" class="ad-chip-f ${P.type === k ? 'is-on' : ''}">${t}${tc(k) ? html`<i>${tc(k)}</i>` : ''}</a>`)}
-          <a href="${qs(base, { ...L, mine: P.mine ? '' : '1' })}" class="ad-chip-f ${P.mine ? 'is-on' : ''}" data-tip="Только те, что вы взяли себе">Мои</a></nav>
+          </nav>
+        <a href="${qs(base, { ...L, mine: P.mine ? '' : '1' })}" class="ad-mine ${P.mine ? 'is-on' : ''}" role="checkbox" aria-checked="${P.mine ? 'true' : 'false'}" data-tip="Фильтр: показать только обращения, которые взяли вы (или решили сами)"><i>${I.check}</i>Только мои</a>
         <nav class="ad-ws-tabs">${[['us', 'Ждут ответа', n.us], ['client', 'Ждём клиента', n.client], ['done', 'Решённые', n.done]].map(([k, t, c]) => html`<a href="${qs(base, { ...L, state: k })}" class="${state === k ? 'is-on' : ''}">${t} <i>${c}</i></a>`)}</nav>
         <div class="ad-q">${list.length ? list.slice(0, 200).map(item) : html`<p class="sz-muted ad-q-empty">${q ? 'Ничего не нашли' : state === 'us' ? 'Все ответы отправлены 🎉' : 'Пусто'}</p>`}</div>
       </aside>
@@ -219,10 +220,12 @@ function caseView(req, x, base, L) {
       <section class="ad-ws-box"><h3>Что делать</h3><ol class="ad-todo">${steps.map(([t, s, ok], i) => html`<li class="${ok ? 'is-done' : steps.findIndex((z) => !z[2]) === i ? 'is-now' : ''}"><i>${ok ? I.check : i + 1}</i><span><b>${t}</b>${s ? html`<small>${s}</small>` : ''}</span></li>`)}</ol>
         ${open ? html`<div class="ad-decide"><button type="button" class="sz-btn sz-btn-ink" data-modal-open="win-buyer">В пользу покупателя</button><button type="button" class="sz-btn sz-btn-line" data-modal-open="win-seller">В пользу продавца</button><button type="button" class="sz-btn sz-btn-ghost ad-decide-close" data-modal-open="win-close">Закрыть спор без возврата</button></div>
           ${refundModal(db.prepare('SELECT * FROM orders WHERE id = ?').get(x.orderId), `/admin/support/dispute/${x.orderId}`, 'win-buyer')}
-          ${modalTpl('win-seller', 'Закрыть спор в пользу продавца', html`<p class="sz-muted">Деньги продавца разморозятся, заказ вернётся в прежний статус. Покупатель и продавец увидят решение в чате.</p>${reasonField('Почему (увидят обе стороны)')}`, `/admin/support/dispute/${x.orderId}/seller`, 'Закрыть спор')}
+          ${modalTpl('win-seller', 'Закрыть спор в пользу продавца', html`<p class="sz-muted">Деньги продавца разморозятся, заказ вернётся в прежний статус. Покупатель и продавец увидят решение в чате.</p>${reasonField('Почему (увидят обе стороны)', ['Товар выдан верно, он рабочий', 'Покупатель не прислал доказательств', 'Покупатель не отвечал больше суток', 'Проблема на стороне покупателя'], 'Поддержка проверила заказ: товар выдан верно, нарушений со стороны продавца нет.')}`, `/admin/support/dispute/${x.orderId}/seller`, 'Закрыть спор')}
           ${modalTpl('win-close', 'Закрыть спор без возврата', html`<p class="sz-muted">Для случаев, когда спор уже не нужен: стороны договорились сами или покупатель открыл его по ошибке. Деньги не возвращаются, у продавца они разморозятся, заказ вернётся в прежний статус.</p>
             <div class="ad-close-why">${['Решили сами, без поддержки', 'Покупатель открыл спор по ошибке', 'Покупатель сам попросил закрыть'].map((t, i) => html`<label class="sz-radio"><input type="radio" name="why" value="${t}" ${i ? '' : 'checked'}><span>${t}</span></label>`)}</div>
-            <label class="sz-field"><span>Комментарий (необязательно, увидят обе стороны)</span><textarea name="reason" rows="2" maxlength="300" data-grow></textarea></label>`, `/admin/support/dispute/${x.orderId}/close`, 'Закрыть спор')}` : ''}</section>
+            <label class="sz-field"><span>Комментарий (необязательно, увидят обе стороны)</span><textarea name="reason" rows="2" maxlength="300" data-grow></textarea></label>`, `/admin/support/dispute/${x.orderId}/close`, 'Закрыть спор')}` : ''}${isDispute && !open ? (x.dispute.status === 'buyer' ? html`<p class="sz-muted ad-small ad-reopen-n">Решено возвратом денег покупателю, поэтому отменить решение нельзя: деньги уже ушли. Если нужно разобраться ещё раз, напишите сторонам в чат — спор останется в «Решённых».</p>`
+          : html`<div class="ad-decide"><button type="button" class="sz-btn sz-btn-line" data-modal-open="reopen">Отменить решение и открыть спор снова</button></div>
+          ${modalTpl('reopen', 'Открыть спор снова', html`<p class="sz-muted">Решение «${x.c?.outcome || 'Спор закрыт'}» отменится. Деньги продавца снова заморозятся, заказ вернётся в статус «Спор», а спор — в «Ждут ответа». Обе стороны увидят это в чате заказа.</p>${reasonField('', ['Нашлись новые обстоятельства', 'Решение приняли по ошибке', 'Покупатель прислал доказательства'], 'Нужно разобраться ещё раз.')}`, `/admin/support/dispute/${x.orderId}/reopen`, 'Открыть спор снова')}`) : ''}</section>
       ${ctx}
       <section class="ad-ws-box"><h3>Заметки команды ${tip('Видят только сотрудники.')}</h3>
         ${nts.map((nn) => html`<div class="ad-note">${staffChip(nn.actor)}<time>${fmtDT(nn.created_at)}${nn.edited_at ? ' · изменено' : ''}</time><p>${nn.body}</p>
@@ -255,7 +258,7 @@ adminV2.post('/support/done', form, (req, res) => {
   const x = findCase(str(req.body.ref, 80)); const ret = retOf(req);
   if (!x) return res.redirect(ret);
   const on = req.body.v === '1';
-  AC.setCase(x.ref, { done_at: on ? now() : null });
+  AC.setCase(x.ref, { done_at: on ? now() : null, ...(on && !x.assignee ? { assignee: req.user.email } : {}) });
   AC.audit(req, on ? 'Закрыл обращение' : 'Открыл обращение снова', { area: 'support', type: 'case', id: x.ref, label: x.name });
   back(res, on ? ret.replace(/([?&])open=[^&]*/, '$1') : ret, on ? 'done' : 'reopened');
 });
@@ -282,14 +285,14 @@ adminV2.post('/support/dispute/:id/refund', form, (req, res) => {
   if (!r.ok) return back(res, ret, null, r.error);
   const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(req.params.id);
   db.prepare("UPDATE order_disputes SET status = 'buyer' WHERE order_id = ?").run(o.id);
-  AC.setCase(`dispute:${o.id}`, { done_at: now(), outcome: `Решено в пользу покупателя: возврат ${o.refund_amount} ₽` });
+  AC.setCase(`dispute:${o.id}`, { done_at: now(), outcome: `Решено в пользу покупателя: возврат ${o.refund_amount} ₽`, ...(findCase(`dispute:${o.id}`)?.assignee ? {} : { assignee: req.user.email }) });
   back(res, ret, 'refund');
 });
 // Разбор 14: «Закрыть спор без возврата» — решили миром или открыт по ошибке: без победителя, деньги продавца размораживаются
 const closeDispute = (neutral) => (req, res) => {
   const ret = `/admin/support?type=dispute&open=dispute:${req.params.id}`;
   const d = db.prepare('SELECT * FROM order_disputes WHERE order_id = ?').get(req.params.id);
-  const reason = neutral ? [str(req.body.why, 80), str(req.body.reason, 300)].filter(Boolean).join('. ') : str(req.body.reason, 300);
+  const reason = neutral ? [str(req.body.why, 80), str(req.body.reason, 300)].filter(Boolean).join('. ') : str(req.body.reason, 300) || 'Поддержка проверила заказ: товар выдан верно, нарушений со стороны продавца нет.';
   if (!d || d.status !== 'open') return back(res, ret, null, 'Спор уже закрыт.');
   const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(d.order_id);
   const prev = ['delivered', 'completed', 'paid'].includes(d.prev_status) ? d.prev_status : 'delivered';
@@ -297,12 +300,31 @@ const closeDispute = (neutral) => (req, res) => {
   db.prepare('UPDATE orders SET status = ?, updated_at = ? WHERE id = ? AND status = ?').run(prev, now(), d.order_id, 'dispute');
   db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?, 'system', ?, ?, 'support')").run(d.order_id, neutral ? `Поддержка: спор закрыт без возврата. ${reason}` : `Поддержка: спор закрыт в пользу продавца. ${reason}`, now());
   if (o.store_id) S.event(o.store_id, 'dispute', neutral ? 'Спор закрыт без возврата' : 'Спор закрыт в вашу пользу', reason, o.id);
-  AC.setCase(`dispute:${d.order_id}`, { done_at: now(), outcome: neutral ? `Закрыт без возврата${reason ? `: ${reason}` : ''}` : `Решено в пользу продавца${reason ? `: ${reason}` : ''}` });
+  AC.setCase(`dispute:${d.order_id}`, { ...(findCase(`dispute:${d.order_id}`)?.assignee ? {} : { assignee: req.user.email }), done_at: now(), outcome: neutral ? `Закрыт без возврата${reason ? `: ${reason}` : ''}` : `Решено в пользу продавца${reason ? `: ${reason}` : ''}` });
   AC.audit(req, neutral ? 'Закрыл спор без возврата' : 'Закрыл спор в пользу продавца', { area: 'disputes', type: 'order', id: d.order_id, label: `№ ${orderNo(d.order_id)}`, reason });
   back(res, ret, 'done');
 };
 adminV2.post('/support/dispute/:id/seller', form, closeDispute(false));
 adminV2.post('/support/dispute/:id/close', form, closeDispute(true));
+// Разбор 20: отменить своё решение — спор снова открыт (кроме возврата денег: их уже не вернуть назад)
+adminV2.post('/support/dispute/:id/reopen', form, (req, res) => {
+  const ret = `/admin/support?type=dispute&open=dispute:${req.params.id}`;
+  const d = db.prepare('SELECT * FROM order_disputes WHERE order_id = ?').get(req.params.id);
+  if (!d) return back(res, ret, null, 'Спор не найден.');
+  if (d.status === 'open') return back(res, ret, null, 'Спор и так открыт.');
+  if (d.status === 'buyer') return back(res, ret, null, 'По этому спору уже вернули деньги покупателю — отменить нельзя.');
+  const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(d.order_id);
+  if (!o || ['refunding', 'refunded'].includes(o.status)) return back(res, ret, null, 'По заказу уже оформлен возврат — открыть спор снова нельзя.');
+  const reason = str(req.body.reason, 300) || 'Нужно разобраться ещё раз.';
+  const t = now();
+  db.prepare("UPDATE order_disputes SET status = 'open', closed_at = NULL, prev_status = ?, created_at = ? WHERE order_id = ?").run(o.status === 'dispute' ? d.prev_status : o.status, t + 1, d.order_id); // +1 мс: спор снова в «Ждут ответа»
+  db.prepare("UPDATE orders SET status = 'dispute', updated_at = ? WHERE id = ?").run(t, d.order_id);
+  db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?, 'system', ?, ?, 'support')").run(d.order_id, `Поддержка открыла спор снова: ${reason}`, t);
+  if (o.store_id) S.event(o.store_id, 'dispute', 'Спор открыт снова', reason, o.id);
+  AC.setCase(`dispute:${d.order_id}`, { done_at: null, outcome: null, assignee: req.user.email });
+  AC.audit(req, 'Отменил решение и открыл спор снова', { area: 'disputes', type: 'order', id: d.order_id, label: `№ ${orderNo(d.order_id)}`, reason });
+  back(res, ret, 'reopened');
+});
 
 // ---------- Возвраты: кому и сколько вернули, отправлены ли деньги ----------
 adminV2.get('/refunds', (req, res) => {

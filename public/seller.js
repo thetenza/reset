@@ -214,7 +214,7 @@
     }
     if (!t.closest('[data-pop]')) closePops();
     if (!t.closest('details[data-menu], details.sz-dd')) $$('details[data-menu][open], details.sz-dd[open]').forEach((d) => d.removeAttribute('open'));
-    if (t.closest('[data-sz-theme]')) { const cur = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); const n = cur === 'dark' ? 'light' : 'dark'; noFlash(); root.dataset.theme = n; store.set('reset:theme', n); syncSegs(); return; }
+    if (t.closest('[data-sz-theme]')) { const cur = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); const n = cur === 'dark' ? 'light' : 'dark'; const apply = () => { root.dataset.theme = n; store.set('reset:theme', n); syncSegs(); }; if (document.body.classList.contains('ad-body') && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply); else { noFlash(); apply(); } return; } // разбор 20: в админке тема меняется одним мягким наплывом всей страницы, без мигания по элементам
     const ts = t.closest('[data-theme-set]');
     if (ts) { const v = ts.dataset.themeSet; noFlash(); if (v === 'system') { delete root.dataset.theme; try { localStorage.removeItem('reset:theme'); } catch {} } else { root.dataset.theme = v; store.set('reset:theme', v); } syncSegs(); return; }
     const ss = t.closest('[data-side-set]');

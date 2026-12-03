@@ -1,6 +1,6 @@
 // Админка: товары, категории, заказы, финансы, реклама.
 import express from 'express';
-import { saveChatImage } from '../buyer.js';
+import { saveChatImage, DISPUTE_REASONS } from '../buyer.js';
 import { db, now, orderNo, newId, tx } from '../db.js';
 import { html } from '../html.js';
 import * as S from '../seller.js';
@@ -11,7 +11,7 @@ import { categoryTree, listProductRows } from '../catalog.js';
 import * as AC from './core.js';
 import { FEES, setting, saveSetting } from '../settings.js';
 import { adminV2, form, json, send, back, str, paginate, params, dateRange, dateInputs, resetLink, prodRow, prodState, PST, device, auditList, storeSections, dashRange, periodPick } from './index.js';
-import { pageHead, A, I, rub, fmtDT, timeShort, pill, copyId, empty, pager, qs, sortTh, tabs, kv, modalTpl, reasonField, staffChip, tip, thumb, toggle, bars, toCur, curSym, curSwitch } from './ui.js';
+import { pageHead, A, I, rub, fmtDT, timeShort, pill, copyId, empty, pager, qs, sortTh, tabs, kv, modalTpl, reasonField, staffChip, tip, thumb, toggle, bars, toCur, curSym, curSwitch, pagerTop } from './ui.js';
 const shortCur = (v) => { const n = toCur(v); return n >= 10000 ? `${Math.round(n / 1000)}к` : n >= 100 ? String(Math.round(n)) : String(Math.round(n * 10) / 10).replace('.', ','); };
 
 const cats = () => db.prepare('SELECT * FROM categories ORDER BY sort, name').all();
@@ -344,7 +344,7 @@ export const msgWho = { buyer: 'Покупатель', seller: 'Продавец
 export const chatHtml = (msgs, { side = null, legend = true, empty = 'Сообщений нет.' } = {}) => html`<div class="ad-chat ${side ? 'is-side' : ''}" data-ad-scroll>${legend ? html`<div class="ad-legend"><i class="c-blue">Слева покупатель</i><span><i class="c-orange">Справа продавец</i> · <i class="c-violet">поддержка</i></span></div>` : ''}${msgs.length ? msgs.map((m) => {
   const who = m.kind === 'support' ? 'support' : m.sender;
   const name = who === 'support' && m.actor ? `Поддержка · ${AC.staffOf(m.actor).nick}` : msgWho[who] || who;
-  return html`<div class="ad-msg is-${who}"><div class="ad-msg-h"><b>${name}</b><time>${side ? timeShort(m.created_at) : fmtDT(m.created_at)}</time></div>${m.body ? html`<p>${who === 'support' ? String(m.body).replace(/^Поддержка:\s*/, '') : m.body}</p>` : ''}${m.deleted_body ? html`<p class="ad-msg-del" data-tip="Удалено автором, видно только поддержке">${m.deleted_body}</p>` : ''}
+  return html`<div class="ad-msg is-${who}"><div class="ad-msg-h"><b>${name}</b><time>${side ? timeShort(m.created_at) : fmtDT(m.created_at)}</time></div>${m.body ? html`<p>${who === 'support' ? String(m.body).replace(/^Поддержка:\s*(.)/, (_, c) => c.toUpperCase()) : m.body}</p>` : ''}${m.deleted_body ? html`<p class="ad-msg-del" data-tip="Удалено автором, видно только поддержке">${m.deleted_body}</p>` : ''}
     ${m.images ? JSON.parse(m.images || '[]').map((src) => html`<a href="${src}" target="_blank" rel="noopener" data-no-spa><img class="ad-msg-img" src="${src}" alt="Фото"></a>`) : ''}</div>`;
 }) : html`<p class="sz-muted ad-chat-empty">${empty}</p>`}</div>`;
 export function orderMoney(o) {
@@ -359,11 +359,13 @@ adminV2.get('/orders/:id', (req, res) => {
   const dsp = db.prepare('SELECT * FROM order_disputes WHERE order_id = ?').get(o.id);
   const nts = AC.notes(`order:${o.id}`);
   const canRefund = o.store_id && o.refund_amount == null && ['paid', 'delivered', 'completed', 'dispute'].includes(o.status);
+  const canDispute = o.store_id && o.user_id && o.refund_amount == null && ['paid', 'delivered', 'completed'].includes(o.status) && !(dsp && dsp.status === 'open');
   send(req, res, { title: `Заказ № ${v.number}`, active: 'orders', body: html`
     <a class="ad-back" href="/admin/orders">${I.back} Заказы</a>
     <div class="ad-hero sz-card">${thumb(v.image, 'sz-thumb ad-thumb-lg')}
       <div class="ad-hero-t"><h1 class="sz-h1">Заказ № ${v.number}</h1><div class="ad-hero-m">${pill(OST[o.status] || { label: o.status, tone: 'gray' })}${copyId(o.id)}<span>${v.title}${v.variant ? ` · ${v.variant}` : ''}</span></div></div>
       <div class="ad-hero-acts">${dsp && dsp.status === 'open' ? html`<a class="sz-btn sz-btn-ink" href="/admin/support?open=dispute:${o.id}">${A.scale} Решить спор</a>` : ''}
+        ${canDispute ? html`<button type="button" class="sz-btn sz-btn-line" data-modal-open="mkdisp">${A.scale} Открыть спор</button>` : ''}
         ${canRefund ? html`<button type="button" class="sz-btn sz-btn-line" data-modal-open="refund">${I.refund} Вернуть деньги покупателю</button>` : ''}</div>
     </div>
     <div class="ad-order">
@@ -380,7 +382,29 @@ adminV2.get('/orders/:id', (req, res) => {
           <form method="post" action="${base}/note" class="ad-say"><textarea name="body" rows="1" maxlength="2000" placeholder="Служебная заметка" required data-grow></textarea><button class="sz-btn sz-btn-line">${I.plus}</button></form></section>
       </aside>
     </div>
-    ${canRefund ? refundModal(o, base) : ''}` });
+    ${canRefund ? refundModal(o, base) : ''}
+    ${canDispute ? modalTpl('mkdisp', 'Открыть спор по заказу', html`<p class="sz-muted">Обычно спор открывает покупатель сам. Открывайте вручную, если покупатель написал в поддержку, а не в спор, или вы сами заметили проблему. Деньги продавца заморозятся до решения, обе стороны увидят сообщение в чате заказа.</p>
+      <label class="sz-field"><span>Причина</span><select name="why">${Object.entries(DISPUTE_REASONS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select></label>
+      <label class="sz-field"><span>Что случилось <small class="sz-muted">— необязательно, увидят обе стороны</small></span><textarea name="text" rows="3" maxlength="1000" data-grow placeholder="Например: покупатель написал на почту, что ключ не активируется"></textarea></label>`, `${base}/dispute`, 'Открыть спор') : ''}` });
+});
+// Разбор 20: поддержка сама открывает спор по заказу (от имени покупателя)
+adminV2.post('/orders/:id/dispute', form, (req, res) => {
+  const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(req.params.id); const base = `/admin/orders/${req.params.id}`;
+  if (!o || !o.store_id || !o.user_id) return back(res, base, null, 'По этому заказу спор открыть нельзя.');
+  if (o.refund_amount != null || !['paid', 'delivered', 'completed'].includes(o.status)) return back(res, base, null, 'Спор можно открыть только по оплаченному заказу без возврата.');
+  const d = db.prepare('SELECT * FROM order_disputes WHERE order_id = ?').get(o.id);
+  if (d && d.status === 'open') return res.redirect(`/admin/support?type=dispute&open=dispute:${o.id}`);
+  const why = DISPUTE_REASONS[req.body.why] ? req.body.why : 'other'; const text = str(req.body.text, 1000) || null; const t = now();
+  tx(() => {
+    if (d) db.prepare("UPDATE order_disputes SET kind = 'dispute', reason = ?, text = ?, prev_status = ?, status = 'open', closed_at = NULL, created_at = ? WHERE order_id = ?").run(why, text, o.status, t + 1, o.id);
+    else db.prepare("INSERT INTO order_disputes (order_id, user_id, kind, reason, text, prev_status, created_at) VALUES (?,?,'dispute',?,?,?,?)").run(o.id, o.user_id, why, text, o.status, t + 1); // +1 мс: сразу в «Ждут ответа»
+    db.prepare("UPDATE orders SET status = 'dispute', updated_at = ? WHERE id = ?").run(t, o.id);
+    db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?, 'system', ?, ?, 'support')").run(o.id, `Поддержка открыла спор по заказу: ${DISPUTE_REASONS[why]}.${text ? ` ${text.replace(/[.!?…]*$/, '.')}` : ''} Деньги заморожены до решения.`, t);
+  });
+  S.event(o.store_id, 'dispute', `Поддержка открыла спор по заказу № ${orderNo(o.id)}`, DISPUTE_REASONS[why], o.id);
+  AC.setCase(`dispute:${o.id}`, { done_at: null, outcome: null, assignee: req.user.email });
+  AC.audit(req, 'Открыл спор по заказу', { area: 'disputes', type: 'order', id: o.id, label: `№ ${orderNo(o.id)}`, reason: DISPUTE_REASONS[why] });
+  res.redirect(`/admin/support?type=dispute&open=dispute:${o.id}`);
 });
 // Разбор 11.31–11.33: сумма или процент (от 1 ₽ до суммы заказа), кто сколько теряет, куда уходит комментарий, комиссия платёжки
 export const refundModal = (o, base, tplName = 'refund') => {
@@ -396,7 +420,7 @@ export const refundModal = (o, base, tplName = 'refund') => {
   <div class="ad-ref-sum" data-ref-out><div><span>Покупатель получит</span><b data-o="buyer">${rub(total)}</b></div><div><span>Спишется с продавца</span><b data-o="seller">${rub(Math.round(total * (100 - fpct)) / 100)}</b></div>
     <div><span>Комиссия площадки ${fpct}% вернётся покупателю</span><b data-o="fee">${rub(Math.round(total * fpct) / 100)}</b></div>
     <div><span>Платёжная система ${String(psp).replace(".", ",")}% ${tip('Сколько платёжка взяла при оплате. При возврате она обычно эту комиссию не отдаёт — это расход площадки. Ставка меняется в Настройки → Финансы.')}</span><b data-o="psp">≈ ${rub(Math.round(total * psp) / 100)}</b></div></div>
-  <label class="sz-field"><span>Комментарий</span><textarea name="reason" rows="2" maxlength="300" placeholder="Например: ключ оказался активирован, замены нет"></textarea><small class="sz-muted">Уйдёт в чат заказа: его увидят покупатель и продавец. Ещё он сохранится в журнале действий.</small></label>
+  <label class="sz-field"><span>Комментарий</span><div class="ad-fills">${['Ключ оказался активирован, замены нет', 'Товар не выдан вовремя', 'Товар не соответствует описанию', 'Продавец согласился на возврат'].map((t) => html`<button type="button" class="ad-fill" data-fill="${t}" data-fill-one>${t}</button>`)}</div><textarea name="reason" rows="2" maxlength="300" data-fill-to data-def="Поддержка проверила заказ и вернула деньги покупателю." placeholder="Если оставить пустым: «Поддержка проверила заказ и вернула деньги покупателю.»"></textarea><small class="sz-muted">Уйдёт в чат заказа: его увидят покупатель и продавец. Ещё он сохранится в журнале действий.</small></label>
   <p class="sz-muted ad-small">После этого отправьте деньги покупателю через платёжную систему и отметьте это в разделе <a href="/admin/refunds">«Возвраты»</a>.</p>
   <div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button class="sz-btn sz-btn-ink">Вернуть деньги</button></div></form></template>`;
 };
@@ -566,7 +590,7 @@ adminV2.get('/ads', (req, res) => {
         <div class="sz-seg">${[['', `Идут сегодня`, cnt.run], ['plan', 'Только запланированы', cnt.plan], ['all', 'Все', cnt.all]].map(([k, t2, n]) => html`<a href="${link({ st: k })}" class="${(st === 'run' ? '' : st) === k ? 'is-on' : ''}">${t2} <small>${n}</small></a>`)}</div>
         ${qIn('Товар, магазин или категория')}${storeSel()}${catSel(cats, where, 'Все категории')}
         <select name="sort" data-autosubmit aria-label="Сортировка"><option value="">По ставке сегодня</option><option value="plan" ${P.sort === 'plan' ? 'selected' : ''}>По сумме вперёд</option><option value="long" ${P.sort === 'long' ? 'selected' : ''}>По числу дней вперёд</option></select>
-        ${reset(link({ q: '', store: '', where: '' }), 'поиск, магазин и категорию', on)}</form>
+        ${reset(link({ q: '', store: '', where: '' }), 'поиск, магазин и категорию', on)}${pagerTop((x) => link(x), {}, d)}</form>
       <p class="sz-muted ad-p">${rows.length} ${rows.length === 1 ? 'ставка' : 'ставок'} (товар × категория) · сегодня ${rub(Math.round(sumT))} · запланировано вперёд ${rub(Math.round(sumP))}</p>
       ${d.list.length ? html`<div class="sz-card sz-table ad-tbl ad-t-ads"><div class="sz-tr sz-th"><span>Товар</span><span>Магазин</span><span>Где</span><span>Сегодня</span><span>Запланировано вперёд ${tip('Сколько дней после сегодняшнего уже запланировано, до какой даты и на какую сумму. Деньги спишутся в 00:00 каждого дня.')}</span><span></span></div>
         ${d.list.map((x, i) => html`<div class="sz-tr"><a href="/admin/products/s/${x.product_id}#ads">${x.title || 'Товар удалён'}</a><a href="/admin/sellers/${x.store_id}?tab=ads">${x.store}</a><span>${catA(x)}</span>
@@ -578,9 +602,9 @@ adminV2.get('/ads', (req, res) => {
     const rows = ADS.adminStopped();
     return send(req, res, { title: 'Реклама', active: 'ads', body: html`${head}
       <p class="sz-muted ad-p">Дни рекламы, которые остановила поддержка. «Вернуть…» откроет окно: можно вернуть все дни или только нужные. То, что продавец отменил сам, сюда не попадает.</p>
-      ${rows.length ? html`<div class="sz-card sz-table ad-tbl ad-t-stop"><div class="sz-tr sz-th"><span>Товар</span><span>Магазин</span><span>Где</span><span>Дни</span><span>Сумма ставок</span><span>Причина</span><span></span></div>
+      ${rows.length ? html`<div class="sz-card sz-table ad-tbl ad-t-ads"><div class="sz-tr sz-th"><span>Товар</span><span>Магазин</span><span>Где</span><span>Сумма ставок</span><span>Остановлено ${tip('Какие дни остановлены и почему. Причину видит продавец.')}</span><span></span></div>
         ${rows.map((x, i) => html`<div class="sz-tr"><a href="/admin/products/s/${x.product_id}#ads">${x.title || 'Товар удалён'}</a><a href="/admin/sellers/${x.store_id}?tab=ads">${x.store || '—'}</a><span>${catA(x)}</span>
-          <span>${x.first === x.last ? ddmm(x.first) : `${ddmm(x.first)}–${ddmm(x.last)}`} · ${x.days} дн.</span><b>${rub(x.sum)}</b><span class="sz-muted">${x.reason || '—'}</span>
+          <b>${rub(x.sum)}</b><span><b>${x.days} дн.</b> ${x.first === x.last ? ddmm(x.first) : `${ddmm(x.first)}–${ddmm(x.last)}`}<small class="ad-sub ad-clip" data-tip="${x.reason || 'Остановлено поддержкой'}">${x.reason || 'Остановлено поддержкой'}</small></span>
           <span class="ad-act"><button type="button" class="sz-btn sz-btn-line" data-modal-open="res-${i}">Вернуть…</button>${daysModal('resume', x, `res-${i}`, `${base}?tab=stop`)}</span></div>`)}</div>`
         : empty(I.ads, 'Остановленной рекламы нет', 'Здесь появится то, что поддержка остановит во вкладке «Сейчас в рекламе».')}` });
   }
@@ -714,7 +738,7 @@ adminV2.get('/ads', (req, res) => {
     <p class="sz-muted ad-p">${g === 'store' ? `Топ магазинов — сколько каждый магазин заплатил за рекламу за ${r.label} (период выбирается выше). Нажмите на магазин — увидите его расходы по дням.` : g === 'product' ? `Топ товаров — сколько заплачено за рекламу каждого товара за ${r.label}: сколько дней он рекламировался, лучшее и среднее место, средняя ставка за день и всего списано.` : `По дням — каждая оплаченная ставка отдельно: день, товар, категория, занятое место и сколько списано.`}</p>
     <form class="sz-filters ad-f" method="get" action="${base}"><input type="hidden" name="tab" value="sum">${['period', 'from', 'to', 'step', 'ct'].map((k) => hid(k))}
       <div class="sz-seg">${Object.entries(G).map(([k, t]) => html`<a href="${link({ g: k })}" class="${g === k ? 'is-on' : ''}">${t}</a>`)}</div><input type="hidden" name="g" value="${g}">
-      ${qIn('Товар, магазин или категория')}${storeSel()}${reset(link({ q: '', store: '' }), 'поиск и магазин', P.q || P.store)}</form>
+      ${qIn('Товар, магазин или категория')}${storeSel()}${reset(link({ q: '', store: '' }), 'поиск и магазин', P.q || P.store)}${pagerTop((x) => link(x), {}, pg)}</form>
     ${pg.list.length ? html`${g === 'day' ? html`<div class="sz-card sz-table ad-tbl ad-t-adsp"><div class="sz-tr sz-th"><span>День</span><span>Товар</span><span>Магазин</span><span>Где</span><span class="ad-c">Место</span><span>Списано</span></div>
         ${pg.list.map((x) => html`<div class="sz-tr"><span>${ddmm(x.day)}</span><a href="/admin/products/s/${x.product_id}#ads">${x.title || 'Товар удалён'}</a><a href="/admin/sellers/${x.store_id}?tab=ads">${x.store || '—'}</a><span>${catA(x)}</span><span class="ad-c">${x.place || '—'}</span><b>${rub(x.spent)}</b></div>`)}</div>`
       : g === 'store' ? html`<div class="sz-card sz-table ad-tbl ad-t-adss"><div class="sz-tr sz-th"><span class="ad-c">№</span><span>Магазин</span><span>Товаров в рекламе</span><span>Дней с рекламой</span><span>Средняя ставка</span><span>Списано</span></div>
