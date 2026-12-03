@@ -3786,3 +3786,29 @@ button.od-repeat { border: 0; font-family: inherit; cursor: pointer; }
 /* тёмная тема: белый квадрат и чёрная галочка (в том числе в длинных списках) */
 [data-theme="dark"] .pp-form .seg.seg-list .choice:has(input[type=checkbox]:checked)::before, [data-theme="dark"] .pp-form .choice:has(input[type=checkbox]:checked)::before { background-color: #fff !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23121212' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.2 4.2L18.5 7.8'/%3E%3C/svg%3E") !important; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pp-form .choice:has(input[type=checkbox]:checked)::before { background-color: #fff !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23121212' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.2 4.2L18.5 7.8'/%3E%3C/svg%3E") !important; } }
+/* ===== Разбор 16 ===== */
+/* Кнопка поддержки: блик — дуга на 3/4 круга вокруг значка */
+.sup-fab .sup-fab-hl { stroke: rgba(255, 255, 255, .5); }
+/* «Лучшее предложение»: сетка — надпись, ниже картинка и название с одинаковым отступом, строка продаж сразу под названием */
+.g7-best.bo-c { display: grid; grid-template-columns: 84px minmax(0, 1fr); column-gap: 14px; row-gap: 4px; padding: 48px 16px 16px; align-content: start; }
+.bo-c::before { top: 16px; line-height: 16px; }
+.bo-c .g7-best-img { position: static; grid-column: 1; grid-row: 1 / span 2; width: 84px; height: 84px; }
+.bo-c .g7-best-in { display: contents; }
+.bo-c .g7-best-t, .bo-c .of-meta { margin-left: 0; min-height: 0 !important; grid-column: 2; }
+.bo-c .g7-best-t { grid-row: 1; align-self: start; margin-top: -2px; }
+.bo-c .g7-meta { grid-row: 2; align-self: start; display: flex; align-items: baseline; gap: 0 4px; white-space: nowrap; overflow: hidden; font-size: .8rem; }
+.bo-c .g7-meta .of-store { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.bo-c .g7-meta .g7-sold, .bo-c .g7-meta .g7-rate { flex: none; white-space: nowrap; }
+.bo-c .g7-best-row { grid-column: 1 / -1; grid-row: 3; margin-top: 12px; }
+.g7-best-tm { display: grid; gap: 6px; }
+.g7-best.bo-c { grid-template-rows: auto auto; row-gap: 0; }
+.bo-c .g7-best-img { grid-row: 1; }
+.bo-c .g7-best-tm { grid-column: 2; grid-row: 1; align-self: start; gap: 4px; min-width: 0; }
+.bo-c .g7-best-tm .g7-best-t, .bo-c .g7-best-tm .of-meta { grid-column: auto; grid-row: auto; }
+.bo-c .g7-best-row { grid-row: 2; }
+.bo-c .g7-meta .of-store { min-width: 2.5em; }
+.bo-c .g7-meta { display: grid; gap: 2px; white-space: normal; }
+.bo-c .g7-who { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; min-width: 0; color: var(--text); }
+.bo-c .g7-who .of-store { overflow: hidden; text-overflow: ellipsis; min-width: 2.5em; }
+.bo-c .g7-who .g7-rate { flex: none; }
+.bo-c .g7-sold { color: var(--muted); white-space: nowrap; }
