@@ -769,7 +769,7 @@ adminV2.post('/ads/resume', form, (req, res) => {
   if (!days.length) return back(res, backTo, null, 'Отметьте хотя бы один день.');
   const r = ADS.adminResume(req.body.product, req.body.ctx, days);
   if (r.ok) AC.audit(req, `Вернул рекламу (${r.count} дн.: ${days.map(ddmm).join(', ')})`, { area: 'ads', type: 'product', id: str(req.body.product), label: titleOf(req.body.product) });
-  back(res, backTo, r.ok && 'saved', r.error || (r.skipped ? 'Сегодняшний день не вернули: у продавца не хватает денег на балансе. Остальные дни вернули.' : null));
+  back(res, backTo, r.ok && 'resumed', r.error || (r.skipped ? 'Сегодняшний день не вернули: у продавца не хватает денег на балансе. Остальные дни вернули.' : null));
 });
 adminV2.post('/ads/stop', form, (req, res) => {
   const backTo = adBack(req.body.back, '/admin/ads?tab=now'); const days = dayList(req.body.days);
@@ -785,5 +785,5 @@ adminV2.post('/ads/boost', form, (req, res) => {
   const before = ADS.boostOf(pid);
   const r = ADS.setBoost(pid, String(req.body.points || '0').replace(',', '.'), str(req.body.until), str(req.body.reason, 200), req.user.email);
   if (r.ok) AC.audit(req, r.off ? 'Убрал ручной вес товара' : 'Задал ручной вес товара', { area: 'ads', type: 'product', id: pid, label: titleOf(pid), reason: str(req.body.reason, 200) || null, before: before ? before.points : 0, after: ADS.boostOf(pid)?.points || 0 });
-  back(res, backTo, r.ok && 'saved', r.error);
+  back(res, backTo, r.ok && 'boost', r.error);
 });
