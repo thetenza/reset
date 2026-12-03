@@ -68,9 +68,9 @@
     if (!box) build();
     shots = []; const f = box.querySelector('[data-bug-form]'); f.reset(); f.hidden = false; box.querySelector('[data-bug-ok]').hidden = true;
     box.querySelector('[data-bug-err]').hidden = true; draw();
-    box.hidden = false; requestAnimationFrame(() => box.classList.add('is-in')); setTimeout(() => f.body.focus(), 50);
+    clearTimeout(box._hideT); box.hidden = false; requestAnimationFrame(() => box.classList.add('is-in')); setTimeout(() => f.body.focus(), 50);
   };
-  const close = () => { box.classList.remove('is-in'); setTimeout(() => { box.hidden = true; }, 180); };
+  const close = () => { box.classList.remove('is-in'); box._hideT = setTimeout(() => { box.hidden = true; }, 180); };
   document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-bug-open]'); if (!b) return; e.preventDefault(); b.closest('details')?.removeAttribute('open'); open(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && box && !box.hidden) close(); });
 })();

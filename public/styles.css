@@ -3992,3 +3992,30 @@ button.od-repeat { border: 0; font-family: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .conv-order.is-blink, .msg-instr.is-blink, .od-chat.beacon { animation: none !important; outline-color: color-mix(in srgb, var(--text) 25%, transparent); } }
 .conv-order-tip.is-out { opacity: 0; transform: translateY(-4px); transition: opacity .25s, transform .25s; }
 .case-close { margin: 8px 0 0; } .case-close .hw-btn { width: 100%; }
+
+/* ===== Разбор 23 ===== */
+/* Каталог: над разделами подпись «Разделы» — список ниже, мышь от кнопки «Каталог» не задевает разделы */
+.cva-secs { padding-top: 12px !important; }
+.cva-cap { display: block; padding: 6px 10px 8px; font-size: .74rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+@media (max-width: 760px) { .cva-cap { display: none; } }
+/* Промокод: при копировании не переносится — галочка поверх плашки, ширина не меняется */
+.fm-copy { white-space: nowrap; }
+.fm-copy.is-done::before { content: none !important; }
+.fm-copy.is-done { color: #15803d; }
+:root[data-theme="dark"] .fm-copy.is-done { color: #4ade80; }
+/* Разбор 23 — товар на телефоне: одна колонка (правило «Разбор 11» для 1100px оставляло две и обрезало карточку покупки) */
+@media (max-width: 700px) { .pp-grid { grid-template-columns: minmax(0, 1fr); } .pp-buy, .pp-wide { grid-column: auto; grid-row: auto; } }
+@media (max-width: 700px) { .g5-frame { grid-template-columns: minmax(0, 1fr); } }
+.tp3-tip { white-space: normal; max-width: min(260px, calc(100vw - 48px)); }
+.gseg label { position: relative; } .gseg input { inset: 0; width: 100%; height: 100%; margin: 0; }
+.hero-stage { width: 100%; max-width: 100%; }
+/* Разбор 23 — категория на телефоне: «Лучшее предложение» сразу под шапкой, а не после всего списка */
+@media (max-width: 1100px) { .g6-left { display: contents; } .g6 .g5-frame { order: 1; } .g6-side { display: contents; } .g6-side .g7-best { order: 2; } .g6 .gp-offers { order: 3; } .g6-side .gp-safe-card { order: 4; } }
+/* Разбор 23 — избранное: убранная карточка не исчезает, а бледнеет; повторное нажатие возвращает её */
+.acc-favs .pcard { transition: opacity .2s; } .acc-favs .pcard.is-gone { opacity: .45; transform: none; } .acc-favs .pcard.is-gone .fav { opacity: 1; }
+.dlg-none { margin: 18px 12px; text-align: center; font-size: .9rem; color: var(--muted); }
+/* Разбор 23 — крестик очистки в полях поиска: серый, а не синий браузерный */
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; cursor: pointer; opacity: .55; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center / contain no-repeat; }
+input[type="search"]::-webkit-search-cancel-button:hover { opacity: .9; }
+/* Разбор 23 — телефон: кнопка «Детали заказа» в шапке чата видна (значком), иначе подсказка первых заказов указывала на скрытую кнопку */
+@media (max-width: 760px) { .acc-msgs .conv-head .conv-order { display: inline-flex !important; flex: none; width: 40px; padding: 0 !important; justify-content: center; } .conv-order-tip { right: -4px; } }

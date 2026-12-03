@@ -243,7 +243,9 @@ document.addEventListener('click', (e) => {
     A.querySelectorAll('[data-cv-pane]').forEach((p) => { p.hidden = p.dataset.cvPane !== i; });
   };
   A.querySelectorAll('[data-cv-tab]').forEach((t) => {
-    t.addEventListener('mouseenter', () => tab(t.dataset.cvTab));
+    // раздел меняется, только если мышь задержалась на нём (как в больших меню) — проезд мимо ничего не переключает
+    let tm; t.addEventListener('mouseenter', () => { clearTimeout(tm); tm = setTimeout(() => tab(t.dataset.cvTab), 160); });
+    t.addEventListener('mouseleave', () => clearTimeout(tm));
     t.addEventListener('click', (e) => { if (!t.classList.contains('is-on')) { e.preventDefault(); tab(t.dataset.cvTab); } });
   });
 })();
