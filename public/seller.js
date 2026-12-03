@@ -98,7 +98,7 @@
   // Теперь у каждого шага есть предел ожидания, а при долгом ответе страница просто открывается обычным переходом.
   const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
   async function leave() { for (const h of leaveHooks) { try { await within(Promise.resolve().then(h), 1500); } catch {} } }
-  let loadSeq = 0;
+  let loadSeq = 0; let curCtl = null;
   // разбор 15: чат открывается сразу — страницу диалога качаем заранее, при наведении, и держим 15 секунд
   const pres = new Map();
   const prefetch = (u) => { const k = new URL(u, location.href).href; const c = pres.get(k); if (c && Date.now() - c.t < 15000) return; const p = fetch(k, { credentials: 'same-origin', headers: { 'X-Prefetch': '1' } }).then(async (x) => ({ url: x.url, text: await x.text(), pre: true })); p.catch(() => pres.delete(k)); pres.set(k, { p, t: Date.now() }); };
@@ -108,7 +108,7 @@
     const my = ++loadSeq;
     await leave();
     root.classList.add('sz-loading');
-    const ctl = new AbortController(); const slow = setTimeout(() => ctl.abort(), 12000);
+    curCtl?.abort(); const ctl = new AbortController(); curCtl = ctl; const slow = setTimeout(() => ctl.abort(), 12000); // новый клик отменяет прошлую загрузку — серверу меньше работы
     try {
       const pre = method === 'GET' && !body ? takePre(url) : null;
       const r = (pre && await within(pre, 3000)) || await fetch(url, { method, body, signal: ctl.signal, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {} }).then(async (x) => ({ url: x.url, text: await x.text() }));
