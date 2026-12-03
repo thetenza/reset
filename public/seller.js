@@ -127,7 +127,7 @@
       if (push) history.pushState({}, '', finalUrl.pathname + finalUrl.search);
       else if (method !== 'GET') history.replaceState({}, '', finalUrl.pathname + finalUrl.search);
       window.scrollTo(0, samePath ? y : 0);
-    } catch { if (my === loadSeq) { if (method === 'GET') location.href = url; else toast('Сервер не ответил. Проверьте и повторите', false); } } finally { clearTimeout(slow); if (my === loadSeq) root.classList.remove('sz-loading'); }
+    } catch { if (my === loadSeq) { if (method === 'GET') location.href = url; else toast('Сервер не ответил. Проверьте и повторите', false); } } finally { clearTimeout(slow); if (my === loadSeq) { root.classList.remove('sz-loading'); document.querySelectorAll('.sz-link.is-going').forEach((x) => x.classList.remove('is-going')); } }
   }
   function swap(next) {
     timers.forEach(clearInterval); timers = []; leaveHooks = [];
@@ -147,6 +147,8 @@
     const u = new URL(a.href, location.href);
     if (!inZone(u) || (u.hash && u.pathname === location.pathname && u.search === location.search)) return;
     e.preventDefault();
+    document.querySelectorAll('.sz-link.is-going').forEach((x) => x.classList.remove('is-going')); if (a.matches('.sz-link')) a.classList.add('is-going');
+    root.classList.add('sz-loading');
     if (a.matches('.sc-dlg')) {
       document.querySelectorAll('.sc-dlg.is-on').forEach((x) => x.classList.remove('is-on')); a.classList.add('is-on');
       // сразу показываем, к кому переключились; переписка и детали догружаются с колечком

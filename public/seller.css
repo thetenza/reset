@@ -2830,3 +2830,7 @@ details.sc-dispute.is-closed > summary b { margin-right: 4px; }
   .sz-body .sz-nrow { box-sizing: border-box; max-width: 100%; min-width: 0; }
 }
 @media (max-width: 640px) { .sz-body .sz-nrow > span:nth-child(2) { min-width: 0; } .sz-body .sz-nrow small { white-space: normal !important; } .sz-body .sz-nrow .sz-tgl { flex: none; } }
+/* Разбор 21: сервер на бесплатном тарифе отвечает 0,6–2 с — сразу показываем, что нажатие принято: оранжевая полоска загрузки сверху и нажатый пункт меню выделяется */
+@keyframes sz-load-bar { 0% { transform: scaleX(0); } 60% { transform: scaleX(.7); } 100% { transform: scaleX(.92); } }
+.sz-loading body::before { content: ''; position: fixed; z-index: 400; top: 0; left: 0; right: 0; height: 2px; background: #ff6a13; transform-origin: 0 50%; animation: sz-load-bar 2.5s cubic-bezier(.2, .8, .3, 1) forwards; }
+.sz-side .sz-link.is-going { background: var(--sz-hover); }
