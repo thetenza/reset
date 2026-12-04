@@ -1485,7 +1485,7 @@ document.addEventListener('click', (e) => {
       while ((m = RE.exec(s))) { frag.append(s.slice(last, m.index)); const b = document.createElement('span'); b.className = 'sc-ordno'; b.dataset.copy = m[1]; b.dataset.tip = 'Скопировать номер'; b.textContent = m[0]; frag.append(b); last = m.index + m[0].length; }
       frag.append(s.slice(last)); n.replaceWith(frag); });
   };
-  const run = () => document.querySelectorAll('[data-sl-chat="support"] [data-chat-body], .case-list').forEach((b) => { RE.lastIndex = 0; wrap(b); });
+  const run = () => document.querySelectorAll('[data-sl-chat="support"] [data-chat-body], .case-list, .ad-chat') /* разбор 22: и в чатах админки */.forEach((b) => { RE.lastIndex = 0; wrap(b); });
   new MutationObserver(() => { clearTimeout(run.t); run.t = setTimeout(run, 60); }).observe(document.documentElement, { childList: true, subtree: true });
   run();
 })();
