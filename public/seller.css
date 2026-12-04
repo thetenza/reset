@@ -2901,4 +2901,4 @@ details.sc-dispute.is-closed > summary b { margin-right: 4px; }
 details.sc-dispute.is-closed > summary > b { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Разбор 25: «Спор закрыт. Написать поддержке можно ещё…» — серая служебная строка внутри переписки, как «Заказ оплачен» в чате */
 .case-sys { align-self: center; display: flex; justify-content: center; margin: 6px 0 2px; }
-.case-sys span { font-size: .74rem; font-weight: 600; color: var(--muted); padding: 4px 12px; border-radius: 99px; background: var(--sz-hover, var(--surface-2)); text-align: center; line-height: 1.35; max-width: 92%; }
+.case-sys span { font-size: .74rem; font-weight: 600; color: var(--muted); padding: 5px 12px; border-radius: 12px; background: var(--sz-hover, var(--surface-2)); text-align: center; line-height: 1.35; max-width: 92%; }
