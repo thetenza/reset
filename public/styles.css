@@ -4095,7 +4095,7 @@ button.fm-copy.is-done::after { content: "Скопировано" !important; po
 button.fm-copy.is-done::after { bottom: calc(100% + 12px) !important; }
 /* Избранное: недоступный товар целиком серый (картинка, цена, кнопка); сердечко остаётся живым */
 .acc-favs .pcard-off, [data-fav-page] .pcard-off { opacity: 1; }
-.acc-favs .pcard-off > :not(.fav), [data-fav-page] .pcard-off > :not(.fav) { opacity: .3; } /* разбор 27–29: в цвете, полупрозрачный (светлее) */
+.acc-favs .pcard-off > :not(.fav), [data-fav-page] .pcard-off > :not(.fav) { opacity: .45; } /* разбор 27–30: в цвете, полупрозрачный (средняя яркость) */
 /* Спор у покупателя: время в шапке, поле для сообщения поддержке выше, пустой список не занимает место */
 .hw-state b time { font-weight: 500; font-size: .82rem; color: var(--muted); margin-left: 4px; }
 .od-side .case-list:empty { display: none; }
@@ -4148,7 +4148,7 @@ button.fm-copy.is-done::after { bottom: calc(100% + 20px) !important; }
 :root { --z: 1; }
 @media (min-width: 1100px) { :root { --z: 1.1; } }
 @media (min-width: 981px) {
-  .od-side .case-box { display: flex; flex-direction: column; height: max(420px, calc(100vh / var(--z) - 120px)); } /* разбор 29: от шапки до низа экрана, как у продавца */
+  .od-side .case-box { display: flex; flex-direction: column; height: max(420px, calc(100vh / var(--z) - 134px)); } /* разбор 29–30: от шапки до низа, отступы сверху и снизу равные */
   .od-side .case-list { flex: 1 1 auto; min-height: 0; max-height: none !important; }
   .od-side .case-list:empty { display: flex; }
 }
@@ -4164,4 +4164,13 @@ button.fm-copy.is-done::after { bottom: calc(100% + 20px) !important; }
 }
 :root[data-theme="dark"] .is-hl::after { background: linear-gradient(100deg, transparent 15%, rgba(255, 128, 50, .24) 50%, transparent 85%) !important; background-size: 260% 100% !important; }
 /* Спор: после открытия страница встаёт так, что окно поддержки сразу под шапкой */
-#dispute-case { scroll-margin-top: 100px; }
+#dispute-case { scroll-margin-top: 111px; }
+
+/* ===== Разбор 30 — витрина и кабинет покупателя ===== */
+/* «Чат с продавцом» без волн: кнопка и так лавандовая */
+.od-chat.beacon::after { content: none !important; animation: none !important; }
+/* Под окном спора «Вопрос решён» не выглядывает снизу экрана */
+@media (min-width: 981px) { .od-side .case-box + .case-close { margin-top: 28px; } }
+/* Подсказка в пустом окне спора: до 3 сообщений подряд */
+.case-hint { margin: auto 0 0; font-size: .85rem; color: var(--muted); text-align: center; padding: 0 12px 8px; }
+.case-form textarea[disabled] { opacity: .6; cursor: not-allowed; }

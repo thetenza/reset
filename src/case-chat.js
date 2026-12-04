@@ -19,6 +19,9 @@ caseChat.post('/account/orders/:id/support-msg', form, (req, res) => {
   const o = req.user && db.prepare('SELECT id FROM orders WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
   if (!o || !hasCase(o.id)) return res.status(404).json({ ok: false });
   if (caseLocked(o.id)) return res.status(403).json({ ok: false, error: 'locked' });
+  // разбор 30: не больше 3 сообщений подряд, пока поддержка не ответит
+  const last = db.prepare("SELECT sender FROM case_msgs WHERE order_id = ? AND side = 'buyer' ORDER BY id DESC LIMIT 3").all(o.id);
+  if (last.length >= 3 && last.every((m) => m.sender === 'buyer')) return res.status(429).json({ ok: false, error: 'limit' });
   done(req, res, Boolean(AC.sideSay(o.id, 'buyer', 'buyer', req.body.body)), `/account/orders/${o.id}`);
 });
 const json = express.json({ limit: '8mb' });

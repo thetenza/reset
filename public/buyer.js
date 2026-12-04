@@ -804,12 +804,12 @@ function msgHints() {
     hovered = false;
     const b = document.querySelector('.conv-order');
     if (b) { b.addEventListener('mouseenter', () => { hovered = true; }, { once: true }); tip(b); }
-    blink('.conv-order', 3000);
+    blink('.conv-order', 4400); // две полные волны: вторая гаснет сама, без обрыва
     msgHints.t2 = setTimeout(() => {
       if (!alive()) { msgHints.active = null; return; }
-      if (!hovered) blink('.conv-body .msg-instr', 3000);
+      if (!hovered) blink('.conv-body .msg-instr', 4400);
       msgHints.t1 = setTimeout(cycle, 9000);
-    }, 8000);
+    }, 9400);
   };
   msgHints.t1 = setTimeout(cycle, 3000);
 }
@@ -970,7 +970,10 @@ document.addEventListener('submit', async (e) => {
       const m = document.createElement('div'); m.className = 'case-m is-me'; m.textContent = text;
       const t = document.createElement('time'); t.textContent = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); m.append(t);
       list.prepend(m); list.scrollTop = list.scrollHeight; ta.value = '';
-    }
+      // разбор 30: после 3 сообщений подряд — ждём ответа поддержки
+      let run = 0; for (const x of list.querySelectorAll('.case-m')) { if (!x.classList.contains('is-me')) break; run++; }
+      if (run >= 3 && f.action.includes('/account/')) { ta.disabled = true; ta.placeholder = 'Дождитесь ответа поддержки'; }
+    } else if (r.error === 'limit') { ta.disabled = true; ta.value = ''; ta.placeholder = 'Дождитесь ответа поддержки'; }
   } catch {} finally { btn.disabled = false; }
 }, true);
 document.addEventListener('keydown', (e) => { const ta = e.target.closest?.('[data-case-form] textarea'); if (ta && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ta.form.requestSubmit(); } });
@@ -1090,3 +1093,20 @@ document.addEventListener('toggle', (e) => {
   const d = e.target; if (!d.matches?.('.set-del') || d.open) return;
   const a = d.querySelector('[data-del-ask]'); if (a) { a.hidden = false; d.querySelector('[data-del-body]').hidden = true; }
 }, true);
+
+// Разбор 30: окно «Поддержка по спору» — от шапки до низа экрана с одинаковым отступом сверху и снизу
+// (шапка и масштаб у всех разные, поэтому считаем по факту, а не одной цифрой в CSS)
+(() => {
+  const box = document.getElementById('dispute-case'); if (!box) return;
+  const side = box.closest('.od-side'); const head = document.querySelector('header');
+  const fit = () => {
+    if (!side || getComputedStyle(side).position !== 'sticky') { box.style.height = ''; return; }
+    const z = parseFloat(getComputedStyle(document.body).zoom) || 1;
+    const top = (parseFloat(getComputedStyle(side).top) || 90) * z;
+    const hb = head ? head.getBoundingClientRect().bottom : 0; // координаты уже в пикселях экрана
+    const gap = Math.max(16, top - hb);
+    box.style.height = `${Math.max(420, (window.innerHeight - top - gap) / z)}px`;
+    box.style.scrollMarginTop = `${top / z}px`;
+  };
+  fit(); window.addEventListener('resize', fit);
+})();
