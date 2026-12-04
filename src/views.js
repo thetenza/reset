@@ -123,8 +123,8 @@ function catalogPop(categories) {
       <div class="cva-panes">${cats.map((c, i) => html`<section class="cva-pane" data-cv-pane="${i}"${i ? raw(' hidden') : ''}>
         <div class="cva-hrow"><b class="cva-h">${c.name}</b><a class="cva-all" href="/c/${c.slug}">Все ${c.subs.length} ${plural(c.subs.length, 'категория', 'категории', 'категорий')} ${icon.chevR}</a></div>
         <div class="cva-pop">${c.subs.slice(0, 7).map((x, k) => html`<a class="cva-tile" href="/c/${x.slug}">${cvIco(x, k, true)}<span>${x.name}</span></a>`)}</div>
-        ${c.subs.length > 7 ? (() => { const more = c.subs.length > 22 ? c.subs.length - 21 : 0; const list = c.subs.slice(7, more ? 21 : 22); // разбор 24: последняя клетка списка — «Ещё N»
-          return html`<div class="cva-list">${list.map((x, k) => html`<a class="cv-lnk" href="/c/${x.slug}">${cvIco(x, k + 7)}<span>${x.name}</span></a>`)}${more ? html`<a class="cv-lnk cva-rest" href="/c/${c.slug}"><span>Ещё ${more} ${plural(more, 'категория', 'категории', 'категорий')}</span>${icon.chevR}</a>` : ''}</div>`; })() : ''}
+        ${c.subs.length > 7 ? html`<div class="cva-list">${c.subs.slice(7, 22).map((x, k) => html`<a class="cv-lnk" href="/c/${x.slug}">${cvIco(x, k + 7)}<span>${x.name}</span></a>`)}</div>` : ''}
+        ${c.subs.length > 22 ? html`<div class="cva-foot"><a class="cva-rest" href="/c/${c.slug}">Ещё ${c.subs.length - 22} ${plural(c.subs.length - 22, 'категория', 'категории', 'категорий')}${icon.chevR}</a></div>` : ''}
       </section>`)}</div>
     </div>
   </div>`;
@@ -1255,10 +1255,11 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
         ${o.delivery?.kind === 'link' ? orderSum(o) : ''}
         ${canRate(o) ? html`<section class="cp-sec od-rate">${rateBox(o, back)}</section>` : ''}
         ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит') : ''}
-        ${help.canClose ? html`<form class="case-close" method="post" action="/account/orders/${o.id}/dispute/close"><button type="submit" class="hw-btn">Вопрос решён — закрыть спор</button></form>` : ''}
-        <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
+        ${help.canClose ? html`<form class="case-close" method="post" action="/account/orders/${o.id}/dispute/close" data-case-close><button type="button" class="hw-btn" data-close-ask>Вопрос решён — закрыть спор</button>
+          <div class="case-close-ask" data-close-confirm hidden><b>Закрыть спор?</b><p>Деньги уйдут продавцу в обычный срок.${help.canReopenAfter ? '' : ' Открыть спор снова можно один раз, с причиной.'}</p><div class="hw-actions"><button type="button" class="hw-btn" data-close-no>Отмена</button><button type="submit" class="hw-btn hw-btn-ink">Да, закрыть</button></div></div></form>` : ''}
+        <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d?.status === 'open' ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
         ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat" href="/account/messages/${o.id}" data-beacon="${o.unread ? '1' : null}" data-fresh="${o.fresh ? '1' : null}">${icon.chat} Чат с продавцом${o.unread ? html`<span class="acct-badge od-chat-n" aria-label="Непрочитанных: ${o.unread}">${o.unread}</span>` : ''}</a>` : ''}
-        ${o.store ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat od-store" href="${o.storeSlug ? `/store/${o.storeSlug}` : '/catalog'}">${svgIcon('<path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M4 10v10h16V10"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/>', 16)} Перейти в магазин продавца</a>` : ''}
+        ${o.storeSlug ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat od-store" href="${o.storeSlug ? `/store/${o.storeSlug}` : '/catalog'}">${svgIcon('<path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M4 10v10h16V10"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/>', 16)} Перейти в магазин продавца</a>` : ''}
       </div>
     </div>
   </div>`;
@@ -1287,7 +1288,7 @@ function helpWizard(o, h = {}, inChat = false) {
     <div class="hw-top"><button type="button" class="hw-ico" data-hw-back aria-label="Назад" hidden>${icon.back}</button><button type="button" class="hw-ico" data-hw-close aria-label="Закрыть">${icon.close}</button></div>
     <section class="hw-step" data-hw-step="menu">
       <h2>Помощь с товаром</h2>
-      ${d ? html`<div class="hw-state"><b>${d.kind === 'dispute' ? 'Спор открыт' : 'Запрос на возврат отправлен'}</b><p>Причина: ${REASONS[d.reason] || d.reason}. Поддержка разберётся и ответит на почту. Пока идёт разбор, деньги не уходят продавцу.</p></div>` : html`<p class="hw-sub">Что случилось?</p>`}
+      ${d ? html`<div class="hw-state"><b>${d.status === 'open' ? (d.kind === 'dispute' ? 'Спор открыт' : 'Запрос на возврат отправлен') : 'Спор закрыт'}</b><p>Причина: ${REASONS[d.reason] || d.reason}${d.text ? html` — «${d.text.length > 140 ? `${d.text.slice(0, 140)}…` : d.text}»` : ''}. ${d.status === 'open' ? 'Поддержка разберётся и ответит на почту. Пока идёт разбор, деньги не уходят продавцу.' : ''}</p></div>` : html`<p class="hw-sub">Что случилось?</p>`}
       <div class="hw-list">${sits.map(([k, v]) => html`<button type="button" class="hw-item" data-hw-go="${k}"><span>${v}</span>${icon.chevR}</button>`)}${disputeItem}</div>
     </section>
     ${step('not_received', 'Товар не пришёл', html`
@@ -1310,8 +1311,11 @@ function helpWizard(o, h = {}, inChat = false) {
       <p>${h.canDispute ? 'Откройте спор: поддержка проверит переписку и заказ и примет решение. Пока идёт разбор, деньги не уходят продавцу.' : 'Напишите в поддержку: мы проверим переписку и заказ. Пока идёт разбор, деньги не уходят продавцу.'}</p>
       <div class="hw-actions">${disputeBtn('not_working')}${supBtn(h.canDispute ? 'hw-btn' : 'hw-btn hw-btn-ink')}</div>`)}
     ${step('dispute_info', 'Открыть спор', html`
-      <p>${o.status === 'paid' ? 'Спор можно открыть после того, как продавец выдаст товар: в течение 48 часов, если товар не работает или не соответствует описанию.' : 'Срок для спора по этому заказу прошёл: спор открывают в течение 48 часов после выдачи товара.'}</p>
-      <p class="hw-note">${o.status === 'paid' ? 'Пока заказ не выполнен, деньги не уходят продавцу.' : 'Если проблема осталась, напишите в поддержку — мы проверим заказ.'}</p>
+      <p>${h.usedUp ? 'Спор по этому заказу уже открывали дважды. Если проблема осталась, напишите в поддержку — мы проверим заказ.'
+        : h.late ? `Срок для спора по этому заказу прошёл: спор открывают в течение ${h.days || 30} дней после выдачи товара.`
+        : o.status === 'paid' ? `Продавец выполняет заказ в течение суток. Спор можно открыть, когда товар выдан, — в течение ${h.days || 30} дней.`
+        : 'Сейчас по заказу нельзя открыть спор. Напишите в поддержку — мы проверим заказ.'}</p>
+      <p class="hw-note">${o.status === 'paid' ? 'Пока заказ не выполнен, деньги не уходят продавцу. Если продавец не выдал товар за сутки, можно запросить возврат.' : 'Поддержка ответит на почту.'}</p>
       <div class="hw-actions">${h.canRefund ? html`<button type="button" class="hw-btn" data-hw-go="refund">Запросить возврат</button>` : ''}${supBtn(h.canRefund ? 'hw-btn' : 'hw-btn hw-btn-ink')}</div>`)}
     ${step('support', 'Связаться с поддержкой', html`
       <p>Пишите в поддержку, если:</p>
@@ -1324,16 +1328,23 @@ function helpWizard(o, h = {}, inChat = false) {
       <h2 data-hw-form-title>Открыть спор</h2>
       <form class="hw-form" method="post" action="/account/orders/${o.id}/dispute" data-hw-form>
         <input type="hidden" name="kind" value="dispute">
-        <div class="help-reasons" role="radiogroup" aria-label="Причина">${Object.entries(REASONS).map(([k, v], i) => html`<label><input type="radio" name="reason" value="${k}" ${i === 0 ? 'checked' : ''}><span>${v}</span></label>`)}</div>
-        <textarea name="text" rows="3" maxlength="2000" placeholder="Коротко опишите, что не так (необязательно)"></textarea>
+        <p class="hw-label">Причина <span>обязательно</span></p>
+        <div class="help-reasons" role="radiogroup" aria-label="Причина">${Object.entries(REASONS).map(([k, v]) => html`<label><input type="radio" name="reason" value="${k}"><span>${v}</span></label>`)}</div>
+        <textarea name="text" rows="3" maxlength="2000" placeholder="Коротко опишите, что не так" data-hw-text></textarea>
+        <p class="hw-err" data-hw-err role="alert" hidden></p>
         <p class="hw-note">Пока идёт разбор, деньги не уходят продавцу. Ответ поддержки придёт на почту.</p>
-        <button class="hw-btn hw-btn-ink hw-wide" type="submit">Отправить</button>
+        <button class="hw-btn hw-btn-ink hw-wide" type="submit" data-hw-submit>Продолжить</button>
+        <div class="hw-confirm" data-hw-confirm hidden>
+          <b data-hw-confirm-title>Открыть спор?</b>
+          <p data-hw-confirm-text></p>
+          <div class="hw-actions"><button type="button" class="hw-btn" data-hw-confirm-no>Изменить</button><button type="submit" class="hw-btn hw-btn-ink" data-hw-confirm-yes>Да, открыть спор</button></div>
+        </div>
       </form>
     </section>` : ''}
   </div>
 </div>`;
   const button = html`<section class="cp-sec cp-helpbar">
-    <button type="button" class="cp-help-open" data-hw-open>${icon.help}<span>Помощь с товаром</span>${d ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
+    <button type="button" class="cp-help-open" data-hw-open>${icon.help}<span>Помощь с товаром</span>${d?.status === 'open' ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
     <button type="button" class="cp-help-open cp-help-sup" data-sup-open data-order="${o.id}">${icoSupport}<span>Поддержка</span>${icon.chevR}</button>
   </section>`;
   return { button, modal };
