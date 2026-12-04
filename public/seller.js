@@ -1172,6 +1172,15 @@ document.addEventListener('change', async (e) => {
   for (const f of [...inp.files].slice(0, 4 - pics.length)) { if (f.size > 15e6) { toast('Фото больше 15 МБ', false); continue; } pics.push(await shrinkPic(f)); }
   casePics.set(box, pics); inp.value = ''; drawCasePics(box);
 });
+// разбор 29: скриншот в «Поддержку по спору» можно вставить из буфера (Ctrl+V), как в чате — не только скрепкой
+document.addEventListener('paste', async (e) => {
+  const ta = e.target.closest?.('[data-case-form] textarea'); if (!ta) return;
+  const files = [...(e.clipboardData?.files || [])].filter((x) => /^image\//.test(x.type)); if (!files.length) return;
+  e.preventDefault(); const box = ta.closest('[data-case]'); const pics = casePics.get(box) || [];
+  if (pics.length >= 4) { toast('Можно прикрепить до 4 фото', false); return; }
+  for (const f of files.slice(0, 4 - pics.length)) { if (f.size > 15e6) { toast('Фото больше 15 МБ', false); continue; } pics.push(await shrinkPic(f)); }
+  casePics.set(box, pics); drawCasePics(box);
+});
 document.addEventListener('click', (e) => {
   const x = e.target.closest?.('[data-case-unpic]'); if (!x) return;
   const box = x.closest('[data-case]'); const pics = casePics.get(box) || []; pics.splice(Number(x.dataset.caseUnpic), 1); casePics.set(box, pics); drawCasePics(box);
@@ -1533,10 +1542,10 @@ document.addEventListener('submit', (e) => { const box = e.target.closest?.('.ca
     const d = a.querySelector('.sc-ava-disp.has-new:not(.is-dot-fading)');
     if (d) { d.classList.add('is-dot-fading'); setTimeout(() => d.classList.add('is-dot-gone'), 1000); setTimeout(() => d.classList.remove('has-new', 'is-dot-fading', 'is-dot-gone'), 1700); }
     const n = a.querySelector('.sc-last-row .sz-n:not(.is-fading)');
-    if (n) { n.classList.add('is-fading'); setTimeout(() => { n.classList.add('is-gone'); a.classList.remove('is-unread'); menuDec(); setTimeout(() => n.remove(), 220); }, 250); } // разбор 27: счётчик — быстро, как в Telegram
+    if (n) { n.classList.add('is-fading'); setTimeout(() => { n.remove(); a.classList.remove('is-unread'); menuDec(); }, 400); } // разбор 29: цифра в диалоге и в меню «Чаты» исчезают одним кадром // разбор 27: счётчик — быстро, как в Telegram
   };
   // разбор 28: цифра у «Чаты» в меню — это число диалогов с непрочитанными; прочитали диалог — минус один, в тот же момент
-  const menuDec = () => { const m = document.querySelector('.sz-link[href="/seller/chats"] .sz-n'); if (!m) return; const v = (parseInt(m.textContent, 10) || 0) - 1; if (v > 0) m.textContent = v; else { m.classList.add('is-fading', 'is-gone'); setTimeout(() => m.remove(), 220); } };
+  const menuDec = () => { const m = document.querySelector('.sz-link[href="/seller/chats"] .sz-n'); if (!m) return; const v = (parseInt(m.textContent, 10) || 0) - 1; if (v > 0) m.textContent = v; else m.remove(); };
   const strip = (a) => { a.querySelector('.sc-ava-disp.is-closed')?.remove(); a.querySelector('.sc-ava-disp.has-new')?.classList.remove('has-new'); const c = a.querySelector('.sc-last-row .sz-n'); if (c) { c.remove(); menuDec(); } a.classList.remove('is-unread'); };
   const run = () => {
     const dl = document.querySelectorAll('a.sc-dlg[href]'); if (!dl.length) return;
