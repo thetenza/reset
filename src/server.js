@@ -510,7 +510,7 @@ app.post('/account/orders/:id/dispute', buyerOnly, limit('dispute', 60 * 60_000,
     const t = await createTicket({ userId: req.user.id, email: req.user.email, orderId: r.order.id, message: r.text });
     if (t.id) buyer.setDisputeTicket(r.order.id, t.id);
   } catch { /* обращение сохранено в базе, доставка повторится из админки */ }
-  res.redirect(`/account/messages/${encodeURIComponent(req.params.id)}?dispute=${kind}#order-details`); // разбор 27: в сообщения, к деталям заказа под чатом
+  res.redirect(`/account/messages/${encodeURIComponent(req.params.id)}?dispute=${kind}#dispute-case`); // разбор 27: в сообщения, к деталям заказа под чатом
 });
 // разбор 20: покупатель сам закрывает спор, если вопрос решили до поддержки
 app.post('/account/orders/:id/dispute/close', buyerOnly, express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {

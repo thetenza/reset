@@ -226,7 +226,7 @@ document.addEventListener('click', (e) => {
 // Маячок (разборы 20–21): «Чат с продавцом» в заказе мягко мигает, если есть непрочитанное,
 // или пока покупатель ни разу не навёл на него в этом заказе; наведение или нажатие гасит
 (() => {
-  document.querySelectorAll('.od-chat[data-fresh]').forEach((el) => {
+  document.querySelectorAll('.od-chat[data-fresh], .od-chat[data-beacon]').forEach((el) => { // разбор 29: и при непрочитанном в демо-заказе
     const k = `reset:odchat-seen:${el.getAttribute('href').split('/').pop()}`;
     let seen = true; try { seen = localStorage.getItem(k) === '1'; } catch { /* нет хранилища */ }
     if (el.dataset.beacon !== '1' && !(el.dataset.fresh === '1' && !seen)) return;

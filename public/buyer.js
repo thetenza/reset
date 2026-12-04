@@ -781,30 +781,37 @@ function msgHints() {
   // Разбор 21: только на первых 3 заказах; через 2,5 с (успеть прочитать приветствие) мигают «Детали заказа» и «Показать инструкцию»,
   // пока покупатель не нажмёт одну из них; подсказка «Ваш товар… под чатом» появляется вместе с миганием
   if (btn.dataset.hint !== '1' || detIsSeen()) return;
-  // кнопку могут перерисовать (новые сообщения) — состояние держим по заказу, а не по элементу
-  const apply = (b) => {
-    b.classList.add('is-blink');
-    document.querySelectorAll('.conv-body .msg-instr').forEach((x) => x.classList.add('is-blink'));
-    // нажатие гасит мигание через общий обработчик [data-scroll-details] → detSeen()
+  // Разбор 29: мигают по очереди, а не вместе. 3 с тишина → 3 с «Детали заказа» → ещё 5 с ждём;
+  // если на «Детали заказа» так и не навели — 3 с «Показать инструкцию»; потом круг повторяется.
+  // Нажатие на любую из кнопок (или прокрутка к деталям) гасит подсказку в этом заказе навсегда.
+  if (msgHints.active === k) return;
+  msgHints.active = k; clearTimeout(msgHints.t1); clearTimeout(msgHints.t2);
+  const alive = () => detKey() === k && !detIsSeen();
+  const blink = (sel, ms) => {
+    document.querySelectorAll(sel).forEach((x) => x.classList.add('is-blink'));
+    setTimeout(() => document.querySelectorAll(sel).forEach((x) => x.classList.remove('is-blink')), ms);
+  };
+  const tip = (b) => {
     if (msgHints.tipGone === k || b.querySelector('.conv-order-tip')) return;
     b.insertAdjacentHTML('beforeend', '<span class="conv-order-tip" role="status">Ваш товар, инструкция и оценка — под чатом<b>Нажмите для быстрого спуска</b></span>');
-    // подсказка уходит при наведении на кнопку или сама через 30 с; мигание — до нажатия
     const hideTip = () => { msgHints.tipGone = k; document.querySelectorAll('.conv-order-tip').forEach((t) => { t.classList.add('is-out'); setTimeout(() => t.remove(), 250); }); };
-    b.addEventListener('mousemove', hideTip, { once: true }); // именно движение мыши по кнопке, а не появление кнопки под курсором
+    b.addEventListener('mousemove', hideTip, { once: true });
     clearTimeout(msgHints.tipT); msgHints.tipT = setTimeout(hideTip, 30000);
   };
-  if (msgHints.active === k) { apply(btn); return; }
-  if (msgHints.pending === k) return;
-  msgHints.pending = k;
-  setTimeout(() => {
-    msgHints.pending = null;
+  let hovered = false;
+  const cycle = () => {
+    if (!alive()) { msgHints.active = null; return; }
+    hovered = false;
     const b = document.querySelector('.conv-order');
-    if (!b || detKey() !== k || detIsSeen()) return;
-    msgHints.active = k; apply(b);
-    // страховка: если кнопку перерисовали, вернуть мигание и подсказку (пока не нажали и не навели)
-    clearInterval(msgHints.iv);
-    msgHints.iv = setInterval(() => { const c = document.querySelector('.conv-order'); if (!c || detKey() !== k || detIsSeen()) { clearInterval(msgHints.iv); return; } apply(c); }, 1000);
-  }, 2500);
+    if (b) { b.addEventListener('mouseenter', () => { hovered = true; }, { once: true }); tip(b); }
+    blink('.conv-order', 3000);
+    msgHints.t2 = setTimeout(() => {
+      if (!alive()) { msgHints.active = null; return; }
+      if (!hovered) blink('.conv-body .msg-instr', 3000);
+      msgHints.t1 = setTimeout(cycle, 9000);
+    }, 8000);
+  };
+  msgHints.t1 = setTimeout(cycle, 3000);
 }
 window.addEventListener('resize', msgFit);
 window.addEventListener('reset:dialog', msgHints);

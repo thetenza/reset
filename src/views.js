@@ -1209,7 +1209,7 @@ export function caseBox(action, msgs, me, note, { attach = false, fold = false, 
     ${caseBody(action, msgs, me, attach, lock)}
     <span class="case-edge" data-case-edge data-tip="Потяните, чтобы изменить высоту" aria-hidden="true"></span>
   </details>`;
-  return html`<section class="case-box" data-case>
+  return html`<section class="case-box" data-case${me === 'buyer' ? raw(' id="dispute-case"') : ''}>
     <div class="case-h">${head}</div>
     ${caseBody(action, msgs, me, attach)}
   </section>`;
@@ -1252,9 +1252,9 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
         ${descBlock(o)}
       </div>
       <div class="od-side">
+        ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит') : ''}
         ${o.delivery?.kind === 'link' ? orderSum(o) : ''}
         ${canRate(o) ? html`<section class="cp-sec od-rate">${rateBox(o, back)}</section>` : ''}
-        ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит') : ''}
         ${help.canClose ? html`<form class="case-close" method="post" action="/account/orders/${o.id}/dispute/close" data-case-close><button type="button" class="hw-btn" data-close-ask>Вопрос решён — закрыть спор</button>
           <div class="case-close-ask" data-close-confirm hidden><b>Закрыть спор?</b><p>Закрывайте, если продавец решил проблему.</p><div class="hw-actions"><button type="button" class="hw-btn" data-close-no>Отмена</button><button type="submit" class="hw-btn hw-btn-ink">Да, закрыть</button></div></div></form>` : ''}
         <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d?.status === 'open' ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
