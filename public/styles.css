@@ -4095,7 +4095,7 @@ button.fm-copy.is-done::after { content: "Скопировано" !important; po
 button.fm-copy.is-done::after { bottom: calc(100% + 12px) !important; }
 /* Избранное: недоступный товар целиком серый (картинка, цена, кнопка); сердечко остаётся живым */
 .acc-favs .pcard-off, [data-fav-page] .pcard-off { opacity: 1; }
-.acc-favs .pcard-off > :not(.fav), [data-fav-page] .pcard-off > :not(.fav) { opacity: .5; } /* разбор 27: в цвете, полупрозрачный */
+.acc-favs .pcard-off > :not(.fav), [data-fav-page] .pcard-off > :not(.fav) { opacity: .4; } /* разбор 27–28: в цвете, полупрозрачный (светлее) */
 /* Спор у покупателя: время в шапке, поле для сообщения поддержке выше, пустой список не занимает место */
 .hw-state b time { font-weight: 500; font-size: .82rem; color: var(--muted); margin-left: 4px; }
 .od-side .case-list:empty { display: none; }
@@ -4129,3 +4129,26 @@ button.fm-copy.is-done::after { bottom: calc(100% + 20px) !important; }
 .od-chat:not(.od-store):hover { background: color-mix(in srgb, #7c5cff 19%, var(--surface)) !important; }
 :root[data-theme="dark"] .od-chat:not(.od-store) { color: #b9a8ff !important; }
 @media (max-width: 560px) { .rep2-img { width: 84px; height: 84px; } }
+
+/* ===== Разбор 28 — витрина и кабинет покупателя ===== */
+/* «Показать инструкцию»: мягкая лавандовая подсветка с бегущей волной вместо оранжевой рамки */
+.is-hl::after { animation: hlInstr28 2.6s ease forwards !important; background: linear-gradient(100deg, transparent 15%, color-mix(in srgb, #7c5cff 13%, transparent) 50%, transparent 85%) !important; background-size: 260% 100% !important; }
+@keyframes hlInstr28 {
+  0% { opacity: 0; background-position: 100% 0; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #7c5cff 45%, transparent), 0 0 0 5px color-mix(in srgb, #7c5cff 10%, transparent); }
+  12% { opacity: 1; }
+  70% { opacity: 1; background-position: 0% 0; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #7c5cff 45%, transparent), 0 0 0 5px color-mix(in srgb, #7c5cff 10%, transparent); }
+  100% { opacity: 0; background-position: 0% 0; box-shadow: inset 0 0 0 1.5px transparent, 0 0 0 5px transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .is-hl::after { animation-duration: .01s !important; } }
+/* «Чат с продавцом»: без рамки, мягкие серые волны как у «Детали заказа» */
+.od-chat.beacon { animation: none !important; outline: 0 !important; position: relative; overflow: visible !important; }
+.od-chat.beacon::after { content: "" !important; position: absolute; inset: 0; border: 0; border-radius: inherit; pointer-events: none; animation: grayWave 2.2s ease-out infinite !important; }
+@media (prefers-reduced-motion: reduce) { .od-chat.beacon::after { animation: none !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 14%, transparent); } }
+/* Спор: окно поддержки сразу в полный рост и по размеру экрана (учитываем увеличение сайта 1.1 на широких экранах) */
+:root { --z: 1; }
+@media (min-width: 1100px) { :root { --z: 1.1; } }
+@media (min-width: 981px) {
+  .od-side .case-box { display: flex; flex-direction: column; height: max(380px, calc(100vh / var(--z) - 335px)); } /* снизу место под кнопку поддержки */
+  .od-side .case-list { flex: 1 1 auto; min-height: 0; max-height: none !important; }
+  .od-side .case-list:empty { display: flex; }
+}

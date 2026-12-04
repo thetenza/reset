@@ -474,7 +474,7 @@ app.get('/account/purchases', buyerOnly, (req, res) => {
 });
 
 // разбор 27: короткое уведомление после спора — без «ответа на почту», поддержка отвечает в окне на странице
-const disputeNotice = (k) => ({ dispute: 'Спор открыт. Поддержка ответит в окне «Поддержка по спору» ниже.', refund: 'Запрос на возврат отправлен. Поддержка ответит в окне ниже.', closed: 'Спор закрыт.' }[k] || '');
+const disputeNotice = (k) => ({ dispute: 'Спор открыт. Поддержка ответит в окне «Поддержка по спору»', refund: 'Запрос на возврат отправлен. Поддержка ответит в окне «Поддержка по спору»', closed: 'Спор закрыт.' }[k] || '');
 app.get('/account/orders/:id', buyerOnly, (req, res) => {
   const r = buyer.orderFor(req.user.id, req.params.id);
   if (r.error === 404) return notFound(req, res, 'Заказ не найден', 'Такого заказа нет. Все ваши заказы — в разделе «Покупки».');
@@ -490,6 +490,8 @@ app.get('/account/orders/:id/repeat', buyerOnly, async (req, res) => {
   const r = await buyer.repeatInfo(req.user.id, req.params.id, seller);
   if (r.error === 404) return notFound(req, res, 'Заказ не найден');
   if (r.error === 403) return res.status(403).send(String(views.messagePage({ user: req.user, categories: req.cats, title: 'Нет доступа', text: 'Этот заказ оформлен с другого аккаунта.' })));
+  // Разбор 28: «Купить снова» сразу открывает страницу товара с параметрами прошлого заказа
+  if (r.ok && r.slug) { const o = r.options && Object.keys(r.options).length ? `?rep=${encodeURIComponent(JSON.stringify(r.options))}` : ''; return res.redirect(`/p/${encodeURIComponent(r.slug)}${o}`); }
   res.send(String(views.repeatPage({ user: req.user, categories: req.cats, r })));
 });
 

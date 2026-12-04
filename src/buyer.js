@@ -397,8 +397,9 @@ export function thread(userId, orderId, afterId = 0) {
   const messages = db.prepare(`SELECT ${MSG_COLS} FROM order_messages WHERE order_id = ? AND id > ? AND COALESCE(kind, '') NOT IN ('dispute_open', 'dispute_close') ORDER BY id`).all(r.order.id, Number(afterId) || 0).map(msgView);
   const readUpTo = db.prepare("SELECT MAX(id) AS id FROM order_messages WHERE order_id = ? AND sender = 'buyer' AND read_at IS NOT NULL").get(r.order.id).id || 0;
   // Разбор 21: подсказка «Детали заказа / Показать инструкцию» мигает только на первых 3 заказах покупателя (примеры-демо не считаем)
-  const own = db.prepare("SELECT created_at FROM orders WHERE id = ?").get(r.order.id);
-  const rank = own ? db.prepare("SELECT COUNT(*) AS n FROM orders WHERE user_id = ? AND COALESCE(linked_via, '') != 'demo' AND created_at <= ?").get(userId, own.created_at).n : 99;
+  // Разбор 28: демо-заказы (примеры для показа) тоже подсказывают — иначе эффект не увидеть
+  const own = db.prepare("SELECT created_at, COALESCE(linked_via, '') AS via FROM orders WHERE id = ?").get(r.order.id);
+  const rank = own ? (own.via === 'demo' ? 1 : db.prepare("SELECT COUNT(*) AS n FROM orders WHERE user_id = ? AND COALESCE(linked_via, '') != 'demo' AND created_at <= ?").get(userId, own.created_at).n) : 99;
   return { order: r.order, messages, readUpTo, typing: (typingUntil.get(r.order.id) || 0) > now(), hint: rank >= 1 && rank <= 3 };
 }
 

@@ -65,6 +65,11 @@
     try { sessionStorage.setItem(storeKey, JSON.stringify(read())); } catch {}
   };
 
+  // «Купить снова» (разбор 28): параметры прошлого заказа приходят в ?rep=… — подставляем и убираем из адреса
+  try {
+    const rep = new URLSearchParams(location.search).get('rep');
+    if (rep) { sessionStorage.setItem(storeKey, JSON.stringify(JSON.parse(rep))); const u = new URL(location.href); u.searchParams.delete('rep'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); }
+  } catch {}
   // Восстановление ранее выбранных параметров
   try {
     const saved = JSON.parse(sessionStorage.getItem(storeKey) || 'null');
