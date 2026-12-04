@@ -51,6 +51,9 @@ function cases() {
   }
   return out;
 }
+// разбор 22: в чью пользу решён спор — коротко, для списка и карточки спора
+const VERDICT = { buyer: ['В пользу покупателя', 'v-buyer'], seller: ['В пользу продавца', 'v-seller'], closed: ['Закрыт без возврата', 'v-closed'] };
+const verdictOf = (x) => (x.dispute && x.dispute.status !== 'open' ? VERDICT[x.dispute.status] || ['Закрыт', 'v-closed'] : null);
 const waitText = (ms) => { const m = Math.floor(ms / 60_000); return m < 60 ? `${m} мин` : m < 1440 ? `${Math.floor(m / 60)} ч ${m % 60} мин` : `${Math.floor(m / 1440)} дн`; };
 
 function thread(x) {
@@ -139,17 +142,22 @@ adminV2.get('/support', (req, res) => {
   const item = (x) => html`<a class="ad-q-i ${cur?.ref === x.ref ? 'is-on' : ''} ${x.state === 'us' && x.wait > sla ? 'is-late' : ''}" href="${qs(base, L, { open: x.ref })}">
     <span class="ad-q-ava t-${x.type}">${x.type === 'seller' ? I.store : x.type === 'buyer' ? I.user : A.scale}</span>
     <span class="ad-q-t"><span class="ad-q-r1"><b>${x.name}</b><time>${timeShort(x.last)}</time></span>
-      <span class="ad-q-r2"><span class="ad-q-sub">${TYPE[x.type].label} · ${x.sub}</span>${x.state === 'us' ? html`<span class="ad-q-wait" data-tip="Ждёт ответа">${waitText(x.wait)}</span>` : ''}</span>
+      <span class="ad-q-r2"><span class="ad-q-sub">${TYPE[x.type].label} · ${x.sub}</span>${verdictOf(x) ? html`<span class="ad-vpill ${verdictOf(x)[1]}">${verdictOf(x)[0]}</span>` : ''}${x.state === 'us' ? html`<span class="ad-q-wait" data-tip="Ждёт ответа">${waitText(x.wait)}</span>` : ''}</span>
       <span class="ad-q-p">${x.assignee ? html`<i class="ad-dot c-${AC.staffOf(x.assignee).color}" data-tip="${AC.staffOf(x.assignee).nick}"></i>` : ''}${(x.preview || '').slice(0, 90)}</span></span></a>`;
-  const center = cur ? caseView(req, cur, base, L) : html`<div class="ad-ws-empty">${A.head}<b>Выберите обращение слева</b><p>Сверху — те, кто ждёт дольше всех. Ответили клиенту — обращение уходит во «Ждём клиента». Клиент написал снова — возвращается наверх.</p></div>`;
+  const center = cur ? caseView(req, cur, base, L) : html`<div class="ad-ws-empty"><div class="ad-ws-empty-in">${A.head}<b>Выберите обращение слева</b><p>Сверху — те, кто ждёт дольше всех. Ответили клиенту — обращение уходит во «Ждём клиента». Клиент написал снова — возвращается наверх.</p>
+      ${P.type === 'dispute' ? html`<button type="button" class="sz-btn sz-btn-line ad-ws-new" data-modal-open="newdisp">${A.scale} Открыть спор самостоятельно</button>
+      ${modalTpl('newdisp', 'Открыть спор по заказу', html`<p class="sz-muted">Обычно спор открывает покупатель. Откройте сами, если покупатель написал в поддержку, а не в спор, или вы заметили проблему. Деньги продавца заморозятся до решения. Продавец увидит в чате заказа строку «По заказу открыт спор», покупатель её не видит.</p>
+        <label class="sz-field"><span>Номер заказа</span><input name="no" required inputmode="numeric" maxlength="20" placeholder="Например: 223106182" autocomplete="off"></label>
+        <label class="sz-field"><span>Причина</span><select name="why">${Object.entries(DISPUTE_REASONS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select></label>
+        <label class="sz-field"><span>Что случилось <small class="sz-muted">— необязательно, видит только поддержка</small></span><textarea name="text" rows="3" maxlength="1000" data-grow placeholder="Например: покупатель написал на почту, что ключ не активируется"></textarea></label>`, '/admin/support/dispute/new', 'Открыть спор')}` : ''}</div></div>`;
   send(req, res, { title: P.type === 'dispute' ? 'Споры' : 'Обращения', active: P.type === 'dispute' ? 'disputes' : 'support', bare: true, body: html`
     <div class="ad-ws ${cur ? 'has-open' : ''} ${cur && ['dispute', 'refund'].includes(cur.type) ? 'is-dispute' : ''}">
       <aside class="ad-ws-q">
-        <form class="ad-ws-search" method="get" action="${base}"><input type="hidden" name="type" value="${P.type}"><input type="hidden" name="state" value="${P.state}">
+<div class="ad-ws-top"><form class="ad-ws-search" method="get" action="${base}"><input type="hidden" name="type" value="${P.type}"><input type="hidden" name="mine" value="${P.mine}"><input type="hidden" name="state" value="${P.state}">
           <label class="sz-search-in">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Почта, номер заказа, текст" data-debounce aria-label="Поиск обращений"></label></form>
+        <a href="${qs(base, { ...L, mine: P.mine ? '' : '1' })}" class="ad-mine ${P.mine ? 'is-on' : ''}" role="checkbox" aria-checked="${P.mine ? 'true' : 'false'}" data-tip="Фильтр: показать только обращения, которые взяли вы (или решили сами)"><i>${I.check}</i>Мои</a></div>
         <nav class="ad-chips">${[['', 'Все'], ['buyer', 'Покупатели'], ['seller', 'Продавцы'], ['dispute', 'Споры']].map(([k, t]) => html`<a href="${qs(base, { ...L, type: k })}" class="ad-chip-f ${P.type === k ? 'is-on' : ''}">${t}${tc(k) ? html`<i>${tc(k)}</i>` : ''}</a>`)}
           </nav>
-        <a href="${qs(base, { ...L, mine: P.mine ? '' : '1' })}" class="ad-mine ${P.mine ? 'is-on' : ''}" role="checkbox" aria-checked="${P.mine ? 'true' : 'false'}" data-tip="Фильтр: показать только обращения, которые взяли вы (или решили сами)"><i>${I.check}</i>Только мои</a>
         <nav class="ad-ws-tabs">${[['us', 'Ждут ответа', n.us], ['client', 'Ждём клиента', n.client], ['done', 'Решённые', n.done]].map(([k, t, c]) => html`<a href="${qs(base, { ...L, state: k })}" class="${state === k ? 'is-on' : ''}">${t} <i>${c}</i></a>`)}</nav>
         <div class="ad-q">${list.length ? list.slice(0, 200).map(item) : html`<p class="sz-muted ad-q-empty">${q ? 'Ничего не нашли' : state === 'us' ? 'Все ответы отправлены 🎉' : 'Пусто'}</p>`}</div>
       </aside>
@@ -217,6 +225,7 @@ function caseView(req, x, base, L) {
       ${composer(ref, qs(base, { ...L, open: ref }), tpls, '/admin/support/reply', x.type === 'buyer' ? 'Ответ на почту клиента, «/» — шаблоны' : 'Ответ продавцу. «/» — шаблоны')}`}
     </section>
     <aside class="ad-ws-side">
+      ${isDispute && !open ? html`<section class="ad-ws-box ad-vbox ${verdictOf(x)[1]}"><small>Спор решён</small><b>${verdictOf(x)[0]}</b>${x.c?.outcome ? html`<p>${x.c.outcome.replace(/^Решено в пользу (покупателя|продавца):?\s*/, '').replace(/^Закрыт без возврата:?\s*/, '') || ''}</p>` : x.dispute.status === 'closed' ? html`<p>Покупатель сам закрыл спор: вопрос решён.</p>` : ''}${x.c?.assignee ? html`<span class="ad-vwho">${staffChip(x.c.assignee)}${x.dispute.closed_at ? html`<time>${fmtDT(x.dispute.closed_at)}</time>` : ''}</span>` : x.dispute.closed_at ? html`<time>${fmtDT(x.dispute.closed_at)}</time>` : ''}</section>` : ''}
       <section class="ad-ws-box"><h3>Что делать</h3><ol class="ad-todo">${steps.map(([t, s, ok], i) => html`<li class="${ok ? 'is-done' : steps.findIndex((z) => !z[2]) === i ? 'is-now' : ''}"><i>${ok ? I.check : i + 1}</i><span><b>${t}</b>${s ? html`<small>${s}</small>` : ''}</span></li>`)}</ol>
         ${open ? html`<div class="ad-decide"><button type="button" class="sz-btn sz-btn-ink" data-modal-open="win-buyer">В пользу покупателя</button><button type="button" class="sz-btn sz-btn-line" data-modal-open="win-seller">В пользу продавца</button><button type="button" class="sz-btn sz-btn-ghost ad-decide-close" data-modal-open="win-close">Закрыть спор без возврата</button></div>
           ${refundModal(db.prepare('SELECT * FROM orders WHERE id = ?').get(x.orderId), `/admin/support/dispute/${x.orderId}`, 'win-buyer')}
@@ -224,7 +233,7 @@ function caseView(req, x, base, L) {
           ${modalTpl('win-close', 'Закрыть спор без возврата', html`<p class="sz-muted">Для случаев, когда спор уже не нужен: стороны договорились сами или покупатель открыл его по ошибке. Деньги не возвращаются, у продавца они разморозятся, заказ вернётся в прежний статус.</p>
             <div class="ad-close-why">${['Решили сами, без поддержки', 'Покупатель открыл спор по ошибке', 'Покупатель сам попросил закрыть'].map((t, i) => html`<label class="sz-radio"><input type="radio" name="why" value="${t}" ${i ? '' : 'checked'}><span>${t}</span></label>`)}</div>
             <label class="sz-field"><span>Комментарий (необязательно, увидят обе стороны)</span><textarea name="reason" rows="2" maxlength="300" data-grow></textarea></label>`, `/admin/support/dispute/${x.orderId}/close`, 'Закрыть спор')}` : ''}${isDispute && !open ? (x.dispute.status === 'buyer' ? html`<p class="sz-muted ad-small ad-reopen-n">Решено возвратом денег покупателю, поэтому отменить решение нельзя: деньги уже ушли. Если нужно разобраться ещё раз, напишите сторонам в чат — спор останется в «Решённых».</p>`
-          : html`<div class="ad-decide"><button type="button" class="sz-btn sz-btn-line" data-modal-open="reopen">Отменить решение и открыть спор снова</button></div>
+          : html`<button type="button" class="sz-btn sz-btn-ink ad-reopen" data-modal-open="reopen">${A.undo || I.back} Отменить решение и открыть спор снова</button>
           ${modalTpl('reopen', 'Открыть спор снова', html`<p class="sz-muted">Решение «${x.c?.outcome || 'Спор закрыт'}» отменится. Деньги продавца снова заморозятся, заказ вернётся в статус «Спор», а спор — в «Ждут ответа». Обе стороны увидят это в чате заказа.</p>${reasonField('', ['Нашлись новые обстоятельства', 'Решение приняли по ошибке', 'Покупатель прислал доказательства'], 'Нужно разобраться ещё раз.')}`, `/admin/support/dispute/${x.orderId}/reopen`, 'Открыть спор снова')}`) : ''}</section>
       ${ctx}
       <section class="ad-ws-box"><h3>Заметки команды ${tip('Видят только сотрудники.')}</h3>
@@ -306,6 +315,13 @@ const closeDispute = (neutral) => (req, res) => {
 };
 adminV2.post('/support/dispute/:id/seller', form, closeDispute(false));
 adminV2.post('/support/dispute/:id/close', form, closeDispute(true));
+// Разбор 22: открыть спор из раздела «Споры» по номеру заказа — дальше то же, что кнопка в карточке заказа
+adminV2.post('/support/dispute/new', form, (req, res) => {
+  const no = String(req.body.no || '').replace(/\D/g, '').slice(0, 20);
+  const o = no ? db.prepare('SELECT id FROM orders').all().find((x) => String(orderNo(x.id)) === no) : null;
+  if (!o) return back(res, '/admin/support?type=dispute', null, `Заказ № ${no || '—'} не найден. Проверьте номер.`);
+  res.redirect(307, `/admin/orders/${o.id}/dispute`); // 307 — тот же POST с теми же полями
+});
 // Разбор 20: отменить своё решение — спор снова открыт (кроме возврата денег: их уже не вернуть назад)
 adminV2.post('/support/dispute/:id/reopen', form, (req, res) => {
   const ret = `/admin/support?type=dispute&open=dispute:${req.params.id}`;

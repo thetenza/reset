@@ -100,6 +100,7 @@ function availability(pid) {
   if (!p) return { why: 'Товар удалён', sys: false };
   if (p.store_status !== 'active') return { why: 'Магазин ограничен', sys: true };
   if (p.mod_status === 'blocked') return { why: 'Товар снят модерацией', sys: true };
+  if (p.mod_status === 'review') return { why: 'Товар на проверке — рекламу можно поставить после проверки', sys: true }; // разбор 22
   if (p.status !== 'active') return { why: 'Товар снят с продажи', sys: false };
   if (p.delivery_type === 'auto' && !p.link_url && !db.prepare('SELECT 1 FROM store_stock WHERE product_id = ? AND sold_at IS NULL LIMIT 1').get(pid)) return { why: 'Товар закончился на складе', sys: true };
   return null;

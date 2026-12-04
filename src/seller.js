@@ -236,10 +236,13 @@ addCol('store_products', 'mod_status', 'TEXT');   // blocked — снят мод
 addCol('store_products', 'mod_reason', 'TEXT');
 addCol('store_products', 'mod_note', 'TEXT');
 addCol('store_products', 'mod_at', 'INTEGER');
-export const MOD_REASONS = { forbidden: 'Товар запрещён правилами площадки', contacts: 'Контакты или ссылки на сторонние сайты', mismatch: 'Описание не соответствует товару',
+// разбор 22: у каждой причины — пункт «Правил для продавцов» (src/rules.js), продавец видит номер и понимает, что исправить
+export const MOD_RULE = { forbidden: '3.1', contacts: '4.1', mismatch: '2.1', category: '2.2', price: '2.3', image: '2.4', drugs: '3.1', weapons: '3.2', docs: '3.3', fraud: '4.2', stolen: '3.4', cheats: '3.5', malware: '3.6', copyright: '3.7', violence: '3.8', duplicate: '2.5' };
+const MOD_BASE = { forbidden: 'Товар запрещён правилами площадки', contacts: 'Контакты или ссылки на сторонние сайты', mismatch: 'Описание не соответствует товару',
   category: 'Неверная категория', price: 'Цена или условия вводят в заблуждение', image: 'Картинка нарушает правила',
   drugs: 'Наркотики и запрещённые вещества', weapons: 'Оружие и опасные предметы', docs: 'Документы и подделки', fraud: 'Мошенничество, обман покупателей', stolen: 'Краденые аккаунты, ключи или карты',
-  cheats: 'Читы и программы для взлома', malware: 'Вирусы, стилеры, фишинг', copyright: 'Нарушение авторских прав', duplicate: 'Дубликат товара', other: 'Другое' };
+  cheats: 'Читы и программы для взлома', malware: 'Вирусы, стилеры, фишинг', copyright: 'Нарушение авторских прав', violence: 'Сцены насилия или материалы 18+', duplicate: 'Дубликат товара', other: 'Другое' };
+export const MOD_REASONS = Object.fromEntries(Object.entries(MOD_BASE).map(([k, t]) => [k, MOD_RULE[k] ? `${t} (п. ${MOD_RULE[k]} Правил для продавцов)` : t]));
 export const MOD_STATUS = { blocked: { label: 'Отклонён', tone: 'red' }, review: { label: 'На проверке', tone: 'blue' } };
 export function moderate(productId, action, reason, note) {
   const p = db.prepare('SELECT * FROM store_products WHERE id = ?').get(String(productId || ''));
@@ -1346,6 +1349,22 @@ export const PAYOUT_STATUS = { pending: { label: 'В обработке', tone: 
 db.exec(`CREATE TABLE IF NOT EXISTS store_payout_accounts (
   id TEXT PRIMARY KEY, store_id TEXT NOT NULL, method TEXT NOT NULL, details TEXT NOT NULL, created_at INTEGER NOT NULL)`);
 export const payoutAccounts = (store) => db.prepare('SELECT * FROM store_payout_accounts WHERE store_id = ? ORDER BY created_at DESC').all(store.id);
+// разбор 22: у счёта может быть название («Антон», «Сбер») — в списке «Антон •••• 1234»
+try { db.exec('ALTER TABLE store_payout_accounts ADD COLUMN title TEXT'); } catch {}
+export const accLabel = (a) => `${a.title ? `${a.title} ` : ''}•••• ${String(a.details || '').replace(/\s/g, '').slice(-4)}`;
+export function addPayoutAccount(store, body) {
+  const method = PAYOUT_METHODS[body?.method] ? body.method : null;
+  if (!method) return { ok: false, error: 'Выберите способ вывода.' };
+  const details = clean(body.details, 120).replace(/[\s-]/g, '');
+  if (!DETAILS_RE[method].test(details)) return { ok: false, error: DETAILS_ERR[method] };
+  const title = clean(body.title, 30);
+  const ex = db.prepare('SELECT * FROM store_payout_accounts WHERE store_id = ? AND method = ? AND details = ?').get(store.id, method, details);
+  if (ex) { if (title && title !== ex.title) db.prepare('UPDATE store_payout_accounts SET title = ? WHERE id = ?').run(title, ex.id); const a = { ...ex, title: title || ex.title }; return { ok: true, account: { id: a.id, method, label: accLabel(a), kind: PAYOUT_METHODS[method] }, existed: true }; }
+  if (db.prepare('SELECT COUNT(*) AS n FROM store_payout_accounts WHERE store_id = ?').get(store.id).n >= 20) return { ok: false, error: 'Можно сохранить до 20 счетов. Удалите ненужный.' };
+  const a = { id: newId('acc'), store_id: store.id, method, details, title: title || null, created_at: now() };
+  db.prepare('INSERT INTO store_payout_accounts (id, store_id, method, details, title, created_at) VALUES (?,?,?,?,?,?)').run(a.id, a.store_id, a.method, a.details, a.title, a.created_at);
+  return { ok: true, account: { id: a.id, method, label: accLabel(a), kind: PAYOUT_METHODS[method] } };
+}
 export const maskDetails = (d) => String(d || '').replace(/\s/g, '').replace(/.(?=.{4})/g, '•').replace(/^•{5,}/, '•••• ');
 export function deletePayoutAccount(store, id) {
   return db.prepare('DELETE FROM store_payout_accounts WHERE id = ? AND store_id = ?').run(String(id || ''), store.id).changes > 0;

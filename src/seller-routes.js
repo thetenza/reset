@@ -297,6 +297,9 @@ seller.get('/finance/export.csv', (req, res) => {
   res.set('Content-Type', 'text/csv; charset=utf-8').set('Content-Disposition', 'attachment; filename="reset-operations.csv"');
   res.send('\ufeff' + ['Дата (МСК)', 'Операция', 'Заказ', 'Сумма, ₽', 'Комментарий'].map(q).join(';') + '\n' + rows.join('\n'));
 });
+// разбор 22: сохранить счёт и удалить счёт прямо в окне вывода, без перезагрузки
+seller.post('/api/finance/accounts', express.json({ limit: '4kb' }), (req, res) => res.json(S.addPayoutAccount(req.store, req.body || {})));
+seller.post('/api/finance/accounts/:id/delete', (req, res) => res.json({ ok: S.deletePayoutAccount(req.store, req.params.id) }));
 seller.post('/finance/accounts/:id/delete', form, (req, res) => {
   S.deletePayoutAccount(req.store, req.params.id);
   res.redirect('/seller/finance?ok=accdel&open=payout');

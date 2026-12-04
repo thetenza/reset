@@ -7,7 +7,7 @@ import { orderNo } from './db.js';
 import { html, raw } from './html.js';
 import { layout, productCard } from './views.js';
 import { config } from './config.js';
-import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_MAX, maskDetails, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, WEEKDAYS, NOTIFY, NOTIFY_FMT, DPERIODS, asResolved } from './seller.js';
+import { FEE_PCT, HOLD_MS, PAYOUT_MIN, PAYOUT_MAX, maskDetails, accLabel, PAYOUT_METHODS, PAYOUT_STATUS, LEDGER_KIND, TRIGGERS, TIME_RULES, WEEKDAYS, NOTIFY, NOTIFY_FMT, DPERIODS, asResolved } from './seller.js';
 import { topupModal } from './seller-views-ads.js';
 import { holdsBlock, holdSums } from './money-views.js';
 import { I, rub, rubR, rubB, toCur, curSym, curNow, balNow, fmtDT, fmtD, leftTime, pill, flash, tip, qs, shell, pageHead, empty, periodSelect, pager } from './seller-ui.js';
@@ -229,16 +229,20 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
           <div class="sz-field"><span>Куда вывести</span>
             <div class="sz-wd-ways" role="radiogroup" aria-label="Способ вывода">${Object.entries(PAYOUT_METHODS).filter(([k]) => k !== 'sbp').map(([k, t], i) => html`<label class="sz-wd-way"><input type="radio" name="method" value="${k}" data-wd-method ${i === 0 ? 'checked' : ''}><span>${raw(WD_ICO[k] || '')}<b>${WD_SHORT[k] || t}${k === 'usdt' ? html` <i class="sz-wd-net">(TRC20)</i>` : ''}</b></span></label>`)}</div></div>
           <div class="sz-field"><span data-wd-acclbl>Карта</span>
-            <div class="sz-wd-accrow ${accounts.length ? '' : 'no-acc'}" data-wd-accrow>
             <details class="sz-wd-dd" data-wd-dd>
-              <summary><span data-wd-current>${accounts.length ? 'Выберите счёт' : 'Добавьте счёт'}</span><button type="button" class="sz-wd-unsel" data-wd-unsel aria-label="Снять выбор" data-tip="Снять выбор, ввести новый">${I.x}</button>${I.down || ''}</summary>
-              <div class="sz-wd-list">
-                ${accounts.map((a, i) => html`<div class="sz-wd-acc" data-method="${a.method}"><label><input type="radio" name="account" value="${a.id}" ${i === 0 ? 'checked' : ''} data-wd-label="${maskDetails(a.details)}"><span><b>${maskDetails(a.details)}</b><small>${PAYOUT_METHODS[a.method]}</small></span></label>
-                  <button type="submit" class="sz-wd-x" formaction="/seller/finance/accounts/${a.id}/delete" formnovalidate data-confirm="Удалить счёт ${maskDetails(a.details)}? Чтобы выводить на него снова, его придётся добавить заново." aria-label="Удалить счёт" data-tip="Удалить счёт">${I.trash}</button></div>`)}
+              <summary><span data-wd-current>Выберите счёт</span>${I.down || ''}</summary>
+              <div class="sz-wd-list" data-wd-list>
+                ${accounts.map((a, i) => html`<div class="sz-wd-acc" data-method="${a.method}"><label><input type="radio" name="account" value="${a.id}" ${i === 0 ? 'checked' : ''} data-wd-label="${accLabel(a)}"><span><b>${accLabel(a)}</b><small>${PAYOUT_METHODS[a.method]}</small></span></label>
+                  <button type="button" class="sz-wd-x" data-wd-del="${a.id}" aria-label="Удалить счёт" data-tip="Удалить счёт">${I.trash}</button></div>`)}
+                <p class="sz-wd-none" data-wd-none hidden>Сохранённых счетов нет</p>
                 <label class="sz-wd-add" data-wd-add><input type="radio" name="account" value="new" ${accounts.length ? '' : 'checked'} data-wd-label="Новый счёт">${I.plus} Добавить новый счёт</label>
               </div>
             </details>
-            <label class="sz-wd-new" data-wd-new><span class="visually-hidden">Реквизиты</span><input name="details" maxlength="60" placeholder="Номер карты" autocomplete="off" spellcheck="false" data-wd-details></label>
+            <div class="sz-wd-newbox" data-wd-new hidden>
+              <b class="sz-wd-newh" data-wd-newh>Новая карта</b>
+              <input data-wd-title maxlength="30" placeholder="Название, например «Антон» или «Сбер» — необязательно" autocomplete="off" aria-label="Название счёта">
+              <input name="details" maxlength="60" placeholder="Номер карты" autocomplete="off" spellcheck="false" data-wd-details aria-label="Реквизиты">
+              <div class="sz-wd-newf"><small class="sz-muted">Счёт сохранится и появится в списке</small><button type="button" class="sz-btn sz-btn-ink" data-wd-save>Сохранить счёт</button></div>
             </div>
           </div>
           <div class="sz-field" data-wd-box data-avail="${Math.floor(b.available)}" data-min="${PAYOUT_MIN}" data-max="${PAYOUT_MAX}"><span class="sz-wd-lbl">Сумма</span>
@@ -250,7 +254,7 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
             </div>
             <small class="sz-wd-hint"><span data-wd-limits>От ${rubR(PAYOUT_MIN)} до ${rubR(PAYOUT_MAX)} на карту за одну заявку</span></small></div>
           <div class="sz-wd-calc" data-wd-fee="${Number(setting('finance_payout_fee_pct')) || 0}" data-rate="${usdRate()}">
-            <div><span>Спишется с баланса <small class="sz-wd-incl">включая комиссию</small></span><b data-wd-out>0,00 $</b></div>
+            <div><span>Спишется с баланса <small class="sz-wd-incl">(включая комиссию)</small></span><b data-wd-out>0,00 $</b></div>
             <div class="sz-wd-minor"><span>Комиссия за вывод</span><b data-wd-feev>${Number(setting('finance_payout_fee_pct')) ? `${String(setting('finance_payout_fee_pct')).replace('.', ',')}%` : 'Без комиссии'}</b></div>
             <div class="sz-wd-minor" data-wd-fx><span>Курс ЦБ</span><b data-wd-fxv></b></div>
             <div class="sz-wd-total"><span data-wd-totlbl>Придёт на карту</span><b data-wd-total>0 ₽</b></div>

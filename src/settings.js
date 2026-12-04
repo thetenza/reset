@@ -80,6 +80,7 @@ const LIST = [
   ['cab_seller_chart_cr', 'cabinets', 'График «Конверсия»', '', 'bool', true, { wired: true, group: 'Продавец: дашборд' }],
   ['cab_seller_chart_pie', 'cabinets', 'Круг «Топ товаров»', '', 'bool', true, { wired: true, group: 'Продавец: дашборд' }],
   ['cab_seller_ads_weights', 'cabinets', 'Реклама: показывать вес', 'В «Местах в категориях» продавец видит коэффициент из подкатегорий и индекс веса (лидер = 100). Выключено: только место и товар.', 'bool', false, { wired: true, group: 'Продавец: реклама' }],
+  ['ui_load_bar', 'cabinets', 'Полоска загрузки при переходе', 'Тонкая оранжевая полоска сверху, пока открывается следующая страница в кабинете продавца и в админке. Выключено: полоски нет.', 'bool', true, { wired: true, group: 'Общее' }],
   ['cab_buyer_messages', 'cabinets', 'Пункт «Сообщения»', 'Чаты с продавцами. Чат внутри заказа остаётся.', 'bool', true, { wired: true, group: 'Покупатель: меню' }],
   ['cab_buyer_favorites', 'cabinets', 'Пункт «Избранное»', '', 'bool', true, { wired: true, group: 'Покупатель: меню' }],
 

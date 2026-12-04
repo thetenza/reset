@@ -231,7 +231,7 @@
     if (kd) { const r = await api(kd.dataset.keyDel).catch(() => null); if (r?.ok) { kd.closest('[data-key-row]').remove(); toast('Строка удалена'); } return; }
     const tg = t.closest('[data-tag-toggle]');
     if (tg) { const r = await api(tg.dataset.api).catch(() => null); if (r?.ok) { tg.classList.toggle('is-on', r.on); tg.setAttribute('aria-pressed', String(r.on)); } return; }
-    const ap = t.closest('[data-api]');
+    const ap = t.closest('button[data-api], a[data-api]'); // разбор 22: раньше срабатывал на любой клик внутри чата (у окна чата тоже есть data-api) и показывал «Не получилось»
     if (ap) { if (ap.dataset.confirm && !(await confirmBox(ap.dataset.confirm))) return; const r = await api(ap.dataset.api).catch(() => null); if (r?.ok) load(location.href, { push: false }); else toast('Не получилось', false); return; }
     const fb = t.closest('[data-fmt]'); // 7.12.9: форматирование выделенного текста автосообщения
     if (fb) { const ta = fb.closest('form')?.querySelector('[data-fmt-area]'); if (ta) { applyFmt(ta, fb.dataset.fmt); fmtPreview(ta); } return; }
@@ -853,33 +853,62 @@
 
   // ---------- Окно вывода: счета по способу, «Добавить новый счёт» ----------
   const WD_PH = { card: 'Новая карта: 0000 0000 0000 0000', sbp: 'Телефон, например +79001234567', usdt: 'Новый кошелёк TRC20: T…' };
+  // разбор 22: у карты и у кошелька свои поля (карта не переносится в USDT); «Добавить новый счёт» открывает блок ниже — название + номер + «Сохранить счёт»
+  const WD_NEWH = { card: 'Новая карта', usdt: 'Новый кошелёк USDT (TRC20)', sbp: 'Новый номер СБП' };
   function wdSync(f) {
     const m = ($('[data-wd-method]:checked', f) || $('[data-wd-method]', f)).value;
+    const det = $('[data-wd-details]', f); const tl = $('[data-wd-title]', f);
+    const vals = f._vals || (f._vals = {}); const pm = f.dataset.m;
+    if (pm && pm !== m) { vals[pm] = [det.value, tl.value]; [det.value, tl.value] = vals[m] || ['', '']; }
+    f.dataset.m = m;
     $$('.sz-wd-acc', f).forEach((a) => { a.hidden = a.dataset.method !== m; if (a.hidden) $('input', a).checked = false; });
+    const has = $$('.sz-wd-acc:not([hidden])', f).length; $('[data-wd-none]', f).hidden = Boolean(has);
     let cur = $('input[name="account"]:checked', f);
     if (!cur) { cur = $$('.sz-wd-acc:not([hidden]) input', f)[0] || $('input[name="account"][value="new"]', f); cur.checked = true; }
-    $('[data-wd-current]', f).textContent = cur.dataset.wdLabel;
-    // разбор 20: поле нового счёта всегда на виду; выбран сохранённый — поле пустое, у выбранного свой × «снять выбор»
-    const isNew = cur.value === 'new'; const row = $('[data-wd-accrow]', f); row?.classList.add('is-new'); row?.classList.toggle('has-sel', !isNew);
-    $('[data-wd-current]', f).textContent = !isNew ? cur.dataset.wdLabel : $$('.sz-wd-acc:not([hidden])', f).length ? 'Сохранённые' : 'Сохранённых нет';
-    const det = $('[data-wd-details]', f); det.required = isNew; det.placeholder = WD_PH[m] || ''; det.maxLength = m === 'card' ? 23 : m === 'usdt' ? 34 : 20;
-    if (!isNew) det.value = '';
+    const isNew = cur.value === 'new';
+    $('[data-wd-current]', f).textContent = isNew ? (has ? 'Новый счёт' : (m === 'usdt' ? 'Добавьте кошелёк' : 'Добавьте карту')) : cur.dataset.wdLabel;
+    $('[data-wd-dd]', f).classList.toggle('has-sel', !isNew);
+    $('[data-wd-new]', f).hidden = !isNew; $('[data-wd-newh]', f).textContent = WD_NEWH[m] || 'Новый счёт';
+    det.required = isNew; det.placeholder = WD_PH[m] || ''; det.maxLength = m === 'card' ? 19 : m === 'usdt' ? 34 : 20;
     const lbl = $('[data-wd-acclbl]', f); if (lbl) lbl.textContent = m === 'usdt' ? 'Кошелёк' : 'Карта';
   }
-  // разбор 20: номер карты — пробел через каждые 4 цифры; ввод нового счёта снимает выбор сохранённого
+  // номер карты: 16 цифр, пробел через каждые 4
   document.addEventListener('input', (e) => {
     const d = e.target.closest?.('[data-wd-details]'); if (!d) return; const f = d.closest('[data-wd]');
     const m = $('[data-wd-method]:checked', f)?.value;
-    if (m === 'card') { const end = d.selectionStart === d.value.length; const v = d.value.replace(/\D/g, '').slice(0, 19).replace(/(\d{4})(?=\d)/g, '$1 '); if (v !== d.value) { d.value = v; if (end) d.setSelectionRange(v.length, v.length); } }
+    if (m === 'card') { const end = d.selectionStart === d.value.length; const v = d.value.replace(/\D/g, '').slice(0, 16).replace(/(\d{4})(?=\d)/g, '$1 '); if (v !== d.value) { d.value = v; if (end) d.setSelectionRange(v.length, v.length); } }
     if (m === 'usdt') d.value = d.value.replace(/\s/g, '');
-    const nw = $('input[name="account"][value="new"]', f); if (d.value && nw && !nw.checked) { nw.checked = true; const keep = d.value; wdSync(f); d.value = keep; }
   });
-  document.addEventListener('click', (e) => {
-    // разбор 21: «Добавить новый счёт» — закрывает список и ставит курсор в поле нового счёта
-    const ad = e.target.closest?.('[data-wd-add]'); if (ad) { const f = ad.closest('[data-wd]'); setTimeout(() => { $('[data-wd-dd]', f).open = false; wdSync(f); const d = $('[data-wd-details]', f); d.focus(); d.classList.remove('is-hl'); void d.offsetWidth; d.classList.add('is-hl'); }, 0); return; }
-    const x = e.target.closest?.('[data-wd-unsel]'); if (!x) return; e.preventDefault(); e.stopPropagation();
-    const f = x.closest('[data-wd]'); $('input[name="account"][value="new"]', f).checked = true; $('[data-wd-dd]', f).open = false; wdSync(f); $('[data-wd-details]', f).focus();
-  }, true);
+  document.addEventListener('click', async (e) => {
+    const ad = e.target.closest?.('[data-wd-add]');
+    if (ad) { const f = ad.closest('[data-wd]'); setTimeout(() => { $('[data-wd-dd]', f).open = false; wdSync(f); $('[data-wd-title]', f).focus(); }, 0); return; }
+    const sv = e.target.closest?.('[data-wd-save]');
+    if (sv) {
+      const f = sv.closest('[data-wd]'); const m = $('[data-wd-method]:checked', f).value; const det = $('[data-wd-details]', f); const tl = $('[data-wd-title]', f);
+      if (!det.value.trim()) { det.focus(); toast(m === 'usdt' ? 'Впишите адрес кошелька' : 'Впишите номер карты', false); return; }
+      sv.disabled = true; const r = await api('/seller/api/finance/accounts', { method: m, details: det.value, title: tl.value }).catch(() => null); sv.disabled = false;
+      if (!r?.ok) { toast(r?.error || 'Сервер не ответил, попробуйте ещё раз', false); det.focus(); return; }
+      const a = r.account; let row = $(`input[name="account"][value="${a.id}"]`, f)?.closest('.sz-wd-acc');
+      if (!row) {
+        row = document.createElement('div'); row.className = 'sz-wd-acc'; row.dataset.method = a.method;
+        row.innerHTML = `<label><input type="radio" name="account" value="${a.id}"><span><b></b><small></small></span></label><button type="button" class="sz-wd-x" data-wd-del="${a.id}" aria-label="Удалить счёт" data-tip="Удалить счёт">${$('.sz-wd-x', f)?.innerHTML || '×'}</button>`;
+        $('[data-wd-list]', f).prepend(row);
+      }
+      const inp = $('input', row); inp.dataset.wdLabel = a.label; $('b', row).textContent = a.label; $('small', row).textContent = a.kind; inp.checked = true;
+      det.value = ''; tl.value = ''; if (f._vals) f._vals[m] = ['', '']; wdSync(f); toast(r.existed ? 'Такой счёт уже был — выбрали его' : 'Счёт сохранён');
+      return;
+    }
+    // удаление — подтверждение прямо в строке (окно вывода не закрывается)
+    const dl = e.target.closest?.('[data-wd-del]');
+    if (dl) { e.preventDefault(); const row = dl.closest('.sz-wd-acc'); row.classList.add('is-ask');
+      if (!$('.sz-wd-ask', row)) row.insertAdjacentHTML('beforeend', `<div class="sz-wd-ask"><span>Удалить ${esc($('b', row).textContent)}?</span><button type="button" class="sz-btn sz-btn-ghost" data-wd-delno>Отмена</button><button type="button" class="sz-btn sz-wd-delok" data-wd-delok="${dl.dataset.wdDel}">Удалить</button></div>`); return; }
+    const no = e.target.closest?.('[data-wd-delno]'); if (no) { const row = no.closest('.sz-wd-acc'); row.classList.remove('is-ask'); $('.sz-wd-ask', row)?.remove(); return; }
+    const ok = e.target.closest?.('[data-wd-delok]');
+    if (ok) { const f = ok.closest('[data-wd]'); const row = ok.closest('.sz-wd-acc'); ok.disabled = true;
+      const r = await api(`/seller/api/finance/accounts/${ok.dataset.wdDelok}/delete`).catch(() => null);
+      if (!r?.ok) { ok.disabled = false; toast('Не удалось удалить счёт, попробуйте ещё раз', false); return; }
+      row.remove(); wdSync(f); toast('Счёт удалён'); }
+  });
   document.addEventListener('change', (e) => {
     const f = e.target.closest('[data-wd]'); if (!f) return;
     if (e.target.matches('[data-wd-method], input[name="account"]')) { wdSync(f); if (e.target.name === 'account') $('[data-wd-dd]', f).open = false; }
@@ -1377,6 +1406,19 @@ document.addEventListener('click', (e) => {
     sub.forEach((x) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sc-tp-s'; b.dataset.path = `${t.dataset.tp} › ${x}`; b.dataset.text = t.dataset.text || ''; const sp = document.createElement('span'); sp.textContent = x; b.append(sp); box.append(b); });
     w.querySelector('[data-tp-grid]').hidden = true; box.hidden = false; w.querySelector('[data-tp-back]').hidden = false; w.querySelector('[data-tp-title]').textContent = t.dataset.tp;
   });
+  // разбор 22: ушёл в чат покупателя за номером заказа и вернулся — выбранная тема и начатый текст на месте
+  const KEY = 'reset:sup-draft'; const get = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || '{}'); } catch { return {}; } };
+  const put = (v) => { try { sessionStorage.setItem(KEY, JSON.stringify({ ...get(), ...v })); } catch {} };
+  document.addEventListener('click', (e) => { const w = e.target.closest?.('[data-topics]'); if (!w) return;
+    if (e.target.closest('[data-tp-back]')) put({ tp: '', path: '' }); else { const s2 = e.target.closest('.sc-tp-s'); const t = e.target.closest('[data-tp]'); if (s2) put({ path: s2.dataset.path }); else if (t) put({ tp: t.dataset.tp, path: '' }); } });
+  document.addEventListener('input', (e) => { if (e.target.matches?.('[data-sl-chat="support"] textarea[name="body"]')) put({ text: e.target.value }); });
+  document.addEventListener('submit', (e) => { if (e.target.closest?.('[data-sl-chat="support"]')) put({ tp: '', path: '', text: '' }); }, true);
+  new MutationObserver(() => {
+    const w = document.querySelector('[data-topics]:not([data-tp-ok])'); if (!w) return; w.dataset.tpOk = '1'; const d = get();
+    const ta = w.closest('.sc-conv')?.querySelector('textarea[name="body"]'); if (ta && d.text && !ta.value) { ta.value = d.text; ta.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (d.tp) { const t = [...w.querySelectorAll('[data-tp]')].find((x) => x.dataset.tp === d.tp); if (t) { let sub = []; try { sub = JSON.parse(t.dataset.sub || '[]'); } catch {}
+      if (sub.length) { t.click(); if (d.path) { w.querySelectorAll('.sc-tp-s').forEach((x) => x.classList.toggle('is-on', x.dataset.path === d.path)); put({ path: d.path }); } } } }
+  }).observe(document.documentElement, { childList: true, subtree: true });
 })();
 
 // Разбор 18: графики дашборда — линия или столбики; выбор запоминается для каждого графика
@@ -1432,3 +1474,26 @@ document.addEventListener('click', (e) => {
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('[data-cal][open]').forEach((c) => { c.open = false; }); });
 })();
+
+// Разбор 22: в чате поддержки номер заказа (№ 271164603) копируется одним кликом
+(() => {
+  const RE = /№\s?(\d{6,12})/g;
+  const wrap = (root) => {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (/№\s?\d{6,12}/.test(n.nodeValue) && !n.parentElement.closest('[data-copy], textarea, a, button') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
+    const list = []; while (w.nextNode()) list.push(w.currentNode);
+    list.forEach((n) => { RE.lastIndex = 0; const frag = document.createDocumentFragment(); let last = 0; const s = n.nodeValue; let m;
+      while ((m = RE.exec(s))) { frag.append(s.slice(last, m.index)); const b = document.createElement('span'); b.className = 'sc-ordno'; b.dataset.copy = m[1]; b.dataset.tip = 'Скопировать номер'; b.textContent = m[0]; frag.append(b); last = m.index + m[0].length; }
+      frag.append(s.slice(last)); n.replaceWith(frag); });
+  };
+  const run = () => document.querySelectorAll('[data-sl-chat="support"] [data-chat-body], .case-list').forEach((b) => { RE.lastIndex = 0; wrap(b); });
+  new MutationObserver(() => { clearTimeout(run.t); run.t = setTimeout(run, 60); }).observe(document.documentElement, { childList: true, subtree: true });
+  run();
+})();
+
+// Разбор 22: поле ввода в «Поддержке по спору» растёт вверх — общая высота окна не меняется
+document.addEventListener('input', (e) => {
+  const ta = e.target.closest?.('.case-form textarea'); if (!ta) return; const box = ta.closest('.case-box, details.case-fold'); if (!box) return;
+  const list = box.querySelector('.case-list'); const atEnd = list && list.scrollTop >= -2; // список перевёрнут: 0 — внизу
+  requestAnimationFrame(() => { const extra = Math.max(0, Math.min(84, ta.offsetHeight - 38)); box.style.setProperty('--ta-extra', `${extra}px`); if (list && atEnd) list.scrollTop = 0; });
+});
+document.addEventListener('submit', (e) => { const box = e.target.closest?.('.case-box, details.case-fold'); if (box) setTimeout(() => box.style.setProperty('--ta-extra', '0px'), 50); }, true);

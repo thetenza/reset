@@ -2,6 +2,7 @@
 import { html, raw } from '../html.js';
 import { logo } from '../views.js';
 import { config } from '../config.js';
+import { setting } from '../settings.js';
 import { RESET_PATH } from '../logo.js';
 import { I, ico, curNow } from '../seller-ui.js';
 import { staffOf, COLORS } from './core.js';
@@ -11,7 +12,8 @@ export const A = {
   users: ico('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>'),
   tree: ico('<rect x="3" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="10" width="7" height="5" rx="1.5"/><rect x="14" y="17" width="7" height="4" rx="1.5"/><path d="M6.5 8v10.5H14M6.5 12.5H14"/>'),
   shield: ico('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'),
-  scale: ico('<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>'),
+  scale: ico('<circle cx="12" cy="3.6" r="1.5"/><path d="M12 5.1V20M8 20h8M5 7l7-1.5L19 7"/><path d="M5 7 2.5 13a2.5 2.5 0 0 0 5 0zM19 7l-2.5 6a2.5 2.5 0 0 0 5 0z"/>'), // разбор 22: весы как в кабинете продавца (шарик сверху)
+  undo: ico('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
   head: ico('<path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="2.5" y="13" width="4" height="6" rx="1.5"/><rect x="17.5" y="13" width="4" height="6" rx="1.5"/><path d="M19.5 19a3 3 0 0 1-3 3H13"/>'),
   tpl: ico('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
   home: ico('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><rect x="9.5" y="14" width="5" height="6" rx="1"/>'),
@@ -62,7 +64,7 @@ export function shell(req, { title, active, body, counts = {}, bare = false, wid
 <link rel="stylesheet" href="/static/money.css">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 </head>
-<body class="sz-body ad-body">
+<body class="sz-body ad-body ${setting('ui_load_bar') ? '' : 'no-loadbar'}">
 <div class="sz ad" data-sl data-zone="/admin" data-title="${title} — ${config.brand} Admin">
   <aside class="sz-side" data-side aria-label="Меню админки"><span class="sz-rz" data-rz="menu" aria-hidden="true"></span>
     <div class="sz-side-top">
