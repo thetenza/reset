@@ -1351,7 +1351,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS store_payout_accounts (
 export const payoutAccounts = (store) => db.prepare('SELECT * FROM store_payout_accounts WHERE store_id = ? ORDER BY created_at DESC').all(store.id);
 // разбор 22: у счёта может быть название («Антон», «Сбер») — в списке «Антон •••• 1234»
 try { db.exec('ALTER TABLE store_payout_accounts ADD COLUMN title TEXT'); } catch {}
-export const accLabel = (a) => `${a.title ? `${a.title} ` : ''}•••• ${String(a.details || '').replace(/\s/g, '').slice(-4)}`;
+export const accLabel = (a) => `${a.title ? `${a.title} ` : ''}${maskDetails(a.details, a.method)}`;
 export function addPayoutAccount(store, body) {
   const method = PAYOUT_METHODS[body?.method] ? body.method : null;
   if (!method) return { ok: false, error: 'Выберите способ вывода.' };
@@ -1365,7 +1365,8 @@ export function addPayoutAccount(store, body) {
   db.prepare('INSERT INTO store_payout_accounts (id, store_id, method, details, title, created_at) VALUES (?,?,?,?,?,?)').run(a.id, a.store_id, a.method, a.details, a.title, a.created_at);
   return { ok: true, account: { id: a.id, method, label: accLabel(a), kind: PAYOUT_METHODS[method] } };
 }
-export const maskDetails = (d) => String(d || '').replace(/\s/g, '').replace(/.(?=.{4})/g, '•').replace(/^•{5,}/, '•••• ');
+// разбор 23: карта и телефон — «•••• 1234», кошелёк — первые 4 и последние 4 («T9yD…uWwb»), как пишут биржи
+export const maskDetails = (d, method) => { const v = String(d || '').replace(/\s/g, ''); return (method === 'usdt' || /^T\w{20,}$/.test(v)) && v.length > 10 ? `${v.slice(0, 4)}…${v.slice(-4)}` : `•••• ${v.slice(-4)}`; };
 export function deletePayoutAccount(store, id) {
   return db.prepare('DELETE FROM store_payout_accounts WHERE id = ? AND store_id = ?').run(String(id || ''), store.id).changes > 0;
 }

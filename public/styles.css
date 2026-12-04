@@ -26,14 +26,14 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0f0f10; --surface: #17171a; --surface-2: #1f1f23; --card: #1c1c20; --text: #f3f2ef; --muted: #a09c96; --border: #2c2c31;
+  --bg: #0f0f10; --surface: #202024; --surface-2: #2b2b30; --card: #252529; --text: #f3f2ef; --muted: #a09c96; --border: #3a3a40;
   --ink: #000000; --on-ink: #ffffff; --accent-soft: #2c1a10; --link: #ff9a5a; --buy: var(--accent); --buy-ink: #ffffff;
   --ok: #6fd3a0; --ok-bg: #12261c; --warn: #ffab8a; --warn-bg: #2e1a10; --bad: #ff7a8a; --shadow: 0 10px 30px rgba(0, 0, 0, .45);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #0f0f10; --surface: #17171a; --surface-2: #1f1f23; --card: #1c1c20; --text: #f3f2ef; --muted: #a09c96; --border: #2c2c31;
+    --bg: #0f0f10; --surface: #202024; --surface-2: #2b2b30; --card: #252529; --text: #f3f2ef; --muted: #a09c96; --border: #3a3a40;
     --ink: #000000; --on-ink: #ffffff; --accent-soft: #2c1a10; --link: #ff9a5a; --buy: var(--accent); --buy-ink: #ffffff;
     --ok: #6fd3a0; --ok-bg: #12261c; --warn: #ffab8a; --warn-bg: #2e1a10; --bad: #ff7a8a; --shadow: 0 10px 30px rgba(0, 0, 0, .45);
   }
@@ -938,7 +938,7 @@ input[type=text], input[type=email], input[type=search], select, textarea { font
 .pgrid .pcard .fav { --hg: linear-gradient(135deg, #ff9a4a, #ff5e1a) !important; }
 /* Карточки: светлее фон, кнопка во всю ширину карточки снизу, текст на пункт крупнее */
 :root { --card: #f6f5f2; }
-:root[data-theme="dark"] { --card: #1c1c20; }
+:root[data-theme="dark"] { --card: #252529; }
 .pcard { display: flex; flex-direction: column; }
 .pcard-body { padding: 10px 12px 0 !important; flex: 1; }
 .pcard .btn-buy { margin: 10px -12px 0 !important; width: calc(100% + 24px); border-radius: 0 0 18px 18px !important; min-height: 38px !important; }

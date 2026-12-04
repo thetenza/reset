@@ -2739,8 +2739,8 @@ details.sc-dispute.is-closed.is-lost > summary > svg:first-child { color: var(--
 
 /* Разбор 20: уведомление — нейтральный серый фон (как наведение на пункт меню), без торчащих уголков, мягкое появление и сворачивание; оранжевая полоса снизу уходит в левый угол */
 .sz-body .sz-push, .sz-push { background: #f1f1f2 !important; border-radius: 12px !important; overflow: hidden !important; clip-path: none !important; isolation: isolate; box-shadow: 0 8px 24px rgba(0, 0, 0, .12), inset 0 0 0 1px var(--sz-line) !important; }
-:root[data-theme="dark"] .sz-push { background: var(--surface-2, #1f1f23) !important; box-shadow: 0 8px 24px rgba(0, 0, 0, .4), inset 0 0 0 1px var(--sz-line) !important; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sz-push { background: var(--surface-2, #1f1f23) !important; } }
+:root[data-theme="dark"] .sz-push { background: var(--surface-2, #2b2b30) !important; box-shadow: 0 8px 24px rgba(0, 0, 0, .4), inset 0 0 0 1px var(--sz-line) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sz-push { background: var(--surface-2, #2b2b30) !important; } }
 .sz-push-bar { position: absolute !important; left: 0 !important; right: auto !important; bottom: 0 !important; width: 100% !important; height: 3px !important; border-radius: 0 !important; background: #ff6a13 !important; transform-origin: 0 50% !important; }
 @keyframes sz-soft-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes sz-soft-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(8px) scale(.96); } }
@@ -2794,7 +2794,7 @@ td.is-paid .rk-cell:not(.is-changed):not(.is-del):not(.is-bad) { background: col
 .sz-body .sz-kpi-cover { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
 .sz-body .sz-kpi-has-cover .sz-kpi-btns, .sz-body .sz-kpi-has-cover .sz-kpi-h [data-tip], .sz-body .sz-kpi-has-cover .sz-tip { position: relative; z-index: 2; }
 /* Разбор 20: серый фон и в тёмной теме (перекрывает лавандовое «стекло» разбора 19) */
-:root[data-theme="dark"] .sz-body .sz-push, :root[data-theme="dark"] .sz-push { background: var(--surface-2, #1f1f23) !important; box-shadow: 0 8px 24px rgba(0, 0, 0, .45), inset 0 0 0 1px var(--sz-line) !important; }
+:root[data-theme="dark"] .sz-body .sz-push, :root[data-theme="dark"] .sz-push { background: var(--surface-2, #2b2b30) !important; box-shadow: 0 8px 24px rgba(0, 0, 0, .45), inset 0 0 0 1px var(--sz-line) !important; }
 .sz-body .sz-push, .sz-push { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .sz-push .sz-push-i { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
 :root[data-theme="dark"] .sz-push .sz-push-i { color: var(--text); }
@@ -2879,3 +2879,6 @@ details.sc-dispute.is-closed > summary b { margin-right: 4px; }
 /* Разбор 22: «Поддержка по спору» — окно одного размера: длинный текст растит поле ввода вверх, переписка над ним становится ниже */
 .sz-body .sc-side .case-list, .sz-body .sc-side .sc-ord:has(details.sc-dispute:not([open])) .case-list { height: calc(var(--case-h, 270px) - var(--ta-extra, 0px)) !important; }
 .sz-loading body.no-loadbar::before { display: none; } /* разбор 22: выключатель в админке, Настройки → Кабинеты */
+
+/* ===== Разбор 23: окно «Поддержка по спору» не растёт, пока пишешь длинное сообщение ===== */
+.sz-body .sc-side .case-list, .sz-body .sc-side .sc-ord:has(details.sc-dispute:not([open])) .case-list { min-height: 60px !important; }
