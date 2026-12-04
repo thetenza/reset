@@ -46,7 +46,7 @@ function opsTab(P, base) {
         <span>${fmtDT(x.created_at)}<small class="sz-muted mn-id">#${x.id}</small></span>
         <span><b class="mn-kind mn-k-${x.kind}">${M.KINDS[x.kind] || x.kind}</b>${x.memo ? html`<small class="sz-muted ad-block">${x.memo}</small>` : ''}</span>
         <span>${x.store_id ? html`<a href="/admin/sellers/${x.store_id}">${x.store_name || 'Магазин'}</a>` : '—'}${x.order_id ? html`<small class="ad-block"><a href="/admin/orders/${x.order_id}">№ ${x.no}</a></small>` : ''}</span>
-        <span class="mn-lines">${lines(en[x.id]).map((l) => html`<span class="mn-line"><i>${short(l.from)}</i><em>→</em><i>${short(l.to)}</i><b>${rub(l.sum)}</b></span>`)}</span>
+        <span class="mn-lines">${((ls) => ls.map((l) => html`<span class="mn-line"><i>${short(l.from)}</i><em>→</em><i>${short(l.to)}</i>${ls.length > 1 ? html`<b>${rub(l.sum)}</b>` : ''}</span>`))(lines(en[x.id]))}</span>
         <b class="sz-num">${sign(x.kind)}${rub(x.amount)}</b></div>`)}</div>${pager(base, { ...P, page: '' }, d, [50, 100, 200])}`
     : empty(I.wallet, filtered ? 'Ничего не нашли' : 'Операций пока нет', 'Операции появятся после первой покупки у продавца.')}`;
 }

@@ -2878,4 +2878,4 @@ details.sc-dispute.is-closed > summary b { margin-right: 4px; }
 .sc-ordno.is-copied { background: color-mix(in srgb, #2f9e5b 20%, transparent); }
 /* Разбор 22: «Поддержка по спору» — окно одного размера: длинный текст растит поле ввода вверх, переписка над ним становится ниже */
 .sz-body .sc-side .case-list, .sz-body .sc-side .sc-ord:has(details.sc-dispute:not([open])) .case-list { height: calc(var(--case-h, 270px) - var(--ta-extra, 0px)) !important; }
-[data-nobar].sz-loading body::before { display: none; }
+.sz-loading body.no-loadbar::before { display: none; } /* разбор 22: выключатель в админке, Настройки → Кабинеты */

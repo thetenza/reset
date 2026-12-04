@@ -378,7 +378,7 @@ const typingUntil = new Map(); // order_id → время, до которого
 
 export function dialogs(userId) {
   const rows = db.prepare(`${ORDER_SQL} WHERE o.user_id = ? ORDER BY o.created_at DESC`).all(userId).map(toView);
-  const last = db.prepare("SELECT sender, body, created_at, kind FROM order_messages WHERE order_id = ? ORDER BY sender = 'system', id DESC LIMIT 1"); // в превью — последнее живое сообщение
+  const last = db.prepare("SELECT sender, body, created_at, kind FROM order_messages WHERE order_id = ? AND COALESCE(kind, '') != 'dispute_open' ORDER BY sender = 'system', id DESC LIMIT 1"); // в превью — последнее живое сообщение
   const unread = db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender != 'buyer' AND read_at IS NULL");
   return rows.map((o) => ({ ...o, last: last.get(o.id) || null, unread: unread.get(o.id).n }))
     .sort((a, b) => (b.last?.created_at ?? Date.parse(b.paidAt) ?? 0) - (a.last?.created_at ?? Date.parse(a.paidAt) ?? 0));
@@ -393,7 +393,7 @@ export function thread(userId, orderId, afterId = 0) {
   const r = orderFor(userId, orderId);
   if (r.error) return r;
   db.prepare("UPDATE order_messages SET read_at = ? WHERE order_id = ? AND sender != 'buyer' AND read_at IS NULL").run(now(), r.order.id);
-  const messages = db.prepare(`SELECT ${MSG_COLS} FROM order_messages WHERE order_id = ? AND id > ? ORDER BY id`).all(r.order.id, Number(afterId) || 0).map(msgView);
+  const messages = db.prepare(`SELECT ${MSG_COLS} FROM order_messages WHERE order_id = ? AND id > ? AND COALESCE(kind, '') != 'dispute_open' ORDER BY id`).all(r.order.id, Number(afterId) || 0).map(msgView);
   const readUpTo = db.prepare("SELECT MAX(id) AS id FROM order_messages WHERE order_id = ? AND sender = 'buyer' AND read_at IS NOT NULL").get(r.order.id).id || 0;
   // Разбор 21: подсказка «Детали заказа / Показать инструкцию» мигает только на первых 3 заказах покупателя (примеры-демо не считаем)
   const own = db.prepare("SELECT created_at FROM orders WHERE id = ?").get(r.order.id);
@@ -572,8 +572,9 @@ export function openDispute(userId, orderId, { kind, reason, text }) {
     if (a.dispute) db.prepare("UPDATE order_disputes SET kind = ?, reason = ?, text = ?, prev_status = ?, status = 'open', closed_at = NULL, created_at = ? WHERE order_id = ?").run(kind, reason, body, o.status, t, o.id);
     else db.prepare('INSERT INTO order_disputes (order_id, user_id, kind, reason, text, prev_status, created_at) VALUES (?,?,?,?,?,?,?)').run(o.id, userId, kind, reason, body, o.status, t);
     db.prepare("UPDATE orders SET status = 'dispute', updated_at = ? WHERE id = ?").run(t, o.id);
-    db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at) VALUES (?, 'system', ?, ?)")
-      .run(o.id, kind === 'dispute' ? 'По заказу открыт спор. Деньги заморожены до решения поддержки.' : 'Покупатель запросил возврат. Деньги заморожены до решения поддержки.', t);
+    // разбор 22: короткая служебная строка; покупатель её не видит (kind = 'dispute_open'), видят продавец и поддержка
+    db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?, 'system', ?, ?, 'dispute_open')")
+      .run(o.id, kind === 'dispute' ? 'По заказу открыт спор' : 'Покупатель запросил возврат', t);
   });
   return { ok: true, order: o, text: `${kind === 'dispute' ? 'Спор' : 'Запрос возврата'} по заказу № ${o.number}: ${DISPUTE_REASONS[reason]}${body ? `\n\n${body}` : ''}` };
 }

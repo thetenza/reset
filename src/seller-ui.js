@@ -141,7 +141,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
   const n = { orders: counts.toDeliver, chats: counts.unread };
   const nick = user.name || user.nickname || user.email.split('@')[0];
   return html`<!doctype html>
-<html lang="ru" ${setting('seller_nav_bar') === false ? raw('data-nobar') : ''}>
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -155,7 +155,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
 <link rel="stylesheet" href="/static/money.css">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 </head>
-<body class="sz-body">
+<body class="sz-body ${setting('ui_load_bar') ? '' : 'no-loadbar'}">
 <div class="sz" data-sl data-title="${title} — ${config.brand} Seller">
   <aside class="sz-side" data-side aria-label="Меню кабинета продавца"><span class="sz-rz" data-rz="menu" aria-hidden="true"></span>
     <div class="sz-side-top">

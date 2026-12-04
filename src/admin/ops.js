@@ -2,7 +2,7 @@
 import express from 'express';
 import { saveChatImage, DISPUTE_REASONS } from '../buyer.js';
 import { db, now, orderNo, newId, tx } from '../db.js';
-import { html } from '../html.js';
+import { html, raw } from '../html.js';
 import * as S from '../seller.js';
 import * as ADS from '../seller-ads.js';
 import { daysModal, catA, dayPill, ddmm, adsCard } from './ads-ui.js';
@@ -383,9 +383,9 @@ adminV2.get('/orders/:id', (req, res) => {
       </aside>
     </div>
     ${canRefund ? refundModal(o, base) : ''}
-    ${canDispute ? modalTpl('mkdisp', 'Открыть спор по заказу', html`<p class="sz-muted">Обычно спор открывает покупатель сам. Открывайте вручную, если покупатель написал в поддержку, а не в спор, или вы сами заметили проблему. Деньги продавца заморозятся до решения, обе стороны увидят сообщение в чате заказа.</p>
+    ${canDispute ? modalTpl('mkdisp', 'Открыть спор по заказу', html`<p class="sz-muted">Обычно спор открывает покупатель сам. Открывайте вручную, если покупатель написал в поддержку, а не в спор, или вы сами заметили проблему. Деньги продавца заморозятся до решения. Продавец увидит в чате заказа строку «По заказу открыт спор», покупатель её не видит.</p>
       <label class="sz-field"><span>Причина</span><select name="why">${Object.entries(DISPUTE_REASONS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select></label>
-      <label class="sz-field"><span>Что случилось <small class="sz-muted">— необязательно, увидят обе стороны</small></span><textarea name="text" rows="3" maxlength="1000" data-grow placeholder="Например: покупатель написал на почту, что ключ не активируется"></textarea></label>`, `${base}/dispute`, 'Открыть спор') : ''}` });
+      <label class="sz-field"><span>Что случилось <small class="sz-muted">— необязательно, видит только поддержка</small></span><textarea name="text" rows="3" maxlength="1000" data-grow placeholder="Например: покупатель написал на почту, что ключ не активируется"></textarea></label>`, `${base}/dispute`, 'Открыть спор') : ''}` });
 });
 // Разбор 20: поддержка сама открывает спор по заказу (от имени покупателя)
 adminV2.post('/orders/:id/dispute', form, (req, res) => {
@@ -399,7 +399,7 @@ adminV2.post('/orders/:id/dispute', form, (req, res) => {
     if (d) db.prepare("UPDATE order_disputes SET kind = 'dispute', reason = ?, text = ?, prev_status = ?, status = 'open', closed_at = NULL, created_at = ? WHERE order_id = ?").run(why, text, o.status, t + 1, o.id);
     else db.prepare("INSERT INTO order_disputes (order_id, user_id, kind, reason, text, prev_status, created_at) VALUES (?,?,'dispute',?,?,?,?)").run(o.id, o.user_id, why, text, o.status, t + 1); // +1 мс: сразу в «Ждут ответа»
     db.prepare("UPDATE orders SET status = 'dispute', updated_at = ? WHERE id = ?").run(t, o.id);
-    db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?, 'system', ?, ?, 'support')").run(o.id, `Поддержка открыла спор по заказу: ${DISPUTE_REASONS[why]}.${text ? ` ${text.replace(/[.!?…]*$/, '.')}` : ''} Деньги заморожены до решения.`, t);
+    db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?, 'system', 'По заказу открыт спор', ?, 'dispute_open')").run(o.id, t);
   });
   S.event(o.store_id, 'dispute', `Поддержка открыла спор по заказу № ${orderNo(o.id)}`, DISPUTE_REASONS[why], o.id);
   AC.setCase(`dispute:${o.id}`, { done_at: null, outcome: null, assignee: req.user.email });
@@ -731,7 +731,7 @@ adminV2.get('/ads', (req, res) => {
       <div class="sz-card ad-kpi"><small>Средняя ставка за день</small><b>${rub(rows.length ? Math.round(total / rows.length) : 0)}</b><span>завтра запланировано ${rub(db.prepare("SELECT COALESCE(SUM(bid),0) AS s FROM ad_days WHERE day = ? AND status = 'paid'").get(ADS.addDays(ADS.dayKey(), 1)).s)}</span></div></div>
     ${total ? html`<section class="sz-card ch-card ad-ch-c ad-ch-inc"><div class="ch-head"><b>Доход от рекламы</b>
         <div class="ad-ch-tools"><div class="sz-seg sz-seg-sm">${steps.map((k) => html`<a href="${link({ step: k })}" class="${step === k ? 'is-on' : ''}">${STEPS[k][0]}</a>`)}</div>
-        <div class="sz-seg sz-seg-sm" role="group" aria-label="Вид графика"><a href="${link({ ct: '' })}" class="${ct === 'bar' ? 'is-on' : ''}" data-tip="Столбики">Столбики</a><a href="${link({ ct: 'line' })}" class="${ct === 'line' ? 'is-on' : ''}" data-tip="Линия">Линия</a></div></div></div>
+        <div class="sz-seg sz-seg-sm ch-kind" role="group" aria-label="Вид графика"><a href="${link({ ct: 'line' })}" class="${ct === 'line' ? 'is-on' : ''}" aria-label="Линия" data-tip="Линия">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 6-6 4 4 8-8"/></svg>')}</a><a href="${link({ ct: '' })}" class="${ct === 'bar' ? 'is-on' : ''}" aria-label="Столбики" data-tip="Столбики">${raw('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 20v-8M12 20V6M18 20v-11"/></svg>')}</a></div></div></div>
       <div class="ch-body">${ct === 'line' ? chartLine : chartBars}</div>${sub ? html`<p class="sz-muted ad-ch-note">Реклама оплачивается за сутки, поэтому по часам показана отработанная часть: ставка дня ÷ 24 за каждый прошедший час.</p>` : ''}</section>`
       : html`<div class="sz-card ad-nodata">${I.ads}<span><b>Дохода от рекламы за ${r.label} нет</b><small>Продавцы не ставили рекламу в этот период. Выберите период побольше.</small></span></div>`}
     <h2 class="sz-h2 ad-h2">Кто сколько вложил в рекламу</h2>
