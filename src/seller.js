@@ -1060,7 +1060,7 @@ export function orderView(o) {
       // разбор 19: спор закрыт — метка «Спор закрыт», статус «Заказ завершён», сутки ещё можно писать поддержке
       const closed = d.status !== 'open' || !['dispute', 'refunding'].includes(o.status);
       const closedAt = closed ? (d.closed_at || Date.parse(o.updated_at) || Number(o.updated_at) || Date.now()) : null;
-      return { ...d, closed, closedAt, writeUntil: closed ? closedAt + CASE_WRITE_MS : null, outcome: !closed ? '' : d.status === 'seller' ? 'в вашу пользу' : d.status === 'buyer' || o.status === 'refunded' ? 'в пользу покупателя, деньги вернули' : d.status === 'closed' && d.closed_by === 'buyer' ? 'покупатель закрыл сам' : 'без возврата' }; })(),
+      return { ...d, closed, closedAt, writeUntil: closed ? closedAt + CASE_WRITE_MS : null, outcome: !closed ? '' : d.status === 'seller' ? 'Спор закрыт в вашу пользу' : d.status === 'buyer' || o.status === 'refunded' ? 'Спор закрыт в пользу покупателя' : d.status === 'closed' && d.closed_by === 'buyer' ? 'Покупатель закрыл спор сам' : 'Спор закрыт без возврата' }; })(),
     caseMsgs: (() => { try { return db.prepare("SELECT sender, body, images, created_at, read_at FROM case_msgs WHERE order_id = ? AND side = 'seller' ORDER BY id").all(o.id); } catch { return []; } })(), // спор: переписка с поддержкой, покупатель не видит
     deliveryType: snap.delivery_type || 'auto', manualMode: snap.manual_mode || null, created: o.created_at,
     slaDue: o.paid_at ? Date.parse(o.paid_at) + SLA_MS : null, releaseAt: deliveredT ? deliveredT + HOLD_MS : null,

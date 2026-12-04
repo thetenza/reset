@@ -172,7 +172,7 @@ document.addEventListener('change', (e) => {
   if (!document.querySelector('.sz-side')) return;
   let cur = null; let box = null; let ctx = null;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const beep = () => {
+  const beep = window.szBeep = () => {
     try {
       ctx ||= new (window.AudioContext || window.webkitAudioContext)();
       const t = ctx.currentTime;

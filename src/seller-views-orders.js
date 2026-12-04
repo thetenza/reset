@@ -55,7 +55,7 @@ const DISP_ICO = {
 function closedDispute(o) {
   const d = o.dispute; const ro = Date.now() > d.writeUntil;
   const lost = d.status === 'buyer';
-  return html`<details class="sc-dispute is-closed ${lost ? 'is-lost' : ''}" data-keep="dispute-closed"><summary>${lost ? I.refund : I.check}<b>Спор закрыт</b><span class="sc-disp-out">${d.outcome}</span>${I.chevD}</summary>
+  return html`<details class="sc-dispute is-closed ${lost ? 'is-lost' : ''}" data-keep="dispute-closed"><summary>${lost ? I.refund : I.check}<b>${d.outcome}</b>${I.chevD}</summary>
     ${ro ? html`<small>Переписка с поддержкой сохранена. Даты — в «Истории заказа».</small>` : ''}
     ${caseBox(`/seller/orders/${o.id}/support-msg`, o.caseMsgs || [], 'seller', 'Покупатель эту переписку не видит', { attach: true, fold: true, lock: { ro, at: d.closedAt, until: d.writeUntil }, open: !ro })}
   </details>`;
@@ -240,7 +240,7 @@ export function chatsPage({ user, store, dialogs, active, counts, params, tags, 
         <span class="sc-dlg-m"><span class="sc-dlg-top"><b>Поддержка ${config.brand}</b>${supportInfo.last ? html`<time>${timeShort(supportInfo.last.created_at)}</time>` : ''}</span>
           <span class="sc-last-row"><span class="sc-last">${supportInfo.last ? html`${supportInfo.last.sender === 'seller' ? 'Вы: ' : ''}${supportInfo.last.body || 'Фото'}` : 'Заказы, споры, товары, реклама'}</span>${supportInfo.unread ? html`<span class="sz-n">${supportInfo.unread}</span>` : ''}</span></span></a>
       ${dialogs.length ? dialogs.map((d) => html`<a class="sc-dlg ${o && o.id === d.id ? 'is-on' : ''} ${d.unread ? 'is-unread' : ''}" href="${base}/${d.id}" data-dlg-text="${`${d.title} ${d.buyer} ${d.buyerEmail || ''} ${d.number}`.toLowerCase()}">
-          <span class="sc-ava-box"><span class="sc-ava">${who(d).slice(0, 1).toUpperCase()}</span>${d.inDispute || d.caseNew || d.dispClosed ? html`<span class="sc-ava-disp ${d.caseNew ? 'has-new' : ''} ${!d.inDispute && d.dispClosed ? 'is-closed' : ''}" data-tip="${d.caseNew ? 'Заказ в споре · поддержка написала' : 'Заказ в споре'}" aria-label="Заказ в споре">${DISP_ICO.scales}</span>` : ''}</span>
+          <span class="sc-ava-box"><span class="sc-ava">${who(d).slice(0, 1).toUpperCase()}</span>${d.inDispute || d.caseNew || d.dispClosed ? html`<span class="sc-ava-disp ${d.caseNew ? 'has-new' : ''} ${!d.inDispute && d.dispClosed ? 'is-closed' : ''}" data-tip="${!d.inDispute && d.dispClosed ? (d.caseNew ? 'Спор закрыт · поддержка написала' : 'Спор закрыт') : d.caseNew ? 'Заказ в споре · поддержка написала' : 'Заказ в споре'}" aria-label="${!d.inDispute && d.dispClosed ? 'Спор закрыт' : 'Заказ в споре'}">${DISP_ICO.scales}</span>` : ''}</span>
           <span class="sc-dlg-m"><span class="sc-dlg-top"><b>${who(d)}</b><time>${timeShort(d.last?.created_at || d.created)}</time></span>
             <span class="sc-last-row"><span class="sc-last">${d.last ? html`${d.last.sender === 'seller' ? 'Вы: ' : ''}${(d.last.kind === 'auto' ? plainText(d.last.body) : d.last.body) || 'Фото'}` : `Заказ № ${d.number}`}</span>${d.unread ? html`<span class="sz-n">${d.unread}</span>` : ''}</span></span>
         </a>`) : html`<p class="sz-muted sz-pad">${filtered ? 'По фильтрам ничего нет.' : 'Здесь появятся чаты с покупателями — по одному на заказ.'}</p>`}

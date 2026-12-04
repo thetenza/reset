@@ -261,7 +261,7 @@
 
   // ---------- Фильтры: автоприменение и поиск с задержкой ----------
   document.addEventListener('change', (e) => {
-    if (e.target.matches('[data-notify]')) { const f = e.target.form; if (e.target.matches('[data-notify-all]')) f.classList.toggle('is-off', !e.target.checked); fetch(f.action, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)) }).then((r) => toast(r.ok ? 'Настройки уведомлений сохранены' : 'Не получилось сохранить', r.ok)).catch(() => toast('Нет связи с сервером', false)); return; }
+    if (e.target.matches('[data-notify]')) { const f = e.target.form; if (e.target.matches('[data-notify-all]')) f.classList.toggle('is-off', !e.target.checked); fetch(f.action, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)) }).then((r) => { toast(r.ok ? 'Настройки уведомлений сохранены' : 'Не получилось сохранить', r.ok); /* разбор 25: включил — сразу видно и слышно, что работает */ const el = e.target; if (r.ok && el.checked && el.name === 'n_push') window.szPush?.({ kind: 'order', title: 'Новый заказ', text: 'Так будут выглядеть уведомления', link: '/seller/orders' }); if (r.ok && el.checked && el.name === 'n_sound') { try { window.szBeep?.(); } catch {} } }).catch(() => toast('Нет связи с сервером', false)); return; }
     if (e.target.matches('[data-autosubmit]')) e.target.form?.requestSubmit();
     if (e.target.matches('[data-pick], [data-pick-all]')) {
       if (e.target.matches('[data-pick-all]')) $$('[data-pick]').forEach((c) => { c.checked = e.target.checked; });
@@ -1519,7 +1519,11 @@ document.addEventListener('submit', (e) => { const box = e.target.closest?.('.ca
 
 // Разбор 24: открыл чат — значок «спор решён» и точка «поддержка написала» у этого диалога гаснут сразу (сервер отмечает это при открытии), а не после перехода в другой чат и обратно
 (() => {
-  const run = () => { const a = document.querySelector('a.sc-dlg.is-on'); if (!a) return; a.querySelector('.sc-ava-disp.is-closed')?.remove(); a.querySelector('.sc-ava-disp.has-new')?.classList.remove('has-new'); };
+  // разбор 25: не мгновенно — через секунду значок и точка плавно тают за 0,6 с (без моргания)
+  const run = () => { const a = document.querySelector('a.sc-dlg.is-on'); if (!a) return;
+    const z = a.querySelector('.sc-ava-disp.is-closed:not(.is-fading)'); const d = a.querySelector('.sc-ava-disp.has-new:not(.is-dot-fading)');
+    if (z) { z.classList.add('is-fading'); setTimeout(() => { z.classList.add('is-gone'); setTimeout(() => z.remove(), 650); }, 1000); }
+    if (d) { d.classList.add('is-dot-fading'); setTimeout(() => d.classList.add('is-dot-gone'), 1000); setTimeout(() => d.classList.remove('has-new', 'is-dot-fading', 'is-dot-gone'), 1700); } };
   new MutationObserver(() => { clearTimeout(run.t); run.t = setTimeout(run, 30); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   run();
 })();
