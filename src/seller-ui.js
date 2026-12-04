@@ -141,7 +141,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
   const n = { orders: counts.toDeliver, chats: counts.unread };
   const nick = user.name || user.nickname || user.email.split('@')[0];
   return html`<!doctype html>
-<html lang="ru">
+<html lang="ru" ${setting('seller_nav_bar') === false ? raw('data-nobar') : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

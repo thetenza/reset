@@ -190,8 +190,10 @@ document.addEventListener('change', (e) => {
   const place = () => {
     if (!box) return; const l = document.querySelector('.sz-side .sz-link');
     const wide = innerWidth > 860 && document.documentElement.dataset.side !== 'mini' && l;
-    if (!wide) { ['left', 'width'].forEach((k) => box.style.removeProperty(k)); return; }
+    if (!wide) { ['left', 'width', 'bottom'].forEach((k) => box.style.removeProperty(k)); return; }
     const r = l.getBoundingClientRect(); box.style.setProperty('left', `${Math.round(r.left)}px`, 'important'); box.style.setProperty('width', `${Math.round(r.width)}px`, 'important');
+    // разбор 22: от низа уведомления до линии над колокольчиком — ровно 9 px (≈2,25 мм), как и сверху от пунктов меню
+    const ft = document.querySelector('.sz-side .sz-side-foot'); if (ft) box.style.setProperty('bottom', `${Math.round(innerHeight - ft.getBoundingClientRect().top + 9)}px`, 'important');
   };
   addEventListener('resize', place);
   const push = window.szPush = (it, more = 0) => {

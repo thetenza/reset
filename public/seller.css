@@ -2834,3 +2834,48 @@ details.sc-dispute.is-closed > summary b { margin-right: 4px; }
 @keyframes sz-load-bar { 0% { transform: scaleX(0); } 60% { transform: scaleX(.7); } 100% { transform: scaleX(.92); } }
 .sz-loading body::before { content: ''; position: fixed; z-index: 400; top: 0; left: 0; right: 0; height: 2px; background: #ff6a13; transform-origin: 0 50%; animation: sz-load-bar 2.5s cubic-bezier(.2, .8, .3, 1) forwards; }
 .sz-side .sz-link.is-going { background: var(--sz-hover); }
+/* Разбор 22: уведомление — при наведении полоса стоит (правило сильнее анимации), значок вывода виден в тёмной теме */
+:root .sz-push:hover > .sz-push-bar, :root:not([data-side="mini"]) .sz-push:hover > .sz-push-bar { animation-play-state: paused !important; }
+:root[data-theme="dark"] .sz-push[data-kind] .sz-push-i { background: rgba(255, 255, 255, .08); }
+:root[data-theme="dark"] .sz-push[data-kind="finance"] .sz-push-i, :root[data-theme="dark"] .sz-push[data-kind="credit"] .sz-push-i { background: rgba(60, 200, 120, .16) !important; color: #6fd59a !important; }
+:root[data-theme="dark"] .sz-push[data-kind="order"] .sz-push-i { background: rgba(255, 106, 19, .16) !important; color: #ff9a5a !important; }
+:root[data-theme="dark"] .sz-push[data-kind="dispute"] .sz-push-i { background: rgba(229, 72, 77, .18) !important; color: #ff7a7e !important; }
+:root[data-theme="dark"] .sz-push[data-kind="review"] .sz-push-i { background: rgba(255, 196, 0, .14) !important; color: #ffcf5a !important; }
+:root[data-theme="dark"] .sz-push[data-kind="refund"] .sz-push-i { background: rgba(245, 158, 11, .16) !important; color: #f5b54a !important; }
+:root[data-theme="dark"] .sz-push[data-kind="stock"] .sz-push-i, :root[data-theme="dark"] .sz-push[data-kind="product"] .sz-push-i { background: rgba(140, 120, 255, .16) !important; color: #b5a8ff !important; }
+.sz-push[data-kind="order"] .sz-push-i { background: rgba(255, 106, 19, .14); color: #e85d0c; }
+.sz-push[data-kind="dispute"] .sz-push-i { background: rgba(229, 72, 77, .14); color: #e5484d; }
+.sz-push[data-kind="review"] .sz-push-i { background: rgba(245, 180, 0, .2); color: #c98a00; }
+.sz-push[data-kind="finance"] .sz-push-i, .sz-push[data-kind="credit"] .sz-push-i { background: rgba(47, 158, 91, .14); color: #1f8a4c; }
+.sz-push[data-kind="refund"] .sz-push-i { background: rgba(245, 158, 11, .16); color: #d97706; }
+/* Разбор 22: значок спора — чаши белые и на красном, и на зелёном */
+.sz-body .sc-ava-disp svg { color: #fff !important; }
+.sz-body .sc-ava-disp .sz-pan, .sz-body .sc-ava-disp svg circle { fill: #fff !important; }
+/* Разбор 22: финансы — наведение на карточки мягче; «Баланс» тоже чуть меняет цвет */
+.sz-body a.sz-kpi-link:hover, .sz-body .sz-kpi-has-cover:hover { background: color-mix(in srgb, var(--sz-panel) 96.5%, var(--text)) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent) !important; }
+.sz-body .sz-kpi-has-cover { transition: background .15s, box-shadow .15s; }
+/* Разбор 22: окно вывода — сводка не прилипает к кнопкам, «(включая комиссию)» */
+.sz-body .sz-wd-calc { margin-bottom: 14px !important; }
+/* Разбор 22: новый счёт — отдельный блок под списком: название, номер, «Сохранить счёт» */
+.sz-body .sz-wd-dd { width: 100%; }
+.sz-body .sz-wd-newbox { display: grid; gap: 8px; margin-top: 8px; padding: 12px; border-radius: 14px; background: var(--sz-soft); box-shadow: inset 0 0 0 1px var(--sz-line); }
+.sz-body .sz-wd-newbox[hidden] { display: none; }
+.sz-body .sz-wd-newh { font-size: .86rem; font-weight: 650; }
+.sz-body .sz-wd-newbox input { box-sizing: border-box; width: 100%; height: 44px; padding: 0 12px; border-radius: 12px; border: 0; background: var(--sz-panel); box-shadow: inset 0 0 0 1px var(--sz-line); color: var(--text); font: inherit; font-size: .92rem; font-variant-numeric: tabular-nums; }
+.sz-body .sz-wd-newbox input:focus { outline: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 45%, transparent); }
+.sz-body .sz-wd-newf { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sz-body .sz-wd-newf small { font-size: .76rem; }
+.sz-body .sz-wd-none { margin: 6px 10px; font-size: .84rem; color: var(--muted); }
+.sz-body .sz-wd-acc { position: relative; }
+.sz-body .sz-wd-acc.is-ask > :not(.sz-wd-ask) { visibility: hidden; }
+.sz-body .sz-wd-ask { position: absolute; inset: 0; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 12px; border-radius: 10px; background: var(--sz-hover); font-size: .84rem; }
+.sz-body .sz-wd-ask span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sz-body .sz-wd-ask .sz-btn { min-height: 30px !important; height: 30px; padding: 0 10px !important; font-size: .8rem; }
+.sz-body .sz-wd-delok { background: #e5484d !important; color: #fff !important; }
+.sz-body .sz-wd-dd.has-sel [data-wd-current] { color: var(--text) !important; }
+.sc-ordno { padding: 0 4px; border-radius: 6px; background: color-mix(in srgb, var(--text) 8%, transparent); cursor: copy; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sc-ordno:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
+.sc-ordno.is-copied { background: color-mix(in srgb, #2f9e5b 20%, transparent); }
+/* Разбор 22: «Поддержка по спору» — окно одного размера: длинный текст растит поле ввода вверх, переписка над ним становится ниже */
+.sz-body .sc-side .case-list, .sz-body .sc-side .sc-ord:has(details.sc-dispute:not([open])) .case-list { height: calc(var(--case-h, 270px) - var(--ta-extra, 0px)) !important; }
+[data-nobar].sz-loading body::before { display: none; }

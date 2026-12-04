@@ -1346,6 +1346,22 @@ export const PAYOUT_STATUS = { pending: { label: 'В обработке', tone: 
 db.exec(`CREATE TABLE IF NOT EXISTS store_payout_accounts (
   id TEXT PRIMARY KEY, store_id TEXT NOT NULL, method TEXT NOT NULL, details TEXT NOT NULL, created_at INTEGER NOT NULL)`);
 export const payoutAccounts = (store) => db.prepare('SELECT * FROM store_payout_accounts WHERE store_id = ? ORDER BY created_at DESC').all(store.id);
+// разбор 22: у счёта может быть название («Антон», «Сбер») — в списке «Антон •••• 1234»
+try { db.exec('ALTER TABLE store_payout_accounts ADD COLUMN title TEXT'); } catch {}
+export const accLabel = (a) => `${a.title ? `${a.title} ` : ''}•••• ${String(a.details || '').replace(/\s/g, '').slice(-4)}`;
+export function addPayoutAccount(store, body) {
+  const method = PAYOUT_METHODS[body?.method] ? body.method : null;
+  if (!method) return { ok: false, error: 'Выберите способ вывода.' };
+  const details = clean(body.details, 120).replace(/[\s-]/g, '');
+  if (!DETAILS_RE[method].test(details)) return { ok: false, error: DETAILS_ERR[method] };
+  const title = clean(body.title, 30);
+  const ex = db.prepare('SELECT * FROM store_payout_accounts WHERE store_id = ? AND method = ? AND details = ?').get(store.id, method, details);
+  if (ex) { if (title && title !== ex.title) db.prepare('UPDATE store_payout_accounts SET title = ? WHERE id = ?').run(title, ex.id); const a = { ...ex, title: title || ex.title }; return { ok: true, account: { id: a.id, method, label: accLabel(a), kind: PAYOUT_METHODS[method] }, existed: true }; }
+  if (db.prepare('SELECT COUNT(*) AS n FROM store_payout_accounts WHERE store_id = ?').get(store.id).n >= 20) return { ok: false, error: 'Можно сохранить до 20 счетов. Удалите ненужный.' };
+  const a = { id: newId('acc'), store_id: store.id, method, details, title: title || null, created_at: now() };
+  db.prepare('INSERT INTO store_payout_accounts (id, store_id, method, details, title, created_at) VALUES (?,?,?,?,?,?)').run(a.id, a.store_id, a.method, a.details, a.title, a.created_at);
+  return { ok: true, account: { id: a.id, method, label: accLabel(a), kind: PAYOUT_METHODS[method] } };
+}
 export const maskDetails = (d) => String(d || '').replace(/\s/g, '').replace(/.(?=.{4})/g, '•').replace(/^•{5,}/, '•••• ');
 export function deletePayoutAccount(store, id) {
   return db.prepare('DELETE FROM store_payout_accounts WHERE id = ? AND store_id = ?').run(String(id || ''), store.id).changes > 0;
