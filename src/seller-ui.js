@@ -155,7 +155,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
 <link rel="stylesheet" href="/static/money.css">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 </head>
-<body class="sz-body">
+<body class="sz-body ${setting('ui_load_bar') ? '' : 'no-loadbar'}">
 <div class="sz" data-sl data-title="${title} — ${config.brand} Seller">
   <aside class="sz-side" data-side aria-label="Меню кабинета продавца"><span class="sz-rz" data-rz="menu" aria-hidden="true"></span>
     <div class="sz-side-top">

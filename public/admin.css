@@ -1038,3 +1038,34 @@ body.ad-body, body.ad-body .sz-main { background: var(--bg); }
 .ad-vb.is-dense .ad-vb-c span, .ad-vb.is-many .ad-vb-c span { display: none; }
 .ad-vb-plot, .ad-vb-x { min-width: 0; overflow: hidden; }
 .ad-vb-x { overflow: visible; }
+/* Разбор 22: споры — «Мои» рядом с поиском, итог спора видно сразу, кнопка «Отменить решение» во всю ширину */
+.ad-ws-top { display: flex; align-items: center; gap: 10px; }
+.ad-ws-top .ad-ws-search { flex: 1; min-width: 0; }
+.ad-ws-top .ad-mine { margin: 0; flex: none; padding: 0 4px; height: 40px; }
+.ad-verdict { flex: none; margin-left: auto; padding: 1px 8px; border-radius: 999px; font-size: .72rem; font-weight: 600; white-space: nowrap; }
+.ad-verdict.v-buyer, .ad-verdict-box.v-buyer b { color: #c2410c; }
+.ad-verdict.v-buyer { background: color-mix(in srgb, #f97316 13%, transparent); }
+.ad-verdict.v-seller, .ad-verdict-box.v-seller b { color: #15803d; }
+.ad-verdict.v-seller { background: color-mix(in srgb, #22c55e 14%, transparent); }
+.ad-verdict.v-closed { color: var(--muted); background: var(--sz-hover); }
+:root[data-theme="dark"] .ad-verdict.v-buyer, :root[data-theme="dark"] .ad-verdict-box.v-buyer b { color: #fdba74; }
+:root[data-theme="dark"] .ad-verdict.v-seller, :root[data-theme="dark"] .ad-verdict-box.v-seller b { color: #86efac; }
+.ad-verdict-box { display: grid; gap: 4px; border-left: 3px solid var(--ad-line2); }
+.ad-verdict-box.v-buyer { border-left-color: #f97316; } .ad-verdict-box.v-seller { border-left-color: #22c55e; }
+.ad-verdict-box small { color: var(--muted); font-size: .78rem; }
+.ad-verdict-box b { font-size: 1.05rem; }
+.ad-verdict-box p { margin: 0; font-size: .86rem; }
+.ad-verdict-who { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .78rem; margin-top: 2px; }
+.ad-reopen { width: 100%; justify-content: center; margin-top: 10px; min-height: 42px; }
+.ad-ws-empty-in { display: grid; justify-items: center; gap: 8px; margin-top: -40px; }
+.ad-ws-new { margin-top: 14px; color: var(--text); }
+.ad-ws-top { padding: 12px 12px 8px; }
+.ad-ws-top .ad-ws-search { padding: 0; }
+.ad-ws-top .ad-mine { height: auto; padding: 0 2px 0 0; }
+.ad-ws-new svg { width: 16px; height: 16px; }
+/* Разбор 22: «Заказы» — статус по центру своей колонки, не прижат к сумме */
+@media (min-width: 1000px) { .ad .ad-t-orders .sz-tr { grid-template-columns: 130px minmax(200px, 2fr) minmax(150px, 1.2fr) minmax(120px, 1fr) 120px 170px; } .ad .ad-t-orders .sz-tr > :last-child { justify-self: center; text-align: center; } }
+.sz-loading body.no-loadbar::before { display: none; } /* разбор 22: полоску можно выключить в админке (Настройки → Кабинеты) */
+.ad-verdict-box { padding: 4px 0 12px 12px; }
+.ad-reopen { white-space: normal; height: auto; padding: 10px 14px; line-height: 1.25; gap: 8px; }
+.ad-reopen svg { flex: none; }

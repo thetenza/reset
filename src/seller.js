@@ -236,10 +236,13 @@ addCol('store_products', 'mod_status', 'TEXT');   // blocked — снят мод
 addCol('store_products', 'mod_reason', 'TEXT');
 addCol('store_products', 'mod_note', 'TEXT');
 addCol('store_products', 'mod_at', 'INTEGER');
-export const MOD_REASONS = { forbidden: 'Товар запрещён правилами площадки', contacts: 'Контакты или ссылки на сторонние сайты', mismatch: 'Описание не соответствует товару',
+// разбор 22: у каждой причины — пункт «Правил для продавцов» (src/rules.js), продавец видит номер и понимает, что исправить
+export const MOD_RULE = { forbidden: '3.1', contacts: '4.1', mismatch: '2.1', category: '2.2', price: '2.3', image: '2.4', drugs: '3.1', weapons: '3.2', docs: '3.3', fraud: '4.2', stolen: '3.4', cheats: '3.5', malware: '3.6', copyright: '3.7', violence: '3.8', duplicate: '2.5' };
+const MOD_BASE = { forbidden: 'Товар запрещён правилами площадки', contacts: 'Контакты или ссылки на сторонние сайты', mismatch: 'Описание не соответствует товару',
   category: 'Неверная категория', price: 'Цена или условия вводят в заблуждение', image: 'Картинка нарушает правила',
   drugs: 'Наркотики и запрещённые вещества', weapons: 'Оружие и опасные предметы', docs: 'Документы и подделки', fraud: 'Мошенничество, обман покупателей', stolen: 'Краденые аккаунты, ключи или карты',
-  cheats: 'Читы и программы для взлома', malware: 'Вирусы, стилеры, фишинг', copyright: 'Нарушение авторских прав', duplicate: 'Дубликат товара', other: 'Другое' };
+  cheats: 'Читы и программы для взлома', malware: 'Вирусы, стилеры, фишинг', copyright: 'Нарушение авторских прав', violence: 'Сцены насилия или материалы 18+', duplicate: 'Дубликат товара', other: 'Другое' };
+export const MOD_REASONS = Object.fromEntries(Object.entries(MOD_BASE).map(([k, t]) => [k, MOD_RULE[k] ? `${t} (п. ${MOD_RULE[k]} Правил для продавцов)` : t]));
 export const MOD_STATUS = { blocked: { label: 'Отклонён', tone: 'red' }, review: { label: 'На проверке', tone: 'blue' } };
 export function moderate(productId, action, reason, note) {
   const p = db.prepare('SELECT * FROM store_products WHERE id = ?').get(String(productId || ''));

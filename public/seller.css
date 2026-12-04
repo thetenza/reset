@@ -2834,3 +2834,4 @@ details.sc-dispute.is-closed > summary b { margin-right: 4px; }
 @keyframes sz-load-bar { 0% { transform: scaleX(0); } 60% { transform: scaleX(.7); } 100% { transform: scaleX(.92); } }
 .sz-loading body::before { content: ''; position: fixed; z-index: 400; top: 0; left: 0; right: 0; height: 2px; background: #ff6a13; transform-origin: 0 50%; animation: sz-load-bar 2.5s cubic-bezier(.2, .8, .3, 1) forwards; }
 .sz-side .sz-link.is-going { background: var(--sz-hover); }
+.sz-loading body.no-loadbar::before { display: none; } /* разбор 22: выключатель в админке, Настройки → Кабинеты */

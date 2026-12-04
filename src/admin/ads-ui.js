@@ -4,6 +4,8 @@ import { html } from '../html.js';
 import * as ADS from '../seller-ads.js';
 import { I, rub, modalTpl, tip, reasonField } from './ui.js';
 
+// Разбор 22: конкретные причины с пунктом правил — продавец сразу видит, что исправить
+const STOP_PRESETS = ['Много жалоб покупателей на товар (п. 5.1 Правил для продавцов)', 'Товар стоит не в своей категории (п. 2.2 Правил для продавцов)', 'Описание не соответствует товару (п. 2.1 Правил для продавцов)', 'Цена или условия вводят в заблуждение (п. 2.3 Правил для продавцов)', 'Картинка нарушает правила (п. 2.4 Правил для продавцов)', 'Контакты или ссылки на сторонние сайты (п. 4.1 Правил для продавцов)', 'Реклама остановлена по вашей просьбе'];
 export const ddmm = (k) => k.split('-').reverse().slice(0, 2).join('.');
 const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 const wd = (k) => WD[new Date(`${k}T12:00:00Z`).getUTCDay()];
@@ -28,7 +30,7 @@ export function daysModal(kind, x, name, backTo) {
     <p class="ad-dp-sum" data-dp-sum data-sym="${rub(0).replace(/[\d\s,.]/g, '')}">Выбрано дней: <b data-dp-n>${days.length}</b> на <b data-dp-s>${rub(sum)}</b></p>
     <p class="sz-muted ad-dp-note">${kind === 'stop' ? 'Выбранные дни уйдут во вкладку «Остановленные», оттуда их можно вернуть. Продавец увидит причину.' : html`На балансе продавца сейчас ${rub(bal)}. Если на сегодняшний день не хватит денег, он не вернётся, остальные дни вернутся.`}</p>
     <input type="hidden" name="product" value="${x.product_id}"><input type="hidden" name="ctx" value="${x.ctx}"><input type="hidden" name="back" value="${backTo}">
-    ${kind === 'stop' ? reasonField('', ['Нарушение правил площадки', 'Жалобы покупателей на товар', 'Товар на проверке', 'Неверная категория', 'По просьбе продавца'], 'Остановлено поддержкой') : ''}`;
+    ${kind === 'stop' ? reasonField('', STOP_PRESETS, 'Остановлено поддержкой. Подробности — в чате с поддержкой.') : ''}`;
   return modalTpl(name, kind === 'stop' ? 'Остановить рекламу' : 'Вернуть рекламу', inner, kind === 'stop' ? '/admin/ads/stop' : '/admin/ads/resume', kind === 'stop' ? 'Остановить выбранные дни' : 'Вернуть выбранные дни', kind === 'stop' ? 'sz-btn-ink ad-btn-danger' : 'sz-btn-ink');
 }
 
