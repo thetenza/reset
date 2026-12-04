@@ -242,7 +242,8 @@ const MOD_BASE = { forbidden: 'Товар запрещён правилами п
   category: 'Неверная категория', price: 'Цена или условия вводят в заблуждение', image: 'Картинка нарушает правила',
   drugs: 'Наркотики и запрещённые вещества', weapons: 'Оружие и опасные предметы', docs: 'Документы и подделки', fraud: 'Мошенничество, обман покупателей', stolen: 'Краденые аккаунты, ключи или карты',
   cheats: 'Читы и программы для взлома', malware: 'Вирусы, стилеры, фишинг', copyright: 'Нарушение авторских прав', violence: 'Сцены насилия или материалы 18+', duplicate: 'Дубликат товара', other: 'Другое' };
-export const MOD_REASONS = Object.fromEntries(Object.entries(MOD_BASE).map(([k, t]) => [k, MOD_RULE[k] ? `${t} (п. ${MOD_RULE[k]} Правил для продавцов)` : t]));
+const ruleKey = (k) => (MOD_RULE[k] || '9.9').split('.').map((n) => n.padStart(3, '0')).join('.');
+export const MOD_REASONS = Object.fromEntries(Object.entries(MOD_BASE).sort(([a], [b]) => ruleKey(a).localeCompare(ruleKey(b))).map(([k, t]) => [k, MOD_RULE[k] ? `${t} (п. ${MOD_RULE[k]} Правил для продавцов)` : t]));
 export const MOD_STATUS = { blocked: { label: 'Отклонён', tone: 'red' }, review: { label: 'На проверке', tone: 'blue' } };
 export function moderate(productId, action, reason, note) {
   const p = db.prepare('SELECT * FROM store_products WHERE id = ?').get(String(productId || ''));

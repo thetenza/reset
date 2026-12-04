@@ -88,12 +88,15 @@
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
   // заказ в споре (разбор 8): ширина деталей заказа своя, остальные заказы не трогает
   KEYS.sided = ['--sc-side-w-d', 260, 480, 'reset:w-side-d']; // лимит ширины как у обычных заказов (разбор 9)
-  const which = (h) => (h.dataset.rz === 'side' && h.closest('.sc.is-disp') ? 'sided' : h.dataset.rz);
+  if (window.RESET_ADMIN) { // админка: свои ключи, колонки «Обращений» (список и правая панель)
+    KEYS.menu = ['--sz-side-user', 236, 320, 'reset:adm-w-menu']; KEYS.list = ['--ad-list-w', 260, 480, 'reset:adm-w-list']; KEYS.side = ['--ad-side-w', 260, 480, 'reset:adm-w-side']; delete KEYS.sided;
+  }
+  const which = (h) => (h.dataset.rz === 'side' && KEYS.sided && h.closest('.sc.is-disp') ? 'sided' : h.dataset.rz);
   Object.values(KEYS).forEach(([v, , , k]) => { const x = get(k); if (x) root.style.setProperty(v, `${x}px`); });
   document.addEventListener('pointerdown', (e) => {
     const h = e.target.closest?.('[data-rz]'); if (!h) return;
     const [v, min, max, k] = KEYS[which(h)];
-    const box = h.dataset.rz === 'menu' ? null : h.closest('.sc').getBoundingClientRect();
+    const box = h.dataset.rz === 'menu' ? null : h.closest('.sc, .ad-ws').getBoundingClientRect();
     e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('is-drag'); document.body.classList.add('sz-resizing');
     let w = 0;
     const move = (ev) => {
@@ -169,7 +172,7 @@ document.addEventListener('change', (e) => {
 
 // Живые уведомления (3.12.1): карточка в углу, звук, счётчики в меню и на колокольчике
 (() => {
-  if (!document.querySelector('.sz-side')) return;
+  if (!document.querySelector('.sz-side') || window.RESET_ADMIN) return; // разбор 25: в админке уведомлений кабинета продавца нет — это отдельный ресурс
   let cur = null; let box = null; let ctx = null;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const beep = window.szBeep = () => {

@@ -200,7 +200,7 @@
   const closePops = (except) => $$('[data-pop].is-open').forEach((p) => { if (p !== except) { p.classList.remove('is-open'); $('[data-pop-btn]', p)?.setAttribute('aria-expanded', 'false'); } });
   document.addEventListener('click', async (e) => {
     const t = e.target;
-    if (t.closest('[data-side-toggle]')) { const mini = root.dataset.side !== 'mini'; if (mini) root.dataset.side = 'mini'; else delete root.dataset.side; store.set('reset:side', mini ? 'mini' : 'full'); return; }
+    if (t.closest('[data-side-toggle]')) { const mini = root.dataset.side !== 'mini'; if (mini) root.dataset.side = 'mini'; else delete root.dataset.side; store.set(window.RESET_SIDE_KEY || 'reset:side', mini ? 'mini' : 'full'); return; }
     if (t.closest('[data-side-open]')) { document.body.classList.add('side-open'); return; }
     if (t.closest('[data-side-close]')) { document.body.classList.remove('side-open'); return; }
     const pb = t.closest('[data-pop-btn]');
@@ -219,7 +219,7 @@
     const ts = t.closest('[data-theme-set]');
     if (ts) { const v = ts.dataset.themeSet; noFlash(); if (v === 'system') { delete root.dataset.theme; try { localStorage.removeItem(TKEY()); } catch {} } else { root.dataset.theme = v; store.set(TKEY(), v); } syncSegs(); return; }
     const ss = t.closest('[data-side-set]');
-    if (ss) { if (ss.dataset.sideSet === 'mini') root.dataset.side = 'mini'; else delete root.dataset.side; store.set('reset:side', ss.dataset.sideSet); syncSegs(); return; }
+    if (ss) { if (ss.dataset.sideSet === 'mini') root.dataset.side = 'mini'; else delete root.dataset.side; store.set(window.RESET_SIDE_KEY || 'reset:side', ss.dataset.sideSet); syncSegs(); return; }
     const spl = t.closest('.fm-spoiler'); // 7.12.9.8: скрытый текст открывается нажатием
     if (spl) { spl.classList.toggle('is-open'); return; }
     const cp = t.closest('[data-copy]');

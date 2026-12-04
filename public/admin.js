@@ -63,7 +63,7 @@
   });
 
   // ---- Поле ввода растёт по тексту, чат прокручен вниз ----
-  function grow(ta) { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight + 2, 220)}px`; }
+  function grow(ta) { ta.style.height = 'auto'; if (!ta.value) return; ta.style.height = `${Math.min(ta.scrollHeight + 2, 260)}px`; }
   function settle() {
     const tp = $('[data-topup-prev] [data-topup]');
     if (tp && !tp.dataset.init) { tp.dataset.init = '1'; const sc = document.createElement('script'); sc.src = `/static/topup.js?t=${Date.now()}`; document.body.append(sc); }
@@ -99,7 +99,7 @@
     if (!t.closest('[data-tpl-pop]')) $$('[data-tpl-pop]').forEach((p) => { p.hidden = true; });
     const tt = t.closest('[data-topup-prev] .ttab, [data-topup-pick]');
     if (tt) { const names = ($('[data-topup-prev]')?.dataset.names || '').split('|'); pickTopup(tt.dataset.topupPick || names[Number(tt.dataset.tab)]); }
-    const fl = t.closest('[data-fill]'); if (fl) { const ta = fl.closest('form')?.querySelector('[data-fill-to]'); if (ta) { ta.value = fl.hasAttribute('data-fill-one') || !ta.value ? fl.dataset.fill : `${ta.value.trimEnd()}\n${fl.dataset.fill}`; ta.focus(); fl.parentNode.querySelectorAll('[data-fill]').forEach((b) => b.classList.toggle('is-on', b === fl)); } return; }
+    const fl = t.closest('[data-fill]'); if (fl) { const ta = fl.closest('form')?.querySelector('[data-fill-to]'); if (ta) { ta.value = fl.hasAttribute('data-fill-one') || !ta.value ? fl.dataset.fill : `${ta.value.trimEnd()}\n${fl.dataset.fill}`; grow(ta); ta.focus(); fl.parentNode.querySelectorAll('[data-fill]').forEach((b) => b.classList.toggle('is-on', b === fl)); } return; }
     const imp = t.closest('[data-import]'); if (imp) { importFile(imp.dataset.import); return; }
     const ra = t.closest('[data-reg-add]'); if (ra) { const f = ra.closest('form'); const tpl = f.querySelector('[data-reg-tpl]'); f.querySelector('[data-regs]').append(tpl.content.cloneNode(true)); return; }
     const rd = t.closest('[data-reg-del]'); if (rd) { rd.closest('[data-reg]').remove(); return; }
@@ -276,3 +276,23 @@ document.addEventListener('change', (e) => { const s = e.target.closest?.('selec
 
 // Разбор 20: пустая причина → подставляем причину по умолчанию (её видит продавец или покупатель)
 document.addEventListener('submit', (e) => { e.target.querySelectorAll?.('[data-def]').forEach((f) => { if (!f.value.trim()) f.value = f.dataset.def; }); }, true);
+
+// Разбор 25: «Вернуть по умолчанию» в Настройках — ширины и свёрнутое меню админки (только этот браузер, тема не трогается)
+document.addEventListener('click', (e) => {
+  if (!e.target.closest?.('[data-ui-reset]')) return;
+  try { Object.keys(localStorage).filter((k) => k.startsWith('reset:adm-') || k === 'reset:side-admin').forEach((k) => localStorage.removeItem(k)); } catch {}
+  const r = document.documentElement; ['--sz-side-user', '--ad-list-w', '--ad-side-w'].forEach((v) => r.style.removeProperty(v)); delete r.dataset.side;
+  window.szToast?.('Интерфейс как по умолчанию', true);
+});
+
+// Разбор 25: вкладки спора «Раздельно» / «Общий чат заказа» — без перезагрузки (на медленном сервере раньше всё пропадало на пару секунд)
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('[data-view-sw]'); if (!a || e.ctrlKey || e.metaKey) return;
+  const box = a.closest('.ad-ws-c, .ad-ws, main') || document; const v = a.dataset.viewSw;
+  if (!box.querySelector(`[data-view="${v}"]`)) return;
+  e.preventDefault(); e.stopPropagation();
+  box.querySelectorAll('[data-view-sw]').forEach((x) => x.classList.toggle('is-on', x === a));
+  box.querySelectorAll('[data-view]').forEach((x) => { x.hidden = x.dataset.view !== v; });
+  box.querySelectorAll(`[data-view="${v}"] [data-ad-scroll]`).forEach((c) => { c.scrollTop = c.scrollHeight; });
+  history.replaceState(history.state, '', a.href);
+}, true);

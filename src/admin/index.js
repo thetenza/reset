@@ -305,7 +305,7 @@ adminV2.get('/users/:id', (req, res) => {
     <a class="ad-back" href="/admin/users">${I.back} Пользователи</a>
     <div class="ad-hero sz-card">
       <span class="sz-ava ad-ava-lg">${(u.nickname || u.email).slice(0, 1).toUpperCase()}</span>
-      <div class="ad-hero-t"><h1 class="sz-h1">${u.email}</h1><div class="ad-hero-m">${pill(userSt(u))}${copyId(u.id)}<span class="sz-muted">с ${fmtD(u.created_at)}</span>
+      <div class="ad-hero-t"><h1 class="sz-h1">${u.email}</h1><div class="ad-hero-m"><span class="ad-hm"><small>Статус</small>${pill(userSt(u))}</span><span class="ad-hm"><small>ID пользователя</small>${copyId(u.id, u.id)}</span><span class="ad-hm"><small>На сайте</small><span>с ${fmtD(u.created_at)}</span></span>
         ${c.store ? html`<a href="/admin/sellers/${c.store.id}">${I.store} ${c.store.name}</a>` : ''}</div>
         ${u.blocked_at ? html`<p class="ad-warn">Заблокирован ${fmtDT(u.blocked_at)}${u.blocked_reason ? `: ${u.blocked_reason}` : ''}</p>` : ''}
         ${u.limited_at && !u.blocked_at ? html`<p class="ad-warn">${u.buyer_blocked_at ? 'Заблокирован как покупатель' : 'Покупки и чаты запрещены'} с ${fmtDT(u.limited_at)}${u.limit_reason ? `. ${u.limit_reason}` : ''}</p>` : ''}</div>
@@ -545,7 +545,7 @@ adminV2.get('/sellers/:id', (req, res) => {
     <a class="ad-back" href="/admin/sellers">${I.back} Продавцы</a>
     <div class="ad-hero sz-card">
       <span class="sz-ava ad-ava-lg">${s.name.slice(0, 1).toUpperCase()}</span>
-      <div class="ad-hero-t"><h1 class="sz-h1">${s.name}</h1><div class="ad-hero-m">${pill(STORE_ST[storeState(s)])}${copyId(s.id)}<a href="/admin/users/${s.user_id}">${A.users} ${u.nickname || s.email}</a></div>${storeState(s) !== 'active' && s.block_reason ? html`<p class="ad-warn">${s.block_reason}</p>` : ''}</div>
+      <div class="ad-hero-t"><h1 class="sz-h1">${s.name}</h1><div class="ad-hero-m"><span class="ad-hm" data-tip="${{ active: 'Магазин открыт, товары продаются', limited: 'Покупать можно не всё: продажи ограничены поддержкой', blocked: 'Магазин закрыт поддержкой, товары не продаются', closed: 'Продавец закрыл магазин сам' }[storeState(s)] || ''}"><small>Статус</small>${pill(STORE_ST[storeState(s)])}</span><span class="ad-hm"><small>ID магазина</small>${copyId(s.id, s.id)}</span><span class="ad-hm"><small>Владелец (ник)</small><a href="/admin/users/${s.user_id}" data-tip="Открыть аккаунт владельца: ${s.email}">${A.users} ${u.nickname || s.email}</a></span></div>${storeState(s) !== 'active' && s.block_reason ? html`<p class="ad-warn">${s.block_reason}</p>` : ''}</div>
       <div class="ad-hero-acts"><button type="button" class="sz-btn ${storeState(s) === 'active' ? 'sz-btn-line' : 'sz-btn-ink'}" data-modal-open="sact">${A.shield} Ограничения и блокировка</button></div>
     </div>
     <div class="ad-stats ad-stats-5">${[['Товаров в продаже', s.products_n], ['Заказов', s.orders_n], ['Оборот', rub(s.turnover)], ['Баланс', rub(bal.available)], ['Открытых споров', s.disputes_n]].map(([t, v]) => html`<div class="sz-card ad-kpi"><small>${t}</small><b>${v}</b></div>`)}</div>

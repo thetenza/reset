@@ -1,6 +1,6 @@
 // Админка: рабочее место поддержки (одна очередь: покупатели, продавцы, споры), возвраты, шаблоны ответов.
-import { db, now, orderNo } from '../db.js';
-import { html } from '../html.js';
+import { db, now, orderNo, newId } from '../db.js';
+import { html, raw } from '../html.js';
 import * as S from '../seller.js';
 import * as SUP from '../seller-support.js';
 import { replyToTicket } from '../support.js';
@@ -12,8 +12,8 @@ import { adminV2, form, send, back, str, params, paginate, dateRange, dateInputs
 import { chatHtml, orderMoney, refundModal, doRefund, supportSay, OST } from './ops.js';
 import { pageHead, A, I, rub, fmtDT, pill, copyId, empty, pager, qs, tabs, kv, modalTpl, reasonField, staffChip, tip, thumb, timeShort, toggle } from './ui.js';
 
-const TYPE = { buyer: { label: 'Покупатель', tone: 'blue' }, seller: { label: 'Продавец', tone: 'orange' }, dispute: { label: 'Спор', tone: 'red' }, refund: { label: 'Возврат', tone: 'red' } };
-const KIND_TPL = { buyer: ['all', 'buyer'], seller: ['all', 'seller'], dispute: ['all', 'dispute', 'buyer'], refund: ['all', 'dispute', 'buyer'] };
+const TYPE = { buyer: { label: 'Покупатель', tone: 'blue' }, seller: { label: 'Продавец', tone: 'orange' }, dispute: { label: 'Спор', tone: 'red' }, refund: { label: 'Возврат', tone: 'red' }, chat: { label: 'Переписка', tone: 'gray' } };
+const KIND_TPL = { buyer: ['all', 'buyer'], seller: ['all', 'seller'], dispute: ['all', 'dispute', 'buyer'], refund: ['all', 'dispute', 'buyer'], chat: ['all', 'dispute', 'buyer', 'seller'] };
 
 // Все обращения одной очередью. state: us — ждут нашего ответа, client — ждём клиента, done — решены
 function cases() {
@@ -101,8 +101,8 @@ const QUICK = {
 };
 // Спор: две колонки — личная переписка с покупателем и с продавцом; вкладка «Общий чат заказа» — что видят обе стороны
 function disputeCenter(req, x, base, L, tpls, open) {
-  const d = x.dispute; const ref = x.ref; const view = req.query.view === 'common' ? 'common' : 'split';
-  const ret = qs(base, { ...L, open: ref, view: view === 'common' ? 'common' : '' });
+  const d = x.dispute; const ref = x.ref; const peek = x.type === 'chat'; const view = (peek ? req.query.view !== 'split' : req.query.view === 'common') ? 'common' : 'split';
+  const ret = qs(base, { ...L, open: ref });
   const who = { buyer: x.dispute.email || 'Покупатель', seller: x.dispute.store_name || 'Продавец' };
   const col = (side) => {
     const ms = AC.sideMsgs(x.orderId, side);
@@ -112,15 +112,18 @@ function disputeCenter(req, x, base, L, tpls, open) {
       <div class="ad-side-h"><span class="ad-q-ava t-${side}">${side === 'buyer' ? I.user : I.store}</span><span><b>${AC.SIDES[side]}</b><small>${who[side]}</small></span>
         ${waits ? html`<em class="ad-side-wait">ждёт ответа</em>` : ''}</div>
       ${chatHtml(list, { side, legend: false, empty: side === 'buyer' ? 'Напишите покупателю: что нужно для проверки.' : 'Спросите продавца, что он выдал и откуда товар.' })}
-      ${open ? composer(ref, ret, tpls, '/admin/support/side', side === 'buyer' ? 'Покупателю (продавец не видит)' : 'Продавцу (покупатель не видит)', html`<input type="hidden" name="side" value="${side}">`, QUICK[side]) : ''}
+      ${open ? composer(ref, peek ? qs(base, { ...L, open: ref, view: 'split' }) : ret, tpls, '/admin/support/side', side === 'buyer' ? (peek ? 'Покупателю на почту (продавец не видит)' : 'Покупателю (продавец не видит)') : (peek ? 'Продавцу в его чат с поддержкой' : 'Продавцу (покупатель не видит)'), html`<input type="hidden" name="side" value="${side}">`, QUICK[side]) : ''}
     </div>`;
   };
   const common = db.prepare('SELECT * FROM order_messages WHERE order_id = ? ORDER BY created_at, id').all(x.orderId);
-  return html`<div class="ad-claim"><div class="ad-claim-r"><span class="ad-claim-l">Причина спора</span><b>${DISPUTE_REASONS[d.reason] || d.reason}</b><small>открыт ${fmtDT(d.created_at)} · деньги продавца заморожены до решения</small></div>
-    ${d.text ? html`<div class="ad-claim-r"><span class="ad-claim-l">Покупатель написал</span><q>${d.text}</q></div>` : ''}</div>
-    <nav class="ad-view-sw"><a href="${qs(base, { ...L, open: ref })}" class="${view === 'split' ? 'is-on' : ''}">Раздельно: покупатель и продавец</a><a href="${qs(base, { ...L, open: ref, view: 'common' })}" class="${view === 'common' ? 'is-on' : ''}">Общий чат заказа <i>${common.length}</i></a></nav>
-    ${view === 'split' ? html`<div class="ad-split">${col('buyer')}${col('seller')}</div>`
-      : html`${chatHtml(common)}${open ? composer(ref, ret, tpls, '/admin/support/reply', 'В общий чат заказа — увидят обе стороны') : ''}`}
+  // разбор 25: в счётчике только сообщения людей; «Заказ завершён» и другие статусы — не сообщения
+  const nMsg = common.filter((m) => m.sender !== 'system' || m.kind === 'support').length;
+  const retC = qs(base, { ...L, open: ref, view: peek ? '' : 'common' }); const retS = qs(base, { ...L, open: ref, view: peek ? 'split' : '' });
+  return html`${peek ? html`<div class="ad-claim"><div class="ad-claim-r"><span class="ad-claim-l">Переписка по заказу</span><small>Спора нет. Вы видите то же, что покупатель и продавец, и можете написать им.</small></div></div>` : html`<div class="ad-claim"><div class="ad-claim-r"><span class="ad-claim-l">Причина спора</span><b>${DISPUTE_REASONS[d.reason] || d.reason}</b><small>открыт ${fmtDT(d.created_at)} · деньги продавца заморожены до решения</small></div>
+    ${d.text ? html`<div class="ad-claim-r"><span class="ad-claim-l">Покупатель написал</span><q>${d.text}</q></div>` : ''}</div>`}
+    <nav class="ad-view-sw"><a href="${retS}" data-view-sw="split" class="${view === 'split' ? 'is-on' : ''}">Раздельно: покупатель и продавец</a><a href="${retC}" data-view-sw="common" class="${view === 'common' ? 'is-on' : ''}" data-tip="Только сообщения, без статусов заказа">Общий чат заказа <i>${nMsg}</i></a></nav>
+    <div class="ad-split" data-view="split" ${view === 'split' ? '' : raw('hidden')}>${col('buyer')}${col('seller')}</div>
+    <div class="ad-common" data-view="common" ${view === 'common' ? '' : raw('hidden')}>${chatHtml(common)}${open ? composer(ref, retC, tpls, '/admin/support/reply', 'В общий чат заказа — увидят обе стороны') : ''}</div>
     ${!open ? html`<div class="ad-ws-closed">${I.check} ${x.c?.outcome || 'Спор закрыт'}</div>` : ''}`;
 }
 
@@ -136,7 +139,7 @@ adminV2.get('/support', (req, res) => {
   const q = P.q.toLowerCase().replace(/^№\s*/, '');
   if (q) list = scoped.filter((x) => `${x.name} ${x.sub} ${x.preview || ''} ${x.ref}`.toLowerCase().includes(q));
   list.sort((a, b) => (state === 'us' ? a.lastIn - b.lastIn : b.last - a.last));
-  const cur = all.find((x) => x.ref === P.open) || null;
+  const cur = all.find((x) => x.ref === P.open) || chatCase(P.open) || null;
   const L = { ...P, open: '' };
   const tc = (k) => all.filter((x) => (k ? (k === 'dispute' ? ['dispute', 'refund'].includes(x.type) : x.type === k) : true) && x.state === 'us').length;
   const item = (x) => html`<a class="ad-q-i ${cur?.ref === x.ref ? 'is-on' : ''} ${x.state === 'us' && x.wait > sla ? 'is-late' : ''}" href="${qs(base, L, { open: x.ref })}">
@@ -145,7 +148,10 @@ adminV2.get('/support', (req, res) => {
       <span class="ad-q-r2"><span class="ad-q-sub">${TYPE[x.type].label} · ${x.sub}</span>${verdictOf(x) ? html`<span class="ad-vpill ${verdictOf(x)[1]}">${verdictOf(x)[0]}</span>` : ''}${x.state === 'us' ? html`<span class="ad-q-wait" data-tip="Ждёт ответа">${waitText(x.wait)}</span>` : ''}</span>
       <span class="ad-q-p">${x.assignee ? html`<i class="ad-dot c-${AC.staffOf(x.assignee).color}" data-tip="${AC.staffOf(x.assignee).nick}"></i>` : ''}${(x.preview || '').slice(0, 90)}</span></span></a>`;
   const center = cur ? caseView(req, cur, base, L) : html`<div class="ad-ws-empty"><div class="ad-ws-empty-in">${A.head}<b>Выберите обращение слева</b><p>Сверху — те, кто ждёт дольше всех. Ответили клиенту — обращение уходит во «Ждём клиента». Клиент написал снова — возвращается наверх.</p>
-      ${html`<button type="button" class="sz-btn sz-btn-line ad-ws-new" data-modal-open="newdisp">${A.scale} Открыть спор самостоятельно</button>
+      ${html`<button type="button" class="sz-btn sz-btn-line ad-ws-new" data-modal-open="peekchat">${I.search} Посмотреть переписку по заказу</button>
+      ${modalTpl('peekchat', 'Переписка по заказу', html`<p class="sz-muted">Откроется общий чат покупателя и продавца по заказу. Можно написать в него или лично каждой стороне. Если по заказу есть спор, откроется спор.</p>
+        <label class="sz-field"><span>Номер заказа</span><input name="no" required inputmode="numeric" maxlength="20" placeholder="Например: 223106182" autocomplete="off"></label>`, '/admin/support/chat/find', 'Открыть переписку')}
+      <button type="button" class="sz-btn sz-btn-line ad-ws-new" data-modal-open="newdisp">${A.scale} Открыть спор самостоятельно</button>
       ${modalTpl('newdisp', 'Открыть спор по заказу', html`<p class="sz-muted">Обычно спор открывает покупатель. Откройте сами, если покупатель написал в поддержку, а не в спор, или вы заметили проблему. Деньги продавца заморозятся до решения. Продавец увидит в чате заказа строку «По заказу открыт спор», покупатель её не видит.</p>
         <label class="sz-field"><span>Номер заказа</span><input name="no" required inputmode="numeric" maxlength="20" placeholder="Например: 223106182" autocomplete="off"></label>
         <label class="sz-field"><span>Причина</span><select name="why">${Object.entries(DISPUTE_REASONS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select></label>
@@ -162,6 +168,7 @@ adminV2.get('/support', (req, res) => {
         <div class="ad-q">${list.length ? list.slice(0, 200).map(item) : html`<p class="sz-muted ad-q-empty">${q ? 'Ничего не нашли' : state === 'us' ? 'Все ответы отправлены 🎉' : 'Пусто'}</p>`}</div>
       </aside>
       ${center}
+      <span class="sz-rz" data-rz="list" aria-hidden="true"></span><span class="sz-rz" data-rz="side" aria-hidden="true"></span>
     </div>` });
 });
 
@@ -187,7 +194,7 @@ function caseView(req, x, base, L) {
   } else {
     const d = x.dispute; const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(x.orderId); const v = S.orderView(o);
     const asked = (side) => AC.sideMsgs(o.id, side).some((m) => m.sender === 'support');
-    const outcome = x.c?.outcome || (d.status !== 'open' ? 'Спор закрыт' : null);
+    const outcome = x.type === 'chat' ? null : x.c?.outcome || (d.status !== 'open' ? 'Спор закрыт' : null);
     head = html`<a href="/admin/orders/${o.id}">Заказ № ${v.number}</a> · ${rub(o.amount)}`;
     const bs = db.prepare(`SELECT COUNT(*) AS orders, SUM(CASE WHEN status IN ('dispute','refunding','refunded') THEN 1 ELSE 0 END) AS disp FROM orders WHERE user_id = ? AND paid_at IS NOT NULL`).get(o.user_id) || {};
     const bWon = db.prepare("SELECT COUNT(*) AS n FROM order_disputes WHERE user_id = ? AND status = 'buyer'").get(o.user_id).n;
@@ -209,7 +216,8 @@ function caseView(req, x, base, L) {
       ['Проверьте, что выдано', 'Блок «Что выдано» справа и вкладка «Общий чат заказа».', asked('seller') && asked('buyer')],
       ['Примите решение', outcome || 'Кнопки ниже.', d.status !== 'open']];
   }
-  const done = x.state === 'done'; const isDispute = ['dispute', 'refund'].includes(x.type);
+  const done = x.state === 'done'; const isDispute = ['dispute', 'refund', 'chat'].includes(x.type); const peek = x.type === 'chat';
+  if (peek) steps = [['Прочитайте общий чат заказа', 'Его видят покупатель и продавец.', true], ['Напишите, если нужно', 'В общий чат — увидят оба. На вкладке «Раздельно» — лично покупателю (на почту) или продавцу (в его чат с поддержкой).', false]];
   const open = isDispute && x.dispute.status === 'open';
   const assignee = x.assignee ? AC.staffOf(x.assignee) : null;
   return html`<section class="ad-ws-chat">
@@ -221,13 +229,13 @@ function caseView(req, x, base, L) {
           ${!isDispute ? html`<form method="post" action="/admin/support/done"><input type="hidden" name="ref" value="${ref}"><input type="hidden" name="ret" value="${qs(base, { ...L, open: ref })}">
             ${done ? html`<button class="sz-btn sz-btn-line" name="v" value="0">Открыть снова</button>` : html`<button class="sz-btn sz-btn-ink" name="v" value="1">${I.check} Решено</button>`}</form>` : ''}
         </div></header>
-      ${isDispute ? disputeCenter(req, x, base, L, tpls, open) : html`${chatHtml(msgs.map((m) => ({ ...m, body: m.note ? `${m.body}\n\n— ${m.note}` : m.body })), { legend: x.type !== 'seller' })}
+      ${isDispute ? disputeCenter(req, x, base, L, tpls, open) : html`${chatHtml(msgs.map((m) => ({ ...m, body: m.note ? `${m.body}\n\n— ${m.note}` : m.body })), { legend: false, duo: true })}
       ${composer(ref, qs(base, { ...L, open: ref }), tpls, '/admin/support/reply', x.type === 'buyer' ? 'Ответ на почту клиента, «/» — шаблоны' : 'Ответ продавцу. «/» — шаблоны')}`}
     </section>
     <aside class="ad-ws-side">
       ${isDispute && !open ? html`<section class="ad-ws-box ad-vbox ${verdictOf(x)[1]}"><small>Спор решён</small><b>${verdictOf(x)[0]}</b>${x.c?.outcome ? html`<p>${x.c.outcome.replace(/^Решено в пользу (покупателя|продавца):?\s*/, '').replace(/^Закрыт без возврата:?\s*/, '') || ''}</p>` : x.dispute.status === 'closed' ? html`<p>Покупатель сам закрыл спор: вопрос решён.</p>` : ''}${x.c?.assignee ? html`<span class="ad-vwho">${staffChip(x.c.assignee)}${x.dispute.closed_at ? html`<time>${fmtDT(x.dispute.closed_at)}</time>` : ''}</span>` : x.dispute.closed_at ? html`<time>${fmtDT(x.dispute.closed_at)}</time>` : ''}</section>` : ''}
       <section class="ad-ws-box"><h3>Что делать</h3><ol class="ad-todo">${steps.map(([t, s, ok], i) => html`<li class="${ok ? 'is-done' : steps.findIndex((z) => !z[2]) === i ? 'is-now' : ''}"><i>${ok ? I.check : i + 1}</i><span><b>${t}</b>${s ? html`<small>${s}</small>` : ''}</span></li>`)}</ol>
-        ${open ? html`<div class="ad-decide"><button type="button" class="sz-btn sz-btn-ink" data-modal-open="win-buyer">В пользу покупателя</button><button type="button" class="sz-btn sz-btn-line" data-modal-open="win-seller">В пользу продавца</button><button type="button" class="sz-btn sz-btn-ghost ad-decide-close" data-modal-open="win-close">Закрыть спор без возврата</button></div>
+        ${peek ? '' : open ? html`<div class="ad-decide"><button type="button" class="sz-btn sz-btn-ink" data-modal-open="win-buyer">В пользу покупателя</button><button type="button" class="sz-btn sz-btn-line" data-modal-open="win-seller">В пользу продавца</button><button type="button" class="sz-btn sz-btn-ghost ad-decide-close" data-modal-open="win-close">Закрыть спор без возврата</button></div>
           ${refundModal(db.prepare('SELECT * FROM orders WHERE id = ?').get(x.orderId), `/admin/support/dispute/${x.orderId}`, 'win-buyer')}
           ${modalTpl('win-seller', 'Закрыть спор в пользу продавца', html`<p class="sz-muted">Деньги продавца разморозятся, заказ вернётся в прежний статус. Покупатель и продавец увидят решение в чате.</p>${reasonField('Почему (увидят обе стороны)', ['Товар выдан верно, он рабочий', 'Покупатель не прислал доказательств', 'Покупатель не отвечал больше суток', 'Проблема на стороне покупателя'], 'Поддержка проверила заказ: товар выдан верно, нарушений со стороны продавца нет.')}`, `/admin/support/dispute/${x.orderId}/seller`, 'Закрыть спор')}
           ${modalTpl('win-close', 'Закрыть спор без возврата', html`<p class="sz-muted">Для случаев, когда спор уже не нужен: стороны договорились сами или покупатель открыл его по ошибке. Деньги не возвращаются, у продавца они разморозятся, заказ вернётся в прежний статус.</p>
@@ -244,7 +252,15 @@ function caseView(req, x, base, L) {
 }
 
 const retOf = (req) => (String(req.body.ret || '').startsWith('/admin/') ? String(req.body.ret) : '/admin/support');
-const findCase = (ref) => cases().find((x) => x.ref === ref);
+// Разбор 25: «Посмотреть переписку по № заказа» — заказ без спора открывается как спор, но без решения: общий чат и личные сообщения сторонам
+function chatCase(ref) {
+  const id = String(ref || '').startsWith('chat:') ? ref.slice(5) : null; if (!id) return null;
+  const o = db.prepare('SELECT o.*, st.name AS store_name, u.email FROM orders o LEFT JOIN stores st ON st.id = o.store_id LEFT JOIN users u ON u.id = o.user_id WHERE o.id = ?').get(id); if (!o) return null;
+  const c = db.prepare('SELECT * FROM admin_cases WHERE ref = ?').get(ref);
+  return { ref, type: 'chat', name: `№ ${orderNo(o.id)} · ${o.store_name || 'RESET'}`, sub: 'Переписка по заказу', orderId: o.id, storeId: o.store_id, c, assignee: c?.assignee || null, state: 'us', lastIn: 0, lastOut: 0,
+    dispute: { order_id: o.id, email: o.email, store_name: o.store_name || 'RESET', status: 'open', reason: null, created_at: o.created_at } };
+}
+const findCase = (ref) => chatCase(ref) || cases().find((x) => x.ref === ref);
 adminV2.post('/support/reply', form, async (req, res) => {
   const x = findCase(str(req.body.ref, 80)); const body = str(req.body.body, 2000); const ret = retOf(req);
   if (!x || !body) return back(res, ret, null, 'Напишите текст ответа.');
@@ -259,6 +275,16 @@ adminV2.post('/support/side', form, (req, res) => {
   if (!x?.orderId || !body) return back(res, ret, null, 'Напишите текст ответа.');
   AC.sideSay(x.orderId, side, 'support', body, req.user.email);
   const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(x.orderId);
+  if (x.type === 'chat' && o) { // спора нет — личное сообщение уходит туда, где сторона его увидит
+    const no = orderNo(o.id);
+    if (side === 'seller' && o.store_id) { SUP.supportReply(o.store_id, `По заказу № ${no}: ${body}`); S.event(o.store_id, 'support', 'Ответ поддержки', body.slice(0, 140)); }
+    if (side === 'buyer') {
+      const u = o.user_id ? db.prepare('SELECT email FROM users WHERE id = ?').get(o.user_id) : null;
+      if (u?.email) { const tid = newId('tkt'); db.prepare("INSERT INTO tickets (id, user_id, email, order_id, message, status, created_at) VALUES (?,?,?,?,?,'answered',?)").run(tid, o.user_id, u.email, o.id, `[Поддержка написала] По заказу № ${no}`, now()); replyToTicket(tid, body).catch(() => false); }
+    }
+    if (!x.assignee) AC.setCase(x.ref, { assignee: req.user.email });
+    return back(res, ret, 'sent');
+  }
   if (side === 'seller' && o?.store_id) S.event(o.store_id, 'support', `Поддержка по спору № ${orderNo(o.id)}`, body.slice(0, 140), o.id);
   if (!x.assignee) AC.setCase(x.ref, { assignee: req.user.email });
   back(res, ret, 'sent');
@@ -316,6 +342,13 @@ const closeDispute = (neutral) => (req, res) => {
 adminV2.post('/support/dispute/:id/seller', form, closeDispute(false));
 adminV2.post('/support/dispute/:id/close', form, closeDispute(true));
 // Разбор 22: открыть спор из раздела «Споры» по номеру заказа — дальше то же, что кнопка в карточке заказа
+adminV2.post('/support/chat/find', form, (req, res) => {
+  const no = String(req.body.no || '').replace(/\D/g, '').slice(0, 20);
+  const o = no ? db.prepare('SELECT id FROM orders').all().find((x) => String(orderNo(x.id)) === no) : null;
+  if (!o) return back(res, '/admin/support', null, `Заказ № ${no || '—'} не найден. Проверьте номер.`);
+  const d = db.prepare('SELECT 1 FROM order_disputes WHERE order_id = ?').get(o.id);
+  res.redirect(d ? `/admin/support?type=dispute&open=dispute:${o.id}&view=common` : `/admin/support?open=chat:${o.id}`);
+});
 adminV2.post('/support/dispute/new', form, (req, res) => {
   const no = String(req.body.no || '').replace(/\D/g, '').slice(0, 20);
   const o = no ? db.prepare('SELECT id FROM orders').all().find((x) => String(orderNo(x.id)) === no) : null;

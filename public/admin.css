@@ -1064,7 +1064,7 @@ body.ad-body, body.ad-body .sz-main { background: var(--bg); }
 .ad-ws-top .ad-mine { height: auto; padding: 0 2px 0 0; }
 .ad-ws-new svg { width: 16px; height: 16px; }
 /* Разбор 22: «Заказы» — статус по центру своей колонки, не прижат к сумме */
-@media (min-width: 1000px) { .ad .ad-t-orders .sz-tr { grid-template-columns: 130px minmax(200px, 2fr) minmax(150px, 1.2fr) minmax(120px, 1fr) 120px 170px; } .ad .ad-t-orders .sz-tr > :last-child { justify-self: center; text-align: center; } }
+@media (min-width: 1101px) { .ad .ad-t-orders .sz-tr { grid-template-columns: 130px minmax(200px, 2fr) minmax(150px, 1.2fr) minmax(120px, 1fr) 120px 170px; } .ad .ad-t-orders .sz-tr > :last-child { justify-self: center; text-align: center; } }
 .sz-loading body.no-loadbar::before { display: none; } /* разбор 22: полоску можно выключить в админке (Настройки → Кабинеты) */
 .ad-vbox { padding: 4px 0 12px 12px; }
 .ad-reopen { white-space: normal; height: auto; padding: 10px 14px; line-height: 1.25; gap: 8px; }
@@ -1114,3 +1114,59 @@ body.ad-body, body.ad-body .sz-main { background: var(--bg); }
 @media (max-width: 1240px) { .ad-tu { grid-template-columns: minmax(0, 1fr); } .ad-reg, .ad-reg:has(textarea) { grid-template-columns: 1fr 1fr; } .ad-reg-h { display: none; } .ad-tu-fields { grid-template-columns: 1fr 1fr; } }
 .ad-tiles > * { min-width: 0; } .ad-tile .ad-img, .ad-tile img { max-width: 100%; }
 .ad-tile { grid-template-columns: minmax(0, 1fr); }
+/* Разбор 25: чат двух сторон (продавец или покупатель ↔ поддержка) — собеседник слева, поддержка справа */
+.ad-chat.is-duo .ad-msg.is-seller, .ad-chat.is-duo .ad-msg.is-buyer { align-self: flex-start; }
+/* Разбор 25: ширина списка обращений и правой панели меняется перетаскиванием края (как в кабинете), запоминается отдельно для админки.
+   --ad-*-def — ширина по умолчанию на этой ширине экрана, --ad-*-w — то, что выставил сотрудник. */
+.ad-ws { position: relative; --ad-list-def: 360px; --ad-side-def: 340px; grid-template-columns: var(--ad-list-w, var(--ad-list-def)) minmax(0, 1fr) var(--ad-side-w, var(--ad-side-def)); }
+.ad-ws > .sz-rz[data-rz="list"] { right: auto; left: calc(var(--ad-list-w, var(--ad-list-def)) - 5px); }
+.ad-ws > .sz-rz[data-rz="side"] { left: auto; right: calc(var(--ad-side-w, var(--ad-side-def)) - 5px); }
+.ad-ws:not(.has-open) > .sz-rz[data-rz="side"], .ad-ws.is-dispute > .sz-rz[data-rz="list"] { display: none; }
+@media (max-width: 1400px) {
+  .ad-ws { --ad-list-def: 320px; grid-template-columns: var(--ad-list-w, var(--ad-list-def)) minmax(0, 1fr); }
+  .ad-ws.has-open { --ad-list-def: 300px; --ad-side-def: 300px; grid-template-columns: var(--ad-list-w, var(--ad-list-def)) minmax(0, 1fr) var(--ad-side-w, var(--ad-side-def)); }
+}
+.ad-ws.is-dispute.has-open { --ad-side-def: 320px; grid-template-columns: minmax(0, 1fr) var(--ad-side-w, var(--ad-side-def)); }
+@media (max-width: 1100px) { .ad-ws.has-open { grid-template-columns: minmax(0, 1fr) var(--ad-side-w, var(--ad-side-def)); } .ad-ws > .sz-rz[data-rz="list"] { display: none; } }
+@media (max-width: 760px) { .ad-ws, .ad-ws.has-open { grid-template-columns: 1fr; } .ad-ws > .sz-rz { display: none; } }
+/* Разбор 25: номер заказа — обычная рука-указатель, а не курсор с плюсиком; после клика «✓ Скопировано» */
+.sc-ordno { cursor: pointer; }
+.ad-body .sz-id { cursor: pointer; }
+/* Разбор 25: «Раздельно» / «Общий чат заказа» переключаются сразу, без загрузки страницы */
+.ad-common { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ad-split[hidden], .ad-common[hidden] { display: none !important; }
+/* Разбор 25: статусы заказа («Заказ завершён», «Открыт спор») — тонкая строка с датой, не похожа на сообщение */
+.ad-msg.is-system { display: flex; align-items: center; gap: 10px; max-width: none; width: 100%; padding: 2px 0; box-shadow: none; font-size: .76rem; color: var(--muted); }
+.ad-msg.is-system::before, .ad-msg.is-system::after { content: ""; flex: 1; height: 1px; background: var(--sz-line); }
+.ad-msg.is-system p { order: 1; margin: 0; } .ad-msg.is-system .ad-msg-h { order: 2; margin: 0; } .ad-msg.is-system::after { order: 3; }
+.ad-msg.is-system .ad-msg-h time { font-size: .72rem; opacity: .8; }
+.ad-ws-new { min-width: 300px; justify-content: center; } .ad-ws-new + .ad-ws-new { margin-top: -2px; }
+/* Разбор 25: шапка магазина/пользователя — у каждого значения подпись сверху, ID целиком */
+.ad-hero-m { flex-wrap: wrap; align-items: flex-end; row-gap: 8px; column-gap: 18px; }
+.ad-hm { display: inline-grid; gap: 3px; justify-items: start; }
+.ad-hm > small { font-size: .7rem; font-weight: 500; color: var(--muted); }
+.ad-hm .sz-id { max-width: none; }
+.ad-hm a { display: inline-flex; align-items: center; gap: 5px; }
+/* Разбор 25: реклама в карточке продавца помещается в 1280 — кнопки справа не обрезаются */
+.ad .ad-t-alines.is-store .sz-tr { grid-template-columns: minmax(150px, 2fr) minmax(110px, 1.2fr) 90px 140px minmax(90px, 1fr) 140px !important; }
+.ad .ad-t-alines .sz-tr { grid-template-columns: minmax(150px, 1.3fr) 100px 150px minmax(90px, 1fr) 140px !important; }
+.ad .ad-t-alines .sz-tr > * { min-width: 0; }
+/* Разбор 25: тёмная тема — серые плашки (блоки «Сегодня / Запланировано…», быстрые причины, подложки) заметны так же, как в светлой */
+:root[data-theme="dark"] body.ad-body { --sz-soft: color-mix(in srgb, var(--text) 8%, var(--surface)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body.ad-body { --sz-soft: color-mix(in srgb, var(--text) 8%, var(--surface)); } }
+:root[data-theme="dark"] .ad-fill { background: color-mix(in srgb, var(--text) 7%, transparent); border-color: color-mix(in srgb, var(--text) 14%, transparent); }
+:root[data-theme="dark"] .ad-fill:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ad-fill { background: color-mix(in srgb, var(--text) 7%, transparent); border-color: color-mix(in srgb, var(--text) 14%, transparent); } }
+:root[data-theme="dark"] .ad-fill.is-on, :root:not([data-theme="light"]) .ad-fill.is-on { background: color-mix(in srgb, var(--ad-violet) 24%, transparent); border-color: var(--ad-violet); }
+/* Разбор 25: на ширине до 1100 (и на телефоне) все таблицы админки — карточки; правило сильнее частных сеток таблиц */
+@media (max-width: 1100px) {
+  body .ad .sz-table .sz-th { display: none; }
+  body .ad .sz-table .sz-tr:not(.sz-th) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px 14px; }
+  body .ad .sz-table .sz-tr > .sz-prod, body .ad .sz-table .sz-tr > :first-child:not(input):not(.sz-cb) { grid-column: 1 / -1; }
+  body .ad .sz-table .sz-tr > * { min-width: 0; }
+  body .ad .sz-table .sz-tr > [data-label]::before { content: attr(data-label); display: block; font-size: .72rem; font-weight: 500; color: var(--muted); margin-bottom: 1px; }
+}
+@media (max-width: 600px) { body .ad .sz-table .sz-tr:not(.sz-th) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+.ad-period-pop { left: auto; right: 0; }
+@media (max-width: 1100px) { body .ad .sz-table .sz-tr > *, body .ad .sz-table .sz-tr > * * { overflow-wrap: anywhere; } }
+@media (max-width: 1100px) { body .ad .sz-table .sz-tr > * { justify-self: stretch; text-align: left; } body .ad .sz-table .sz-num { text-align: left; justify-content: flex-start; } }

@@ -341,7 +341,7 @@ adminV2.get('/orders', (req, res) => {
 
 export const msgWho = { buyer: 'Покупатель', seller: 'Продавец', system: 'Система', support: 'Поддержка' };
 // Чат: в общем чате покупатель слева, продавец и поддержка справа. В личной колонке спора (side) клиент слева, поддержка справа
-export const chatHtml = (msgs, { side = null, legend = true, empty = 'Сообщений нет.' } = {}) => html`<div class="ad-chat ${side ? 'is-side' : ''}" data-ad-scroll>${legend ? html`<div class="ad-legend"><i class="c-blue">Слева покупатель</i><span><i class="c-orange">Справа продавец</i> · <i class="c-violet">поддержка</i></span></div>` : ''}${msgs.length ? msgs.map((m) => {
+export const chatHtml = (msgs, { side = null, legend = true, duo = false, empty = 'Сообщений нет.' } = {}) => html`<div class="ad-chat ${side ? 'is-side' : ''} ${duo ? 'is-duo' : ''}" data-ad-scroll>${legend ? html`<div class="ad-legend"><i class="c-blue">Слева покупатель</i><span><i class="c-orange">Справа продавец</i> · <i class="c-violet">поддержка</i></span></div>` : ''}${msgs.length ? msgs.map((m) => {
   const who = m.kind === 'support' ? 'support' : m.sender;
   const name = who === 'support' && m.actor ? `Поддержка · ${AC.staffOf(m.actor).nick}` : msgWho[who] || who;
   return html`<div class="ad-msg is-${who}"><div class="ad-msg-h"><b>${name}</b><time>${side ? timeShort(m.created_at) : fmtDT(m.created_at)}</time></div>${m.body ? html`<p>${who === 'support' ? String(m.body).replace(/^Поддержка:\s*(.)/, (_, c) => c.toUpperCase()) : m.body}</p>` : ''}${m.deleted_body ? html`<p class="ad-msg-del" data-tip="Удалено автором, видно только поддержке">${m.deleted_body}</p>` : ''}

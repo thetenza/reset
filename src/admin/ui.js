@@ -109,6 +109,7 @@ export function shell(req, { title, active, body, counts = {}, bare = false, wid
   <div class="sz-toast" data-toast role="status" aria-live="polite" hidden></div>
 </div>
 <div class="sz-modal" data-modal hidden><div class="sz-modal-card" role="dialog" aria-modal="true"><button type="button" class="sz-ibtn sz-modal-x" data-modal-close aria-label="Закрыть">${I.x}</button><div data-modal-body></div></div></div>
+<script src="/static/copytip.js" defer></script>
 <script src="/static/seller.js" defer></script>
 <script src="/static/cal.js" defer></script>
 <script src="/static/seller-select.js" defer></script>
@@ -125,7 +126,7 @@ const qsLocal = (base, p) => { const s = new URLSearchParams(Object.entries(p).f
 // Поле с причиной для опасного действия (ТЗ 12.1.4): причина обязательна, подтверждение в окне
 // Разбор 18: причина везде по желанию («в админке я король»)
 // Разбор 20: причина необязательна; presets — быстрые ответы одним нажатием; def — что подставим, если поле пустое (когда причину видит продавец или покупатель)
-export const reasonField = (ph = 'Причина (видно в журнале действий)', presets = [], def = '') => html`${presets.length ? html`<div class="ad-fills"><small class="sz-muted">Быстрые причины:</small>${presets.map((t) => html`<button type="button" class="ad-fill" data-fill="${t}" data-fill-one>${t}</button>`)}</div>` : ''}<label class="sz-field"><span>Причина <small class="sz-muted">— необязательно</small></span><textarea name="reason" rows="2" maxlength="500" data-fill-to ${def ? raw(`data-def="${def.replace(/"/g, '&quot;')}"`) : ''} placeholder="${def ? `Если оставить пустым: «${def}»` : ph}"></textarea></label>`;
+export const reasonField = (ph = 'Причина (видно в журнале действий)', presets = [], def = '') => html`${presets.length ? html`<div class="ad-fills"><small class="sz-muted">Быстрые причины:</small>${presets.map((t) => html`<button type="button" class="ad-fill" data-fill="${t}" data-fill-one>${t}</button>`)}</div>` : ''}<label class="sz-field"><span>Причина <small class="sz-muted">— необязательно</small></span><textarea name="reason" rows="3" maxlength="500" data-grow data-fill-to ${def ? raw(`data-def="${def.replace(/"/g, '&quot;')}"`) : ''} placeholder="${def ? `Если оставить пустым: «${def}»` : ph}"></textarea></label>`;
 export const modalTpl = (name, title, inner, action, btn = 'Подтвердить', btnCls = 'sz-btn-ink') => html`<template data-modal-tpl="${name}"><form method="post" action="${action}" class="ad-mform">
   <h2 class="sz-h2">${title}</h2>${inner}<div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button class="sz-btn ${btnCls}">${btn}</button></div></form></template>`;
 export const kv = (rows) => html`<dl class="ad-kv">${rows.filter(Boolean).map(([k, v]) => html`<div><dt>${k}</dt><dd>${v ?? '—'}</dd></div>`)}</dl>`;
