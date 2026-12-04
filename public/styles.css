@@ -4174,3 +4174,23 @@ button.fm-copy.is-done::after { bottom: calc(100% + 20px) !important; }
 /* Подсказка в пустом окне спора: до 3 сообщений подряд */
 .case-hint { margin: auto 0 0; font-size: .85rem; color: var(--muted); text-align: center; padding: 0 12px 8px; }
 .case-form textarea[disabled] { opacity: .6; cursor: not-allowed; }
+
+/* ===== Разбор 31 — витрина и кабинет покупателя ===== */
+/* «Показать инструкцию»: только оранжевая рамка, без свечения внутри блока */
+.is-hl::after { background: none !important; }
+:root[data-theme="dark"] .is-hl::after { background: none !important; }
+/* Пустое окно спора: серая служебная плашка по центру */
+.case-list > .case-hint { margin: auto; padding: 0; display: flex; justify-content: center; }
+.case-hint span { font-size: .82rem; font-weight: 600; color: var(--muted); padding: 8px 14px; border-radius: 12px; background: color-mix(in srgb, var(--text) 6%, transparent); text-align: center; line-height: 1.4; max-width: 92%; }
+/* Скриншоты в «Поддержке по спору» у покупателя (скрепка и Ctrl+V), как у продавца */
+.case-clip { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: var(--muted); cursor: pointer; align-self: flex-end; }
+.case-clip:hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+.case-pics { display: flex; gap: 6px; flex-wrap: wrap; }
+.case-pics[hidden] { display: none; }
+.case-pic { position: relative; width: 56px; height: 56px; border-radius: 10px; overflow: hidden; }
+.case-pic img { width: 100%; height: 100%; object-fit: cover; }
+.case-pic button { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border: 0; border-radius: 50%; display: grid; place-items: center; font-size: 13px; line-height: 1; color: #fff; background: rgba(0, 0, 0, .55); cursor: pointer; }
+.case-imgs { display: grid; gap: 4px; margin-bottom: 4px; }
+.case-imgs img { display: block; max-width: 220px; max-height: 180px; border-radius: 8px; object-fit: cover; }
+/* Подвал без фразы про оферту: © слева, «Оферта · Конфиденциальность» справа */
+@media (min-width: 701px) { .footer-bottom { grid-template-columns: 1fr auto !important; } }

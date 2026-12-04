@@ -220,7 +220,6 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
   </div>
   <div class="wrap footer-bottom muted small">
     <span>© ${new Date().getFullYear()} ${config.brand}</span>
-    <span class="ft-legal-b">Пользуясь сайтом, вы принимаете <a href="/docs/offer">оферту</a> и <a href="/docs/privacy">политику конфиденциальности</a></span>
     <span class="ft-legal-a"><a href="/docs/offer">Оферта</a> · <a href="/docs/privacy">Конфиденциальность</a></span>
   </div>
 </footer>
@@ -1220,7 +1219,7 @@ const buyerRun = (msgs) => { let n = 0; for (let i = msgs.length - 1; i >= 0 && 
 function caseBody(action, msgs, me, attach, lock = null) {
   return html`
     <div class="case-list" data-case-list>${lock && !lock.ro ? html`<div class="case-sys"><span>Спор закрыт. Написать поддержке можно ещё в течение 24 часов</span></div>` : ''}${msgs.length ? [...msgs].reverse().map((m) => html`<div class="case-m ${m.sender === me ? 'is-me' : ''}">${m.sender === me ? '' : html`<i>Поддержка RESET</i>`}${caseImgs(m)}${m.body}<time>${timeShort(m.created_at)}</time></div>`)
-      : me === 'buyer' ? html`<p class="case-empty case-hint">Опишите проблему одним-тремя сообщениями: подряд можно отправить до 3, дальше дождитесь ответа поддержки.</p>` : html`<p class="case-empty">Поддержка напишет сюда, если понадобятся подробности. Можете сами объяснить, что случилось.</p>`}</div>
+      : me === 'buyer' ? html`<div class="case-empty case-hint"><span>Подряд можно отправить до 3 сообщений. Дальше дождитесь ответа поддержки</span></div>` : html`<p class="case-empty">Поддержка напишет сюда, если понадобятся подробности. Можете сами объяснить, что случилось.</p>`}</div>
     ${lock?.ro ? html`<div class="case-ro">${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 15)}<span><b>Только для чтения</b><small>Спор закрыт, переписка сохранена</small></span></div>` : html`
     <div class="case-pics" data-case-pics hidden></div>
     <form class="case-form" method="post" action="${action}" data-case-form>${attach ? html`<label class="case-clip" data-tip="Прикрепить фото" aria-label="Прикрепить фото">${raw('<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>')}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden data-case-file></label>` : ''}<textarea name="body" rows="${me === 'buyer' ? 3 : 1}" maxlength="2000" required placeholder="${me === 'buyer' && buyerRun(msgs) >= CASE_RUN ? 'Дождитесь ответа поддержки' : me === 'buyer' && !msgs.length ? 'Опишите, что случилось. Поддержка ответит здесь' : 'Написать поддержке'}" aria-label="Сообщение поддержке"${me === 'buyer' && buyerRun(msgs) >= CASE_RUN ? raw(' disabled data-case-full') : ''}></textarea><button type="submit" class="case-send" aria-label="Отправить">${raw('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M3.5 20.2 21 12 3.5 3.8l.02 6.38L15 12 3.52 13.82z"/></svg>')}</button></form>`}`;
@@ -1255,7 +1254,7 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
         ${descBlock(o)}
       </div>
       <div class="od-side">
-        ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит') : ''}
+        ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит', { attach: true }) : ''}
         ${o.delivery?.kind === 'link' ? orderSum(o) : ''}
         ${canRate(o) ? html`<section class="cp-sec od-rate">${rateBox(o, back)}</section>` : ''}
         ${help.canClose ? html`<form class="case-close" method="post" action="/account/orders/${o.id}/dispute/close" data-case-close><button type="button" class="hw-btn" data-close-ask>Вопрос решён — закрыть спор</button>

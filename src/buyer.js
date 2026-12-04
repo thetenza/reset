@@ -546,7 +546,7 @@ const H = 3_600_000; // сроки — из настроек админки
 const H24 = () => Number(setting('buyer_refund_after_hours')) * H; const DISPUTE_MS = () => (Number(setting('buyer_dispute_days')) || 30) * 24 * H;
 // Какие действия доступны покупателю прямо сейчас
 // Спор: личная переписка покупателя с поддержкой (продавец её не видит). Таблица case_msgs — src/admin/core.js
-export const caseMsgs = (orderId, side) => { try { return db.prepare('SELECT sender, body, created_at FROM case_msgs WHERE order_id = ? AND side = ? ORDER BY id').all(orderId, side); } catch { return []; } };
+export const caseMsgs = (orderId, side) => { try { return db.prepare('SELECT sender, body, created_at, images FROM case_msgs WHERE order_id = ? AND side = ? ORDER BY id').all(orderId, side); } catch { return []; } };
 // Разбор 25 (решение Arthur): заказ выполняется в течение суток, 48 ч — холд на проверку. Спор открывают по выданному
 // или завершённому заказу в течение 30 дней после выдачи. Открыть можно один раз и один раз открыть снова после закрытия.
 try { db.exec('ALTER TABLE order_disputes ADD COLUMN opens INTEGER NOT NULL DEFAULT 1'); } catch {}

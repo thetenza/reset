@@ -956,25 +956,55 @@ document.addEventListener('input', (e) => {
 document.addEventListener('click', (e) => { const s = e.target.closest('.fm-spoiler'); if (s) s.classList.toggle('is-open'); });
 document.addEventListener('keydown', (e) => { const s = e.target.closest?.('.fm-spoiler'); if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); s.classList.toggle('is-open'); } });
 
-// Спор: сообщение поддержке без перезагрузки (блок «Поддержка по спору»)
+// Спор: сообщение поддержке без перезагрузки (блок «Поддержка по спору»).
+// Разбор 31: фото скрепкой и Ctrl+V (до 4), как у продавца; не больше 3 сообщений подряд (разбор 30)
+const casePics = new WeakMap();
+const shrinkPic = (f) => new Promise((ok) => { const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1280 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); const w = c.toDataURL('image/webp', 0.8); ok(w.startsWith('data:image/webp') ? w : c.toDataURL('image/jpeg', 0.8)); }; img.onerror = () => ok(r.result); img.src = r.result; }; r.readAsDataURL(f); });
+const drawCasePics = (box) => {
+  const wrap = box.querySelector('[data-case-pics]'); if (!wrap) return; const pics = casePics.get(box) || [];
+  wrap.hidden = !pics.length; wrap.textContent = '';
+  pics.forEach((u, i) => { const sp = document.createElement('span'); sp.className = 'case-pic'; const im = document.createElement('img'); im.src = u; im.alt = ''; const x = document.createElement('button'); x.type = 'button'; x.dataset.caseUnpic = String(i); x.setAttribute('aria-label', 'Убрать фото'); x.textContent = '×'; sp.append(im, x); wrap.append(sp); });
+};
+const addCasePics = async (box, files) => {
+  const pics = casePics.get(box) || [];
+  if (pics.length >= 4) { window.resetToast?.('Можно прикрепить до 4 фото', true); return; }
+  for (const f of files.slice(0, 4 - pics.length)) { if (f.size > 15e6) { window.resetToast?.('Фото больше 15 МБ', true); continue; } pics.push(await shrinkPic(f)); }
+  casePics.set(box, pics); drawCasePics(box);
+};
+document.addEventListener('change', async (e) => {
+  const inp = e.target.closest?.('[data-case-file]'); if (!inp || !inp.closest('.od-side, .msg-details, .od')) return;
+  await addCasePics(inp.closest('[data-case]'), [...inp.files]); inp.value = '';
+});
+document.addEventListener('paste', async (e) => {
+  const ta = e.target.closest?.('[data-case-form] textarea'); if (!ta || ta.disabled) return;
+  const files = [...(e.clipboardData?.files || [])].filter((x) => /^image\//.test(x.type)); if (!files.length) return;
+  e.preventDefault(); await addCasePics(ta.closest('[data-case]'), files);
+});
+document.addEventListener('click', (e) => {
+  const x = e.target.closest?.('[data-case-unpic]'); if (!x) return;
+  const box = x.closest('[data-case]'); const pics = casePics.get(box) || []; pics.splice(Number(x.dataset.caseUnpic), 1); casePics.set(box, pics); drawCasePics(box);
+});
 document.addEventListener('submit', async (e) => {
   const f = e.target.closest?.('[data-case-form]'); if (!f) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  const ta = f.querySelector('textarea'); const text = ta.value.trim(); if (!text) return;
-  const btn = f.querySelector('button'); btn.disabled = true;
+  const box = f.closest('[data-case]'); const pics = (casePics.get(box) || []).slice();
+  const ta = f.querySelector('textarea'); const text = ta.value.trim(); if ((!text && !pics.length) || ta.disabled) return;
+  const btn = f.querySelector('button[type=submit], .case-send'); btn.disabled = true;
   try {
-    const r = await fetch(f.action, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ body: text }), credentials: 'same-origin' }).then((x) => x.json());
+    const r = await fetch(f.action, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ body: text, images: pics }), credentials: 'same-origin' }).then((x) => x.json());
     if (r.ok) {
-      const list = f.closest('[data-case]').querySelector('[data-case-list]');
+      const list = box.querySelector('[data-case-list]');
       list.querySelector('.case-empty')?.remove();
-      const m = document.createElement('div'); m.className = 'case-m is-me'; m.textContent = text;
+      const m = document.createElement('div'); m.className = 'case-m is-me';
+      if (r.images?.length) { const g = document.createElement('span'); g.className = `msg-imgs case-imgs n${Math.min(r.images.length, 4)}`; r.images.forEach((u) => { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('data-img-open', ''); const im = document.createElement('img'); im.src = u; im.alt = 'Фото'; a.append(im); g.append(a); }); m.append(g); }
+      if (text) m.append(text);
       const t = document.createElement('time'); t.textContent = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); m.append(t);
-      list.prepend(m); list.scrollTop = list.scrollHeight; ta.value = '';
-      // разбор 30: после 3 сообщений подряд — ждём ответа поддержки
+      list.prepend(m); list.scrollTop = list.scrollHeight; ta.value = ''; casePics.set(box, []); drawCasePics(box);
       let run = 0; for (const x of list.querySelectorAll('.case-m')) { if (!x.classList.contains('is-me')) break; run++; }
-      if (run >= 3 && f.action.includes('/account/')) { ta.disabled = true; ta.placeholder = 'Дождитесь ответа поддержки'; }
+      if (run >= 3) { ta.disabled = true; ta.placeholder = 'Дождитесь ответа поддержки'; }
     } else if (r.error === 'limit') { ta.disabled = true; ta.value = ''; ta.placeholder = 'Дождитесь ответа поддержки'; }
-  } catch {} finally { btn.disabled = false; }
+    else window.resetToast?.(r.error === 'bad_image' ? 'Фото не подошло: нужен JPG, PNG, WebP или GIF' : 'Не отправилось. Попробуйте ещё раз', true);
+  } catch { window.resetToast?.('Не отправилось. Попробуйте ещё раз', true); } finally { btn.disabled = false; }
 }, true);
 document.addEventListener('keydown', (e) => { const ta = e.target.closest?.('[data-case-form] textarea'); if (ta && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ta.form.requestSubmit(); } });
 
