@@ -50,6 +50,15 @@ app.set('trust proxy', 'loopback');
 // Счётчик нагрузки для админки («Нагрузка сервера»)
 app.use(AC.meter);
 
+// Сброс кэша стилей и скриптов после каждого деплоя: /static/x.css → /static/x.css?v=<запуск>.
+// Без этого браузер до суток держит старый admin.css и показывает старую вёрстку.
+const ASSET_V = Date.now().toString(36);
+app.use((req, res, next) => {
+  const send = res.send.bind(res);
+  res.send = (body) => send(typeof body === 'string' && body.includes('/static/') ? body.replace(/(\/static\/[\w.-]+\.(?:css|js))(["'])/g, `$1?v=${ASSET_V}$2`) : body);
+  next();
+});
+
 // ---------- Базовая защита ----------
 app.use((req, res, next) => {
   res.set({

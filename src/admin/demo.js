@@ -1,6 +1,6 @@
 // DEMO для админки (разбор 11): большая история за 13 месяцев, чтобы графики, фильтры и журналы выглядели как на живой площадке.
 // Только при config.demo. Убрать перед запуском: docs/spec/LAUNCH-TODO.md.
-import { db, newId } from '../db.js';
+import { db, newId, orderNo } from '../db.js';
 import { config } from '../config.js';
 
 const H = 3_600_000; const DAY = 24 * H; const MSK = 3 * H;
@@ -65,7 +65,7 @@ function dayWeight(t) {
 
 export function ensureAdminDemo() {
   if (!config.demo) return;
-  if (db.prepare("SELECT 1 FROM site_content WHERE key = 'demo_admin_v1'").get()) return;
+  if (db.prepare("SELECT 1 FROM site_content WHERE key = 'demo_admin_v1'").get()) { demoSellerSupport(); return; }
   const t0 = Date.now(); const start = t0 - 400 * DAY;
   const users = []; const insU = db.prepare('INSERT INTO users (id, email, email_verified_at, created_at, nickname) VALUES (?,?,?,?,?)');
   db.exec('BEGIN');
@@ -221,6 +221,41 @@ export function ensureAdminDemo() {
     db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); console.error('[admin demo]', e.message); }
   demoLoadYear();
+  demoSellerSupport();
+}
+
+// Обращения продавцов в поддержку (разбор 23): живые переписки с номерами заказов «№ …» — номер копируется кликом.
+function demoSellerSupport() {
+  if (db.prepare("SELECT 1 FROM site_content WHERE key = 'demo_seller_support_v1'").get()) return;
+  const stores = db.prepare("SELECT s.id FROM stores s WHERE s.status = 'active' AND EXISTS (SELECT 1 FROM orders o WHERE o.store_id = s.id) ORDER BY s.created_at LIMIT 6").all();
+  const t0 = Date.now(); const M = 60_000;
+  const ins = db.prepare('INSERT INTO store_support (store_id, sender, body, created_at, read_at) VALUES (?,?,?,?,?)');
+  const no = (sid, k) => { const o = db.prepare('SELECT id FROM orders WHERE store_id = ? ORDER BY paid_at DESC LIMIT 1 OFFSET ?').get(sid, k); return o ? orderNo(o.id) : String(100000000 + k * 7919); };
+  // [минут назад, кто, текст]; {n0}, {n1} — номера заказов этого магазина
+  const CHATS = [
+    [[95, 'seller', 'Здравствуйте! Покупатель по заказу № {n0} открыл спор, пишет, что ключ не активируется. Я проверил, ключ рабочий, вот скрин активации на тестовом аккаунте. Что делать?'],
+      [80, 'support', 'Здравствуйте! Видим спор по № {n0}. Приложите, пожалуйста, скрин из личного кабинета поставщика, где видно, что ключ ещё не был активирован.'],
+      [42, 'seller', 'Скинул в чат заказа. И ещё по № {n1} покупатель не отвечает третий день, можно закрыть заказ?']],
+    [[300, 'seller', 'Добрый день. Не пришли деньги за заказ № {n0}, прошло уже больше 48 часов.'],
+      [270, 'support', 'Здравствуйте! По № {n0} покупатель открыл спор, поэтому деньги заморожены до решения. Как только спор закроется, они придут на баланс.'],
+      [26, 'seller', 'Понял, спасибо. А по № {n1} спора нет, но деньги тоже висят.']],
+    [[18, 'seller', 'Здравствуйте, товар по заказу № {n0} сняли с продажи, причина «Нет описания выдачи». Описание я добавил, когда вернут?']],
+    [[1440, 'seller', 'Покупатель по № {n0} просит возврат, хотя аккаунт выдан и он уже сменил пароль. Можно отказать?'],
+      [1400, 'support', 'Здравствуйте! Смена пароля подтверждает, что доступ получен. Если покупатель откроет спор, приложите скрин из чата, где он пишет, что сменил пароль. Возврат делать не нужно.'],
+      [1390, 'seller', 'Спасибо, всё понятно!'],
+      [1385, 'support', 'Обращайтесь. Хороших продаж!']],
+    [[7, 'seller', 'Здравствуйте! Хочу поднять товар из заказа № {n0} в рекламе, но пишет «Товар на проверке». Сколько обычно ждать проверку?']],
+  ];
+  db.exec('BEGIN');
+  try {
+    CHATS.forEach((msgs, i) => {
+      const sid = stores[i]?.id; if (!sid) return;
+      const n0 = no(sid, 0); const n1 = no(sid, 1);
+      for (const [ago, who, body] of msgs) ins.run(sid, who, body.replaceAll('{n0}', n0).replaceAll('{n1}', n1), t0 - ago * M, who === 'support' ? t0 - ago * M + M : null);
+    });
+    db.prepare("INSERT INTO site_content (key, value, updated_at, actor) VALUES ('demo_seller_support_v1', '1', ?, 'demo')").run(t0);
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); console.error('[admin demo seller support]', e.message); }
 }
 
 // Нагрузка: почасовая история за 13 месяцев (для периодов «год» и прошлого Нового года)

@@ -342,10 +342,9 @@
     try {
       await navigator.clipboard.writeText(b.dataset.copy);
       if (!b.classList.contains('fm-copy')) { window.copyTip?.(b); b.classList.add('is-done'); setTimeout(() => b.classList.remove('is-done'), 1400); return; }
-      // Разбор 24: код в сообщении на секунду сам становится «✓ Скопировано» (ширина не прыгает уже), потом код возвращается
-      if (b.dataset.orig == null) { b.dataset.orig = b.textContent; b.style.minWidth = `${b.getBoundingClientRect().width / (parseFloat(getComputedStyle(document.body).zoom) || 1)}px`; }
-      b.textContent = '✓ Скопировано'; b.classList.add('is-done'); clearTimeout(b._t);
-      b._t = setTimeout(() => { b.textContent = b.dataset.orig; delete b.dataset.orig; b.style.minWidth = ''; b.classList.remove('is-done'); }, 1400);
+      // Разбор 25: код не меняется, над ним на секунду маленькая подсказка «✓ Скопировано» (CSS, .fm-copy.is-done::after)
+      b.classList.remove('is-done'); void b.offsetWidth; b.classList.add('is-done'); clearTimeout(b._t);
+      b._t = setTimeout(() => b.classList.remove('is-done'), 1400);
     } catch {}
   });
 })();
@@ -684,8 +683,9 @@
       if ((k === 'dispute' || k === 'refund') && form) {
         form.kind.value = k;
         hw.querySelector('[data-hw-form-title]').textContent = k === 'refund' ? 'Запросить возврат' : 'Открыть спор';
-        const r = form.querySelector(`input[value="${go.dataset.reason || (k === 'refund' ? 'not_received' : 'not_working')}"]`); if (r) r.checked = true;
-        show('dispute'); return;
+        // Разбор 25: причина обязательна — заранее выбрана, только если человек пришёл с экрана конкретной проблемы
+        form.querySelectorAll('input[name="reason"]').forEach((x) => { x.checked = x.value === (go.dataset.reason || (k === 'refund' ? 'not_received' : '')); });
+        resetConfirm(form); show('dispute'); return;
       }
       show(k); return;
     }
@@ -704,6 +704,29 @@
     if (e.target.closest('[data-hw-close]')) close();
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && hw && !hw.hidden) close(); });
+  // Разбор 25: спор и возврат — сначала проверка причины, потом подтверждение «Да, открыть спор»
+  const err = (f, msg) => { const el = f.querySelector('[data-hw-err]'); el.textContent = msg; el.hidden = !msg; };
+  function resetConfirm(f) { f.dataset.sure = ''; f.querySelector('[data-hw-confirm]').hidden = true; f.querySelector('[data-hw-submit]').hidden = false; err(f, ''); f.querySelectorAll('.help-reasons, [data-hw-text]').forEach((x) => { x.inert = false; }); }
+  document.addEventListener('submit', (e) => {
+    const f = e.target.closest('[data-hw-form]'); if (!f) return;
+    if (f.dataset.sure === '1') { f.querySelector('[data-hw-confirm-yes]').disabled = true; return; } // подтверждено — отправляем
+    e.preventDefault();
+    const reason = f.querySelector('input[name="reason"]:checked'); const text = f.text.value.trim();
+    if (!reason) { err(f, 'Выберите причину'); return; }
+    if (reason.value === 'other' && text.length < 10) { err(f, 'Опишите, что случилось: хотя бы пару слов'); f.text.focus(); return; }
+    err(f, ''); const refund = f.kind.value === 'refund';
+    f.querySelector('[data-hw-confirm-title]').textContent = refund ? 'Запросить возврат?' : 'Открыть спор?';
+    f.querySelector('[data-hw-confirm-text]').textContent = `Причина: ${reason.closest('label').textContent.trim()}${text ? ` — «${text.length > 80 ? `${text.slice(0, 80)}…` : text}»` : ''}. Деньги не уйдут продавцу, пока поддержка не примет решение.`;
+    f.querySelector('[data-hw-confirm-yes]').textContent = refund ? 'Да, запросить возврат' : 'Да, открыть спор';
+    f.querySelector('[data-hw-submit]').hidden = true; f.querySelector('[data-hw-confirm]').hidden = false; f.dataset.sure = '1';
+    f.querySelectorAll('.help-reasons, [data-hw-text]').forEach((x) => { x.inert = true; });
+  });
+  document.addEventListener('click', (e) => {
+    const no = e.target.closest('[data-hw-confirm-no]'); if (no) { resetConfirm(no.closest('[data-hw-form]')); return; }
+    const ask = e.target.closest('[data-close-ask]'); if (ask) { ask.hidden = true; ask.closest('form').querySelector('[data-close-confirm]').hidden = false; return; }
+    const cn = e.target.closest('[data-close-no]'); if (cn) { const f = cn.closest('form'); f.querySelector('[data-close-confirm]').hidden = true; f.querySelector('[data-close-ask]').hidden = false; }
+  });
+  document.addEventListener('change', (e) => { const f = e.target.closest('[data-hw-form]'); if (f && e.target.name === 'reason') { err(f, ''); f.text.placeholder = e.target.value === 'other' ? 'Опишите, что случилось (обязательно)' : 'Коротко опишите, что не так'; } });
 })();
 
 // Длинная инструкция раскрывается на месте; «Детали заказа» в шапке чата — плавная прокрутка вниз

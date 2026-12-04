@@ -169,10 +169,11 @@ function toView(o) {
     slug,
     title: o.title || row?.title || raw.title || (o.external_product_id ? `Товар Digiseller ${o.external_product_id}` : 'Товар'),
     image: images[0] || null,
-    store: raw.store || o.store_name || config.brand,
+    // разбор 25: у примеров заказов продавец тот же, что на странице товара (раньше в чате был GiftHub, а на товаре Pixel Store)
+    store: (o.source === 'demo' && row?.demo_seller?.name) || raw.store || o.store_name || config.brand,
     storeId: o.store_id || null,
     // у демо-заказов магазин записан только названием — находим его, чтобы работала кнопка «В магазин продавца»
-    storeSlug: o.store_slug || raw.store_slug || (raw.store ? db.prepare("SELECT slug FROM stores WHERE name = ? AND status = 'active'").get(raw.store)?.slug : null) || null,
+    storeSlug: o.store_slug || raw.store_slug || (raw.store && !(o.source === 'demo' && row?.demo_seller) ? db.prepare("SELECT slug FROM stores WHERE name = ? AND status = 'active'").get(raw.store)?.slug : null) || null,
     variant: raw.variant || null,
     amount: o.amount,
     currency: o.currency || 'RUB',
@@ -357,7 +358,7 @@ export function seedDemoOrders(userId) {
   ];
   const fresh = !db.prepare("SELECT 1 FROM orders WHERE user_id = ? AND source = 'demo' LIMIT 1").get(userId);
   // DEMO (убрать перед запуском, см. docs/spec/LAUNCH-TODO.md): новому аккаунту сразу 3 товара в избранном
-  if (fresh) { const ins = db.prepare('INSERT OR IGNORE INTO favorites (user_id, product_slug, created_at) VALUES (?,?,?)'); const ls = db.prepare("SELECT slug FROM store_products WHERE title LIKE 'GTA Online: прокачка аккаунта%' AND status = 'active' LIMIT 1").get()?.slug; [ls, 'demo-1', 'demo-15', 'demo-14'].filter(Boolean).forEach((sl, i) => { if (productExists(sl)) ins.run(userId, sl, t - i); }); }
+  if (fresh) { const ins = db.prepare('INSERT OR IGNORE INTO favorites (user_id, product_slug, created_at) VALUES (?,?,?)'); const ls = db.prepare("SELECT slug FROM store_products WHERE title LIKE 'GTA Online: прокачка аккаунта%' AND status = 'active' LIMIT 1").get()?.slug; [ls, 'demo-1', 'demo-15', 'demo-14', 'demo-6'].filter(Boolean).forEach((sl, i) => { if (productExists(sl)) ins.run(userId, sl, t - i); }); }
   const has = db.prepare("SELECT 1 FROM orders WHERE source = 'demo' AND external_id = ?");
   tx(() => items.forEach((it, i) => {
     if (has.get(`${userId}:${i}`)) return;
@@ -541,20 +542,27 @@ db.exec(`CREATE TRIGGER IF NOT EXISTS disp_refunded AFTER UPDATE OF status ON or
   BEGIN UPDATE order_disputes SET status = 'buyer' WHERE order_id = NEW.id AND status = 'open'; END`);
 export const DISPUTE_REASONS = { not_received: 'Товар не пришёл', not_working: 'Не работает', mismatch: 'Не соответствует описанию', other: 'Другое' };
 const H = 3_600_000; // сроки — из настроек админки
-const H24 = () => Number(setting('buyer_refund_after_hours')) * H; const H48 = () => Number(setting('buyer_dispute_hours')) * H;
+const H24 = () => Number(setting('buyer_refund_after_hours')) * H; const DISPUTE_MS = () => (Number(setting('buyer_dispute_days')) || 30) * 24 * H;
 // Какие действия доступны покупателю прямо сейчас
 // Спор: личная переписка покупателя с поддержкой (продавец её не видит). Таблица case_msgs — src/admin/core.js
 export const caseMsgs = (orderId, side) => { try { return db.prepare('SELECT sender, body, created_at FROM case_msgs WHERE order_id = ? AND side = ? ORDER BY id').all(orderId, side); } catch { return []; } };
+// Разбор 25 (решение Arthur): заказ выполняется в течение суток, 48 ч — холд на проверку. Спор открывают по выданному
+// или завершённому заказу в течение 30 дней после выдачи. Открыть можно один раз и один раз открыть снова после закрытия.
+try { db.exec('ALTER TABLE order_disputes ADD COLUMN opens INTEGER NOT NULL DEFAULT 1'); } catch {}
+export const disputeDays = () => Number(setting('buyer_dispute_days')) || 30; const DISPUTE_MAX_OPENS = 2;
 export function helpActions(o) {
   const d = db.prepare('SELECT * FROM order_disputes WHERE order_id = ?').get(o.id);
   const t = now();
-  // спор закрыт без возврата — покупатель может открыть его снова, пока заказ не завершён
-  const dAt = o.deliveredAt ? Date.parse(o.deliveredAt) : 0;
-  if (d) return { dispute: d, support: caseMsgs(o.id, 'buyer'), canDispute: d.status !== 'open' && o.status === 'delivered' && (!dAt || t - dAt < H48()), canClose: d.status === 'open' };
+  const base = o.deliveredAt ? Date.parse(o.deliveredAt) : (o.paidAt ? Date.parse(o.paidAt) : 0);
+  const inWindow = ['delivered', 'completed'].includes(o.status) && (!base || t - base < DISPUTE_MS());
+  const late = ['delivered', 'completed'].includes(o.status) && !inWindow;
+  if (d) {
+    const usedUp = (d.opens || 1) >= DISPUTE_MAX_OPENS;
+    return { dispute: d, support: caseMsgs(o.id, 'buyer'), canDispute: d.status === 'closed' && inWindow && !usedUp, canClose: d.status === 'open', late, usedUp: d.status !== 'open' && usedUp, days: disputeDays() };
+  }
   const paidAt = o.paidAt ? Date.parse(o.paidAt) : 0;
-  const deliveredAt = o.deliveredAt ? Date.parse(o.deliveredAt) : 0;
   return {
-    canDispute: o.status === 'delivered' && (!deliveredAt || t - deliveredAt < H48()),
+    canDispute: inWindow, late, days: disputeDays(),
     canRefund: o.status === 'paid' && paidAt && t - paidAt >= H24(),
     slaLeft: o.status === 'paid' && paidAt ? Math.max(0, H24() - (t - paidAt)) : 0,
   };
@@ -565,11 +573,12 @@ export function openDispute(userId, orderId, { kind, reason, text }) {
   const o = r.order; const a = helpActions(o);
   if (a.dispute && !(kind === 'dispute' && a.canDispute)) return { ok: false, error: 'exists' };
   if (!DISPUTE_REASONS[reason]) return { ok: false, error: 'reason' };
+  if (reason === 'other' && String(text || '').trim().length < 10) return { ok: false, error: 'text' }; // «Другое» — только с описанием
   if (kind === 'dispute' ? !a.canDispute : kind === 'refund' ? !a.canRefund : true) return { ok: false, error: 'not_allowed' };
   const body = String(text || '').trim().slice(0, 2000) || null;
   const t = now();
   tx(() => {
-    if (a.dispute) db.prepare("UPDATE order_disputes SET kind = ?, reason = ?, text = ?, prev_status = ?, status = 'open', closed_at = NULL, created_at = ? WHERE order_id = ?").run(kind, reason, body, o.status, t, o.id);
+    if (a.dispute) db.prepare("UPDATE order_disputes SET kind = ?, reason = ?, text = ?, prev_status = ?, status = 'open', closed_at = NULL, closed_by = NULL, opens = opens + 1, created_at = ? WHERE order_id = ?").run(kind, reason, body, o.status, t, o.id);
     else db.prepare('INSERT INTO order_disputes (order_id, user_id, kind, reason, text, prev_status, created_at) VALUES (?,?,?,?,?,?,?)').run(o.id, userId, kind, reason, body, o.status, t);
     db.prepare("UPDATE orders SET status = 'dispute', updated_at = ? WHERE id = ?").run(t, o.id);
     // разбор 22: короткая служебная строка; покупатель её не видит (kind = 'dispute_open'), видят продавец и поддержка

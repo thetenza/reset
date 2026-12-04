@@ -4047,7 +4047,7 @@ input[type="search"]::-webkit-search-cancel-button:hover { opacity: .9; }
 .cva-rest { gap: 4px; font-weight: 600; color: var(--muted) !important; }
 .cva-rest:hover { color: var(--text) !important; }
 .cva-rest svg { width: 16px; height: 16px; flex: none; }
-.fm-copy { text-align: center; } .fm-copy.is-done { font-family: Onest, system-ui, sans-serif; font-weight: 600; }
+.fm-copy { text-align: center; }
 .fm-copy { display: inline-block; }
 /* «Показать инструкцию» и «Детали заказа»: мягкие серые волны (как у спора, но слабее и серые) вместо мигающей рамки */
 .conv .msg-instr.is-blink, .conv .conv-order.is-blink { animation: none !important; outline: 0 !important; position: relative; overflow: visible !important; }
@@ -4058,3 +4058,29 @@ input[type="search"]::-webkit-search-cancel-button:hover { opacity: .9; }
 /* Длинные ссылки и слова без пробелов (как пишут продавцы с других площадок) переносятся и не растягивают страницу */
 .cp-desc-text, .pp-about-body, .msg-b, .cp-goods, .msg-details, .rv-text, .review p, .hw-box p, .sup-done p, .instr, [data-instr-text] { overflow-wrap: anywhere; word-break: normal; }
 .od-main, .od-grid > *, .conv, .conv-body, .msg-details { min-width: 0; }
+
+/* ===== Разбор 25 ===== */
+/* Спор: причина обязательна, подтверждение перед открытием и закрытием */
+.hw-label { margin: 4px 0 6px; font-size: .84rem; font-weight: 600; } .hw-label span { margin-left: 6px; font-weight: 500; color: var(--muted); }
+.hw-err { margin: 6px 0 0; font-size: .84rem; color: #d92d3a; } :root[data-theme="dark"] .hw-err { color: #ff6b75; }
+.hw-confirm, .case-close-ask { margin-top: 10px; padding: 14px; border-radius: 14px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.hw-confirm[hidden], .case-close-ask[hidden], [data-close-ask][hidden], [data-hw-submit][hidden] { display: none !important; }
+.hw-confirm b, .case-close-ask b { display: block; font-size: .98rem; } .hw-confirm p, .case-close-ask p { margin: 6px 0 12px; font-size: .88rem; color: var(--muted); overflow-wrap: anywhere; }
+.hw-confirm .hw-actions, .case-close-ask .hw-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* «Поддержка по спору» у покупателя: длинный текст переносится, блок не растягивается */
+.od-side, .od-grid > *, .case-box, .case-form, .case-list { min-width: 0; max-width: 100%; }
+.case-form textarea { min-width: 0; width: 100%; overflow-wrap: anywhere; white-space: pre-wrap; }
+.case-m { overflow-wrap: anywhere; }
+/* Промокод: код не меняется, над ним маленькая подсказка с зелёной галочкой «Скопировано» в одну строку */
+button.fm-copy.is-done, :root[data-theme="dark"] button.fm-copy.is-done { color: inherit; border-style: dashed; border-color: color-mix(in srgb, var(--text) 30%, transparent); background: color-mix(in srgb, var(--text) 6%, transparent); }
+button.fm-copy.is-done::after { content: "Скопировано" !important; position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); z-index: 5; white-space: nowrap; pointer-events: none;
+  padding: 5px 9px 5px 24px; border-radius: 8px; font: 600 .74rem/1 Onest, system-ui, sans-serif; color: var(--text); background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316a34a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") 8px 50% / 12px no-repeat;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .12), 0 0 0 1px var(--border); animation: fmTip .15s ease-out; }
+@keyframes fmTip { from { opacity: 0; transform: translate(-50%, 3px); } }
+/* Каталог: подписи популярных — всегда место под 2 строки, поэтому линия-разделитель на одной высоте во всех разделах */
+.cva-tile > span:last-child { min-height: 2.4em; }
+/* «Ещё N категорий» — маленькая кнопка справа под списком */
+.cva-foot { display: flex; justify-content: flex-end; margin-top: 6px; }
+.cva-foot .cva-rest { display: inline-flex; align-items: center; gap: 2px; padding: 5px 8px 5px 12px; border-radius: 99px; font-size: .8rem; font-weight: 600; color: var(--muted) !important; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.cva-foot .cva-rest:hover { color: var(--text) !important; background: color-mix(in srgb, var(--text) 9%, transparent); }
+.cva-foot .cva-rest svg { width: 14px; height: 14px; }

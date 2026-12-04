@@ -242,26 +242,15 @@ document.addEventListener('click', (e) => {
     A.querySelectorAll('[data-cv-tab]').forEach((t) => t.classList.toggle('is-on', t.dataset.cvTab === i));
     A.querySelectorAll('[data-cv-pane]').forEach((p) => { p.hidden = p.dataset.cvPane !== i; });
   };
-  // Разбор 24: «прицел» как в больших меню магазинов. Если мышь идёт к правой части окна (к играм),
-  // разделы по пути не переключаются. Если ведут вверх-вниз по списку или остановились на разделе — переключается сразу.
-  const nav = A.querySelector('.cva-secs'); const panes = A.querySelector('.cva-panes');
-  let pts = []; let tm = 0;
-  const aiming = () => {
-    if (pts.length < 2) return false;
-    const a = pts[0]; const b = pts[pts.length - 1]; const dx = b.x - a.x; const dy = b.y - a.y;
-    if (dx <= 0) return false;
-    const r = panes.getBoundingClientRect(); const ang = Math.atan2(dy, dx);
-    const up = Math.atan2(r.top - b.y, r.left - b.x); const down = Math.atan2(r.bottom - b.y, r.left - b.x);
-    return ang >= up - 0.12 && ang <= down + 0.12;
-  };
+  // Разбор 25: раздел меняется, только когда мышь явно остановилась на нём (~0,1 с без движения).
+  // Пока мышь едет — вбок, наискосок к категориям или обратно к списку — ничего не переключается.
+  const nav = A.querySelector('.cva-secs'); let tm = 0; let ax = 0; let ay = 0;
   nav.addEventListener('mousemove', (e) => {
-    const now = performance.now(); pts.push({ x: e.clientX, y: e.clientY, t: now }); pts = pts.filter((q) => now - q.t < 120).slice(-3);
-    const t = e.target.closest('[data-cv-tab]'); clearTimeout(tm);
-    if (!t || t.classList.contains('is-on')) return;
-    if (!aiming()) { tab(t.dataset.cvTab); return; }
-    tm = setTimeout(() => tab(t.dataset.cvTab), 110); // мышь остановилась на разделе — открываем его
+    if (Math.abs(e.clientX - ax) < 3 && Math.abs(e.clientY - ay) < 3) return; // дрожание руки не сбрасывает ожидание
+    ax = e.clientX; ay = e.clientY; clearTimeout(tm);
+    tm = setTimeout(() => { const t = document.elementFromPoint(ax, ay)?.closest('[data-cv-tab]'); if (t && A.contains(t) && !t.classList.contains('is-on')) tab(t.dataset.cvTab); }, 110);
   });
-  nav.addEventListener('mouseleave', () => { clearTimeout(tm); pts = []; });
+  nav.addEventListener('mouseleave', () => clearTimeout(tm));
   A.querySelectorAll('[data-cv-tab]').forEach((t) => {
     t.addEventListener('click', (e) => { if (!t.classList.contains('is-on')) { e.preventDefault(); tab(t.dataset.cvTab); } });
   });
