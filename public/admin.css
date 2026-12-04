@@ -232,7 +232,7 @@ a.ad-kpi:hover { border-color: var(--ad-line2); }
 .ad-q-i.is-late .ad-q-wait { color: #e03a3a; }
 .ad-q-p { font-size: .82rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
 .ad-q-empty { text-align: center; padding: 30px 10px; }
-.ad-ws-empty { grid-column: span 2; display: grid; place-content: center; justify-items: center; text-align: center; gap: 8px; padding: 40px; color: var(--muted); }
+.ad-ws-empty { grid-column: 2 / -1; display: grid; place-content: center; justify-items: center; text-align: center; gap: 8px; padding: 40px; color: var(--muted); }
 .ad-ws-empty svg { width: 36px; height: 36px; } .ad-ws-empty b { color: var(--text); font-size: 1.1rem; } .ad-ws-empty p { max-width: 420px; margin: 0; }
 .ad-ws-chat { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--sz-bg); }
 .ad-ws-h { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--sz-line); background: var(--sz-panel); min-height: 64px; box-sizing: border-box; }
@@ -1069,3 +1069,11 @@ body.ad-body, body.ad-body .sz-main { background: var(--bg); }
 .ad-vbox { padding: 4px 0 12px 12px; }
 .ad-reopen { white-space: normal; height: auto; padding: 10px 14px; line-height: 1.25; gap: 8px; }
 .ad-reopen svg { flex: none; }
+
+/* Разбор 23: ничего не переносится и не вылезает вбок при ширине 1280–1440 */
+.ad-ws-tabs { padding: 0 4px; }
+.ad-ws-tabs a { flex: 1 1 auto; min-width: 0; padding: 10px 2px; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1400px) { .ad-ws-tabs a { font-size: .8rem; } }
+.ad-ws-ht > span { min-width: 0; white-space: nowrap; overflow: hidden; }
+.ad-ws-ht > span > :last-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ad-q-r2 .ad-q-sub { flex: 1 1 auto; min-width: 0; }

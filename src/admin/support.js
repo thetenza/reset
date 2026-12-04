@@ -145,16 +145,16 @@ adminV2.get('/support', (req, res) => {
       <span class="ad-q-r2"><span class="ad-q-sub">${TYPE[x.type].label} · ${x.sub}</span>${verdictOf(x) ? html`<span class="ad-vpill ${verdictOf(x)[1]}">${verdictOf(x)[0]}</span>` : ''}${x.state === 'us' ? html`<span class="ad-q-wait" data-tip="Ждёт ответа">${waitText(x.wait)}</span>` : ''}</span>
       <span class="ad-q-p">${x.assignee ? html`<i class="ad-dot c-${AC.staffOf(x.assignee).color}" data-tip="${AC.staffOf(x.assignee).nick}"></i>` : ''}${(x.preview || '').slice(0, 90)}</span></span></a>`;
   const center = cur ? caseView(req, cur, base, L) : html`<div class="ad-ws-empty"><div class="ad-ws-empty-in">${A.head}<b>Выберите обращение слева</b><p>Сверху — те, кто ждёт дольше всех. Ответили клиенту — обращение уходит во «Ждём клиента». Клиент написал снова — возвращается наверх.</p>
-      ${P.type === 'dispute' ? html`<button type="button" class="sz-btn sz-btn-line ad-ws-new" data-modal-open="newdisp">${A.scale} Открыть спор самостоятельно</button>
+      ${html`<button type="button" class="sz-btn sz-btn-line ad-ws-new" data-modal-open="newdisp">${A.scale} Открыть спор самостоятельно</button>
       ${modalTpl('newdisp', 'Открыть спор по заказу', html`<p class="sz-muted">Обычно спор открывает покупатель. Откройте сами, если покупатель написал в поддержку, а не в спор, или вы заметили проблему. Деньги продавца заморозятся до решения. Продавец увидит в чате заказа строку «По заказу открыт спор», покупатель её не видит.</p>
         <label class="sz-field"><span>Номер заказа</span><input name="no" required inputmode="numeric" maxlength="20" placeholder="Например: 223106182" autocomplete="off"></label>
         <label class="sz-field"><span>Причина</span><select name="why">${Object.entries(DISPUTE_REASONS).map(([k, t]) => html`<option value="${k}">${t}</option>`)}</select></label>
-        <label class="sz-field"><span>Что случилось <small class="sz-muted">— необязательно, видит только поддержка</small></span><textarea name="text" rows="3" maxlength="1000" data-grow placeholder="Например: покупатель написал на почту, что ключ не активируется"></textarea></label>`, '/admin/support/dispute/new', 'Открыть спор')}` : ''}</div></div>`;
+        <label class="sz-field"><span>Что случилось <small class="sz-muted">— необязательно, видит только поддержка</small></span><textarea name="text" rows="3" maxlength="1000" data-grow placeholder="Например: покупатель написал на почту, что ключ не активируется"></textarea></label>`, '/admin/support/dispute/new', 'Открыть спор')}`}</div></div>`;
   send(req, res, { title: P.type === 'dispute' ? 'Споры' : 'Обращения', active: P.type === 'dispute' ? 'disputes' : 'support', bare: true, body: html`
     <div class="ad-ws ${cur ? 'has-open' : ''} ${cur && ['dispute', 'refund'].includes(cur.type) ? 'is-dispute' : ''}">
       <aside class="ad-ws-q">
 <div class="ad-ws-top"><form class="ad-ws-search" method="get" action="${base}"><input type="hidden" name="type" value="${P.type}"><input type="hidden" name="mine" value="${P.mine}"><input type="hidden" name="state" value="${P.state}">
-          <label class="sz-search-in">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Почта, номер заказа, текст" data-debounce aria-label="Поиск обращений"></label></form>
+          <label class="sz-search-in">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Почта, № заказа, текст" data-debounce aria-label="Поиск обращений"></label></form>
         <a href="${qs(base, { ...L, mine: P.mine ? '' : '1' })}" class="ad-mine ${P.mine ? 'is-on' : ''}" role="checkbox" aria-checked="${P.mine ? 'true' : 'false'}" data-tip="Фильтр: показать только обращения, которые взяли вы (или решили сами)"><i>${I.check}</i>Мои</a></div>
         <nav class="ad-chips">${[['', 'Все'], ['buyer', 'Покупатели'], ['seller', 'Продавцы'], ['dispute', 'Споры']].map(([k, t]) => html`<a href="${qs(base, { ...L, type: k })}" class="ad-chip-f ${P.type === k ? 'is-on' : ''}">${t}${tc(k) ? html`<i>${tc(k)}</i>` : ''}</a>`)}
           </nav>
@@ -221,7 +221,7 @@ function caseView(req, x, base, L) {
           ${!isDispute ? html`<form method="post" action="/admin/support/done"><input type="hidden" name="ref" value="${ref}"><input type="hidden" name="ret" value="${qs(base, { ...L, open: ref })}">
             ${done ? html`<button class="sz-btn sz-btn-line" name="v" value="0">Открыть снова</button>` : html`<button class="sz-btn sz-btn-ink" name="v" value="1">${I.check} Решено</button>`}</form>` : ''}
         </div></header>
-      ${isDispute ? disputeCenter(req, x, base, L, tpls, open) : html`${chatHtml(msgs.map((m) => ({ ...m, body: m.note ? `${m.body}\n\n— ${m.note}` : m.body })))}
+      ${isDispute ? disputeCenter(req, x, base, L, tpls, open) : html`${chatHtml(msgs.map((m) => ({ ...m, body: m.note ? `${m.body}\n\n— ${m.note}` : m.body })), { legend: x.type !== 'seller' })}
       ${composer(ref, qs(base, { ...L, open: ref }), tpls, '/admin/support/reply', x.type === 'buyer' ? 'Ответ на почту клиента, «/» — шаблоны' : 'Ответ продавцу. «/» — шаблоны')}`}
     </section>
     <aside class="ad-ws-side">
