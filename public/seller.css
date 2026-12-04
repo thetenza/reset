@@ -2909,3 +2909,6 @@ details.sc-dispute.is-closed > summary { flex-wrap: nowrap !important; }
 details.sc-dispute.is-closed > summary > svg { flex: none; }
 details.sc-dispute.is-closed.is-lost { background: color-mix(in srgb, #e5484d 9%, transparent) !important; }
 details.sc-dispute.is-closed.is-lost > summary > svg:first-child { color: #e5484d !important; }
+/* Разбор 27: отступ между строкой «Спор закрыт…» и окном поддержки — свободнее */
+details.sc-dispute.is-closed[open] > summary { margin-bottom: 10px; }
+.sz-body .sc-last-row .sz-n.is-fading { transition: opacity .2s ease, transform .2s ease !important; }

@@ -368,7 +368,10 @@ const TEST_PUSH = [['order', 'Новый заказ', 'GTA VI ключ PlayStati
 function testPush(store) {
   if (!(config.isPreview || config.demo)) return;
   const t = testAt.get(store.id) || 0; if (Date.now() - t < 30_000) return;
-  if (t) { const [k, title, text] = TEST_PUSH[Math.floor(Math.random() * TEST_PUSH.length)]; event(store.id, k, title, text); }
+  // разбор 27: у тестового уведомления тоже есть настоящий заказ магазина — клик ведёт в его чат, как у боевых
+  if (t) { const [k, title, text] = TEST_PUSH[Math.floor(Math.random() * TEST_PUSH.length)];
+    const oid = ['order', 'chat', 'dispute', 'review'].includes(k) ? db.prepare("SELECT id FROM orders WHERE store_id = ? AND status IN ('paid','delivered','completed','dispute') ORDER BY RANDOM() LIMIT 1").get(store.id)?.id || null : null;
+    event(store.id, k, title, text, oid); }
   testAt.set(store.id, Date.now());
 }
 // разбор 21: уведомление без заказа ведёт туда, о чём оно (вывод — в выводы, склад — в товары)

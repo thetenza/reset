@@ -1533,7 +1533,7 @@ document.addEventListener('submit', (e) => { const box = e.target.closest?.('.ca
     const d = a.querySelector('.sc-ava-disp.has-new:not(.is-dot-fading)');
     if (d) { d.classList.add('is-dot-fading'); setTimeout(() => d.classList.add('is-dot-gone'), 1000); setTimeout(() => d.classList.remove('has-new', 'is-dot-fading', 'is-dot-gone'), 1700); }
     const n = a.querySelector('.sc-last-row .sz-n:not(.is-fading)');
-    if (n) { n.classList.add('is-fading'); setTimeout(() => { n.classList.add('is-gone'); a.classList.remove('is-unread'); setTimeout(() => n.remove(), 650); }, 1000); }
+    if (n) { n.classList.add('is-fading'); setTimeout(() => { n.classList.add('is-gone'); a.classList.remove('is-unread'); setTimeout(() => n.remove(), 220); }, 250); } // разбор 27: счётчик — быстро, как в Telegram
   };
   const strip = (a) => { a.querySelector('.sc-ava-disp.is-closed')?.remove(); a.querySelector('.sc-ava-disp.has-new')?.classList.remove('has-new'); a.querySelector('.sc-last-row .sz-n')?.remove(); a.classList.remove('is-unread'); };
   const run = () => {
