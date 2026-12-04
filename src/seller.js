@@ -1373,7 +1373,7 @@ export function deletePayoutAccount(store, id) {
   return db.prepare('DELETE FROM store_payout_accounts WHERE id = ? AND store_id = ?').run(String(id || ''), store.id).changes > 0;
 }
 const DETAILS_RE = { card: /^\d{16,19}$/, sbp: /^\+?\d{10,12}$/, usdt: /^T[1-9A-HJ-NP-Za-km-z]{33}$/ };
-const DETAILS_ERR = { card: 'Номер карты — 16–19 цифр.', sbp: 'Телефон для СБП — например, +79001234567.', usdt: 'Адрес кошелька TRC-20 начинается с T и состоит из 34 символов.' };
+const DETAILS_ERR = { card: 'Номер карты — 16–19 цифр.', sbp: 'Телефон для СБП — например, +79001234567.', usdt: 'Адрес TRC20 начинается с T и состоит из 34 латинских букв и цифр. Скопируйте его из кошелька или биржи.' };
 
 export function requestPayout(store, body) {
   const amount = num(body.amount);
