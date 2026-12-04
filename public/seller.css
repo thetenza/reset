@@ -2912,3 +2912,4 @@ details.sc-dispute.is-closed.is-lost > summary > svg:first-child { color: #e5484
 /* Разбор 27: отступ между строкой «Спор закрыт…» и окном поддержки — свободнее */
 details.sc-dispute.is-closed[open] > summary { margin-bottom: 10px; }
 .sz-body .sc-last-row .sz-n.is-fading { transition: opacity .2s ease, transform .2s ease !important; }
+.sz-link .sz-n.is-fading { transition: opacity .2s ease, transform .2s ease; } .sz-link .sz-n.is-gone { opacity: 0; transform: scale(.6); }
