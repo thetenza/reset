@@ -339,7 +339,14 @@
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-copy]'); if (!b) return;
     // разбор 21: у кода в сообщении одно «Скопировано» — сама плашка на секунду становится зелёной с галочкой
-    try { await navigator.clipboard.writeText(b.dataset.copy); if (!b.classList.contains('fm-copy')) window.copyTip?.(b); b.classList.add('is-done'); setTimeout(() => b.classList.remove('is-done'), 1400); } catch {}
+    try {
+      await navigator.clipboard.writeText(b.dataset.copy);
+      if (!b.classList.contains('fm-copy')) { window.copyTip?.(b); b.classList.add('is-done'); setTimeout(() => b.classList.remove('is-done'), 1400); return; }
+      // Разбор 24: код в сообщении на секунду сам становится «✓ Скопировано» (ширина не прыгает уже), потом код возвращается
+      if (b.dataset.orig == null) { b.dataset.orig = b.textContent; b.style.minWidth = `${b.getBoundingClientRect().width / (parseFloat(getComputedStyle(document.body).zoom) || 1)}px`; }
+      b.textContent = '✓ Скопировано'; b.classList.add('is-done'); clearTimeout(b._t);
+      b._t = setTimeout(() => { b.textContent = b.dataset.orig; delete b.dataset.orig; b.style.minWidth = ''; b.classList.remove('is-done'); }, 1400);
+    } catch {}
   });
 })();
 

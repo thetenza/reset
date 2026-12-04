@@ -123,7 +123,8 @@ function catalogPop(categories) {
       <div class="cva-panes">${cats.map((c, i) => html`<section class="cva-pane" data-cv-pane="${i}"${i ? raw(' hidden') : ''}>
         <div class="cva-hrow"><b class="cva-h">${c.name}</b><a class="cva-all" href="/c/${c.slug}">Все ${c.subs.length} ${plural(c.subs.length, 'категория', 'категории', 'категорий')} ${icon.chevR}</a></div>
         <div class="cva-pop">${c.subs.slice(0, 7).map((x, k) => html`<a class="cva-tile" href="/c/${x.slug}">${cvIco(x, k, true)}<span>${x.name}</span></a>`)}</div>
-        ${c.subs.length > 7 ? html`<div class="cva-list">${c.subs.slice(7, 22).map((x, k) => html`<a class="cv-lnk" href="/c/${x.slug}">${cvIco(x, k + 7)}<span>${x.name}</span></a>`)}</div>` : ''}
+        ${c.subs.length > 7 ? (() => { const more = c.subs.length > 22 ? c.subs.length - 21 : 0; const list = c.subs.slice(7, more ? 21 : 22); // разбор 24: последняя клетка списка — «Ещё N»
+          return html`<div class="cva-list">${list.map((x, k) => html`<a class="cv-lnk" href="/c/${x.slug}">${cvIco(x, k + 7)}<span>${x.name}</span></a>`)}${more ? html`<a class="cv-lnk cva-rest" href="/c/${c.slug}"><span>Ещё ${more} ${plural(more, 'категория', 'категории', 'категорий')}</span>${icon.chevR}</a>` : ''}</div>`; })() : ''}
       </section>`)}</div>
     </div>
   </div>`;
@@ -249,7 +250,7 @@ export function productCard(p) {
         : p.live ? html`<div class="pcard-price">${formatPrice(p.live.price, p.live.currency).replace(',00', '')}${p.live.discount ? html` <s class="pcard-old">${formatPrice(p.live.fullPrice, p.live.currency).replace(',00', '')}</s>` : ''}</div>` : ''}
       <a class="pcard-title" href="${href}">${p.title}</a>
       <div class="pcard-sales">${sold ? salesShort(p.sales) : p.row.kind || ''}</div>
-      <a class="btn btn-buy" href="${href}">${p.state === 'available' ? 'Купить' : 'Подробнее'}</a>
+      <a class="btn btn-buy" href="${href}">${p.state === 'available' ? 'Купить' : p.state === 'unavailable' ? 'Недоступен' : 'Подробнее'}</a>
     </div>
   </article>`;
 }
@@ -1278,6 +1279,8 @@ function helpWizard(o, h = {}, inChat = false) {
     ['not_received', 'Товар не пришёл'], ['not_working', 'Товар не работает'], ['mismatch', 'Не соответствует описанию'],
     ['silent', 'Продавец не отвечает или не решил проблему'], ['support', 'Связаться с поддержкой'], ['other', 'Другой вопрос'],
   ];
+  // Разбор 24: спор виден прямо в списке. Если открыть его пока нельзя — экран объясняет, когда можно и что делать сейчас
+  const disputeItem = d?.status === 'open' ? '' : html`<button type="button" class="hw-item hw-item-dispute" data-hw-go="${h.canDispute ? 'dispute' : 'dispute_info'}"><span>${icon.shield || ''}Открыть спор</span>${icon.chevR}</button>`;
   const modal = html`<div class="hw" data-hw hidden>
   <div class="hw-backdrop" data-hw-close></div>
   <div class="hw-box" role="dialog" aria-modal="true" aria-label="Помощь с товаром">
@@ -1285,7 +1288,7 @@ function helpWizard(o, h = {}, inChat = false) {
     <section class="hw-step" data-hw-step="menu">
       <h2>Помощь с товаром</h2>
       ${d ? html`<div class="hw-state"><b>${d.kind === 'dispute' ? 'Спор открыт' : 'Запрос на возврат отправлен'}</b><p>Причина: ${REASONS[d.reason] || d.reason}. Поддержка разберётся и ответит на почту. Пока идёт разбор, деньги не уходят продавцу.</p></div>` : html`<p class="hw-sub">Что случилось?</p>`}
-      <div class="hw-list">${sits.map(([k, v]) => html`<button type="button" class="hw-item" data-hw-go="${k}"><span>${v}</span>${icon.chevR}</button>`)}</div>
+      <div class="hw-list">${sits.map(([k, v]) => html`<button type="button" class="hw-item" data-hw-go="${k}"><span>${v}</span>${icon.chevR}</button>`)}${disputeItem}</div>
     </section>
     ${step('not_received', 'Товар не пришёл', html`
       <p>${o.status === 'paid' ? 'Продавец выдаёт товар вручную. Напишите ему в чат и уточните срок.' : 'Проверьте блок «Ваш товар» — данные и инструкция лежат там. Если их нет, напишите продавцу в чат.'}</p>
@@ -1296,14 +1299,20 @@ function helpWizard(o, h = {}, inChat = false) {
     ${step('not_working', 'Товар не работает', html`
       <p>Напишите продавцу, что именно не работает, и приложите скриншот. Продавец поможет разобраться или заменит товар.</p>
       <button type="button" class="hw-btn hw-btn-ink hw-wide" data-hw-chat>${icon.chat} Написать продавцу</button>
+      ${h.canDispute ? html`<button type="button" class="hw-btn hw-wide" data-hw-go="dispute" data-reason="not_working">Открыть спор</button>` : ''}
       ${silent}`)}
     ${step('mismatch', 'Не соответствует описанию', html`
       <p>Напишите продавцу: процитируйте описание товара и покажите скриншотом, что получили на деле. Так продавцу проще заменить товар или вернуть деньги.</p>
       <div class="hw-actions"><button type="button" class="hw-btn" data-hw-desc>Открыть описание</button><button type="button" class="hw-btn hw-btn-ink" data-hw-chat>${icon.chat} Написать продавцу</button></div>
+      ${h.canDispute ? html`<button type="button" class="hw-btn hw-wide" data-hw-go="dispute" data-reason="mismatch">Открыть спор</button>` : ''}
       ${silent}`)}
     ${step('silent', 'Продавец не отвечает или не решил проблему', html`
       <p>${h.canDispute ? 'Откройте спор: поддержка проверит переписку и заказ и примет решение. Пока идёт разбор, деньги не уходят продавцу.' : 'Напишите в поддержку: мы проверим переписку и заказ. Пока идёт разбор, деньги не уходят продавцу.'}</p>
       <div class="hw-actions">${disputeBtn('not_working')}${supBtn(h.canDispute ? 'hw-btn' : 'hw-btn hw-btn-ink')}</div>`)}
+    ${step('dispute_info', 'Открыть спор', html`
+      <p>${o.status === 'paid' ? 'Спор можно открыть после того, как продавец выдаст товар: в течение 48 часов, если товар не работает или не соответствует описанию.' : 'Срок для спора по этому заказу прошёл: спор открывают в течение 48 часов после выдачи товара.'}</p>
+      <p class="hw-note">${o.status === 'paid' ? 'Пока заказ не выполнен, деньги не уходят продавцу.' : 'Если проблема осталась, напишите в поддержку — мы проверим заказ.'}</p>
+      <div class="hw-actions">${h.canRefund ? html`<button type="button" class="hw-btn" data-hw-go="refund">Запросить возврат</button>` : ''}${supBtn(h.canRefund ? 'hw-btn' : 'hw-btn hw-btn-ink')}</div>`)}
     ${step('support', 'Связаться с поддержкой', html`
       <p>Пишите в поддержку, если:</p>
       <ul class="hw-ul"><li>продавец не отвечает;</li><li>продавец ответил, но не решил проблему;</li><li>вопрос про оплату или работу сайта.</li></ul>

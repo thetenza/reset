@@ -4019,3 +4019,42 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 input[type="search"]::-webkit-search-cancel-button:hover { opacity: .9; }
 /* Разбор 23 — телефон: кнопка «Детали заказа» в шапке чата видна (значком), иначе подсказка первых заказов указывала на скрытую кнопку */
 @media (max-width: 760px) { .acc-msgs .conv-head .conv-order { display: inline-flex !important; flex: none; width: 40px; padding: 0 !important; justify-content: center; } .conv-order-tip { right: -4px; } }
+
+/* ===== Разбор 24 ===== */
+/* Окно поддержки: длинное название заказа не раздвигает окно — обрезается многоточием, прокрутки вбок нет */
+.sup-box { overflow-x: hidden; }
+.sup-form, .sup-field { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.sup-field .sdd, .sup-field .sdd-btn { min-width: 0; max-width: 100%; }
+.sup-field .sdd-btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sup-field .sdd-list li { white-space: normal; overflow-wrap: anywhere; }
+/* «Помощь с товаром»: отдельный пункт «Открыть спор» — красный, как всё про спор */
+.hw-item-dispute { position: relative; margin-top: 8px; color: #d92d3a; }
+.hw-item-dispute::before { content: ""; position: absolute; left: 10px; right: 10px; top: -5px; height: 1px; background: var(--border); }
+.hw-item-dispute > span { display: inline-flex; align-items: center; gap: 10px; }
+.hw-item-dispute > span svg { margin-left: 0; width: 18px; height: 18px; color: inherit; }
+:root[data-theme="dark"] .hw-item-dispute { color: #ff6b75; }
+.hw-step .hw-wide + .hw-wide { margin-top: 8px; }
+/* Избранное: недоступный товар — бледная карточка, на кнопке «Недоступен» (тот же размер) */
+.acc-favs .pcard-off { opacity: .45; } .acc-favs .pcard-off .fav { opacity: 1; }
+/* Каталог: окно уже (по ряду из 7 игр), одна высота для всех разделов, в конце списка «Ещё N категорий» */
+@media (min-width: 761px) {
+  .cva { width: min(946px, calc(100vw - 80px)); }
+  .cva-panes { display: grid; }
+  .cv .cva-panes > .cva-pane { grid-area: 1 / 1; }
+  .cv .cva-panes > .cva-pane[hidden] { display: flex !important; visibility: hidden; pointer-events: none; }
+  .cva-pop { justify-content: space-between; }
+}
+.cva-rest { gap: 4px; font-weight: 600; color: var(--muted) !important; }
+.cva-rest:hover { color: var(--text) !important; }
+.cva-rest svg { width: 16px; height: 16px; flex: none; }
+.fm-copy { text-align: center; } .fm-copy.is-done { font-family: Onest, system-ui, sans-serif; font-weight: 600; }
+.fm-copy { display: inline-block; }
+/* «Показать инструкцию» и «Детали заказа»: мягкие серые волны (как у спора, но слабее и серые) вместо мигающей рамки */
+.conv .msg-instr.is-blink, .conv .conv-order.is-blink { animation: none !important; outline: 0 !important; position: relative; overflow: visible !important; }
+.conv .msg-instr.is-blink::after, .conv .conv-order.is-blink::after { content: "" !important; position: absolute; inset: 0; border: 0; border-radius: inherit; pointer-events: none; opacity: 1; animation: grayWave 2.2s ease-out infinite !important; }
+@keyframes grayWave { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--text) 26%, transparent); } 75%, 100% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--text) 0%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .conv .msg-instr.is-blink::after, .conv .conv-order.is-blink::after { animation: none !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 14%, transparent); } }
+.hw-ico[hidden] { display: none !important; }
+/* Длинные ссылки и слова без пробелов (как пишут продавцы с других площадок) переносятся и не растягивают страницу */
+.cp-desc-text, .pp-about-body, .msg-b, .cp-goods, .msg-details, .rv-text, .review p, .hw-box p, .sup-done p, .instr, [data-instr-text] { overflow-wrap: anywhere; word-break: normal; }
+.od-main, .od-grid > *, .conv, .conv-body, .msg-details { min-width: 0; }

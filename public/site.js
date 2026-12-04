@@ -242,10 +242,27 @@ document.addEventListener('click', (e) => {
     A.querySelectorAll('[data-cv-tab]').forEach((t) => t.classList.toggle('is-on', t.dataset.cvTab === i));
     A.querySelectorAll('[data-cv-pane]').forEach((p) => { p.hidden = p.dataset.cvPane !== i; });
   };
+  // Разбор 24: «прицел» как в больших меню магазинов. Если мышь идёт к правой части окна (к играм),
+  // разделы по пути не переключаются. Если ведут вверх-вниз по списку или остановились на разделе — переключается сразу.
+  const nav = A.querySelector('.cva-secs'); const panes = A.querySelector('.cva-panes');
+  let pts = []; let tm = 0;
+  const aiming = () => {
+    if (pts.length < 2) return false;
+    const a = pts[0]; const b = pts[pts.length - 1]; const dx = b.x - a.x; const dy = b.y - a.y;
+    if (dx <= 0) return false;
+    const r = panes.getBoundingClientRect(); const ang = Math.atan2(dy, dx);
+    const up = Math.atan2(r.top - b.y, r.left - b.x); const down = Math.atan2(r.bottom - b.y, r.left - b.x);
+    return ang >= up - 0.12 && ang <= down + 0.12;
+  };
+  nav.addEventListener('mousemove', (e) => {
+    const now = performance.now(); pts.push({ x: e.clientX, y: e.clientY, t: now }); pts = pts.filter((q) => now - q.t < 120).slice(-3);
+    const t = e.target.closest('[data-cv-tab]'); clearTimeout(tm);
+    if (!t || t.classList.contains('is-on')) return;
+    if (!aiming()) { tab(t.dataset.cvTab); return; }
+    tm = setTimeout(() => tab(t.dataset.cvTab), 110); // мышь остановилась на разделе — открываем его
+  });
+  nav.addEventListener('mouseleave', () => { clearTimeout(tm); pts = []; });
   A.querySelectorAll('[data-cv-tab]').forEach((t) => {
-    // раздел меняется, только если мышь задержалась на нём (как в больших меню) — проезд мимо ничего не переключает
-    let tm; t.addEventListener('mouseenter', () => { clearTimeout(tm); tm = setTimeout(() => tab(t.dataset.cvTab), 160); });
-    t.addEventListener('mouseleave', () => clearTimeout(tm));
     t.addEventListener('click', (e) => { if (!t.classList.contains('is-on')) { e.preventDefault(); tab(t.dataset.cvTab); } });
   });
 })();
