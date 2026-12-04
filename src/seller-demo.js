@@ -144,7 +144,7 @@ function demoBulk(store, { P2, P3, id }) {
       ? { [id(P2, 'Валюта')]: i % 2 ? 'm100' : 'm50', [id(P2, 'Уровень')]: i % 4 ? 'l100' : 'l200', [id(P2, 'Логин Rockstar')]: `${nick.toLowerCase().replace(/[^a-z0-9]/g, '') || 'player'}_rs`, [id(P2, 'Пароль')]: 'Demo-2026' }
       : { [id(P3, 'Сколько денег')]: String([200, 500, 1500, 3000][i % 4]), [id(P3, 'Логин Rockstar')]: `${nick.toLowerCase().replace(/[^a-z0-9]/g, '') || 'player'}_rs` };
     const o = buy(b, P.slug, sel); if (!o) return;
-    const daysAgo = i < 12 ? 2 + (i % 18) : i < 24 ? (i % 4) * 0.4 + 0.3 : 0.05 + (i % 5) * 0.08;
+    const daysAgo = i < 12 ? 2 + (i % 18) : i === 12 ? 3 : i < 24 ? (i % 4) * 0.4 + 0.3 : 0.05 + (i % 5) * 0.08; // разбор 24: у закрытого спора № 12 всё по порядку времени
     const start = Date.now() - daysAgo * 86_400_000;
     backdate(o, start);
     if (i < 12) { // завершён, у многих отзыв
@@ -157,16 +157,22 @@ function demoBulk(store, { P2, P3, id }) {
       const [txt, reason, why] = pick(DISP, i);
       talk(store, o, b.id, start, [pick(ASK, i), pick(ANS, i + 1), ['b', txt, 180 + (i % 5) * 40]]);
       deliver(store, o);
+      const tNow = Date.now();
       if (buyer.openDispute(b.id, o, { kind: 'dispute', reason, text: why }).ok) S.onDispute(o);
-      const t0 = Date.now() - (daysAgo * 86_400_000) / 2;
+      // разбор 24: «Продавец подтвердил доставку» и «Покупатель открыл спор» — в истории в правильном порядке, сразу после жалобы покупателя
+      const tDisp = start + (200 + (i % 5) * 40) * 60_000;
+      db.prepare("UPDATE order_messages SET created_at = ? WHERE order_id = ? AND sender = 'system' AND kind = 'dispute_open'").run(tDisp, o);
+      db.prepare("UPDATE order_messages SET created_at = ? WHERE order_id = ? AND sender = 'system' AND COALESCE(kind, '') <> 'dispute_open' AND created_at >= ?").run(tDisp - 20 * 60_000, o, tNow - 60_000);
+      db.prepare('UPDATE order_disputes SET created_at = ? WHERE order_id = ?').run(tDisp, o);
+      const t0 = tDisp + 10 * 60_000;
       const lines = [['buyer', 'support', `Здравствуйте! Видим спор: «${why}». Опишите, пожалуйста, что именно не так, и приложите скриншот`, 5], ['buyer', 'buyer', 'Скрин в чате заказа. Денег на аккаунте нет', 9],
         ['seller', 'support', `Здравствуйте! Покупатель открыл спор: «${why}». Пришлите, пожалуйста, подтверждение выполнения (скриншот или видео)`, 12]];
       if (i % 3 === 0) lines.push(['seller', 'seller', 'Добрый день, всё выполнено, сейчас пришлю видео', 15]);
       caseTalk(o, lines, t0);
       if (i === 12 || i === 13) { // разбор 19: закрытые споры для примера
-        const ago = i === 12 ? 30 * H : 3 * H;
+        const ago = i === 12 ? 30 * H : 3 * H; // № 12 начат 3 дня назад, № 13 — 17 часов назад: закрытие позже открытия
         caseTalk(o, [['seller', 'support', 'Проверили видео и переписку: заказ выполнен. Спор закрыт в вашу пользу, деньги придут на баланс в обычный срок', 1]], Date.now() - ago - 60_000);
-        db.prepare("UPDATE order_disputes SET status = 'seller', closed_at = ?, created_at = ? WHERE order_id = ?").run(Date.now() - ago, Date.now() - ago - 20 * H, o);
+        db.prepare("UPDATE order_disputes SET status = 'seller', closed_at = ? WHERE order_id = ?").run(Date.now() - ago, o);
         db.prepare("UPDATE orders SET status = 'delivered' WHERE id = ? AND status = 'dispute'").run(o);
         db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?, 'system', ?, ?, 'support')").run(o, 'Поддержка: спор закрыт в пользу продавца.', Date.now() - ago);
       }
