@@ -857,8 +857,8 @@
   const WD_RE = { card: /^\d{16}$/, usdt: /^T[1-9A-HJ-NP-Za-km-z]{33}$/, sbp: /^\+?\d{10,12}$/ };
   // разбор 23: кириллица и лишние знаки в кошельке — сразу ошибка под полем
   const wdCheck = (f, final) => { const m = $('[data-wd-method]:checked', f)?.value; const d = $('[data-wd-details]', f); const er = $('[data-wd-derr]', f); const v = d.value.replace(/\s/g, ''); let msg = '';
-    if (m === 'usdt' && /[^A-Za-z0-9]/.test(v)) msg = 'Только латинские буквы и цифры. Кириллицы в адресе кошелька не бывает.';
-    else if (final && m === 'usdt' && !WD_RE.usdt.test(v)) msg = `Адрес начинается с T и состоит из 34 символов (сейчас ${v.length}). Буквы O, I, l и цифра 0 в нём не встречаются.`;
+    if (m === 'usdt' && /[^A-Za-z0-9]/.test(v)) msg = 'Адрес TRC20 начинается с T и состоит из 34 латинских букв и цифр. Скопируйте его из кошелька или биржи';
+    else if (final && m === 'usdt' && !WD_RE.usdt.test(v)) msg = 'Адрес TRC20 начинается с T и состоит из 34 латинских букв и цифр. Скопируйте его из кошелька или биржи';
     else if (final && m === 'card' && !WD_RE.card.test(v)) msg = `Номер карты — 16 цифр (сейчас ${v.length}).`;
     if (er) { er.textContent = msg; er.hidden = !msg; } d.classList.toggle('is-err', Boolean(msg)); return !msg; };
   // разбор 22: у карты и у кошелька свои поля (карта не переносится в USDT); «Добавить новый счёт» открывает блок ниже — название + номер + «Сохранить счёт»
