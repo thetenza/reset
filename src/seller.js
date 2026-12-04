@@ -363,7 +363,7 @@ export const events = (store, limit = 50, kind = '') => (kind ? db.prepare('SELE
 // Живые уведомления (3.12.1): новые события и сообщения покупателей после курсоров
 // Тестовые уведомления только на предпросмотре (Render), чтобы проверять вид и анимацию. Перед запуском — LAUNCH-TODO.
 const testAt = new Map();
-const TEST_PUSH = [['order', 'Новый заказ', 'GTA VI ключ PlayStation 5, Турция · 4 990 ₽'], ['chat', 'Сообщение', 'Здравствуйте! Ключ пришёл, спасибо'], ['finance', 'Вывод отправлен', '5 000 ₽ отправлены на карту •7788'], ['review', 'Новый отзыв', '5 ★ «Всё быстро, рекомендую»'], ['dispute', 'Спор', 'Покупатель открыл спор по заказу'], ['stock', 'Склад', 'Ключей осталось меньше 10']];
+const TEST_PUSH = [['order', 'Новый заказ', 'GTA VI ключ PlayStation 5, Турция · 4 990 ₽'], ['chat', 'Сообщение', 'Здравствуйте! Ключ пришёл, спасибо'], ['finance', 'Вывод отправлен', '5 000 ₽ отправлены на карту Антон (**** 5566)'], ['review', 'Новый отзыв', '5 ★ «Всё быстро, рекомендую»'], ['dispute', 'Спор', 'Покупатель открыл спор по заказу'], ['stock', 'Склад', 'Ключей осталось меньше 10']];
 function testPush(store) {
   if (!(config.isPreview || config.demo)) return;
   const t = testAt.get(store.id) || 0; if (Date.now() - t < 30_000) return;
@@ -1368,7 +1368,7 @@ export function addPayoutAccount(store, body) {
   return { ok: true, account: { id: a.id, method, label: accLabel(a), kind: PAYOUT_METHODS[method] } };
 }
 // разбор 23: карта и телефон — «•••• 1234», кошелёк — первые 4 и последние 4 («T9yD…uWwb»), как пишут биржи
-export const maskDetails = (d, method) => { const v = String(d || '').replace(/\s/g, ''); return (method === 'usdt' || /^T\w{20,}$/.test(v)) && v.length > 10 ? `${v.slice(0, 4)}…${v.slice(-4)}` : `•••• ${v.slice(-4)}`; };
+export const maskDetails = (d, method) => { const v = String(d || '').replace(/\s/g, ''); return (method === 'usdt' || /^T\w{20,}$/.test(v)) && v.length > 10 ? `${v.slice(0, 4)}…${v.slice(-4)}` : `**** ${v.slice(-4)}`; }; // разбор 24: Arthur — «Антон (**** 5566)», четыре звёздочки
 export function deletePayoutAccount(store, id) {
   return db.prepare('DELETE FROM store_payout_accounts WHERE id = ? AND store_id = ?').run(String(id || ''), store.id).changes > 0;
 }

@@ -574,7 +574,7 @@ export function openDispute(userId, orderId, { kind, reason, text }) {
     db.prepare("UPDATE orders SET status = 'dispute', updated_at = ? WHERE id = ?").run(t, o.id);
     // разбор 22: короткая служебная строка; покупатель её не видит (kind = 'dispute_open'), видят продавец и поддержка
     db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?, 'system', ?, ?, 'dispute_open')")
-      .run(o.id, kind === 'dispute' ? 'По заказу открыт спор' : 'Покупатель запросил возврат', t);
+      .run(o.id, kind === 'dispute' ? `Покупатель открыл спор: ${DISPUTE_REASONS[reason] || 'другое'}` : 'Покупатель запросил возврат', t); // разбор 24: с причиной; время — в «Истории заказа»
   });
   return { ok: true, order: o, text: `${kind === 'dispute' ? 'Спор' : 'Запрос возврата'} по заказу № ${o.number}: ${DISPUTE_REASONS[reason]}${body ? `\n\n${body}` : ''}` };
 }

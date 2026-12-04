@@ -79,11 +79,16 @@ export function demoMoney(store, { b1, b2, P1, P3, id, o2 }) {
   // 4. Вывод: заявка и выплата
   try {
     const b = S.balance(store);
-    if (b.available >= 2000) {
-      const r = S.requestPayout(store, { method: 'card', amount: String(Math.floor(b.available / 2)), details: '2200701234567788' });
-      M.sync();
+    // разбор 24: два выведенных счёта для примера — карта «Антон (**** 5566)» и кошелёк «Bybit (T9yD…uWwb)»
+    const pay = (body, note) => {
+      const r = S.requestPayout(store, body); M.sync();
       const p = r.ok ? db.prepare("SELECT id FROM store_payouts WHERE store_id = ? AND status = 'pending' ORDER BY created_at DESC").get(store.id) : null;
-      if (p) S.processPayout(p.id, 'paid', 'Отправлено на карту •7788');
+      if (p) S.processPayout(p.id, 'paid', note);
+    };
+    if (b.available >= 2000) {
+      pay({ method: 'usdt', title: 'Bybit', amount: String(Math.floor(b.available / 4)), details: 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb' }, 'Отправлено на кошелёк Bybit (T9yD…uWwb)');
+      M.sync();
+      pay({ method: 'card', title: 'Антон', amount: String(Math.floor(S.balance(store).available / 3)), details: '2200701234565566' }, 'Отправлено на карту Антон (**** 5566)');
     }
   } catch (e) { console.error('[demo-money] вывод:', e.message); }
   M.sync();

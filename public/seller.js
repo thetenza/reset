@@ -1516,3 +1516,10 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('beforeinput', (e) => { const ta = e.target.closest?.('.case-form textarea'); const side = ta?.closest('.sc-side'); if (side) side._st = side.scrollTop; });
 document.addEventListener('submit', (e) => { const box = e.target.closest?.('.case-box, details.case-fold'); if (box) setTimeout(() => box.style.setProperty('--ta-extra', '0px'), 50); }, true);
+
+// Разбор 24: открыл чат — значок «спор решён» и точка «поддержка написала» у этого диалога гаснут сразу (сервер отмечает это при открытии), а не после перехода в другой чат и обратно
+(() => {
+  const run = () => { const a = document.querySelector('a.sc-dlg.is-on'); if (!a) return; a.querySelector('.sc-ava-disp.is-closed')?.remove(); a.querySelector('.sc-ava-disp.has-new')?.classList.remove('has-new'); };
+  new MutationObserver(() => { clearTimeout(run.t); run.t = setTimeout(run, 30); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  run();
+})();
