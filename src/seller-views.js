@@ -219,7 +219,7 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
       : (payouts.length ? html`<div class="sz-card sz-table sz-t-pay">
           <div class="sz-tr sz-th"><span>Дата</span><span>Способ</span><span>Реквизиты</span><span>Статус</span><span class="sz-r">Сумма</span></div>
           ${cut(payouts).map((p) => html`<div class="sz-tr"><span data-label="Дата">${fmtDT(p.created_at)}<small>Заявка № ${orderNo(p.id)}</small></span><span data-label="Способ">${PAYOUT_METHODS[p.method]}</span>
-            <span data-label="Реквизиты"><code>${maskDetails(p.details, p.method)}</code></span><span data-label="Статус">${pill(PAYOUT_STATUS[p.status])}${p.admin_note ? html`<small>${p.admin_note}</small>` : ''}</span>
+            <span data-label="Реквизиты"><code>${accLabel(p)}</code></span><span data-label="Статус">${pill(PAYOUT_STATUS[p.status])}${p.admin_note ? html`<small>${p.admin_note}</small>` : ''}</span>
             <span class="sz-r sz-sum" data-label="Сумма">${rub(p.amount)}</span></div>`)}
         </div>${pagerEl}` : empty(I.wallet, 'Выводов пока нет', `Когда на балансе будет от ${rub(PAYOUT_MIN)}, нажмите «Вывести».`))}
       <template data-modal-tpl="payout">
@@ -232,16 +232,17 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
             <details class="sz-wd-dd" data-wd-dd>
               <summary><span data-wd-current>Выберите счёт</span>${I.down || ''}</summary>
               <div class="sz-wd-list" data-wd-list>
-                ${accounts.map((a, i) => html`<div class="sz-wd-acc" data-method="${a.method}"><label><input type="radio" name="account" value="${a.id}" ${i === 0 ? 'checked' : ''} data-wd-label="${accLabel(a)}"><span><b>${accLabel(a)}</b><small>${PAYOUT_METHODS[a.method]}</small></span></label>
+                ${accounts.map((a, i) => html`<div class="sz-wd-acc" data-method="${a.method}"><label><input type="radio" name="account" value="${a.id}" data-wd-label="${accLabel(a)}"><span><b>${accLabel(a)}</b><small>${PAYOUT_METHODS[a.method]}</small></span></label>
                   <button type="button" class="sz-wd-x" data-wd-del="${a.id}" aria-label="Удалить счёт" data-tip="Удалить счёт">${I.trash}</button></div>`)}
                 <p class="sz-wd-none" data-wd-none hidden>Сохранённых счетов нет</p>
-                <label class="sz-wd-add" data-wd-add><input type="radio" name="account" value="new" ${accounts.length ? '' : 'checked'} data-wd-label="Новый счёт">${I.plus} Добавить новый счёт</label>
+                <label class="sz-wd-add" data-wd-add><input type="radio" name="account" value="new" data-wd-label="Новый счёт">${I.plus} Добавить новый счёт</label>
               </div>
             </details>
             <div class="sz-wd-newbox" data-wd-new hidden>
               <b class="sz-wd-newh" data-wd-newh>Новая карта</b>
-              <input data-wd-title maxlength="30" placeholder="Название" autocomplete="off" aria-label="Название счёта">
-              <input name="details" maxlength="60" placeholder="Номер карты" autocomplete="off" spellcheck="false" data-wd-details aria-label="Реквизиты">
+              <input name="title" data-wd-title maxlength="30" placeholder="Название" autocomplete="off" aria-label="Название счёта">
+              <input name="details" maxlength="60" placeholder="0000 0000 0000 0000" autocomplete="off" spellcheck="false" data-wd-details aria-label="Реквизиты">
+              <small class="sz-wd-err" data-wd-derr hidden></small>
               <div class="sz-wd-newf"><small class="sz-muted">Счёт сохранится и появится в списке</small><button type="button" class="sz-btn sz-btn-ink" data-wd-save>Сохранить счёт</button></div>
             </div>
           </div>
