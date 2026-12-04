@@ -7,6 +7,7 @@
   // плавная смена темы, как на сайте: все цвета меняются одновременно за 0,35 с
   // разбор 10: тема переключается как на витрине — мгновенно, анимируется только сам переключатель (без перекраски всех элементов)
   // Смена темы как на сайте: все цвета плавно переходят за 0,2 с (на сайте body: transition .2s), потом переходы снимаются
+  const TKEY = () => window.RESET_THEME_KEY || 'reset:theme'; // разбор 23: своя тема у кабинета и у админки
   let themeT; const noFlash = () => { root.classList.add('sz-theme-fade'); clearTimeout(themeT); themeT = setTimeout(() => root.classList.remove('sz-theme-fade'), 320); };
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -214,9 +215,9 @@
     }
     if (!t.closest('[data-pop]')) closePops();
     if (!t.closest('details[data-menu], details.sz-dd')) $$('details[data-menu][open], details.sz-dd[open]').forEach((d) => d.removeAttribute('open'));
-    if (t.closest('[data-sz-theme]')) { const cur = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); const n = cur === 'dark' ? 'light' : 'dark'; const apply = () => { root.dataset.theme = n; store.set('reset:theme', n); syncSegs(); }; if (document.body.classList.contains('ad-body') && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply); else { noFlash(); apply(); } return; } // разбор 20: в админке тема меняется одним мягким наплывом всей страницы, без мигания по элементам
+    if (t.closest('[data-sz-theme]')) { const cur = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); const n = cur === 'dark' ? 'light' : 'dark'; const apply = () => { root.dataset.theme = n; store.set(TKEY(), n); syncSegs(); }; if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply); else { noFlash(); apply(); } return; } // разбор 20/23: в админке и в кабинете тема меняется одним мягким наплывом всей страницы (View Transition), без перекраски по элементам
     const ts = t.closest('[data-theme-set]');
-    if (ts) { const v = ts.dataset.themeSet; noFlash(); if (v === 'system') { delete root.dataset.theme; try { localStorage.removeItem('reset:theme'); } catch {} } else { root.dataset.theme = v; store.set('reset:theme', v); } syncSegs(); return; }
+    if (ts) { const v = ts.dataset.themeSet; noFlash(); if (v === 'system') { delete root.dataset.theme; try { localStorage.removeItem(TKEY()); } catch {} } else { root.dataset.theme = v; store.set(TKEY(), v); } syncSegs(); return; }
     const ss = t.closest('[data-side-set]');
     if (ss) { if (ss.dataset.sideSet === 'mini') root.dataset.side = 'mini'; else delete root.dataset.side; store.set('reset:side', ss.dataset.sideSet); syncSegs(); return; }
     const spl = t.closest('.fm-spoiler'); // 7.12.9.8: скрытый текст открывается нажатием
@@ -852,22 +853,29 @@
 
 
   // ---------- Окно вывода: счета по способу, «Добавить новый счёт» ----------
-  const WD_PH = { card: 'Новая карта: 0000 0000 0000 0000', sbp: 'Телефон, например +79001234567', usdt: 'Например T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb' };
+  const WD_PH = { card: '0000 0000 0000 0000', sbp: '+79001234567', usdt: 'TYourTRC20WalletAddressHere1234567' };
+  const WD_RE = { card: /^\d{16}$/, usdt: /^T[1-9A-HJ-NP-Za-km-z]{33}$/, sbp: /^\+?\d{10,12}$/ };
+  // разбор 23: кириллица и лишние знаки в кошельке — сразу ошибка под полем
+  const wdCheck = (f, final) => { const m = $('[data-wd-method]:checked', f)?.value; const d = $('[data-wd-details]', f); const er = $('[data-wd-derr]', f); const v = d.value.replace(/\s/g, ''); let msg = '';
+    if (m === 'usdt' && /[^A-Za-z0-9]/.test(v)) msg = 'Только латинские буквы и цифры. Кириллицы в адресе кошелька не бывает.';
+    else if (final && m === 'usdt' && !WD_RE.usdt.test(v)) msg = `Адрес начинается с T и состоит из 34 символов (сейчас ${v.length}). Буквы O, I, l и цифра 0 в нём не встречаются.`;
+    else if (final && m === 'card' && !WD_RE.card.test(v)) msg = `Номер карты — 16 цифр (сейчас ${v.length}).`;
+    if (er) { er.textContent = msg; er.hidden = !msg; } d.classList.toggle('is-err', Boolean(msg)); return !msg; };
   // разбор 22: у карты и у кошелька свои поля (карта не переносится в USDT); «Добавить новый счёт» открывает блок ниже — название + номер + «Сохранить счёт»
   const WD_NEWH = { card: 'Новая карта', usdt: 'Новый кошелёк USDT (TRC20)', sbp: 'Новый номер СБП' };
   function wdSync(f) {
     const m = ($('[data-wd-method]:checked', f) || $('[data-wd-method]', f)).value;
     const det = $('[data-wd-details]', f); const tl = $('[data-wd-title]', f);
-    const vals = f._vals || (f._vals = {}); const pm = f.dataset.m;
-    if (pm && pm !== m) { vals[pm] = [det.value, tl.value]; [det.value, tl.value] = vals[m] || ['', '']; }
+    // разбор 23: при открытии и при смене «Карта / USDT» счёт не выбран и блок нового счёта закрыт — он открывается только кнопкой «Добавить новый счёт»
+    const pm = f.dataset.m;
+    if (pm && pm !== m) { $$('input[name="account"]', f).forEach((i) => { i.checked = false; }); det.value = ''; tl.value = ''; }
     f.dataset.m = m;
     $$('.sz-wd-acc', f).forEach((a) => { a.hidden = a.dataset.method !== m; if (a.hidden) $('input', a).checked = false; });
     const has = $$('.sz-wd-acc:not([hidden])', f).length; $('[data-wd-none]', f).hidden = Boolean(has);
-    let cur = $('input[name="account"]:checked', f);
-    if (!cur) { cur = $$('.sz-wd-acc:not([hidden]) input', f)[0] || $('input[name="account"][value="new"]', f); cur.checked = true; }
-    const isNew = cur.value === 'new';
-    $('[data-wd-current]', f).textContent = isNew ? (has ? 'Новый счёт' : (m === 'usdt' ? 'Добавьте кошелёк' : 'Добавьте карту')) : cur.dataset.wdLabel;
-    $('[data-wd-dd]', f).classList.toggle('has-sel', !isNew);
+    const cur = $('input[name="account"]:checked', f);
+    const isNew = cur?.value === 'new';
+    $('[data-wd-current]', f).textContent = isNew ? WD_NEWH[m] : cur ? cur.dataset.wdLabel : (has ? 'Выберите счёт' : 'Добавьте новый счёт');
+    $('[data-wd-dd]', f).classList.toggle('has-sel', Boolean(cur) && !isNew);
     $('[data-wd-new]', f).hidden = !isNew; $('[data-wd-newh]', f).textContent = WD_NEWH[m] || 'Новый счёт';
     det.required = isNew; det.placeholder = WD_PH[m] || ''; det.maxLength = m === 'card' ? 19 : m === 'usdt' ? 40 : 20;
     const lbl = $('[data-wd-acclbl]', f); if (lbl) lbl.textContent = m === 'usdt' ? 'Кошелёк' : 'Карта';
@@ -878,6 +886,7 @@
     const m = $('[data-wd-method]:checked', f)?.value;
     if (m === 'card') { const end = d.selectionStart === d.value.length; const v = d.value.replace(/\D/g, '').slice(0, 16).replace(/(\d{4})(?=\d)/g, '$1 '); if (v !== d.value) { d.value = v; if (end) d.setSelectionRange(v.length, v.length); } }
     if (m === 'usdt') { const v = d.value.replace(/\s/g, '').slice(0, 34); if (v !== d.value) d.value = v; }
+    wdCheck(f);
   });
   document.addEventListener('click', async (e) => {
     const ad = e.target.closest?.('[data-wd-add]');
@@ -886,6 +895,7 @@
     if (sv) {
       const f = sv.closest('[data-wd]'); const m = $('[data-wd-method]:checked', f).value; const det = $('[data-wd-details]', f); const tl = $('[data-wd-title]', f);
       if (!det.value.trim()) { det.focus(); toast(m === 'usdt' ? 'Впишите адрес кошелька' : 'Впишите номер карты', false); return; }
+      if (!wdCheck(f, true)) { det.focus(); return; }
       sv.disabled = true; const r = await api('/seller/api/finance/accounts', { method: m, details: det.value, title: tl.value }).catch(() => null); sv.disabled = false;
       if (!r?.ok) { toast(r?.error || 'Сервер не ответил, попробуйте ещё раз', false); det.focus(); return; }
       const a = r.account; let row = $(`input[name="account"][value="${a.id}"]`, f)?.closest('.sz-wd-acc');
@@ -966,7 +976,10 @@
   };
   document.addEventListener('change', (e) => { const f = e.target.closest?.('[data-wd]'); if (f && e.target.matches('[data-wd-method]')) wdTotal(f, 'pay'); });
   document.addEventListener('input', (e) => { const f = e.target.closest?.('[data-wd]'); if (!f) return; if (e.target.matches('[data-wd-pay]')) wdTotal(f, 'pay'); else if (e.target.matches('[data-wd-get]')) wdTotal(f, 'get'); });
-  document.addEventListener('submit', (e) => { const f = e.target.closest?.('[data-wd]'); if (!f || !$('[data-wd-pay]', f)) return; wdTotal(f, 'get'); if (!$('[data-wd-amount]', f).value || f.dataset.wdErr) { e.preventDefault(); e.stopImmediatePropagation(); toast(f.dataset.wdErr || 'Впишите сумму вывода', false); } }, true);
+  document.addEventListener('submit', (e) => { const f = e.target.closest?.('[data-wd]'); if (!f || !$('[data-wd-pay]', f)) return;
+    const acc = $('input[name="account"]:checked', f);
+    if (!acc || (acc.value === 'new' && !wdCheck(f, true))) { e.preventDefault(); e.stopImmediatePropagation(); if (!acc) toast('Выберите счёт или добавьте новый', false); else $('[data-wd-details]', f).focus(); return; }
+    wdTotal(f, 'get'); if (!$('[data-wd-amount]', f).value || f.dataset.wdErr) { e.preventDefault(); e.stopImmediatePropagation(); toast(f.dataset.wdErr || 'Впишите сумму вывода', false); } }, true);
   document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-wd-all]'); if (!b) return; const f = b.closest('[data-wd]'); const i = $('[data-wd-amount]', f); i.value = i.dataset.max > 0 ? i.dataset.max : ''; wdTotal(f); i.focus(); });
   new MutationObserver(() => { $$('[data-wd]:not([data-wd-ok])').forEach((f) => { f.dataset.wdOk = '1'; wdSync(f); wdTotal(f, 'pay'); }); }).observe(document.body, { childList: true, subtree: true });
 
@@ -1496,6 +1509,10 @@ document.addEventListener('input', (e) => {
   const list = box.querySelector('.case-list'); const atEnd = list && list.scrollTop >= -2; // список перевёрнут: 0 — внизу
   // разбор 23: сколько поле выросло от одной строки — ровно на столько уменьшаем список, низ окна остаётся вровень с полем чата
   if (!ta._h0) { const h = ta.style.height; ta.style.height = ''; ta._h0 = ta.offsetHeight || 38; ta.style.height = h; }
-  requestAnimationFrame(() => { const extra = Math.max(0, ta.offsetHeight - ta._h0); box.style.setProperty('--ta-extra', `${extra}px`); if (list && atEnd) list.scrollTop = 0; });
+  // разбор 23 (вставка): считаем сразу, в том же событии, и возвращаем прокрутку панели — иначе браузер успевает сдвинуть «Детали заказа» к курсору
+  const side = box.closest('.sc-side'); const st = side ? (side._st ?? side.scrollTop) : 0;
+  const fix = () => { box.style.setProperty('--ta-extra', `${Math.max(0, ta.offsetHeight - ta._h0)}px`); if (list && atEnd) list.scrollTop = 0; if (side && side.scrollTop !== st) side.scrollTop = st; };
+  fix(); requestAnimationFrame(() => { fix(); if (side) side._st = null; });
 });
+document.addEventListener('beforeinput', (e) => { const ta = e.target.closest?.('.case-form textarea'); const side = ta?.closest('.sc-side'); if (side) side._st = side.scrollTop; });
 document.addEventListener('submit', (e) => { const box = e.target.closest?.('.case-box, details.case-fold'); if (box) setTimeout(() => box.style.setProperty('--ta-extra', '0px'), 50); }, true);

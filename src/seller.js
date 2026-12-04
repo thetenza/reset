@@ -1351,7 +1351,9 @@ db.exec(`CREATE TABLE IF NOT EXISTS store_payout_accounts (
 export const payoutAccounts = (store) => db.prepare('SELECT * FROM store_payout_accounts WHERE store_id = ? ORDER BY created_at DESC').all(store.id);
 // разбор 22: у счёта может быть название («Антон», «Сбер») — в списке «Антон •••• 1234»
 try { db.exec('ALTER TABLE store_payout_accounts ADD COLUMN title TEXT'); } catch {}
-export const accLabel = (a) => `${a.title ? `${a.title} ` : ''}${maskDetails(a.details, a.method)}`;
+// разбор 23: «Антон (•••• 5566)», «Bybit (T9yD…uWwb)»; без названия — просто «•••• 5566»
+try { db.exec('ALTER TABLE store_payouts ADD COLUMN title TEXT'); } catch {}
+export const accLabel = (a) => (a.title ? `${a.title} (${maskDetails(a.details, a.method)})` : maskDetails(a.details, a.method));
 export function addPayoutAccount(store, body) {
   const method = PAYOUT_METHODS[body?.method] ? body.method : null;
   if (!method) return { ok: false, error: 'Выберите способ вывода.' };
@@ -1379,7 +1381,8 @@ export function requestPayout(store, body) {
   if (!method) return { ok: false, error: 'Выберите способ вывода.' };
   let details = '';
   const acc = body.account && body.account !== 'new' ? db.prepare('SELECT * FROM store_payout_accounts WHERE id = ? AND store_id = ?').get(String(body.account), store.id) : null;
-  if (acc) { method = acc.method; details = acc.details; } else {
+  let title = clean(body.title, 30) || null;
+  if (acc) { method = acc.method; details = acc.details; title = acc.title || null; } else {
     details = clean(body.details, 120).replace(/[\s-]/g, '');
     if (!details) return { ok: false, error: 'Выберите счёт для вывода или добавьте новый.' };
     if (!DETAILS_RE[method].test(details)) return { ok: false, error: DETAILS_ERR[method] };
@@ -1392,9 +1395,9 @@ export function requestPayout(store, body) {
     if (db.prepare("SELECT 1 FROM store_payouts WHERE store_id = ? AND status = 'pending'").get(store.id)) return { ok: false, error: 'Предыдущая заявка ещё в обработке. Дождитесь её, и можно будет создать новую.' };
     const id = newId('pay'); const t = now();
     if (!acc && !db.prepare('SELECT 1 FROM store_payout_accounts WHERE store_id = ? AND method = ? AND details = ?').get(store.id, method, details)) {
-      db.prepare('INSERT INTO store_payout_accounts (id, store_id, method, details, created_at) VALUES (?,?,?,?,?)').run(newId('acc'), store.id, method, details, t);
+      db.prepare('INSERT INTO store_payout_accounts (id, store_id, method, details, title, created_at) VALUES (?,?,?,?,?,?)').run(newId('acc'), store.id, method, details, title, t);
     }
-    db.prepare('INSERT INTO store_payouts (id, store_id, amount, method, details, created_at) VALUES (?,?,?,?,?,?)').run(id, store.id, amount, method, details, t);
+    db.prepare('INSERT INTO store_payouts (id, store_id, amount, method, details, title, created_at) VALUES (?,?,?,?,?,?,?)').run(id, store.id, amount, method, details, title, t);
     db.prepare("INSERT INTO store_ledger (store_id, kind, amount, payout_id, note, available_at, created_at) VALUES (?, 'payout', ?, ?, ?, ?, ?)")
       .run(store.id, -amount, id, PAYOUT_METHODS[method], t, t);
     return { ok: true };
