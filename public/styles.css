@@ -4095,9 +4095,37 @@ button.fm-copy.is-done::after { content: "Скопировано" !important; po
 button.fm-copy.is-done::after { bottom: calc(100% + 12px) !important; }
 /* Избранное: недоступный товар целиком серый (картинка, цена, кнопка); сердечко остаётся живым */
 .acc-favs .pcard-off, [data-fav-page] .pcard-off { opacity: 1; }
-.acc-favs .pcard-off > :not(.fav), [data-fav-page] .pcard-off > :not(.fav) { filter: grayscale(1); opacity: .5; }
+.acc-favs .pcard-off > :not(.fav), [data-fav-page] .pcard-off > :not(.fav) { opacity: .5; } /* разбор 27: в цвете, полупрозрачный */
 /* Спор у покупателя: время в шапке, поле для сообщения поддержке выше, пустой список не занимает место */
 .hw-state b time { font-weight: 500; font-size: .82rem; color: var(--muted); margin-left: 4px; }
 .od-side .case-list:empty { display: none; }
 .od-side .case-form { align-items: flex-end; }
 .od-side .case-form textarea { min-height: 84px; max-height: 220px; }
+
+/* ===== Разбор 27 — витрина и кабинет покупателя ===== */
+/* «Скопировано» — ещё выше над кодом */
+button.fm-copy.is-done::after { bottom: calc(100% + 20px) !important; }
+/* Избранное: недоступный товар не открывается (картинка, название, кнопка), убрать сердечком можно */
+:is(.acc-favs, [data-fav-page]) .pcard-off :is(.pcard-media, .pcard-title, .btn-buy) { pointer-events: none; cursor: default; }
+:is(.acc-favs, [data-fav-page]) .pcard-off .pcard-media img { filter: none; }
+/* Спор: окно переписки выше, поле ввода ровно в 2 строки (растёт, когда пишут больше) */
+.od-side .case-list { max-height: min(520px, 60vh); }
+.od-side .case-form textarea { min-height: calc(2 * 1.45em + 18px); line-height: 1.45; max-height: 200px; }
+/* Заметные кнопки: «Вопрос решён — закрыть спор» (мягкий зелёный) и «Чат с продавцом» (лавандовый) */
+.case-close [data-close-ask] { background: color-mix(in srgb, #16a34a 13%, var(--surface)); color: #15803d; box-shadow: inset 0 0 0 1px color-mix(in srgb, #16a34a 30%, transparent); }
+.case-close [data-close-ask]:hover { background: color-mix(in srgb, #16a34a 20%, var(--surface)); }
+:root[data-theme="dark"] .case-close [data-close-ask] { color: #4ade80; }
+/* «Купить снова» — аккуратная карточка товара */
+.rep2 { display: grid; gap: 18px; }
+.rep2-card { display: flex; gap: 18px; align-items: center; padding: 14px; border-radius: 20px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.rep2-img { width: 112px; height: 112px; flex: none; border-radius: 16px; overflow: hidden; display: grid; place-items: center; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.rep2-img img { width: 100%; height: 100%; object-fit: cover; }
+.rep2-main { display: grid; gap: 4px; min-width: 0; }
+.rep2-title { font-size: 1.08rem; font-weight: 600; overflow-wrap: anywhere; }
+.rep2-sub { color: var(--muted); font-size: .88rem; }
+.rep2-price { margin-top: 6px; font-size: 1.4rem; font-weight: 700; }
+.rep2-off { font-size: .85rem; color: var(--muted); }
+.od-chat:not(.od-store) { background: color-mix(in srgb, #7c5cff 12%, var(--surface)) !important; color: #5b3fd6 !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, #7c5cff 26%, transparent) !important; font-weight: 600 !important; }
+.od-chat:not(.od-store):hover { background: color-mix(in srgb, #7c5cff 19%, var(--surface)) !important; }
+:root[data-theme="dark"] .od-chat:not(.od-store) { color: #b9a8ff !important; }
+@media (max-width: 560px) { .rep2-img { width: 84px; height: 84px; } }

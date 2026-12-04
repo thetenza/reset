@@ -473,12 +473,13 @@ app.get('/account/purchases', buyerOnly, (req, res) => {
     awaiting: buyer.awaitingReview(req.user.id), stores: buyer.purchaseStores(req.user.id), filters, flash: f, total: req.user.counts.purchases, digi: !config.demo })));
 });
 
+// разбор 27: короткое уведомление после спора — без «ответа на почту», поддержка отвечает в окне на странице
+const disputeNotice = (k) => ({ dispute: 'Спор открыт. Поддержка ответит в окне «Поддержка по спору» ниже.', refund: 'Запрос на возврат отправлен. Поддержка ответит в окне ниже.', closed: 'Спор закрыт.' }[k] || '');
 app.get('/account/orders/:id', buyerOnly, (req, res) => {
   const r = buyer.orderFor(req.user.id, req.params.id);
   if (r.error === 404) return notFound(req, res, 'Заказ не найден', 'Такого заказа нет. Все ваши заказы — в разделе «Покупки».');
   if (r.error === 403) return res.status(403).send(String(views.messagePage({ user: req.user, categories: req.cats, title: 'Нет доступа', text: 'Этот заказ оформлен с другого аккаунта.' })));
-  const notice = req.query.dispute === 'dispute' ? 'Спор открыт. Поддержка ответит на почту, деньги заморожены до решения.'
-    : req.query.dispute === 'refund' ? 'Запрос на возврат отправлен. Поддержка ответит на почту.' : '';
+  const notice = disputeNotice(req.query.dispute);
   r.order.unread = buyer.orderUnread(r.order.id);
   res.send(String(views.orderPage({ user: req.user, categories: req.cats, o: r.order, reviewed: req.query.reviewed === '1', help: buyer.helpActions(r.order), notice })));
   seller.caseRead(r.order.id, 'buyer');
@@ -507,14 +508,14 @@ app.post('/account/orders/:id/dispute', buyerOnly, limit('dispute', 60 * 60_000,
     const t = await createTicket({ userId: req.user.id, email: req.user.email, orderId: r.order.id, message: r.text });
     if (t.id) buyer.setDisputeTicket(r.order.id, t.id);
   } catch { /* обращение сохранено в базе, доставка повторится из админки */ }
-  res.redirect(`${back}?dispute=${kind}`);
+  res.redirect(`/account/messages/${encodeURIComponent(req.params.id)}?dispute=${kind}#order-details`); // разбор 27: в сообщения, к деталям заказа под чатом
 });
 // разбор 20: покупатель сам закрывает спор, если вопрос решили до поддержки
 app.post('/account/orders/:id/dispute/close', buyerOnly, express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
   const r = buyer.closeDisputeByBuyer(req.user.id, req.params.id);
   const sid = r.ok ? db.prepare('SELECT store_id FROM orders WHERE id = ?').get(req.params.id)?.store_id : null;
   if (sid) { try { seller.event(sid, 'dispute', 'Покупатель закрыл спор', 'Вопрос решён, деньги придут на баланс в обычный срок', req.params.id); } catch {} }
-  res.redirect(`/account/orders/${encodeURIComponent(req.params.id)}`);
+  res.redirect(`/account/messages/${encodeURIComponent(req.params.id)}${r.ok ? '?dispute=closed' : ''}#order-details`);
 });
 
 app.post('/account/orders/:id/review/delete', buyerOnly, (req, res) => {
@@ -593,7 +594,7 @@ app.get('/account/messages/:id', buyerOnly, (req, res) => {
   req.user.counts = buyer.counts(req.user.id); // прочитанные уже не считаются
   t.help = buyer.helpActions(t.order);
   if (t.help.dispute) seller.caseRead(t.order.id, 'buyer');
-  res.send(String(views.messagesPage({ user: req.user, categories: req.cats, dialogs: buyer.dialogs(req.user.id), active: t })));
+  res.send(String(views.messagesPage({ user: req.user, categories: req.cats, dialogs: buyer.dialogs(req.user.id), active: t, notice: disputeNotice(req.query.dispute) })));
 });
 app.get('/api/messages/:id', (req, res) => {
   if (!req.user) return res.status(401).json({ ok: false });
