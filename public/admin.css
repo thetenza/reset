@@ -191,8 +191,8 @@ a.ad-kpi:hover { border-color: var(--ad-line2); }
 .ad-msg-del { color: var(--muted); text-decoration: line-through; }
 .ad-msg-img { max-width: 220px; max-height: 220px; border-radius: 10px; margin-top: 6px; display: block; }
 .ad-chat-empty { text-align: center; padding: 30px 0; }
-:root[data-theme="dark"] .ad-msg { background: #24252b; } :root[data-theme="dark"] .ad-msg.is-seller { background: #2f2620; } :root[data-theme="dark"] .ad-msg.is-support { background: #2b2846; } :root[data-theme="dark"] .ad-msg.is-system { background: none; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ad-msg { background: #24252b; } :root:not([data-theme="light"]) .ad-msg.is-seller { background: #2f2620; } :root:not([data-theme="light"]) .ad-msg.is-support { background: #2b2846; } :root:not([data-theme="light"]) .ad-msg.is-system { background: none; } }
+:root[data-theme="dark"] .ad-msg { background: var(--surface-2); } :root[data-theme="dark"] .ad-msg.is-seller { background: var(--surface-2); } :root[data-theme="dark"] .ad-msg.is-support { background: color-mix(in srgb, #7c5cff 18%, var(--surface-2)); } :root[data-theme="dark"] .ad-msg.is-system { background: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ad-msg { background: var(--surface-2); } :root:not([data-theme="light"]) .ad-msg.is-seller { background: var(--surface-2); } :root:not([data-theme="light"]) .ad-msg.is-support { background: color-mix(in srgb, #7c5cff 18%, var(--surface-2)); } :root:not([data-theme="light"]) .ad-msg.is-system { background: none; } }
 .ad-say { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; }
 .ad-say textarea { flex: 1; min-height: 40px; max-height: 160px; resize: none; }
 .ad-say .sz-btn { width: 44px; padding: 0; flex: none; }
@@ -565,8 +565,8 @@ a.ad-kpi:hover { border-color: var(--ad-line2); }
 .ad-msg.is-seller, .ad-msg.is-buyer { background: var(--sz-panel); }
 .ad-msg.is-seller { background: color-mix(in srgb, var(--text) 5%, var(--sz-panel)); }
 .ad-msg.is-buyer .ad-msg-h b, .ad-msg.is-seller .ad-msg-h b { color: var(--text); }
-:root[data-theme="dark"] .ad-msg.is-seller { background: #2a2b31; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ad-msg.is-seller { background: #2a2b31; } }
+:root[data-theme="dark"] .ad-msg.is-seller { background: var(--surface-2); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ad-msg.is-seller { background: var(--surface-2); } }
 .ad-legend .c-blue { --c: var(--sz-panel) !important; } .ad-legend .c-blue::before { box-shadow: 0 0 0 1px var(--ad-line2); }
 .ad-legend .c-orange { --c: color-mix(in srgb, var(--text) 25%, transparent) !important; }
 .ad-side-col.t-buyer .ad-side-h, .ad-side-col.t-seller .ad-side-h { box-shadow: none; }
@@ -1077,3 +1077,40 @@ body.ad-body, body.ad-body .sz-main { background: var(--bg); }
 .ad-ws-ht > span { min-width: 0; white-space: nowrap; overflow: hidden; }
 .ad-ws-ht > span > :last-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .ad-q-r2 .ad-q-sub { flex: 1 1 auto; min-width: 0; }
+/* Разбор 23: в таблице заказов почта и магазин — в одну строку с многоточием, не залезают в соседнюю колонку */
+.ad-t-orders .sz-tr > [data-label="Покупатель"], .ad-t-orders .sz-tr > [data-label="Магазин"] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 8px; }
+/* Разбор 23: таблица продавцов помещается в 1280 без прокрутки вбок */
+.ad .ad-t-sellers .sz-tr { grid-template-columns: 28px minmax(180px, 1.5fr) minmax(110px, 1fr) minmax(100px, 1fr) 72px 72px 110px 150px; }
+.ad .ad-t-sellers .sz-tr > :nth-child(3), .ad .ad-t-sellers .sz-tr > :nth-child(4) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 761px) and (max-width: 1200px) {
+  .ad .ad-t-sellers .sz-tr { grid-template-columns: 28px minmax(160px, 1.5fr) minmax(100px, 1fr) 72px 110px 150px; }
+  .ad .ad-t-sellers .sz-tr > :nth-child(4), .ad .ad-t-sellers .sz-tr > :nth-child(5) { display: none; }
+}
+/* Разбор 23: узкий ноутбук и планшет (861–1100) — широкие таблицы становятся карточками с подписями, а не уезжают вбок */
+@media (min-width: 861px) and (max-width: 1100px) {
+  .ad .sz-table .sz-th { display: none; }
+  .ad .sz-table .sz-tr:not(.sz-th) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px 14px; }
+  .ad .sz-table .sz-tr > .sz-prod, .ad .sz-table .sz-tr > :first-child:not(input):not(.sz-cb) { grid-column: 1 / -1; }
+  .ad .sz-table .sz-tr > [data-label]::before { content: attr(data-label); display: block; font-size: .72rem; font-weight: 500; color: var(--muted); margin-bottom: 1px; }
+  .ad .sz-table .sz-tr > * { min-width: 0; }
+  .ad .sz-table .sz-num, .ad .sz-table .sz-r { text-align: left; justify-content: flex-start; justify-self: start; }
+}
+.ad-ban { min-width: 0; } .ad-ban-n { flex-wrap: wrap; min-width: 0; }
+.ad-pin-row { grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1.3fr); } .ad-pin-row .sz-sel { min-width: 0; max-width: 100%; }
+@media (max-width: 1100px) { .ad-set-wrap { grid-template-columns: minmax(0, 1fr) !important; } }
+.ad-ban .sz-row3 > .sz-field, .ad-ban .sz-field .sz-sel { min-width: 0; }
+@media (max-width: 1100px) { .ad-ban .sz-row3 { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1101px) and (max-width: 1240px) {
+  .ad .ad-t-ads .sz-th { display: none; }
+  .ad .ad-t-ads .sz-tr:not(.sz-th) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px 14px; }
+  .ad .ad-t-ads .sz-tr > :first-child { grid-column: 1 / -1; }
+  .ad .ad-t-ads .sz-tr > * { min-width: 0; }
+  .ad-ban .sz-row3 { grid-template-columns: minmax(0, 1fr); }
+}
+.ad .ad-t-sellers .sz-tr { grid-template-columns: 28px minmax(180px, 1.5fr) minmax(110px, 1fr) minmax(100px, 1fr) 72px 72px 124px 150px; }
+.ad-tu-ed { grid-template-columns: minmax(0, 1fr); } .ad-tu-step, .ad-tu-row > * { min-width: 0; }
+.ad-tu-ed .sz-row3 > *, .ad-tu-ed .sz-field > * { min-width: 0; } @media (max-width: 1240px) { .ad-tu-ed .sz-row3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.ad-tu > * { min-width: 0; } .ad-tu-step { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1240px) { .ad-tu { grid-template-columns: minmax(0, 1fr); } .ad-reg, .ad-reg:has(textarea) { grid-template-columns: 1fr 1fr; } .ad-reg-h { display: none; } .ad-tu-fields { grid-template-columns: 1fr 1fr; } }
+.ad-tiles > * { min-width: 0; } .ad-tile .ad-img, .ad-tile img { max-width: 100%; }
+.ad-tile { grid-template-columns: minmax(0, 1fr); }

@@ -333,7 +333,7 @@ adminV2.get('/orders', (req, res) => {
     ${d.list.length ? html`<div class="sz-card sz-table ad-t-orders"><div class="sz-tr sz-th">${sortTh(base, Q, 'date', 'Заказ')}<span>Товар</span><span>Покупатель</span><span>Магазин</span>${sortTh(base, Q, 'amount', 'Сумма', 'sz-num')}<span>Статус</span></div>
       ${d.list.map((o) => html`<div class="sz-tr sz-click" data-href="/admin/orders/${o.id}"><span class="sz-ord-n"><b>№ ${o.no}</b><small>${fmtDT(o.created_at)}</small></span>
         <a class="sz-prod" href="/admin/orders/${o.id}">${thumb(o.image)}<span><b>${o.title}</b>${o.variant ? html`<small>${o.variant}</small>` : ''}</span></a>
-        <span data-label="Покупатель">${o.user_id ? html`<a href="/admin/users/${o.user_id}">${o.email}</a>` : '—'}</span>
+        <span data-label="Покупатель">${o.user_id ? html`<a href="/admin/users/${o.user_id}" title="${o.email}">${o.email}</a>` : '—'}</span>
         <span data-label="Магазин">${o.store_id ? html`<a href="/admin/sellers/${o.store_id}">${o.store_name}</a>` : html`<span class="sz-muted">RESET</span>`}</span>
         <span class="sz-num" data-label="Сумма"><b>${rub(o.amount)}</b>${o.refund_amount ? html`<small class="ad-neg">−${rub(o.refund_amount)}</small>` : ''}</span><span data-label="Статус">${pill(OST[o.status] || { label: o.status, tone: 'gray' })}</span></div>`)}</div>${pager(base, Q, d, [20, 50, 100])}`
       : empty(I.bag, filtered || P.status ? 'Ничего не нашли' : 'Заказов пока нет', filtered ? 'Измените фильтры.' : '')}` });
