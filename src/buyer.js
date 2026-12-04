@@ -379,22 +379,22 @@ const typingUntil = new Map(); // order_id → время, до которого
 
 export function dialogs(userId) {
   const rows = db.prepare(`${ORDER_SQL} WHERE o.user_id = ? ORDER BY o.created_at DESC`).all(userId).map(toView);
-  const last = db.prepare("SELECT sender, body, created_at, kind FROM order_messages WHERE order_id = ? AND COALESCE(kind, '') != 'dispute_open' ORDER BY sender = 'system', id DESC LIMIT 1"); // в превью — последнее живое сообщение
-  const unread = db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender != 'buyer' AND read_at IS NULL");
+  const last = db.prepare("SELECT sender, body, created_at, kind FROM order_messages WHERE order_id = ? AND COALESCE(kind, '') NOT IN ('dispute_open', 'dispute_close') ORDER BY sender = 'system', id DESC LIMIT 1"); // в превью — последнее живое сообщение
+  const unread = db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender != 'buyer' AND read_at IS NULL AND COALESCE(kind, '') NOT IN ('dispute_open', 'dispute_close')");
   return rows.map((o) => ({ ...o, last: last.get(o.id) || null, unread: unread.get(o.id).n }))
     .sort((a, b) => (b.last?.created_at ?? Date.parse(b.paidAt) ?? 0) - (a.last?.created_at ?? Date.parse(a.paidAt) ?? 0));
 }
 
-export const orderUnread = (orderId) => db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender != 'buyer' AND read_at IS NULL").get(orderId).n;
+export const orderUnread = (orderId) => db.prepare("SELECT COUNT(*) AS n FROM order_messages WHERE order_id = ? AND sender != 'buyer' AND read_at IS NULL AND COALESCE(kind, '') NOT IN ('dispute_open', 'dispute_close')").get(orderId).n;
 export const unreadTotal = (userId) => db.prepare(`SELECT COUNT(*) AS n FROM order_messages m JOIN orders o ON o.id = m.order_id
-  WHERE o.user_id = ? AND m.sender != 'buyer' AND m.read_at IS NULL`).get(userId).n;
+  WHERE o.user_id = ? AND m.sender != 'buyer' AND m.read_at IS NULL AND COALESCE(m.kind, '') NOT IN ('dispute_open', 'dispute_close')`).get(userId).n;
 
 // Сообщения диалога; входящие отмечаются прочитанными. Проверка владельца — как у страницы заказа.
 export function thread(userId, orderId, afterId = 0) {
   const r = orderFor(userId, orderId);
   if (r.error) return r;
   db.prepare("UPDATE order_messages SET read_at = ? WHERE order_id = ? AND sender != 'buyer' AND read_at IS NULL").run(now(), r.order.id);
-  const messages = db.prepare(`SELECT ${MSG_COLS} FROM order_messages WHERE order_id = ? AND id > ? AND COALESCE(kind, '') != 'dispute_open' ORDER BY id`).all(r.order.id, Number(afterId) || 0).map(msgView);
+  const messages = db.prepare(`SELECT ${MSG_COLS} FROM order_messages WHERE order_id = ? AND id > ? AND COALESCE(kind, '') NOT IN ('dispute_open', 'dispute_close') ORDER BY id`).all(r.order.id, Number(afterId) || 0).map(msgView);
   const readUpTo = db.prepare("SELECT MAX(id) AS id FROM order_messages WHERE order_id = ? AND sender = 'buyer' AND read_at IS NOT NULL").get(r.order.id).id || 0;
   // Разбор 21: подсказка «Детали заказа / Показать инструкцию» мигает только на первых 3 заказах покупателя (примеры-демо не считаем)
   const own = db.prepare("SELECT created_at FROM orders WHERE id = ?").get(r.order.id);
@@ -497,7 +497,7 @@ export async function repeatInfo(userId, orderId, seller) {
   if (r.error) return r;
   const o = r.order;
   const base = { order: o, ok: false, reason: null, price: null, options: {}, slug: o.slug, available: false };
-  if (o.status !== 'completed') return { ...base, reason: 'not_completed' };
+  if (!STATUS[o.status]) return { ...base, reason: 'not_completed' }; // Разбор 26: любой оплаченный заказ, не только завершённый
   if (o.source === 'store') {
     const raw = parse(db.prepare('SELECT raw FROM orders WHERE id = ?').get(o.id).raw, {});
     const p = seller.publicProduct(raw.slug);
@@ -597,7 +597,8 @@ export function closeDisputeByBuyer(userId, orderId) {
   tx(() => {
     db.prepare("UPDATE order_disputes SET status = 'closed', closed_by = 'buyer', closed_at = ? WHERE order_id = ?").run(t, o.id);
     db.prepare("UPDATE orders SET status = ?, updated_at = ? WHERE id = ? AND status IN ('dispute','refunding')").run(prev, t, o.id);
-    db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at) VALUES (?, 'system', ?, ?)").run(o.id, 'Покупатель закрыл спор: вопрос решён.', t);
+    // разбор 26: как и строку об открытии, покупатель её не видит; у себя он видит «Спор открыт / закрыт» со временем в «Помощь с товаром»
+    db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?, 'system', ?, ?, 'dispute_close')").run(o.id, 'Покупатель закрыл спор: вопрос решён.', t);
   });
   return { ok: true, order: o };
 }

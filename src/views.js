@@ -1217,10 +1217,10 @@ export function caseBox(action, msgs, me, note, { attach = false, fold = false, 
 function caseBody(action, msgs, me, attach, lock = null) {
   return html`
     <div class="case-list" data-case-list>${msgs.length ? [...msgs].reverse().map((m) => html`<div class="case-m ${m.sender === me ? 'is-me' : ''}">${m.sender === me ? '' : html`<i>Поддержка RESET</i>`}${caseImgs(m)}${m.body}<time>${timeShort(m.created_at)}</time></div>`)
-      : html`<p class="case-empty">Поддержка напишет сюда, если понадобятся подробности. Можете сами объяснить, что случилось.</p>`}</div>
+      : me === 'buyer' ? '' : html`<p class="case-empty">Поддержка напишет сюда, если понадобятся подробности. Можете сами объяснить, что случилось.</p>`}</div>
     ${lock?.ro ? html`<div class="case-ro">${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 15)}<span><b>Только для чтения</b><small>Спор закрыт, переписка сохранена</small></span></div>` : html`${lock ? html`<p class="case-left">Спор закрыт. Написать поддержке можно ещё в течение 24 часов</p>` : ''}
     <div class="case-pics" data-case-pics hidden></div>
-    <form class="case-form" method="post" action="${action}" data-case-form>${attach ? html`<label class="case-clip" data-tip="Прикрепить фото" aria-label="Прикрепить фото">${raw('<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>')}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden data-case-file></label>` : ''}<textarea name="body" rows="1" maxlength="2000" required placeholder="Написать поддержке" aria-label="Сообщение поддержке"></textarea><button type="submit" class="case-send" aria-label="Отправить">${raw('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M3.5 20.2 21 12 3.5 3.8l.02 6.38L15 12 3.52 13.82z"/></svg>')}</button></form>`}`;
+    <form class="case-form" method="post" action="${action}" data-case-form>${attach ? html`<label class="case-clip" data-tip="Прикрепить фото" aria-label="Прикрепить фото">${raw('<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>')}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden data-case-file></label>` : ''}<textarea name="body" rows="${me === 'buyer' ? 3 : 1}" maxlength="2000" required placeholder="${me === 'buyer' && !msgs.length ? 'Опишите, что случилось. Поддержка ответит здесь' : 'Написать поддержке'}" aria-label="Сообщение поддержке"></textarea><button type="submit" class="case-send" aria-label="Отправить">${raw('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M3.5 20.2 21 12 3.5 3.8l.02 6.38L15 12 3.52 13.82z"/></svg>')}</button></form>`}`;
 }
 // Статус заказа одной строкой (вместо блока «Безопасная сделка», решение Arthur 01.12): коротко и без цветных рамок
 function statusLine(o) {
@@ -1242,7 +1242,7 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
   const d = help.dispute;
   return html`<div class="od">
     <div class="od-top2">
-        <section class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main">${o.slug ? html`<a class="od-title-link" href="/p/${o.slug}" title="Открыть страницу товара">${o.title}</a>` : html`<b>${o.title}</b>`}<small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-prod-r"><span class="od-price">${price(o.amount, o.currency)}</span>${repeat && o.slug ? (o.status === 'completed' ? html`<a class="od-repeat" href="/account/orders/${o.id}/repeat">Купить снова</a>` : html`<button type="button" class="od-repeat" data-toast-x="Повторить можно только завершённый заказ">Купить снова</button>`) : ''}</span></section>
+        <section class="od-prod">${thumb(o, 'od-img')}<div class="od-prod-main">${o.slug ? html`<a class="od-title-link" href="/p/${o.slug}" title="Открыть страницу товара">${o.title}</a>` : html`<b>${o.title}</b>`}<small>${o.storeSlug ? html`<a href="/store/${o.storeSlug}">${o.store}</a>` : o.store}${o.variant ? ` · ${o.variant}` : ''}${chatLink ? '' : ` · Заказ № ${o.number}`}</small></div><span class="od-prod-r"><span class="od-price">${price(o.amount, o.currency)}</span>${repeat && o.slug ? html`<a class="od-repeat" href="/account/orders/${o.id}/repeat">Купить снова</a>` : ''}</span></section>
         ${statusLine(o)}
     </div>
     <div class="od-grid">
@@ -1256,7 +1256,7 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
         ${canRate(o) ? html`<section class="cp-sec od-rate">${rateBox(o, back)}</section>` : ''}
         ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит') : ''}
         ${help.canClose ? html`<form class="case-close" method="post" action="/account/orders/${o.id}/dispute/close" data-case-close><button type="button" class="hw-btn" data-close-ask>Вопрос решён — закрыть спор</button>
-          <div class="case-close-ask" data-close-confirm hidden><b>Закрыть спор?</b><p>Деньги уйдут продавцу в обычный срок.${help.canReopenAfter ? '' : ' Открыть спор снова можно один раз, с причиной.'}</p><div class="hw-actions"><button type="button" class="hw-btn" data-close-no>Отмена</button><button type="submit" class="hw-btn hw-btn-ink">Да, закрыть</button></div></div></form>` : ''}
+          <div class="case-close-ask" data-close-confirm hidden><b>Закрыть спор?</b><p>Закрывайте, если продавец решил проблему.</p><div class="hw-actions"><button type="button" class="hw-btn" data-close-no>Отмена</button><button type="submit" class="hw-btn hw-btn-ink">Да, закрыть</button></div></div></form>` : ''}
         <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d?.status === 'open' ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
         ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat" href="/account/messages/${o.id}" data-beacon="${o.unread ? '1' : null}" data-fresh="${o.fresh ? '1' : null}">${icon.chat} Чат с продавцом${o.unread ? html`<span class="acct-badge od-chat-n" aria-label="Непрочитанных: ${o.unread}">${o.unread}</span>` : ''}</a>` : ''}
         ${o.storeSlug ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat od-store" href="${o.storeSlug ? `/store/${o.storeSlug}` : '/catalog'}">${svgIcon('<path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M4 10v10h16V10"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/>', 16)} Перейти в магазин продавца</a>` : ''}
@@ -1288,7 +1288,7 @@ function helpWizard(o, h = {}, inChat = false) {
     <div class="hw-top"><button type="button" class="hw-ico" data-hw-back aria-label="Назад" hidden>${icon.back}</button><button type="button" class="hw-ico" data-hw-close aria-label="Закрыть">${icon.close}</button></div>
     <section class="hw-step" data-hw-step="menu">
       <h2>Помощь с товаром</h2>
-      ${d ? html`<div class="hw-state"><b>${d.status === 'open' ? (d.kind === 'dispute' ? 'Спор открыт' : 'Запрос на возврат отправлен') : 'Спор закрыт'}</b><p>Причина: ${REASONS[d.reason] || d.reason}${d.text ? html` — «${d.text.length > 140 ? `${d.text.slice(0, 140)}…` : d.text}»` : ''}. ${d.status === 'open' ? 'Поддержка разберётся и ответит на почту. Пока идёт разбор, деньги не уходят продавцу.' : ''}</p></div>` : html`<p class="hw-sub">Что случилось?</p>`}
+      ${d ? html`<div class="hw-state"><b>${d.status === 'open' ? (d.kind === 'dispute' ? 'Спор открыт' : 'Запрос на возврат отправлен') : 'Спор закрыт'} <time>${dateTimeMsk(d.status === 'open' ? d.created_at : (d.closed_at || d.created_at))}</time></b><p>Причина: ${REASONS[d.reason] || d.reason}${d.text ? html` — «${d.text.length > 140 ? `${d.text.slice(0, 140)}…` : d.text}»` : ''}. ${d.status === 'open' ? 'Поддержка разберётся и ответит в окне «Поддержка по спору» на странице заказа. Пока идёт разбор, деньги не уходят продавцу.' : ''}</p></div>` : html`<p class="hw-sub">Что случилось?</p>`}
       <div class="hw-list">${sits.map(([k, v]) => html`<button type="button" class="hw-item" data-hw-go="${k}"><span>${v}</span>${icon.chevR}</button>`)}${disputeItem}</div>
     </section>
     ${step('not_received', 'Товар не пришёл', html`
@@ -1311,11 +1311,11 @@ function helpWizard(o, h = {}, inChat = false) {
       <p>${h.canDispute ? 'Откройте спор: поддержка проверит переписку и заказ и примет решение. Пока идёт разбор, деньги не уходят продавцу.' : 'Напишите в поддержку: мы проверим переписку и заказ. Пока идёт разбор, деньги не уходят продавцу.'}</p>
       <div class="hw-actions">${disputeBtn('not_working')}${supBtn(h.canDispute ? 'hw-btn' : 'hw-btn hw-btn-ink')}</div>`)}
     ${step('dispute_info', 'Открыть спор', html`
-      <p>${h.usedUp ? 'Спор по этому заказу уже открывали дважды. Если проблема осталась, напишите в поддержку — мы проверим заказ.'
-        : h.late ? `Срок для спора по этому заказу прошёл: спор открывают в течение ${h.days || 30} дней после выдачи товара.`
-        : o.status === 'paid' ? `Продавец выполняет заказ в течение суток. Спор можно открыть, когда товар выдан, — в течение ${h.days || 30} дней.`
+      <p>${h.usedUp ? 'По этому заказу спор открыть нельзя. Если проблема осталась, напишите в поддержку — мы проверим заказ.'
+        : h.late ? 'Срок для спора по этому заказу прошёл. Если проблема осталась, напишите в поддержку — мы проверим заказ.'
+        : o.status === 'paid' ? 'Продавец выполняет заказ в течение суток. Спор можно открыть, когда товар выдан.'
         : 'Сейчас по заказу нельзя открыть спор. Напишите в поддержку — мы проверим заказ.'}</p>
-      <p class="hw-note">${o.status === 'paid' ? 'Пока заказ не выполнен, деньги не уходят продавцу. Если продавец не выдал товар за сутки, можно запросить возврат.' : 'Поддержка ответит на почту.'}</p>
+      <p class="hw-note">${o.status === 'paid' ? 'Пока заказ не выполнен, деньги не уходят продавцу. Если продавец не выдал товар за сутки, можно запросить возврат.' : ''}</p>
       <div class="hw-actions">${h.canRefund ? html`<button type="button" class="hw-btn" data-hw-go="refund">Запросить возврат</button>` : ''}${supBtn(h.canRefund ? 'hw-btn' : 'hw-btn hw-btn-ink')}</div>`)}
     ${step('support', 'Связаться с поддержкой', html`
       <p>Пишите в поддержку, если:</p>
@@ -1332,7 +1332,7 @@ function helpWizard(o, h = {}, inChat = false) {
         <div class="help-reasons" role="radiogroup" aria-label="Причина">${Object.entries(REASONS).map(([k, v]) => html`<label><input type="radio" name="reason" value="${k}"><span>${v}</span></label>`)}</div>
         <textarea name="text" rows="3" maxlength="2000" placeholder="Коротко опишите, что не так" data-hw-text></textarea>
         <p class="hw-err" data-hw-err role="alert" hidden></p>
-        <p class="hw-note">Пока идёт разбор, деньги не уходят продавцу. Ответ поддержки придёт на почту.</p>
+        <p class="hw-note">Пока идёт разбор, деньги не уходят продавцу. Поддержка ответит на странице заказа.</p>
         <button class="hw-btn hw-btn-ink hw-wide" type="submit" data-hw-submit>Продолжить</button>
         <div class="hw-confirm" data-hw-confirm hidden>
           <b data-hw-confirm-title>Открыть спор?</b>
@@ -1367,7 +1367,7 @@ export function orderPage({ user, categories, o, reviewed, help = {}, notice = '
 // 2.10.4: экран «Повторная покупка» — без замен и альтернатив, с проверкой цены
 export function repeatPage({ user, categories, r }) {
   const o = r.order;
-  const msg = { not_completed: 'Повторить можно только завершённый заказ.', gone: 'Этот товар больше не продаётся.', changed: 'Условия товара изменились. Проверьте актуальное предложение.' }[r.reason];
+  const msg = { not_completed: 'Этот заказ нельзя повторить.', gone: 'Этот товар больше не продаётся.', changed: 'Условия товара изменились. Проверьте актуальное предложение.' }[r.reason];
   const up = r.ok && r.price != null && r.price > o.amount + 0.009;
   const down = r.ok && r.price != null && r.price < o.amount - 0.009;
   return accountShell({
@@ -1504,6 +1504,8 @@ export function settingsPage({ user, categories, profile, sessions, saved, error
   });
 }
 
+// Разбор 26: дата и время спора у покупателя («4 дек., 18:31», по Москве)
+const dateTimeMsk = (ms) => (ms ? new Date(ms).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' }).replace(' в ', ', ') : '');
 // ---------- Сообщения (2.11.3): слева диалоги по заказам, справа переписка ----------
 const timeShort = (ms) => {
   if (!ms) return '';

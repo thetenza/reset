@@ -79,13 +79,13 @@ test('спор: по выданному и завершённому заказу
   assert.equal(buyer.helpActions(paid).canRefund, false);
 });
 
-test('повторить покупку: только завершённый заказ, без замен', async () => {
+test('повторить покупку: любой оплаченный заказ, без замен', async () => {
   const a = user('r@x.ru');
   buyer.seedDemoOrders(a);
   const list = buyer.purchases(a);
   const fakeSeller = { publicProduct: () => null, isAvailable: () => false };
   const paid = list.find((o) => o.status === 'paid');
-  assert.equal((await buyer.repeatInfo(a, paid.id, fakeSeller)).reason, 'not_completed');
+  assert.notEqual((await buyer.repeatInfo(a, paid.id, fakeSeller)).reason, 'not_completed'); // разбор 26: и не завершённый
   const done = list.find((o) => o.status === 'completed');
   const r = await buyer.repeatInfo(a, done.id, fakeSeller);
   assert.equal(r.ok, true);
