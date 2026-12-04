@@ -852,7 +852,7 @@
 
 
   // ---------- Окно вывода: счета по способу, «Добавить новый счёт» ----------
-  const WD_PH = { card: 'Новая карта: 0000 0000 0000 0000', sbp: 'Телефон, например +79001234567', usdt: 'Новый кошелёк TRC20: T…' };
+  const WD_PH = { card: 'Новая карта: 0000 0000 0000 0000', sbp: 'Телефон, например +79001234567', usdt: 'Например T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb' };
   // разбор 22: у карты и у кошелька свои поля (карта не переносится в USDT); «Добавить новый счёт» открывает блок ниже — название + номер + «Сохранить счёт»
   const WD_NEWH = { card: 'Новая карта', usdt: 'Новый кошелёк USDT (TRC20)', sbp: 'Новый номер СБП' };
   function wdSync(f) {
@@ -869,7 +869,7 @@
     $('[data-wd-current]', f).textContent = isNew ? (has ? 'Новый счёт' : (m === 'usdt' ? 'Добавьте кошелёк' : 'Добавьте карту')) : cur.dataset.wdLabel;
     $('[data-wd-dd]', f).classList.toggle('has-sel', !isNew);
     $('[data-wd-new]', f).hidden = !isNew; $('[data-wd-newh]', f).textContent = WD_NEWH[m] || 'Новый счёт';
-    det.required = isNew; det.placeholder = WD_PH[m] || ''; det.maxLength = m === 'card' ? 19 : m === 'usdt' ? 34 : 20;
+    det.required = isNew; det.placeholder = WD_PH[m] || ''; det.maxLength = m === 'card' ? 19 : m === 'usdt' ? 40 : 20;
     const lbl = $('[data-wd-acclbl]', f); if (lbl) lbl.textContent = m === 'usdt' ? 'Кошелёк' : 'Карта';
   }
   // номер карты: 16 цифр, пробел через каждые 4
@@ -877,7 +877,7 @@
     const d = e.target.closest?.('[data-wd-details]'); if (!d) return; const f = d.closest('[data-wd]');
     const m = $('[data-wd-method]:checked', f)?.value;
     if (m === 'card') { const end = d.selectionStart === d.value.length; const v = d.value.replace(/\D/g, '').slice(0, 16).replace(/(\d{4})(?=\d)/g, '$1 '); if (v !== d.value) { d.value = v; if (end) d.setSelectionRange(v.length, v.length); } }
-    if (m === 'usdt') d.value = d.value.replace(/\s/g, '');
+    if (m === 'usdt') { const v = d.value.replace(/\s/g, '').slice(0, 34); if (v !== d.value) d.value = v; }
   });
   document.addEventListener('click', async (e) => {
     const ad = e.target.closest?.('[data-wd-add]');
@@ -1494,6 +1494,8 @@ document.addEventListener('click', (e) => {
 document.addEventListener('input', (e) => {
   const ta = e.target.closest?.('.case-form textarea'); if (!ta) return; const box = ta.closest('.case-box, details.case-fold'); if (!box) return;
   const list = box.querySelector('.case-list'); const atEnd = list && list.scrollTop >= -2; // список перевёрнут: 0 — внизу
-  requestAnimationFrame(() => { const extra = Math.max(0, Math.min(84, ta.offsetHeight - 38)); box.style.setProperty('--ta-extra', `${extra}px`); if (list && atEnd) list.scrollTop = 0; });
+  // разбор 23: сколько поле выросло от одной строки — ровно на столько уменьшаем список, низ окна остаётся вровень с полем чата
+  if (!ta._h0) { const h = ta.style.height; ta.style.height = ''; ta._h0 = ta.offsetHeight || 38; ta.style.height = h; }
+  requestAnimationFrame(() => { const extra = Math.max(0, ta.offsetHeight - ta._h0); box.style.setProperty('--ta-extra', `${extra}px`); if (list && atEnd) list.scrollTop = 0; });
 });
 document.addEventListener('submit', (e) => { const box = e.target.closest?.('.case-box, details.case-fold'); if (box) setTimeout(() => box.style.setProperty('--ta-extra', '0px'), 50); }, true);

@@ -219,7 +219,7 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
       : (payouts.length ? html`<div class="sz-card sz-table sz-t-pay">
           <div class="sz-tr sz-th"><span>Дата</span><span>Способ</span><span>Реквизиты</span><span>Статус</span><span class="sz-r">Сумма</span></div>
           ${cut(payouts).map((p) => html`<div class="sz-tr"><span data-label="Дата">${fmtDT(p.created_at)}<small>Заявка № ${orderNo(p.id)}</small></span><span data-label="Способ">${PAYOUT_METHODS[p.method]}</span>
-            <span data-label="Реквизиты"><code>${p.details.replace(/.(?=.{4})/g, '•')}</code></span><span data-label="Статус">${pill(PAYOUT_STATUS[p.status])}${p.admin_note ? html`<small>${p.admin_note}</small>` : ''}</span>
+            <span data-label="Реквизиты"><code>${maskDetails(p.details, p.method)}</code></span><span data-label="Статус">${pill(PAYOUT_STATUS[p.status])}${p.admin_note ? html`<small>${p.admin_note}</small>` : ''}</span>
             <span class="sz-r sz-sum" data-label="Сумма">${rub(p.amount)}</span></div>`)}
         </div>${pagerEl}` : empty(I.wallet, 'Выводов пока нет', `Когда на балансе будет от ${rub(PAYOUT_MIN)}, нажмите «Вывести».`))}
       <template data-modal-tpl="payout">
@@ -240,7 +240,7 @@ export function financePage({ user, store, b, ledger, payouts, accounts = [], ca
             </details>
             <div class="sz-wd-newbox" data-wd-new hidden>
               <b class="sz-wd-newh" data-wd-newh>Новая карта</b>
-              <input data-wd-title maxlength="30" placeholder="Название, например «Антон» или «Сбер» — необязательно" autocomplete="off" aria-label="Название счёта">
+              <input data-wd-title maxlength="30" placeholder="Название" autocomplete="off" aria-label="Название счёта">
               <input name="details" maxlength="60" placeholder="Номер карты" autocomplete="off" spellcheck="false" data-wd-details aria-label="Реквизиты">
               <div class="sz-wd-newf"><small class="sz-muted">Счёт сохранится и появится в списке</small><button type="button" class="sz-btn sz-btn-ink" data-wd-save>Сохранить счёт</button></div>
             </div>
