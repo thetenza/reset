@@ -2889,3 +2889,5 @@ details.sc-dispute.is-closed > summary b { margin-right: 4px; }
 .sz-body .sz-wd-newbox input.is-err { box-shadow: inset 0 0 0 1px var(--bad, #e5484d) !important; }
 /* Разбор 23: подсказка в поле чата не переносится на вторую строку на узком экране */
 .sz-body .sc-form-in textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Разбор 24: реквизиты в «Выводах» обычным шрифтом, как в окне вывода */
+.sz-body [data-label="Реквизиты"] code { font-family: inherit; font-size: inherit; background: none; padding: 0; white-space: nowrap; }
