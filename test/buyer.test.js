@@ -60,13 +60,15 @@ test('сессии: максимум 3, четвёртая завершает с
   assert.equal(auth.listSessions(u).length, 0);
 });
 
-test('спор: только для доставленного заказа, один раз, чужой нельзя; деньги замораживаются', () => {
+test('спор: по выданному и завершённому заказу, причина обязательна, чужой нельзя; деньги замораживаются', () => {
   const a = user('d@x.ru'); const b = user('d2@x.ru');
   buyer.seedDemoOrders(a);
   const list = buyer.purchases(a);
   const delivered = list.find((o) => o.status === 'delivered');
   const done = list.find((o) => o.status === 'completed');
-  assert.equal(buyer.openDispute(a, done.id, { kind: 'dispute', reason: 'not_working' }).ok, false);
+  // разбор 25: завершённый заказ тоже можно оспорить (30 дней после выдачи); «Другое» — только с описанием
+  assert.equal(buyer.openDispute(a, done.id, { kind: 'dispute', reason: 'other' }).error, 'text');
+  assert.equal(buyer.openDispute(a, done.id, { kind: 'dispute', reason: 'not_working' }).ok, true);
   assert.equal(buyer.openDispute(b, delivered.id, { kind: 'dispute', reason: 'not_working' }).ok, false);
   assert.equal(buyer.openDispute(a, delivered.id, { kind: 'dispute', reason: 'bad' }).ok, false);
   assert.equal(buyer.openDispute(a, delivered.id, { kind: 'dispute', reason: 'not_working', text: 'ключ не активируется' }).ok, true);
