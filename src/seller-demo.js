@@ -157,12 +157,11 @@ function demoBulk(store, { P2, P3, id }) {
       const [txt, reason, why] = pick(DISP, i);
       talk(store, o, b.id, start, [pick(ASK, i), pick(ANS, i + 1), ['b', txt, 180 + (i % 5) * 40]]);
       deliver(store, o);
-      const tNow = Date.now();
       if (buyer.openDispute(b.id, o, { kind: 'dispute', reason, text: why }).ok) S.onDispute(o);
       // разбор 24: «Продавец подтвердил доставку» и «Покупатель открыл спор» — в истории в правильном порядке, сразу после жалобы покупателя
       const tDisp = start + (200 + (i % 5) * 40) * 60_000;
       db.prepare("UPDATE order_messages SET created_at = ? WHERE order_id = ? AND sender = 'system' AND kind = 'dispute_open'").run(tDisp, o);
-      db.prepare("UPDATE order_messages SET created_at = ? WHERE order_id = ? AND sender = 'system' AND COALESCE(kind, '') <> 'dispute_open' AND created_at >= ?").run(tDisp - 20 * 60_000, o, tNow - 60_000);
+      db.prepare("UPDATE order_messages SET created_at = ? WHERE order_id = ? AND sender = 'system' AND COALESCE(kind, '') <> 'dispute_open' AND created_at > ?").run(tDisp - 20 * 60_000, o, tDisp - 20 * 60_000);
       db.prepare('UPDATE order_disputes SET created_at = ? WHERE order_id = ?').run(tDisp, o);
       const t0 = tDisp + 10 * 60_000;
       const lines = [['buyer', 'support', `Здравствуйте! Видим спор: «${why}». Опишите, пожалуйста, что именно не так, и приложите скриншот`, 5], ['buyer', 'buyer', 'Скрин в чате заказа. Денег на аккаунте нет', 9],
