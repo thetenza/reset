@@ -2902,3 +2902,10 @@ details.sc-dispute.is-closed > summary > b { flex: 1 1 auto; min-width: 0; white
 /* Разбор 25: «Спор закрыт. Написать поддержке можно ещё…» — серая служебная строка внутри переписки, как «Заказ оплачен» в чате */
 .case-sys { align-self: center; display: flex; justify-content: center; margin: 6px 0 2px; }
 .case-sys span { font-size: .74rem; font-weight: 600; color: var(--muted); padding: 5px 12px; border-radius: 12px; background: var(--sz-hover, var(--surface-2)); text-align: center; line-height: 1.35; max-width: 92%; }
+.sz-body .sc-last-row .sz-n.is-fading { transition: opacity .6s ease, transform .6s ease; }
+.sz-body .sc-last-row .sz-n.is-gone { opacity: 0; transform: scale(.6); }
+/* Разбор 26: плашка закрытого спора — стрелка не переносится; «в пользу покупателя» не серая, а мягко-красная */
+details.sc-dispute.is-closed > summary { flex-wrap: nowrap !important; }
+details.sc-dispute.is-closed > summary > svg { flex: none; }
+details.sc-dispute.is-closed.is-lost { background: color-mix(in srgb, #e5484d 9%, transparent) !important; }
+details.sc-dispute.is-closed.is-lost > summary > svg:first-child { color: #e5484d !important; }

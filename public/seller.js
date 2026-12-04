@@ -1298,9 +1298,11 @@ document.addEventListener('click', (e) => {
     box._prev = { h: list.style.getPropertyValue('--case-h') }; box.dataset.aligned = '1'; // разбор 21:54: запоминаем ту ширину, что была на экране
     const b1 = box.querySelector('[data-case-align]'); if (b1) { b1.classList.add('is-on'); b1.dataset.tip0 = b1.dataset.tip0 || b1.dataset.tip; b1.dataset.tip = 'Вернуть прежний размер'; }
     box.open = true; set(OPEN, '1'); widen(side);
-    setH(box, room(box));
+    // разбор 26: в закрытом споре сверху видна вся строка «Спор закрыт в вашу пользу», а не её обрезанный низ
+    const anc = box.closest('details.sc-dispute.is-closed') || box; const above = box.getBoundingClientRect().top - anc.getBoundingClientRect().top;
+    setH(box, room(box) - above);
     const head = side.querySelector('.sc-side-h');
-    const top = box.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop - (head ? head.offsetHeight : 0) - 10;
+    const top = anc.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop - (head ? head.offsetHeight : 0) - 10;
     side.scrollTo({ top, behavior: 'smooth' });
     // разбор 21:54: поле «Написать поддержке» на одной линии с полем чата покупателя
     setTimeout(() => {
@@ -1517,13 +1519,34 @@ document.addEventListener('input', (e) => {
 document.addEventListener('beforeinput', (e) => { const ta = e.target.closest?.('.case-form textarea'); const side = ta?.closest('.sc-side'); if (side) side._st = side.scrollTop; });
 document.addEventListener('submit', (e) => { const box = e.target.closest?.('.case-box, details.case-fold'); if (box) setTimeout(() => box.style.setProperty('--ta-extra', '0px'), 50); }, true);
 
-// Разбор 24: открыл чат — значок «спор решён» и точка «поддержка написала» у этого диалога гаснут сразу (сервер отмечает это при открытии), а не после перехода в другой чат и обратно
+// Разбор 24–26: индикаторы диалога (зелёные весы «спор решён», фиолетовая точка «поддержка написала», счётчик непрочитанных)
+// гаснут один раз — при открытии чата: через секунду плавно тают за 0,6 с. Больше не возвращаются, даже если список пришёл
+// из заранее загруженной страницы (она скачана при наведении, до того как сервер отметил чат прочитанным).
 (() => {
-  // разбор 25: не мгновенно — через секунду значок и точка плавно тают за 0,6 с (без моргания)
-  const run = () => { const a = document.querySelector('a.sc-dlg.is-on'); if (!a) return;
-    const z = a.querySelector('.sc-ava-disp.is-closed:not(.is-fading)'); const d = a.querySelector('.sc-ava-disp.has-new:not(.is-dot-fading)');
+  const KEY = 'reset:dlg-seen'; const TTL = 10 * 60_000;
+  const load = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || '{}'); } catch { return {}; } };
+  const save = (m) => { try { sessionStorage.setItem(KEY, JSON.stringify(m)); } catch {} };
+  const sig = (a) => a.querySelector('time')?.textContent.trim() || ''; // время последнего сообщения: изменилось — значит, пришло новое
+  const fade = (a) => {
+    const z = a.querySelector('.sc-ava-disp.is-closed:not(.is-fading)');
     if (z) { z.classList.add('is-fading'); setTimeout(() => { z.classList.add('is-gone'); setTimeout(() => z.remove(), 650); }, 1000); }
-    if (d) { d.classList.add('is-dot-fading'); setTimeout(() => d.classList.add('is-dot-gone'), 1000); setTimeout(() => d.classList.remove('has-new', 'is-dot-fading', 'is-dot-gone'), 1700); } };
-  new MutationObserver(() => { clearTimeout(run.t); run.t = setTimeout(run, 30); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    const d = a.querySelector('.sc-ava-disp.has-new:not(.is-dot-fading)');
+    if (d) { d.classList.add('is-dot-fading'); setTimeout(() => d.classList.add('is-dot-gone'), 1000); setTimeout(() => d.classList.remove('has-new', 'is-dot-fading', 'is-dot-gone'), 1700); }
+    const n = a.querySelector('.sc-last-row .sz-n:not(.is-fading)');
+    if (n) { n.classList.add('is-fading'); setTimeout(() => { n.classList.add('is-gone'); a.classList.remove('is-unread'); setTimeout(() => n.remove(), 650); }, 1000); }
+  };
+  const strip = (a) => { a.querySelector('.sc-ava-disp.is-closed')?.remove(); a.querySelector('.sc-ava-disp.has-new')?.classList.remove('has-new'); a.querySelector('.sc-last-row .sz-n')?.remove(); a.classList.remove('is-unread'); };
+  const run = () => {
+    const dl = document.querySelectorAll('a.sc-dlg[href]'); if (!dl.length) return;
+    const m = load(); const t = Date.now(); let ch = false;
+    dl.forEach((a) => {
+      const h = a.getAttribute('href'); if (a.classList.contains('sc-pin')) return;
+      if (a.classList.contains('is-on')) { if (a.dataset.seenDone) return; a.dataset.seenDone = '1'; const r = m[h]; if (r && r.s === sig(a) && t - r.t > 2500 && t - r.t < TTL) strip(a); else fade(a); m[h] = { t, s: sig(a) }; ch = true; return; }
+      const r = m[h]; if (r && t - r.t < TTL && r.s === sig(a)) strip(a);
+    });
+    Object.keys(m).forEach((k) => { if (t - m[k].t > TTL) { delete m[k]; ch = true; } });
+    if (ch) save(m);
+  };
+  new MutationObserver(run) /* сразу, до отрисовки — без мигания */.observe(document.documentElement, { childList: true, subtree: true });
   run();
 })();
