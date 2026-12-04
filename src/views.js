@@ -1368,32 +1368,30 @@ export function orderPage({ user, categories, o, reviewed, help = {}, notice = '
 export function repeatPage({ user, categories, r }) {
   const o = r.order;
   const msg = { not_completed: 'Этот заказ нельзя повторить.', gone: 'Этот товар больше не продаётся.', changed: 'Условия товара изменились. Проверьте актуальное предложение.' }[r.reason];
-  const up = r.ok && r.price != null && r.price > o.amount + 0.009;
-  const down = r.ok && r.price != null && r.price < o.amount - 0.009;
+  // Разбор 27: только то, что нужно для решения, — товар, продавец, вариант и актуальная цена.
+  // «Перейти к оформлению» открывает обычную страницу товара (свежее описание) с выбранными в прошлый раз параметрами.
+  const img = r.image || o.image;
   return accountShell({
     user, categories, title: 'Повторная покупка', active: 'purchases',
     body: html`
       <a class="acc-back" href="/account/orders/${o.id}">${icon.back} Заказ № ${o.number}</a>
-      <div class="rep glass">
-        <h1 class="acc-h1">Повторная покупка</h1>
-        <div class="rep-prod">${thumb(o, 'rep-img')}<div><b>${o.title}</b><small>${o.store}${o.variant ? ` · ${o.variant}` : ''}</small></div></div>
-        ${msg ? html`<div class="notice notice-warn">${msg}</div>
-            <div class="rep-actions">${r.reason === 'changed' && o.slug ? html`<a class="acc-btn" href="/p/${o.slug}">Открыть товар</a>` : ''}<a class="acc-btn acc-btn-ghost" href="/account/purchases">Отмена</a></div>`
-          : html`<dl class="ord-info rep-info">
-              ${o.variant ? html`<div><dt>Вариант</dt><dd>${o.variant}</dd></div>` : ''}
-              ${r.deliveryType ? html`<div><dt>Выдача</dt><dd>${r.deliveryType === 'auto' ? 'Автоматически, сразу после оплаты' : 'Продавец выдаёт вручную'}</dd></div>` : ''}
-              <div><dt>В прошлый раз</dt><dd>${price(o.amount, o.currency)}</dd></div>
-              <div><dt>Сейчас</dt><dd class="${up ? 'rep-up' : down ? 'rep-down' : ''}">${r.price != null ? price(r.price, o.currency) : 'уточняется'}</dd></div>
-              <div><dt>Наличие</dt><dd>${r.available ? 'В наличии' : 'Нет в наличии'}</dd></div>
-            </dl>
-            ${up ? html`<label class="rep-confirm"><input type="checkbox" data-rep-agree> <span>Цена изменилась. Подтверждаю новую цену ${price(r.price, o.currency)}</span></label>` : ''}
-            ${down ? html`<p class="small muted">Цена снизилась — вы заплатите ${price(r.price, o.currency)}.</p>` : ''}
-            <p class="small rep-err" data-rep-msg hidden></p>
-            <div class="rep-actions">
-              ${r.available ? html`<button type="button" class="acc-btn" data-rep-go data-slug="${r.slug}" data-price="${r.price ?? ''}" data-options="${JSON.stringify(r.options || {})}" ${up ? raw('disabled') : ''}>Продолжить оформление</button>`
-                : html`<a class="acc-btn acc-btn-ink" href="/p/${o.slug}">Уведомить о наличии</a>`}
-              <a class="acc-btn acc-btn-ghost" href="/account/orders/${o.id}">Отмена</a>
-            </div>`}
+      <div class="rep glass rep2">
+        <h1 class="acc-h1">Купить снова</h1>
+        <div class="rep2-card">
+          <span class="rep2-img">${img ? html`<img src="${img}" alt="" loading="lazy">` : mark()}</span>
+          <div class="rep2-main">
+            <b class="rep2-title">${o.title}</b>
+            <small class="rep2-sub">${o.store}${o.variant ? ` · ${o.variant}` : ''}</small>
+            ${r.ok ? html`<span class="rep2-price">${r.price != null ? price(r.price, o.currency) : 'Цена уточняется'}</span>` : ''}
+            ${r.ok && !r.available ? html`<span class="rep2-off">Сейчас нет в наличии</span>` : ''}
+          </div>
+        </div>
+        ${msg ? html`<div class="notice notice-warn">${msg}</div>` : ''}
+        <div class="rep-actions">
+          ${r.ok && r.available ? html`<a class="acc-btn rep2-go" href="/p/${r.slug}" data-rep-open data-slug="${r.slug}" data-options="${JSON.stringify(r.options || {})}">Перейти к оформлению</a>`
+            : o.slug && r.reason !== 'gone' ? html`<a class="acc-btn" href="/p/${o.slug}">Открыть товар</a>` : ''}
+          <a class="acc-btn acc-btn-ghost" href="/account/orders/${o.id}">Отмена</a>
+        </div>
       </div>`,
   });
 }
@@ -1561,6 +1559,7 @@ export function messagesPage({ user, categories, dialogs = [], active, orderMode
     : html`<section class="conv conv-placeholder"><div class="conv-empty">${ico3d.chat}<b>Выберите диалог</b><span>Слева — переписки по каждому заказу. Новые сообщения отмечены счётчиком.</span></div></section>`;
   const details = o ? html`<section class="msg-details" id="order-details" aria-label="Детали заказа">
       <h2 class="msg-details-h">Детали заказа</h2>
+      ${notice ? html`<div class="notice notice-ok" role="status" data-autohide>${notice}</div>` : ''}
       ${orderDetails(o, active.help, `/account/messages/${o.id}`, { chatLink: false })}
     </section>` : '';
   return accountShell({

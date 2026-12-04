@@ -86,6 +86,7 @@ document.addEventListener('click', (e) => document.querySelectorAll('details.dd[
 document.addEventListener('click', (e) => {
   const card = e.target.closest('.pcard, .spot');
   if (!card || e.target.closest('.fav, a, button')) return;
+  if (card.classList.contains('pcard-off') && card.closest('.acc-favs, [data-fav-page]')) return; // разбор 27: недоступный в избранном не открывается
   const link = card.querySelector('.pcard-title, .spot-title');
   if (!link) return;
   if (e.ctrlKey || e.metaKey || e.button === 1) window.open(link.href, '_blank'); else location.href = link.href;

@@ -817,27 +817,11 @@ function msgInit() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', msgInit); else msgInit();
 
-// «Повторная покупка»: подтверждение новой цены и переход к оплате через обычный checkout
-(() => {
-  const go = document.querySelector('[data-rep-go]');
-  if (!go) return;
-  const agree = document.querySelector('[data-rep-agree]');
-  const msg = document.querySelector('[data-rep-msg]');
-  if (agree) agree.addEventListener('change', () => { go.disabled = !agree.checked; });
-  const key = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/-/g, '');
-  let price = Number(go.dataset.price);
-  go.addEventListener('click', async () => {
-    go.disabled = true; msg.hidden = true;
-    try {
-      const r = await fetch('/api/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ slug: go.dataset.slug, options: JSON.parse(go.dataset.options || '{}'), shownPrice: price, idempotencyKey: `rep${key}` }) });
-      const j = await r.json();
-      if (j.status === 'redirect') { location.href = j.payUrl; return; }
-      if (j.status === 'price_changed') { price = j.price; msg.textContent = `${j.message}`; msg.hidden = false; go.textContent = `Подтвердить цену ${j.formatted}`; go.disabled = false; return; }
-      msg.textContent = j.message || 'Не получилось оформить. Откройте товар и попробуйте ещё раз.'; msg.hidden = false; go.disabled = false;
-    } catch { msg.textContent = 'Нет связи. Попробуйте ещё раз.'; msg.hidden = false; go.disabled = false; }
-  });
-})();
+// «Купить снова» (разбор 27): переносим параметры прошлого заказа на страницу товара, оплата — как обычно
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-rep-open]'); if (!a) return;
+  try { const o = JSON.parse(a.dataset.options || '{}'); if (Object.keys(o).length) sessionStorage.setItem(`reset:opts:${a.dataset.slug}`, JSON.stringify(o)); } catch {}
+});
 
 // 2.12.3: магазин в избранное (страница магазина и вкладка «Магазины»)
 document.addEventListener('click', async (e) => {
