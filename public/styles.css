@@ -4170,7 +4170,7 @@ button.fm-copy.is-done::after { bottom: calc(100% + 20px) !important; }
 /* «Чат с продавцом» без волн: кнопка и так лавандовая */
 .od-chat.beacon::after { content: none !important; animation: none !important; }
 /* Под окном спора «Вопрос решён» не выглядывает снизу экрана */
-@media (min-width: 981px) { .od-side .case-box + .case-close { margin-top: 28px; } }
+/* «Вопрос решён» — сразу под окном спора, отступ ставит public/buyer.js (разбор 32) */
 /* Подсказка в пустом окне спора: до 3 сообщений подряд */
 .case-hint { margin: auto 0 0; font-size: .85rem; color: var(--muted); text-align: center; padding: 0 12px 8px; }
 .case-form textarea[disabled] { opacity: .6; cursor: not-allowed; }

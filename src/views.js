@@ -158,6 +158,7 @@ ${description ? html`<meta name="description" content="${description}">` : ''}
 ${noindex || config.demo ? raw('<meta name="robots" content="noindex">') : ''}
 <script src="/static/theme.js"></script>
 <link rel="stylesheet" href="/static/styles.css">
+<link rel="stylesheet" href="/static/lightbox.css">
 ${styles.map((h) => html`<link rel="stylesheet" href="${h}">`)}
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 </head>
@@ -226,7 +227,7 @@ ${user ? raw(`<script type="application/json" id="buyer-data">${JSON.stringify({
 ${user ? '' : authModal()}
 ${reviewModal()}
 ${support ? supportWidget(user, support !== 'menu') : ''}
-${['/static/copytip.js', '/static/site.js', '/static/buyer.js', '/static/tips.js', '/static/bug.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
+${['/static/copytip.js', '/static/site.js', '/static/buyer.js', '/static/tips.js', '/static/bug.js', '/static/lightbox.js', ...scripts].map((s) => html`<script src="${s}" defer></script>`)}
 </body>
 </html>`;
 }
@@ -1222,7 +1223,7 @@ function caseBody(action, msgs, me, attach, lock = null) {
       : me === 'buyer' ? html`<div class="case-empty case-hint"><span>Подряд можно отправить до 3 сообщений. Дальше дождитесь ответа поддержки</span></div>` : html`<p class="case-empty">Поддержка напишет сюда, если понадобятся подробности. Можете сами объяснить, что случилось.</p>`}</div>
     ${lock?.ro ? html`<div class="case-ro">${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 15)}<span><b>Только для чтения</b><small>Спор закрыт, переписка сохранена</small></span></div>` : html`
     <div class="case-pics" data-case-pics hidden></div>
-    <form class="case-form" method="post" action="${action}" data-case-form>${attach ? html`<label class="case-clip" data-tip="Прикрепить фото" aria-label="Прикрепить фото">${raw('<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>')}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden data-case-file></label>` : ''}<textarea name="body" rows="${me === 'buyer' ? 3 : 1}" maxlength="2000" required placeholder="${me === 'buyer' && buyerRun(msgs) >= CASE_RUN ? 'Дождитесь ответа поддержки' : me === 'buyer' && !msgs.length ? 'Опишите, что случилось. Поддержка ответит здесь' : 'Написать поддержке'}" aria-label="Сообщение поддержке"${me === 'buyer' && buyerRun(msgs) >= CASE_RUN ? raw(' disabled data-case-full') : ''}></textarea><button type="submit" class="case-send" aria-label="Отправить">${raw('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M3.5 20.2 21 12 3.5 3.8l.02 6.38L15 12 3.52 13.82z"/></svg>')}</button></form>`}`;
+    <form class="case-form" method="post" action="${action}" data-case-form>${attach ? html`<label class="case-clip" data-tip="Прикрепить фото" aria-label="Прикрепить фото">${raw('<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>')}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden data-case-file></label>` : ''}<textarea name="body" rows="${me === 'buyer' ? 3 : 1}" maxlength="2000" required placeholder="${me === 'buyer' && buyerRun(msgs) >= CASE_RUN ? 'Дождитесь ответа поддержки' : me === 'buyer' && !msgs.length ? 'Опишите, что случилось, поддержка ответит здесь' : 'Написать поддержке'}" aria-label="Сообщение поддержке"${me === 'buyer' && buyerRun(msgs) >= CASE_RUN ? raw(' disabled data-case-full') : ''}></textarea><button type="submit" class="case-send" aria-label="Отправить">${raw('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M3.5 20.2 21 12 3.5 3.8l.02 6.38L15 12 3.52 13.82z"/></svg>')}</button></form>`}`;
 }
 // Статус заказа одной строкой (вместо блока «Безопасная сделка», решение Arthur 01.12): коротко и без цветных рамок
 function statusLine(o) {
@@ -1255,10 +1256,10 @@ function orderDetails(o, help = {}, back = '', { chatLink = true, repeat = true 
       </div>
       <div class="od-side">
         ${d ? caseBox(`/account/orders/${o.id}/support-msg`, help.support || [], 'buyer', 'Продавец эту переписку не видит', { attach: true }) : ''}
-        ${o.delivery?.kind === 'link' ? orderSum(o) : ''}
-        ${canRate(o) ? html`<section class="cp-sec od-rate">${rateBox(o, back)}</section>` : ''}
         ${help.canClose ? html`<form class="case-close" method="post" action="/account/orders/${o.id}/dispute/close" data-case-close><button type="button" class="hw-btn" data-close-ask>Вопрос решён — закрыть спор</button>
           <div class="case-close-ask" data-close-confirm hidden><b>Закрыть спор?</b><p>Закрывайте, если продавец решил проблему.</p><div class="hw-actions"><button type="button" class="hw-btn" data-close-no>Отмена</button><button type="submit" class="hw-btn hw-btn-ink">Да, закрыть</button></div></div></form>` : ''}
+        ${o.delivery?.kind === 'link' ? orderSum(o) : ''}
+        ${canRate(o) ? html`<section class="cp-sec od-rate">${rateBox(o, back)}</section>` : ''}
         <button type="button" class="cp-sec od-help" data-hw-open>${icon.help}<span><b>Помощь с товаром</b><small>Не пришёл, не работает, вопрос по заказу</small></span>${d?.status === 'open' ? html`<em class="cp-help-tag">${d.kind === 'dispute' ? 'Спор открыт' : 'Возврат'}</em>` : ''}${icon.chevR}</button>
         ${chatLink ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat" href="/account/messages/${o.id}" data-beacon="${o.unread ? '1' : null}" data-fresh="${o.fresh ? '1' : null}">${icon.chat} Чат с продавцом${o.unread ? html`<span class="acct-badge od-chat-n" aria-label="Непрочитанных: ${o.unread}">${o.unread}</span>` : ''}</a>` : ''}
         ${o.storeSlug ? html`<a class="acc-btn acc-btn-wide acc-btn-ghost od-chat od-store" href="${o.storeSlug ? `/store/${o.storeSlug}` : '/catalog'}">${svgIcon('<path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M4 10v10h16V10"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/>', 16)} Перейти в магазин продавца</a>` : ''}

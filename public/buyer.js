@@ -1124,19 +1124,30 @@ document.addEventListener('toggle', (e) => {
   const a = d.querySelector('[data-del-ask]'); if (a) { a.hidden = false; d.querySelector('[data-del-body]').hidden = true; }
 }, true);
 
-// Разбор 30: окно «Поддержка по спору» — от шапки до низа экрана с одинаковым отступом сверху и снизу
-// (шапка и масштаб у всех разные, поэтому считаем по факту, а не одной цифрой в CSS)
+// Разбор 30/32: окно «Поддержка по спору» — отступ от шапки сверху и до края экрана снизу одинаковый (G).
+// Высоту и место считаем по факту (шапка и масштаб у всех разные). Пока страница догружается (фото в чате выше
+// меняют высоту), окно держим на месте — до первой прокрутки пользователем. «Вопрос решён» — сразу за краем экрана.
 (() => {
   const box = document.getElementById('dispute-case'); if (!box) return;
-  const side = box.closest('.od-side'); const head = document.querySelector('header');
+  const head = document.querySelector('header'); const G = 20;
+  const z = () => parseFloat(getComputedStyle(document.body).zoom) || 1;
+  const hb = () => (head ? head.getBoundingClientRect().height : 0);
+  const wide = () => window.matchMedia('(min-width: 981px)').matches;
+  const close = box.parentElement?.querySelector(':scope > .case-close');
   const fit = () => {
-    if (!side || getComputedStyle(side).position !== 'sticky') { box.style.height = ''; return; }
-    const z = parseFloat(getComputedStyle(document.body).zoom) || 1;
-    const top = (parseFloat(getComputedStyle(side).top) || 90) * z;
-    const hb = head ? head.getBoundingClientRect().bottom : 0; // координаты уже в пикселях экрана
-    const gap = Math.max(16, top - hb);
-    box.style.height = `${Math.max(420, (window.innerHeight - top - gap) / z)}px`;
-    box.style.scrollMarginTop = `${top / z}px`;
+    if (!wide()) { box.style.height = ''; box.style.scrollMarginTop = ''; if (close) close.style.marginTop = ''; return; }
+    const k = z(); const gapCss = parseFloat(getComputedStyle(box.parentElement).rowGap) || 0;
+    box.style.height = `${Math.max(420, (window.innerHeight - hb() - 2 * G) / k)}px`;
+    box.style.scrollMarginTop = `${(hb() + G) / k}px`;
+    if (close && box.nextElementSibling === close) close.style.marginTop = `${Math.max(0, G / k - gapCss)}px`;
   };
+  const align = () => { if (wide()) window.scrollBy(0, box.getBoundingClientRect().top - (hb() + G)); };
   fit(); window.addEventListener('resize', fit);
+  if (location.hash !== '#dispute-case') return;
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  let hold = true; const stop = () => { hold = false; ro.disconnect(); };
+  const ro = new ResizeObserver(() => { if (hold) align(); });
+  ro.observe(document.body); align();
+  ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach((t) => window.addEventListener(t, stop, { once: true, passive: true }));
+  setTimeout(stop, 4000);
 })();
