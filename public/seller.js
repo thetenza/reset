@@ -135,7 +135,10 @@
     closeModal(); document.body.classList.remove('side-open');
     // смена диалога: список чатов остаётся на той же прокрутке, меняются только переписка и детали
     const keep = [...document.querySelectorAll('.sc-list, .sc-list *')].filter((el) => el.scrollTop > 0).map((el) => [el.className, el.scrollTop]);
+    // разбор 30: метка в меню («Заказы», «Чаты»), которой на новой странице уже нет, не пропадает рывком — тает за 0,2 с
+    const oldN = {}; $$('.sz-side .sz-link[href] > .sz-n').forEach((x) => { oldN[x.parentElement.getAttribute('href')] = x.textContent; });
     $('[data-sl]').replaceWith(next);
+    Object.entries(oldN).forEach(([h, v]) => { const l = next.querySelector(`.sz-side .sz-link[href="${h}"]`); if (!l || l.querySelector('.sz-n')) return; const g = document.createElement('span'); g.className = 'sz-n is-fading'; g.textContent = v; l.append(g); void g.offsetWidth; g.classList.add('is-gone'); setTimeout(() => g.remove(), 240); });
     keep.forEach(([c, t]) => { const el = [...document.querySelectorAll('.sc-list, .sc-list *')].find((x) => x.className === c); if (el) el.scrollTop = t; });
     init();
   }
@@ -1542,10 +1545,10 @@ document.addEventListener('submit', (e) => { const box = e.target.closest?.('.ca
     const d = a.querySelector('.sc-ava-disp.has-new:not(.is-dot-fading)');
     if (d) { d.classList.add('is-dot-fading'); setTimeout(() => d.classList.add('is-dot-gone'), 1000); setTimeout(() => d.classList.remove('has-new', 'is-dot-fading', 'is-dot-gone'), 1700); }
     const n = a.querySelector('.sc-last-row .sz-n:not(.is-fading)');
-    if (n) { n.classList.add('is-fading'); setTimeout(() => { n.remove(); a.classList.remove('is-unread'); menuDec(); }, 400); } // разбор 29: цифра в диалоге и в меню «Чаты» исчезают одним кадром // разбор 27: счётчик — быстро, как в Telegram
+    if (n) { n.classList.add('is-fading'); setTimeout(() => { n.classList.add('is-gone'); a.classList.remove('is-unread'); menuDec(); setTimeout(() => n.remove(), 220); }, 250); } // разбор 29/30: цифра в диалоге и в меню «Чаты» тают одновременно, за 0,2 с // разбор 27: счётчик — быстро, как в Telegram
   };
   // разбор 28: цифра у «Чаты» в меню — это число диалогов с непрочитанными; прочитали диалог — минус один, в тот же момент
-  const menuDec = () => { const m = document.querySelector('.sz-link[href="/seller/chats"] .sz-n'); if (!m) return; const v = (parseInt(m.textContent, 10) || 0) - 1; if (v > 0) m.textContent = v; else m.remove(); };
+  const menuDec = () => { const m = document.querySelector('.sz-link[href="/seller/chats"] .sz-n:not(.is-gone)'); if (!m) return; const v = (parseInt(m.textContent, 10) || 0) - 1; if (v > 0) m.textContent = v; else { m.classList.add('is-fading'); void m.offsetWidth; m.classList.add('is-gone'); setTimeout(() => m.remove(), 220); } };
   const strip = (a) => { a.querySelector('.sc-ava-disp.is-closed')?.remove(); a.querySelector('.sc-ava-disp.has-new')?.classList.remove('has-new'); const c = a.querySelector('.sc-last-row .sz-n'); if (c) { c.remove(); menuDec(); } a.classList.remove('is-unread'); };
   const run = () => {
     const dl = document.querySelectorAll('a.sc-dlg[href]'); if (!dl.length) return;

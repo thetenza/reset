@@ -1,0 +1,21 @@
+/* Общий просмотр фото поверх страницы (разбор 30) — public/lightbox.js */
+.lbx { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; background: rgba(10, 10, 12, .86); opacity: 0; transition: opacity .18s ease; }
+.lbx.is-open { opacity: 1; }
+.lbx[hidden] { display: none; }
+html.lbx-lock, html.lbx-lock body { overflow: hidden; }
+.lbx-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 56px 72px 88px; overflow: hidden; }
+.lbx-img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; transition: transform .18s ease, opacity .15s ease; user-select: none; cursor: zoom-in; box-shadow: 0 12px 40px rgba(0, 0, 0, .45); }
+.lbx-img.is-loading { opacity: .4; }
+.lbx.is-zoomed .lbx-img { cursor: grab; }
+.lbx.is-drag .lbx-img { cursor: grabbing; transition: none; }
+.lbx-btn { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff; cursor: pointer; text-decoration: none; transition: background .15s ease; backdrop-filter: blur(6px); }
+.lbx-btn:hover { background: rgba(255, 255, 255, .26); }
+.lbx-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.lbx-bar { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 99px; background: rgba(20, 20, 24, .55); backdrop-filter: blur(8px); }
+.lbx-z, .lbx-n { min-width: 46px; text-align: center; color: rgba(255, 255, 255, .85); font-size: .8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lbx-n:empty { display: none; }
+.lbx-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; }
+.lbx-nav[hidden] { display: none; }
+.lbx-prev { left: 18px; } .lbx-next { right: 18px; }
+@media (max-width: 600px) { .lbx-stage { padding: 48px 8px 84px; } .lbx-nav { top: auto; bottom: 84px; transform: none; } .lbx-bar { gap: 4px; } .lbx-btn { width: 36px; height: 36px; } }
+@media (prefers-reduced-motion: reduce) { .lbx, .lbx-img { transition: none; } }

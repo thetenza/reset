@@ -221,7 +221,8 @@ document.addEventListener('change', (e) => {
   };
   const badge = (sel, v) => {
     const a = document.querySelector(sel); if (!a) return;
-    let s = a.querySelector('.sz-n'); if (!v) { s?.remove(); return; }
+    // разбор 30: метка в меню («Заказы», «Чаты») исчезает плавно, а не пропадает рывком
+    let s = a.querySelector('.sz-n:not(.is-gone)'); if (!v) { if (s) { s.classList.add('is-fading', 'is-gone'); setTimeout(() => s.remove(), 220); } return; }
     if (!s) { s = document.createElement('span'); s.className = 'sz-n'; a.append(s); } s.textContent = v;
   };
   const dot = (v) => {

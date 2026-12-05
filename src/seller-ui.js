@@ -153,6 +153,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
 <link rel="stylesheet" href="/static/styles.css">
 <link rel="stylesheet" href="/static/seller.css">
 <link rel="stylesheet" href="/static/money.css">
+<link rel="stylesheet" href="/static/lightbox.css">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 </head>
 <body class="sz-body ${setting('ui_load_bar') ? '' : 'no-loadbar'}">
@@ -207,6 +208,7 @@ export function shell({ user, store, title, active, body, counts = {}, wide = fa
 <script src="/static/copytip.js" defer></script>
 <script src="/static/seller.js" defer></script>
 <script src="/static/seller-select.js" defer></script>
+<script src="/static/lightbox.js" defer></script>
 <script src="/static/bug.js" defer></script>
 </body>
 </html>`;
