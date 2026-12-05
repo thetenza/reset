@@ -10,10 +10,12 @@ import * as SETTINGS from '../settings.js';
 import * as AC from './core.js';
 import { adsCard } from './ads-ui.js';
 import { curStore } from '../seller-ui.js';
-import { shell, pageHead, A, I, rub, fmtDT, fmtD, pill, copyId, empty, qs, pager, sortTh, tabs, kv, modalTpl, reasonField, staffChip, flash, tip, thumb, bars, dropdownLinks } from './ui.js';
+import { curSwitch, shell, pageHead, A, I, rub, fmtDT, fmtD, pill, copyId, empty, qs, pager, sortTh, tabs, kv, modalTpl, reasonField, staffChip, flash, tip, thumb, bars, dropdownLinks } from './ui.js';
 
 export const adminV2 = express.Router();
 export const form = express.urlencoded({ extended: false, limit: '200kb' });
+// Разбор 28: ответы поддержки с фото (до 5 шт., уже уменьшенные в браузере)
+export const formBig = express.urlencoded({ extended: false, limit: '12mb' });
 export const json = express.json({ limit: '12mb' });
 
 adminV2.use((req, res, next) => {
@@ -183,7 +185,7 @@ adminV2.get('/', (req, res) => {
   const total = (k) => series.reduce((t, x) => t + (x[k] || 0), 0);
   const chart = (key, title, body, foot) => html`<section class="sz-card ch-card" data-chart="${key}"><div class="ch-head"><b>${title}</b><button type="button" class="sz-ibtn" data-chart-expand aria-label="Развернуть">${I.expand || ''}${I.shrink || ''}</button></div><div class="ch-body">${body}</div>${foot ? html`<div class="ch-foot">${foot}</div>` : ''}</section>`;
   send(req, res, { title: 'Дашборд', active: 'dash', body: html`
-    ${pageHead('Дашборд', '', `Сегодня, ${new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' })}`)}
+    ${pageHead('Дашборд', curSwitch(req), `Сегодня, ${new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' })}`)}
     <form class="sz-filters ad-dash-f" method="get" action="/admin">
       <div class="sz-seg">${Object.entries(DPER).map(([k, t]) => html`<a href="${link({ period: k, month: '', from: '', to: '' })}" class="${r.key === k ? 'is-on' : ''}">${t}</a>`)}</div>
       <details class="ad-period ${r.key === 'range' ? 'is-on' : ''}"><summary>${I.cal || ''}${r.key === 'range' ? `${fmtD(r.a)} — ${fmtD(r.b - 1)}` : 'По дате'}${I.chevD}</summary>
@@ -246,7 +248,7 @@ adminV2.get('/users', (req, res) => {
   const filtered = Boolean(P.q || P.status || P.role || P.from || P.to);
   const Q = { ...P, page: '' };
   send(req, res, { title: 'Пользователи', active: 'users', body: html`
-    ${pageHead('Пользователи', html`<a class="sz-btn sz-btn-line" href="/admin/ips">${A.lock} Заблокированные IP · ${AC.blockedIps().length}</a>`, `Всего ${counts.all}, продавцов ${counts.seller}, заблокировано ${counts.blocked}`)}
+    ${pageHead('Пользователи', html`${curSwitch(req)}<a class="sz-btn sz-btn-line" href="/admin/ips">${A.lock} Заблокированные IP · ${AC.blockedIps().length}</a>`, `Всего ${counts.all}, продавцов ${counts.seller}, заблокировано ${counts.blocked}`)}
     <form class="sz-filters" method="get" action="${base}">
       <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Почта, ник, ID или IP" data-debounce aria-label="Поиск"></label>
       <select name="role" data-autosubmit aria-label="Кто"><option value="">Покупатели и продавцы</option><option value="buyer" ${P.role === 'buyer' ? 'selected' : ''}>Только покупатели</option><option value="seller" ${P.role === 'seller' ? 'selected' : ''}>Только продавцы</option></select>
@@ -309,7 +311,7 @@ adminV2.get('/users/:id', (req, res) => {
         ${c.store ? html`<a href="/admin/sellers/${c.store.id}">${I.store} ${c.store.name}</a>` : ''}</div>
         ${u.blocked_at ? html`<p class="ad-warn">Заблокирован ${fmtDT(u.blocked_at)}${u.blocked_reason ? `: ${u.blocked_reason}` : ''}</p>` : ''}
         ${u.limited_at && !u.blocked_at ? html`<p class="ad-warn">${u.buyer_blocked_at ? 'Заблокирован как покупатель' : 'Покупки и чаты запрещены'} с ${fmtDT(u.limited_at)}${u.limit_reason ? `. ${u.limit_reason}` : ''}</p>` : ''}</div>
-      <div class="ad-hero-acts">
+      <div class="ad-hero-acts">${curSwitch(req)}
         <button type="button" class="sz-btn ${u.blocked_at || u.limited_at ? 'sz-btn-ink' : 'sz-btn-line'}" data-modal-open="uact">${A.shield} Ограничения и блокировка</button>
       </div>
     </div>
@@ -450,7 +452,7 @@ adminV2.get('/sellers', (req, res) => {
   const filtered = Boolean(P.q || P.status || P.from || P.to || P.sec);
   const secName = Object.fromEntries(sections.map((x) => [x.id, x.name]));
   send(req, res, { title: 'Продавцы', active: 'sellers', body: html`
-    ${pageHead('Продавцы', '', `Всего ${list.length}. Отметьте магазины галочкой, чтобы изменить их сразу.`)}
+    ${pageHead('Продавцы', curSwitch(req), `Всего ${list.length}. Отметьте магазины галочкой, чтобы изменить их сразу.`)}
     <form class="sz-filters" method="get" action="${base}">
       <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Магазин, почта или ник владельца, ID" data-debounce aria-label="Поиск"></label>
       <select name="sec" data-autosubmit aria-label="Раздел"><option value="">Все разделы</option>${sections.map((x) => html`<option value="${x.id}" ${P.sec === x.id ? 'selected' : ''}>${x.name}</option>`)}</select>
@@ -546,7 +548,7 @@ adminV2.get('/sellers/:id', (req, res) => {
     <div class="ad-hero sz-card">
       <span class="sz-ava ad-ava-lg">${s.name.slice(0, 1).toUpperCase()}</span>
       <div class="ad-hero-t"><h1 class="sz-h1">${s.name}</h1><div class="ad-hero-m"><span class="ad-hm" data-tip="${{ active: 'Магазин открыт, товары продаются', limited: 'Покупать можно не всё: продажи ограничены поддержкой', blocked: 'Магазин закрыт поддержкой, товары не продаются', closed: 'Продавец закрыл магазин сам' }[storeState(s)] || ''}"><small>Статус</small>${pill(STORE_ST[storeState(s)])}</span><span class="ad-hm"><small>ID магазина</small>${copyId(s.id, s.id)}</span><span class="ad-hm"><small>Владелец (ник)</small><a href="/admin/users/${s.user_id}" data-tip="Открыть аккаунт владельца: ${s.email}">${A.users} ${u.nickname || s.email}</a></span><span class="ad-hm"><small>Поддержка</small><a href="/admin/support?type=seller&amp;open=seller:${s.id}" data-tip="Вся переписка магазина с поддержкой, с самого начала">${I.chat || A.head} Чат с продавцом</a></span></div>${storeState(s) !== 'active' && s.block_reason ? html`<p class="ad-warn">${s.block_reason}</p>` : ''}</div>
-      <div class="ad-hero-acts"><button type="button" class="sz-btn ${storeState(s) === 'active' ? 'sz-btn-line' : 'sz-btn-ink'}" data-modal-open="sact">${A.shield} Ограничения и блокировка</button></div>
+      <div class="ad-hero-acts">${curSwitch(req)}<button type="button" class="sz-btn ${storeState(s) === 'active' ? 'sz-btn-line' : 'sz-btn-ink'}" data-modal-open="sact">${A.shield} Ограничения и блокировка</button></div>
     </div>
     <div class="ad-stats ad-stats-5">${[['Товаров в продаже', s.products_n], ['Заказов', s.orders_n], ['Оборот', rub(s.turnover)], ['Баланс', rub(bal.available)], ['Открытых споров', s.disputes_n]].map(([t, v]) => html`<div class="sz-card ad-kpi"><small>${t}</small><b>${v}</b></div>`)}</div>
     ${tabs(base, [['user', 'Пользователь'], ['store', 'Магазин'], ['cabinet', 'Кабинет', custom || null], ['products', 'Товары', s.products_n], ['orders', 'Заказы', s.orders_n], ['money', 'Финансы'], ['ads', 'Реклама'], ['log', 'Журнал']], tab)}

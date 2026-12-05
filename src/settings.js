@@ -10,7 +10,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS platform_settings (key TEXT PRIMARY KEY, val
 CREATE TABLE IF NOT EXISTS settings_history (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, before TEXT, after TEXT, actor TEXT, reason TEXT, created_at INTEGER NOT NULL);`);
 
 export const AREAS = {
-  public: 'Витрина', buyer: 'Покупатель', seller: 'Продавец', finance: 'Финансы', support: 'Поддержка', moderation: 'Модерация', security: 'Безопасность', maintenance: 'Техработы', cabinets: 'Кабинеты', alerts: 'Маячок', admin: 'Админка',
+  admin: 'Админка', public: 'Витрина', buyer: 'Покупатель', seller: 'Продавец', finance: 'Финансы', support: 'Поддержка', moderation: 'Модерация', security: 'Безопасность', maintenance: 'Техработы', cabinets: 'Кабинеты', alerts: 'Маячок',
 };
 
 // [ключ, раздел, подпись, подсказка, тип, по умолчанию, доп. {min, max, unit, options, wired}]

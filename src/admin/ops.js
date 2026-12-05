@@ -25,7 +25,7 @@ adminV2.get('/products', (req, res) => {
   if (P.tab === 'reset') {
     const rows = listProductRows();
     return send(req, res, { title: 'Товары', active: 'products', body: html`
-      ${pageHead('Товары', html`<a class="sz-btn sz-btn-main" href="/admin/products/new">${I.plus} Товар RESET</a>`)}
+      ${pageHead('Товары', html`${curSwitch(req)}<a class="sz-btn sz-btn-main" href="/admin/products/new">${I.plus} Товар RESET</a>`)}
       ${tabs(base, [['', 'Товары продавцов'], ['reset', 'Товары RESET (Digiseller)', rows.length]], 'reset')}
       ${rows.length ? html`<div class="sz-card sz-table ad-t-prods">${rows.map((r) => html`<div class="sz-tr sz-click" data-href="/admin/products/${r.id}"><a class="sz-prod" href="/admin/products/${r.id}">${thumb(r.images?.[0])}<span><b>${r.title || r.slug}</b><small>/p/${r.slug} · Digiseller ${r.digiseller_id ?? '—'}</small></span></a>
         <span>${catName(all, r.category_id)}</span><span>${r.featured ? 'на главной' : ''}</span><span>${pill(r.visibility === 'visible' ? { label: 'Показан', tone: 'green' } : { label: 'Скрыт', tone: 'gray' })}</span></div>`)}</div>`
@@ -51,7 +51,7 @@ adminV2.get('/products', (req, res) => {
   const stores = db.prepare('SELECT id, name FROM stores ORDER BY name').all();
   const filtered = ['q', 'status', 'store', 'cat', 'pmin', 'pmax', 'from', 'to'].some((k) => P[k]);
   send(req, res, { title: 'Товары', active: 'products', body: html`
-    ${pageHead('Товары')}
+    ${pageHead('Товары', curSwitch(req))}
     ${tabs(base, [['', 'Товары продавцов', cnt.all], ['reset', 'Товары RESET (Digiseller)']], '')}
     <form class="sz-filters" method="get" action="${base}">
       <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Название товара, ID, адрес или магазин" data-debounce aria-label="Поиск"></label>
@@ -81,7 +81,7 @@ adminV2.get('/products/s/:id', (req, res) => {
     <div class="ad-hero sz-card">${thumb(p.image, 'sz-thumb ad-thumb-lg')}
       <div class="ad-hero-t"><h1 class="sz-h1">${p.title}</h1><div class="ad-hero-m">${pill(prodState(p))}${copyId(p.id)}<a href="/admin/sellers/${p.store_id}">${I.store} ${p.store_name}</a><a href="/p/${p.slug}" target="_blank" rel="noopener" data-no-spa>${I.ext} На сайте</a></div>
         ${p.mod_status === 'blocked' ? html`<p class="ad-warn">Снят: ${S.MOD_REASONS[p.mod_reason] || p.mod_reason}${p.mod_note ? `. ${p.mod_note}` : ''}</p>` : ''}</div>
-      <div class="ad-hero-acts">${p.mod_status === 'blocked' ? html`<form method="post" action="${base}/approve"><button class="sz-btn sz-btn-ink">Вернуть в продажу</button></form>` : html`<button type="button" class="sz-btn sz-btn-line ad-danger" data-modal-open="reject">Снять с продажи</button>`}</div>
+      <div class="ad-hero-acts">${curSwitch(req)}${p.mod_status === 'blocked' ? html`<form method="post" action="${base}/approve"><button class="sz-btn sz-btn-ink">Вернуть в продажу</button></form>` : html`<button type="button" class="sz-btn sz-btn-line ad-danger" data-modal-open="reject">Снять с продажи</button>`}</div>
     </div>
     <div class="ad-cols2">
       <section class="sz-card">${kv([['Цена', rub(p.price)], ['Категория', catName(all, p.category_id)], ['Выдача', S.DELIVERY[p.delivery_type]], ['Ключей на складе', p.delivery_type === 'auto' ? stock : '—'], ['Продано', `${sold.n} шт. на ${rub(sold.s)}`], ['Создан', fmtDT(p.created_at)], ['Изменён', fmtDT(p.updated_at)]])}
@@ -320,7 +320,7 @@ adminV2.get('/orders', (req, res) => {
   const filtered = ['q', 'sec', 'cat', 'store', 'from', 'to', 'amin', 'amax'].some((k) => P[k]);
   const st = [['', 'Все', null], ['paid', 'Оплачен', counts.paid], ['delivered', 'Доставлен', counts.delivered], ['completed', 'Завершён', counts.completed], ['dispute', 'Спор', counts.dispute], ['refunded', 'Возврат', counts.refunded]];
   send(req, res, { title: 'Заказы', active: 'orders', body: html`
-    ${pageHead('Заказы')}
+    ${pageHead('Заказы', curSwitch(req))}
     <form class="sz-filters" method="get" action="${base}"><input type="hidden" name="status" value="${P.status}">
       <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Номер заказа, почта покупателя, магазин, товар" data-debounce aria-label="Поиск"></label>
       <select name="sec" data-autosubmit aria-label="Раздел"><option value="">Все разделы</option>${sections.map((c) => html`<option value="${c.id}" ${P.sec === c.id ? 'selected' : ''}>${c.name}</option>`)}</select>
@@ -341,12 +341,19 @@ adminV2.get('/orders', (req, res) => {
 
 export const msgWho = { buyer: 'Покупатель', seller: 'Продавец', system: 'Система', support: 'Поддержка' };
 // Чат: в общем чате покупатель слева, продавец и поддержка справа. В личной колонке спора (side) клиент слева, поддержка справа
-export const chatHtml = (msgs, { side = null, legend = true, duo = false, empty = 'Сообщений нет.' } = {}) => html`<div class="ad-chat ${side ? 'is-side' : ''} ${duo ? 'is-duo' : ''}" data-ad-scroll data-lightbox>${legend ? html`<div class="ad-legend"><i class="c-blue">Слева покупатель</i><span><i class="c-orange">Справа продавец</i> · <i class="c-violet">поддержка</i></span></div>` : ''}${msgs.length ? msgs.map((m) => {
+// Разбор 28: как в чатах сайта — время в углу сообщения, дата разделителем посередине при смене дня
+const MSK = 'Europe/Moscow';
+const dayKey = (t) => new Date(t).toLocaleDateString('ru-RU', { timeZone: MSK });
+const dayLabel = (t) => { const k = dayKey(t); const now = Date.now(); if (k === dayKey(now)) return 'Сегодня'; if (k === dayKey(now - 86_400_000)) return 'Вчера'; const d = new Date(t); return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: MSK, ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }); };
+const hhmm = (t) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: MSK });
+export const chatHtml = (msgs, { side = null, legend = true, duo = false, empty = 'Сообщений нет.' } = {}) => { let last = ''; return html`<div class="ad-chat ${side ? 'is-side' : ''} ${duo ? 'is-duo' : ''}" data-ad-scroll data-lightbox>${legend ? html`<div class="ad-legend"><i class="c-blue">Слева покупатель</i><span><i class="c-orange">Справа продавец</i> · <i class="c-violet">поддержка</i></span></div>` : ''}${msgs.length ? msgs.map((m) => {
   const who = m.kind === 'support' ? 'support' : m.sender;
   const name = who === 'support' && m.actor ? `Поддержка · ${AC.staffOf(m.actor).nick}` : msgWho[who] || who;
-  return html`<div class="ad-msg is-${who}"><div class="ad-msg-h"><b>${name}</b><time>${side ? timeShort(m.created_at) : fmtDT(m.created_at)}</time></div>${m.body ? html`<p>${who === 'support' ? String(m.body).replace(/^Поддержка:\s*(.)/, (_, c) => c.toUpperCase()) : m.body}</p>` : ''}${m.deleted_body ? html`<p class="ad-msg-del" data-tip="Удалено автором, видно только поддержке">${m.deleted_body}</p>` : ''}
-    ${m.images ? JSON.parse(m.images || '[]').map((src) => html`<a href="${src}" target="_blank" rel="noopener" data-no-spa><img class="ad-msg-img" src="${src}" alt="Фото"></a>`) : ''}</div>`;
-}) : html`<p class="sz-muted ad-chat-empty">${empty}</p>`}</div>`;
+  const k = dayKey(m.created_at); const sep = k !== last ? html`<div class="ad-day"><span>${dayLabel(m.created_at)}</span></div>` : ''; last = k;
+  const imgs = m.images ? (() => { try { return JSON.parse(m.images || '[]'); } catch { return []; } })() : [];
+  return html`${sep}<div class="ad-msg is-${who}"><div class="ad-msg-h"><b>${name}</b></div>${m.body && String(m.body).trim() && m.body !== 'Поддержка:' ? html`<p>${who === 'support' ? String(m.body).replace(/^Поддержка:\s*(.)/, (_, c) => c.toUpperCase()) : m.body}</p>` : ''}${m.deleted_body ? html`<p class="ad-msg-del" data-tip="Удалено автором, видно только поддержке">${m.deleted_body}</p>` : ''}
+    ${imgs.length ? html`<div class="ad-msg-imgs">${imgs.map((src) => html`<a href="${src}" target="_blank" rel="noopener" data-no-spa><img class="ad-msg-img" src="${src}" alt="Фото"></a>`)}</div>` : ''}<time class="ad-msg-t" title="${fmtDT(m.created_at)}">${m.note ? `${m.note} · ` : ''}${hhmm(m.created_at)}</time></div>`;
+}) : html`<p class="sz-muted ad-chat-empty">${empty}</p>`}</div>`; };
 export function orderMoney(o) {
   const v = S.orderView(o);
   return kv([['Оплачено покупателем', html`<b>${rub(o.amount)}</b>`], ['Комиссия площадки', rub(v.fee)], ['Продавцу', rub(v.net)], o.refund_amount ? ['Возвращено покупателю', html`<b class="ad-neg">${rub(o.refund_amount)}</b>${o.refund_sent_at ? ' · отправлено' : ' · нужно отправить'}`] : null]);
@@ -364,7 +371,7 @@ adminV2.get('/orders/:id', (req, res) => {
     <a class="ad-back" href="/admin/orders">${I.back} Заказы</a>
     <div class="ad-hero sz-card">${thumb(v.image, 'sz-thumb ad-thumb-lg')}
       <div class="ad-hero-t"><h1 class="sz-h1">Заказ № ${v.number}</h1><div class="ad-hero-m">${pill(OST[o.status] || { label: o.status, tone: 'gray' })}${copyId(o.id)}<span>${v.title}${v.variant ? ` · ${v.variant}` : ''}</span></div></div>
-      <div class="ad-hero-acts">${dsp && dsp.status === 'open' ? html`<a class="sz-btn sz-btn-ink" href="/admin/support?open=dispute:${o.id}">${A.scale} Решить спор</a>` : ''}
+      <div class="ad-hero-acts">${curSwitch(req)}${dsp && dsp.status === 'open' ? html`<a class="sz-btn sz-btn-ink" href="/admin/support?open=dispute:${o.id}">${A.scale} Решить спор</a>` : ''}
         ${canDispute ? html`<button type="button" class="sz-btn sz-btn-line" data-modal-open="mkdisp">${A.scale} Открыть спор</button>` : ''}
         ${canRefund ? html`<button type="button" class="sz-btn sz-btn-line" data-modal-open="refund">${I.refund} Вернуть деньги покупателю</button>` : ''}</div>
     </div>
@@ -443,11 +450,11 @@ export function doRefund(req, orderId) {
   return { ok: true };
 }
 adminV2.post('/orders/:id/refund', form, (req, res) => { const r = doRefund(req, req.params.id); back(res, `/admin/orders/${req.params.id}`, r.ok && 'refund', r.error); });
-export function supportSay(req, orderId, body) {
+export function supportSay(req, orderId, body, images = []) {
   const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId); const t = str(body, 2000);
-  if (!o || !t) return false;
-  db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind) VALUES (?, 'system', ?, ?, 'support')").run(o.id, `Поддержка: ${t}`, now());
-  if (o.store_id) S.event(o.store_id, 'support', 'Поддержка написала в чат заказа', t.slice(0, 140), o.id);
+  if (!o || (!t && !images.length)) return false;
+  db.prepare("INSERT INTO order_messages (order_id, sender, body, created_at, kind, images) VALUES (?, 'system', ?, ?, 'support', ?)").run(o.id, t ? `Поддержка: ${t}` : 'Поддержка:', now(), images.length ? JSON.stringify(images) : null);
+  if (o.store_id) S.event(o.store_id, 'support', 'Поддержка написала в чат заказа', (t || 'Фото').slice(0, 140), o.id);
   return true;
 }
 adminV2.post('/orders/:id/say', form, (req, res) => { supportSay(req, req.params.id, req.body.body); back(res, `/admin/orders/${req.params.id}`, 'sent'); });

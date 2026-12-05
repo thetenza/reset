@@ -305,3 +305,44 @@ document.addEventListener('click', (e) => {
   f.querySelectorAll('[data-fill-pick]').forEach((x) => x.classList.toggle('is-on', on && x === b));
   inp.value = on ? b.dataset.fillPick : '';
 });
+
+// Разбор 28: фото в ответах поддержки — скрепка, Ctrl+V и перетаскивание; до 5 фото, уменьшаем в браузере
+(() => {
+  const MAX = 5;
+  const shrink = (file) => new Promise((ok) => {
+    const r = new FileReader();
+    r.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); let u = c.toDataURL('image/webp', 0.85); if (!u.startsWith('data:image/webp')) u = c.toDataURL('image/jpeg', 0.85); ok(u); }; img.onerror = () => ok(null); img.src = r.result; };
+    r.onerror = () => ok(null); r.readAsDataURL(file);
+  });
+  const state = (f) => { try { return JSON.parse(f.querySelector('[data-imgs-val]').value || '[]'); } catch { return []; } };
+  const draw = (f, list) => {
+    f.querySelector('[data-imgs-val]').value = list.length ? JSON.stringify(list) : '';
+    const box = f.querySelector('[data-imgs-prev]'); box.hidden = !list.length;
+    box.innerHTML = list.map((u, i) => `<span class="ad-imgs-i"><img src="${u}" alt=""><button type="button" data-imgs-del="${i}" aria-label="Убрать фото">×</button></span>`).join('');
+  };
+  const add = async (f, files) => {
+    const imgs = [...files].filter((x) => /^image\/(png|jpe?g|webp)$/.test(x.type)); if (!imgs.length) return;
+    const list = state(f); const room = MAX - list.length;
+    if (room <= 0) { window.szToast?.(`Не больше ${MAX} фото`, false); return; }
+    for (const x of imgs.slice(0, room)) { const u = await shrink(x); if (u) list.push(u); }
+    if (imgs.length > room) window.szToast?.(`Добавили ${room}, не больше ${MAX} фото`, false);
+    draw(f, list); f.querySelector('textarea')?.focus();
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('[data-imgs-btn]'); if (b) { b.closest('form').querySelector('[data-imgs-file]').click(); return; }
+    const d = e.target.closest?.('[data-imgs-del]'); if (d) { const f = d.closest('form'); const l = state(f); l.splice(+d.dataset.imgsDel, 1); draw(f, l); }
+  });
+  document.addEventListener('change', (e) => { if (e.target.matches?.('[data-imgs-file]')) { add(e.target.closest('form'), e.target.files); e.target.value = ''; } });
+  document.addEventListener('paste', (e) => { const f = e.target.closest?.('form[data-ws-comp]'); if (!f) return; const files = [...(e.clipboardData?.files || [])]; if (files.length) { e.preventDefault(); add(f, files); } });
+  document.addEventListener('dragover', (e) => { if (e.target.closest?.('form[data-ws-comp]')) e.preventDefault(); });
+  document.addEventListener('drop', (e) => { const f = e.target.closest?.('form[data-ws-comp]'); if (!f || !e.dataTransfer?.files?.length) return; e.preventDefault(); add(f, e.dataTransfer.files); });
+  // пустой ответ без фото не отправляем
+  document.addEventListener('submit', (e) => { const f = e.target; if (!f.matches?.('form[data-ws-comp]')) return; const t = f.querySelector('textarea[name="body"]'); if (!t.value.trim() && !state(f).length) { e.preventDefault(); e.stopImmediatePropagation(); t.focus(); } }, true);
+})();
+
+// Разбор 28: картинки догружаются после прокрутки вниз — докручиваем, если были внизу
+document.addEventListener('load', (e) => {
+  if (e.target.tagName !== 'IMG') return;
+  const c = e.target.closest('[data-ad-scroll]'); if (!c) return;
+  if (c.scrollHeight - c.scrollTop - c.clientHeight < e.target.offsetHeight + 120) c.scrollTop = c.scrollHeight;
+}, true);

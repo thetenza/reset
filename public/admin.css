@@ -1172,3 +1172,36 @@ body.ad-body, body.ad-body .sz-main { background: var(--bg); }
 @media (max-width: 1100px) { body .ad .sz-table .sz-tr > * { justify-self: stretch; text-align: left; } body .ad .sz-table .sz-num { text-align: left; justify-content: flex-start; } }
 /* Разбор 27: таблица в рамке — без полоски над серой шапкой (у .sz-table отступ сверху 4px) */
 .ad-acard .sz-table { padding-top: 0; padding-bottom: 0; }
+/* Разбор 28: фото в ответе поддержки — превью над полем */
+.ad-imgs-prev { position: absolute; left: 16px; right: 16px; bottom: calc(100% + 6px); display: flex; gap: 8px; flex-wrap: wrap; padding: 8px; border-radius: 12px; background: var(--sz-panel); box-shadow: 0 6px 20px rgba(0, 0, 0, .12), 0 0 0 1px var(--sz-line); z-index: 5; }
+.ad-imgs-prev[hidden] { display: none; }
+.ad-imgs-i { position: relative; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; background: var(--sz-hover); }
+.ad-imgs-i img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ad-imgs-i button { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .6); color: #fff; font-size: 14px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.ad-tpl-kind { font-weight: 500; font-size: .72rem; color: var(--muted); margin-left: 6px; }
+/* Разбор 28: время в углу сообщения, дата — разделителем посередине (как в чатах сайта) */
+.ad-msg-t { display: block; text-align: right; font-size: .7rem; line-height: 1; color: var(--muted); margin: 3px -2px -2px 12px; font-variant-numeric: tabular-nums; }
+.ad-day { align-self: center; margin: 6px 0 2px; }
+.ad-day span { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .74rem; font-weight: 600; color: var(--muted); background: var(--sz-hover); }
+.ad-msg-imgs { display: flex; flex-wrap: wrap; gap: 6px; }
+.ad-msg.is-system .ad-msg-h { display: none; }
+.ad-msg.is-system .ad-msg-t { order: 2; margin: 0; font-size: .72rem; opacity: .8; }
+.ad-msg.is-system p { order: 1; }
+/* Разбор 28: в колонках спора тоже видны шаблоны и скрепка */
+.ad-side-col .ad-ws-comp > .sz-ibtn { display: inline-flex; width: 36px; height: 44px; flex: none; }
+.ad-side-col .ad-ws-comp { gap: 6px; }
+.ad-side-col .ad-ws-comp textarea { min-width: 0; }
+/* Разбор 28: свои разделы в «Обращениях» */
+.ad-chip-f svg { width: 15px; height: 15px; flex: none; }
+.ad-chip-add { cursor: pointer; padding: 0; width: 32px; justify-content: center; font: inherit; }
+.ad-fold-list { display: grid; gap: 8px; margin: 4px 0 14px; }
+.ad-fold-row { display: flex; gap: 8px; align-items: center; }
+.ad-fold-row input { flex: 1; min-width: 0; height: 40px; }
+.ad-fold-sel { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px; border-radius: 12px; background: var(--sz-hover); color: var(--muted); font-size: .86rem; font-weight: 600; cursor: pointer; }
+.ad-fold-sel.is-on { color: var(--text); }
+.ad-fold-sel svg { width: 16px; height: 16px; flex: none; }
+.ad-fold-sel select { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; padding: 0 2px; cursor: pointer; max-width: 150px; text-overflow: ellipsis; height: auto; min-height: 0; box-shadow: none; }
+.ad-fold-sel select:focus { outline: none; }
+.ad-fold-sel:focus-within { box-shadow: 0 0 0 2px var(--sz-line); }
+body .ad-fold-sel select { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 2px !important; height: auto !important; width: auto; }
+body .ad-fold-sel { background: none; padding: 0; height: auto; }

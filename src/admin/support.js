@@ -4,15 +4,16 @@ import { html, raw } from '../html.js';
 import * as S from '../seller.js';
 import * as SUP from '../seller-support.js';
 import { replyToTicket } from '../support.js';
-import { DISPUTE_REASONS } from '../buyer.js';
+import { DISPUTE_REASONS, saveChatImage } from '../buyer.js';
 import { setting } from '../settings.js';
 import { config } from '../config.js';
 import * as AC from './core.js';
-import { adminV2, form, send, back, str, params, paginate, dateRange, dateInputs, resetLink, device } from './index.js';
+import { adminV2, form, formBig, send, back, str, params, paginate, dateRange, dateInputs, resetLink, device } from './index.js';
 import { chatHtml, orderMoney, refundModal, doRefund, supportSay, OST } from './ops.js';
-import { pageHead, A, I, rub, fmtDT, pill, copyId, empty, pager, qs, tabs, kv, modalTpl, reasonField, staffChip, tip, thumb, timeShort, toggle } from './ui.js';
+import { curSwitch, pageHead, A, I, rub, fmtDT, pill, copyId, empty, pager, qs, tabs, kv, modalTpl, reasonField, staffChip, tip, thumb, timeShort, toggle } from './ui.js';
 
 const TYPE = { buyer: { label: 'Покупатель', tone: 'blue' }, seller: { label: 'Продавец', tone: 'orange' }, dispute: { label: 'Спор', tone: 'red' }, refund: { label: 'Возврат', tone: 'red' }, chat: { label: 'Переписка', tone: 'gray' } };
+const TPL_KIND = { all: 'для всех', buyer: 'покупателю', seller: 'продавцу', dispute: 'спор' };
 const KIND_TPL = { buyer: ['all', 'buyer'], seller: ['all', 'seller'], dispute: ['all', 'dispute', 'buyer'], refund: ['all', 'dispute', 'buyer'], chat: ['all', 'dispute', 'buyer', 'seller'] };
 
 // Все обращения одной очередью. state: us — ждут нашего ответа, client — ждём клиента, done — решены
@@ -47,7 +48,7 @@ function cases() {
     const doneAt = x.c?.done_at || 0;
     x.state = x.closed || (doneAt && doneAt >= x.lastIn) ? 'done' : x.lastOut >= x.lastIn ? 'client' : 'us';
     x.wait = x.state === 'us' ? now() - Math.max(x.lastIn, x.lastOut && x.lastOut < x.lastIn ? x.lastIn : x.lastIn) : 0;
-    x.assignee = x.c?.assignee || null;
+    x.assignee = x.c?.assignee || null; x.folder = x.c?.folder || null;
   }
   return out;
 }
@@ -60,7 +61,7 @@ function thread(x) {
   if (x.type === 'buyer') {
     const t = db.prepare('SELECT * FROM tickets WHERE id = ?').get(x.ref.slice(7));
     const reps = db.prepare('SELECT * FROM ticket_replies WHERE ticket_id = ? ORDER BY id').all(t.id);
-    return [{ sender: 'buyer', body: t.message.replace(/^\[[^\]]*\]\s*/, ''), created_at: t.created_at }, ...reps.map((r) => ({ sender: 'system', kind: 'support', body: r.body, created_at: r.created_at, note: r.sent_at ? 'Отправлено на почту' : r.error ? 'Письмо не ушло — почта не настроена' : '' }))];
+    return [{ sender: 'buyer', body: t.message.replace(/^\[[^\]]*\]\s*/, ''), created_at: t.created_at }, ...reps.map((r) => ({ sender: 'system', kind: 'support', body: r.body, images: r.images, created_at: r.created_at, note: r.sent_at ? 'Отправлено на почту' : r.error ? 'Письмо не ушло — почта не настроена' : '' }))];
   }
   if (x.type === 'seller') return db.prepare('SELECT * FROM store_support WHERE store_id = ? ORDER BY id').all(x.storeId).map((m) => ({ sender: m.sender === 'support' ? 'system' : 'seller', kind: m.sender === 'support' ? 'support' : null, body: m.body, images: m.images, created_at: m.created_at }));
   return db.prepare('SELECT * FROM order_messages WHERE order_id = ? ORDER BY id').all(x.orderId);
@@ -90,9 +91,10 @@ function demoDispute(orderId) {
 // Поле ответа с шаблонами («/» или кнопка)
 const composer = (ref, ret, tpls, action, ph, extra = '', quick = []) => html`<form class="ad-ws-comp ${quick.length ? 'has-quick' : ''}" method="post" action="${action}" data-ws-comp>${quick.length ? html`<div class="ad-quick">${quick.map(([t, body]) => html`<button type="button" class="ad-fill" data-fill="${body}">${t}</button>`)}</div>` : ''}
   <input type="hidden" name="ref" value="${ref}"><input type="hidden" name="ret" value="${ret}">${extra}
-  <div class="ad-tpl-pop" data-tpl-pop hidden>${tpls.map((t) => html`<button type="button" class="ad-tpl-i" data-tpl="${t.body}" data-tpl-k="${t.title.toLowerCase()}"><b>${t.title}</b><span>${t.body}</span></button>`)}<a class="ad-tpl-all" href="/admin/templates">Изменить шаблоны</a></div>
+  <div class="ad-tpl-pop" data-tpl-pop hidden>${tpls.map((t) => html`<button type="button" class="ad-tpl-i" data-tpl="${t.body}" data-tpl-k="${t.title.toLowerCase()}"><b>${t.title} <small class="ad-tpl-kind">${TPL_KIND[t.kind] || ''}</small></b><span>${t.body}</span></button>`)}<a class="ad-tpl-all" href="/admin/templates">Изменить шаблоны</a></div>
   <button type="button" class="sz-ibtn" data-tpl-btn data-tip="Шаблоны ответов (или «/» в поле)" aria-label="Шаблоны">${A.tpl}</button>
-  <textarea name="body" rows="1" maxlength="2000" required data-grow data-fill-to ${setting('support_slash_templates') ? 'data-slash' : ''} placeholder="${ph}"></textarea>
+  <button type="button" class="sz-ibtn" data-imgs-btn data-tip="Фото (или вставьте Ctrl+V)" aria-label="Прикрепить фото">${I.clip}</button><input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden data-imgs-file><input type="hidden" name="images" value="" data-imgs-val><div class="ad-imgs-prev" data-imgs-prev hidden></div>
+  <textarea name="body" rows="1" maxlength="2000" data-grow data-fill-to ${setting('support_slash_templates') ? 'data-slash' : ''} placeholder="${ph}"></textarea>
   <button class="sz-btn sz-btn-main ad-send" aria-label="Отправить" data-tip="Отправить (Ctrl+Enter)">${I.send}</button></form>`;
 
 const QUICK = {
@@ -107,7 +109,7 @@ function disputeCenter(req, x, base, L, tpls, open) {
   const col = (side) => {
     const ms = AC.sideMsgs(x.orderId, side);
     const waits = ms.length && ms[ms.length - 1].sender !== 'support';
-    const list = ms.map((m) => (m.sender === 'support' ? { sender: 'system', kind: 'support', body: m.body, created_at: m.created_at, actor: m.actor } : { sender: side, body: m.body, created_at: m.created_at }));
+    const list = ms.map((m) => (m.sender === 'support' ? { sender: 'system', kind: 'support', body: m.body, created_at: m.created_at, actor: m.actor, images: m.images } : { sender: side, body: m.body, created_at: m.created_at, images: m.images }));
     return html`<div class="ad-side-col t-${side}">
       <div class="ad-side-h"><span class="ad-q-ava t-${side}">${side === 'buyer' ? I.user : I.store}</span><span><b>${AC.SIDES[side]}</b><small>${who[side]}</small></span>
         ${waits ? html`<em class="ad-side-wait">ждёт ответа</em>` : ''}</div>
@@ -127,21 +129,25 @@ function disputeCenter(req, x, base, L, tpls, open) {
     ${!open ? html`<div class="ad-ws-closed">${I.check} ${x.c?.outcome || 'Спор закрыт'}</div>` : ''}`;
 }
 
-const SP = ['type', 'state', 'q', 'open', 'mine', 'view'];
+const SP = ['type', 'state', 'q', 'open', 'mine', 'view', 'f'];
 adminV2.get('/support', (req, res) => {
   const P = params(req.query, SP); const base = '/admin/support';
   const all = cases(); const sla = Number(setting('support_sla_minutes')) * 60_000;
   const byType = (x) => !P.type || (P.type === 'dispute' ? ['dispute', 'refund'].includes(x.type) : x.type === P.type);
-  const scoped = all.filter(byType).filter((x) => !P.mine || x.assignee === req.user.email);
+  const FL = AC.folders(); const byFolderOf = (x, id) => (id ? x.folder === id : !x.folder || !FL.some((f) => f.id === x.folder)); const fid = Number(P.f) || 0; const fOn = FL.find((f) => f.id === fid) || null;
+  // Обращение в своём разделе видно только в этом разделе (и в поиске), в «Все/Покупатели/…» его нет
+  const byFolder = (x) => byFolderOf(x, fOn?.id);
+  const scoped = all.filter(fOn ? byFolder : (x) => byType(x) && byFolder(x)).filter((x) => !P.mine || x.assignee === req.user.email);
   const n = { us: scoped.filter((x) => x.state === 'us').length, client: scoped.filter((x) => x.state === 'client').length, done: scoped.filter((x) => x.state === 'done').length };
   const state = ['us', 'client', 'done'].includes(P.state) ? P.state : 'us';
   let list = scoped.filter((x) => x.state === state);
   const q = P.q.toLowerCase().replace(/^№\s*/, '');
-  if (q) list = scoped.filter((x) => `${x.name} ${x.sub} ${x.preview || ''} ${x.ref}`.toLowerCase().includes(q));
+  if (q) list = all.filter((x) => !P.mine || x.assignee === req.user.email).filter((x) => `${x.name} ${x.sub} ${x.preview || ''} ${x.ref}`.toLowerCase().includes(q));
   list.sort((a, b) => (state === 'us' ? a.lastIn - b.lastIn : b.last - a.last));
   const cur = all.find((x) => x.ref === P.open) || chatCase(P.open) || null;
   const L = { ...P, open: '' };
-  const tc = (k) => all.filter((x) => (k ? (k === 'dispute' ? ['dispute', 'refund'].includes(x.type) : x.type === k) : true) && x.state === 'us').length;
+  const tc = (k) => all.filter((x) => (k ? (k === 'dispute' ? ['dispute', 'refund'].includes(x.type) : x.type === k) : true) && byFolderOf(x, null) && x.state === 'us').length;
+  const fc = (id) => all.filter((x) => x.folder === id && x.state === 'us').length;
   const item = (x) => html`<a class="ad-q-i ${cur?.ref === x.ref ? 'is-on' : ''} ${x.state === 'us' && x.wait > sla ? 'is-late' : ''}" href="${qs(base, L, { open: x.ref })}">
     <span class="ad-q-ava t-${x.type}">${x.type === 'seller' ? I.store : x.type === 'buyer' ? I.user : A.scale}</span>
     <span class="ad-q-t"><span class="ad-q-r1"><b>${x.name}</b><time>${timeShort(x.last)}</time></span>
@@ -162,8 +168,13 @@ adminV2.get('/support', (req, res) => {
 <div class="ad-ws-top"><form class="ad-ws-search" method="get" action="${base}"><input type="hidden" name="type" value="${P.type}"><input type="hidden" name="mine" value="${P.mine}"><input type="hidden" name="state" value="${P.state}">
           <label class="sz-search-in">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Почта, № заказа, текст" data-debounce aria-label="Поиск обращений"></label></form>
         <a href="${qs(base, { ...L, mine: P.mine ? '' : '1' })}" class="ad-mine ${P.mine ? 'is-on' : ''}" role="checkbox" aria-checked="${P.mine ? 'true' : 'false'}" data-tip="Фильтр: показать только обращения, которые взяли вы (или решили сами)"><i>${I.check}</i>Мои</a></div>
-        <nav class="ad-chips">${[['', 'Все'], ['buyer', 'Покупатели'], ['seller', 'Продавцы'], ['dispute', 'Споры']].map(([k, t]) => html`<a href="${qs(base, { ...L, type: k })}" class="ad-chip-f ${P.type === k ? 'is-on' : ''}">${t}${tc(k) ? html`<i>${tc(k)}</i>` : ''}</a>`)}
-          </nav>
+        <nav class="ad-chips">${[['', 'Все'], ['buyer', 'Покупатели'], ['seller', 'Продавцы'], ['dispute', 'Споры']].map(([k, t]) => html`<a href="${qs(base, { ...L, type: k, f: '' })}" class="ad-chip-f ${!fOn && P.type === k ? 'is-on' : ''}">${t}${tc(k) ? html`<i>${tc(k)}</i>` : ''}</a>`)}
+          ${FL.map((f) => html`<a href="${qs(base, { ...L, type: '', f: String(f.id) })}" class="ad-chip-f is-folder ${fOn?.id === f.id ? 'is-on' : ''}" data-tip="Свой раздел">${A.folder}${f.name}${fc(f.id) ? html`<i>${fc(f.id)}</i>` : ''}</a>`)}
+          <button type="button" class="ad-chip-f ad-chip-add" data-modal-open="folders" data-tip="Свои разделы: создать, переименовать, удалить" aria-label="Свои разделы">${I.plus}</button></nav>
+        ${modalTpl('folders', 'Свои разделы', html`<p class="sz-muted">Например «Ждут проверки отзыва». Обращение переносят в раздел кнопкой «Раздел» в его шапке. Оно пропадает из общих списков и живёт в разделе, пока его не вернут.</p>
+          ${FL.length ? html`<div class="ad-fold-list">${FL.map((f) => html`<div class="ad-fold-row"><input name="name_${f.id}" value="${f.name}" maxlength="40" aria-label="Название раздела"><button class="sz-btn sz-btn-ghost ad-danger" name="del" value="${f.id}" formnovalidate data-confirm="Удалить раздел «${f.name}»? Обращения из него вернутся в общие списки.">Удалить</button></div>`)}</div>` : ''}
+          <label class="sz-field"><span>Новый раздел</span><input name="name" maxlength="40" placeholder="Например: Ждут проверки отзыва" autocomplete="off"></label>
+          <input type="hidden" name="ret" value="${qs(base, L)}">`, '/admin/support/folders', 'Сохранить')}
         <nav class="ad-ws-tabs">${[['us', 'Ждут ответа', n.us], ['client', 'Ждём клиента', n.client], ['done', 'Решённые', n.done]].map(([k, t, c]) => html`<a href="${qs(base, { ...L, state: k })}" class="${state === k ? 'is-on' : ''}">${t} <i>${c}</i></a>`)}</nav>
         <div class="ad-q">${list.length ? list.slice(0, 200).map(item) : html`<p class="sz-muted ad-q-empty">${q ? 'Ничего не нашли' : state === 'us' ? 'Все ответы отправлены 🎉' : 'Пусто'}</p>`}</div>
       </aside>
@@ -175,7 +186,8 @@ adminV2.get('/support', (req, res) => {
 function caseView(req, x, base, L) {
   if (['dispute', 'refund'].includes(x.type)) demoDispute(x.orderId);
   const msgs = thread(x); const ref = x.ref; const me = req.user.email;
-  const tpls = AC.templates().filter((t) => KIND_TPL[x.type].includes(t.kind));
+  // разбор 28: в любом чате доступны все шаблоны; подходящие этому чату — сверху
+  const rel = KIND_TPL[x.type] || []; const tpls = AC.templates().map((t, i) => ({ ...t, i })).sort((a, b) => (rel.includes(b.kind) - rel.includes(a.kind)) || a.i - b.i);
   const nts = AC.notes(ref);
   let ctx = ''; let steps = []; let head = '';
   if (x.type === 'buyer') {
@@ -224,12 +236,14 @@ function caseView(req, x, base, L) {
       <header class="ad-ws-h"><a class="sz-ibtn ad-ws-back" href="${qs(base, L)}" aria-label="К списку">${I.chevL}</a>
         <div class="ad-ws-ht"><b>${x.name}</b><span>${pill(TYPE[x.type])} ${head}</span></div>
         <div class="ad-ws-acts">
+          ${AC.folders().length ? html`<form method="post" action="/admin/support/folder" class="ad-fold-mv"><input type="hidden" name="ref" value="${ref}"><input type="hidden" name="ret" value="${qs(base, { ...L, open: ref })}">
+            <label class="ad-fold-sel ${x.folder ? 'is-on' : ''}" data-tip="Перенести в свой раздел">${A.folder}<select name="folder" data-autosubmit aria-label="Раздел"><option value="">${x.folder ? 'Вернуть в общие' : 'Раздел'}</option>${AC.folders().map((f) => html`<option value="${f.id}" ${x.folder === f.id ? 'selected' : ''}>${f.name}</option>`)}</select></label></form>` : ''}
           <form method="post" action="/admin/support/assign"><input type="hidden" name="ref" value="${ref}"><input type="hidden" name="ret" value="${qs(base, { ...L, open: ref })}">
             ${assignee ? html`<button class="ad-who c-${assignee.color}" name="to" value="${x.assignee === me ? '' : me}" data-tip="${x.assignee === me ? 'Отпустить' : 'Взять себе'}"><i></i>${assignee.nick}</button>` : html`<button class="sz-btn sz-btn-ghost" name="to" value="${me}">Взять себе</button>`}</form>
           ${!isDispute ? html`<form method="post" action="/admin/support/done"><input type="hidden" name="ref" value="${ref}"><input type="hidden" name="ret" value="${qs(base, { ...L, open: ref })}">
             ${done ? html`<button class="sz-btn sz-btn-line" name="v" value="0">Открыть снова</button>` : html`<button class="sz-btn sz-btn-ink" name="v" value="1">${I.check} Решено</button>`}</form>` : ''}
         </div></header>
-      ${isDispute ? disputeCenter(req, x, base, L, tpls, open) : html`${chatHtml(msgs.map((m) => ({ ...m, body: m.note ? `${m.body}\n\n— ${m.note}` : m.body })), { legend: false, duo: true })}
+      ${isDispute ? disputeCenter(req, x, base, L, tpls, open) : html`${chatHtml(msgs, { legend: false, duo: true })}
       ${composer(ref, qs(base, { ...L, open: ref }), tpls, '/admin/support/reply', x.type === 'buyer' ? 'Ответ на почту клиента, «/» — шаблоны' : 'Ответ продавцу. «/» — шаблоны')}`}
     </section>
     <aside class="ad-ws-side">
@@ -251,6 +265,8 @@ function caseView(req, x, base, L) {
     </aside>`;
 }
 
+// Разбор 28: фото в ответе поддержки — data:-картинки из браузера, сохраняем как в чатах сайта
+const takeImages = (req) => { let a = []; try { a = JSON.parse(String(req.body.images || '[]')); } catch {} return (Array.isArray(a) ? a : []).slice(0, 5).map((u) => saveChatImage(u, 3_000_000)).filter(Boolean); };
 const retOf = (req) => (String(req.body.ret || '').startsWith('/admin/') ? String(req.body.ret) : '/admin/support');
 // Разбор 25: «Посмотреть переписку по № заказа» — заказ без спора открывается как спор, но без решения: общий чат и личные сообщения сторонам
 function chatCase(ref) {
@@ -266,31 +282,31 @@ function chatCase(ref) {
     dispute: { order_id: o.id, email: o.email, store_name: o.store_name || 'RESET', status: 'open', reason: null, created_at: o.created_at } };
 }
 const findCase = (ref) => cases().find((x) => x.ref === ref) || chatCase(ref);
-adminV2.post('/support/reply', form, async (req, res) => {
-  const x = findCase(str(req.body.ref, 80)); const body = str(req.body.body, 2000); const ret = retOf(req);
-  if (!x || !body) return back(res, ret, null, 'Напишите текст ответа.');
-  if (x.type === 'buyer') await replyToTicket(x.ref.slice(7), body).catch(() => false);
-  else if (x.type === 'seller') { SUP.supportReply(x.storeId, body); S.event(x.storeId, 'support', 'Ответ поддержки', body.slice(0, 140)); }
-  else supportSay(req, x.orderId, body);
+adminV2.post('/support/reply', formBig, async (req, res) => {
+  const x = findCase(str(req.body.ref, 80)); const body = str(req.body.body, 2000); const ret = retOf(req); const imgs = takeImages(req);
+  if (!x || (!body && !imgs.length)) return back(res, ret, null, 'Напишите текст ответа или добавьте фото.');
+  if (x.type === 'buyer') await replyToTicket(x.ref.slice(7), body, imgs).catch(() => false);
+  else if (x.type === 'seller') { SUP.supportReply(x.storeId, body, imgs); S.event(x.storeId, 'support', 'Ответ поддержки', (body || 'Фото').slice(0, 140)); }
+  else supportSay(req, x.orderId, body, imgs);
   if (!x.assignee) AC.setCase(x.ref, { assignee: req.user.email });
   back(res, ret, 'sent');
 });
-adminV2.post('/support/side', form, (req, res) => {
-  const x = findCase(str(req.body.ref, 80)); const body = str(req.body.body, 2000); const side = req.body.side === 'seller' ? 'seller' : 'buyer'; const ret = retOf(req);
-  if (!x?.orderId || !body) return back(res, ret, null, 'Напишите текст ответа.');
-  AC.sideSay(x.orderId, side, 'support', body, req.user.email);
+adminV2.post('/support/side', formBig, (req, res) => {
+  const x = findCase(str(req.body.ref, 80)); const body = str(req.body.body, 2000); const side = req.body.side === 'seller' ? 'seller' : 'buyer'; const ret = retOf(req); const imgs = takeImages(req);
+  if (!x?.orderId || (!body && !imgs.length)) return back(res, ret, null, 'Напишите текст ответа или добавьте фото.');
+  AC.sideSay(x.orderId, side, 'support', body, req.user.email, now(), imgs);
   const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(x.orderId);
   if (x.type === 'chat' && o) { // спора нет — личное сообщение уходит туда, где сторона его увидит
     const no = orderNo(o.id);
-    if (side === 'seller' && o.store_id) { SUP.supportReply(o.store_id, `По заказу № ${no}: ${body}`); S.event(o.store_id, 'support', 'Ответ поддержки', body.slice(0, 140)); }
+    if (side === 'seller' && o.store_id) { SUP.supportReply(o.store_id, `По заказу № ${no}: ${body}`, imgs); S.event(o.store_id, 'support', 'Ответ поддержки', (body || 'Фото').slice(0, 140)); }
     if (side === 'buyer') {
       const u = o.user_id ? db.prepare('SELECT email FROM users WHERE id = ?').get(o.user_id) : null;
-      if (u?.email) { const tid = newId('tkt'); db.prepare("INSERT INTO tickets (id, user_id, email, order_id, message, status, created_at) VALUES (?,?,?,?,?,'answered',?)").run(tid, o.user_id, u.email, o.id, `[Поддержка написала] По заказу № ${no}`, now()); replyToTicket(tid, body).catch(() => false); }
+      if (u?.email) { const tid = newId('tkt'); db.prepare("INSERT INTO tickets (id, user_id, email, order_id, message, status, created_at) VALUES (?,?,?,?,?,'answered',?)").run(tid, o.user_id, u.email, o.id, `[Поддержка написала] По заказу № ${no}`, now()); replyToTicket(tid, body, imgs).catch(() => false); }
     }
     if (!x.assignee) AC.setCase(x.ref, { assignee: req.user.email });
     return back(res, ret, 'sent');
   }
-  if (side === 'seller' && o?.store_id) S.event(o.store_id, 'support', `Поддержка по спору № ${orderNo(o.id)}`, body.slice(0, 140), o.id);
+  if (side === 'seller' && o?.store_id) S.event(o.store_id, 'support', `Поддержка по спору № ${orderNo(o.id)}`, (body || 'Фото').slice(0, 140), o.id);
   if (!x.assignee) AC.setCase(x.ref, { assignee: req.user.email });
   back(res, ret, 'sent');
 });
@@ -301,6 +317,20 @@ adminV2.post('/support/done', form, (req, res) => {
   AC.setCase(x.ref, { done_at: on ? now() : null, ...(on && !x.assignee ? { assignee: req.user.email } : {}) });
   AC.audit(req, on ? 'Закрыл обращение' : 'Открыл обращение снова', { area: 'support', type: 'case', id: x.ref, label: x.name });
   back(res, on ? ret.replace(/([?&])open=[^&]*/, '$1') : ret, on ? 'done' : 'reopened');
+});
+adminV2.post('/support/folders', form, (req, res) => {
+  const del = Number(req.body.del) || 0;
+  if (del) { AC.delFolder(del); AC.audit(req, 'Удалил раздел обращений', { area: 'support', type: 'folder', id: String(del) }); return back(res, retOf(req).replace(/([?&])f=[^&]*/, '$1'), 'saved'); }
+  for (const f of AC.folders()) { const nm = str(req.body[`name_${f.id}`], 40); if (nm && nm !== f.name) AC.renameFolder(f.id, nm); }
+  const name = str(req.body.name, 40);
+  if (name) { AC.addFolder(name); AC.audit(req, 'Создал раздел обращений', { area: 'support', type: 'folder', label: name }); }
+  back(res, retOf(req), 'saved');
+});
+adminV2.post('/support/folder', form, (req, res) => {
+  const ref = str(req.body.ref, 80); const id = Number(req.body.folder) || null;
+  const f = id ? AC.folders().find((x) => x.id === id) : null;
+  AC.setCase(ref, { folder: f ? f.id : null });
+  res.redirect(retOf(req));
 });
 adminV2.post('/support/assign', form, (req, res) => {
   const ref = str(req.body.ref, 80); const to = str(req.body.to, 120) || null;
@@ -400,7 +430,7 @@ adminV2.get('/refunds', (req, res) => {
   const q = P.q.toLowerCase().replace(/^№\s*/, '');
   if (q) list = list.filter((o) => `${orderNo(o.id)} ${o.email} ${o.store_name}`.toLowerCase().includes(q));
   const d = paginate(list, P); const Q = { ...P, page: '' };
-  send(req, res, { title: 'Возвраты', active: 'refunds', body: html`${pageHead('Возвраты', '', 'Здесь все заказы, по которым покупателю вернули деньги. Сумма уже списана с продавца. Переведите деньги покупателю через платёжную систему и нажмите «Отправил».')}
+  send(req, res, { title: 'Возвраты', active: 'refunds', body: html`${pageHead('Возвраты', curSwitch(req), 'Здесь все заказы, по которым покупателю вернули деньги. Сумма уже списана с продавца. Переведите деньги покупателю через платёжную систему и нажмите «Отправил».')}
     ${tabs(base, [['', 'Нужно отправить покупателю', n.todo], ['sent', 'Отправлены', n.sent]], tab === 'sent' ? 'sent' : '')}
     <form class="sz-filters" method="get" action="${base}"><input type="hidden" name="tab" value="${P.tab}"><label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Номер заказа, почта покупателя, магазин" data-debounce aria-label="Поиск"></label>
       <select name="store" data-autosubmit data-search aria-label="Магазин"><option value="">Все магазины (${rstores.length})</option>${rstores.map((x) => html`<option value="${x.id}" ${P.store === x.id ? 'selected' : ''}>${x.name}</option>`)}</select>

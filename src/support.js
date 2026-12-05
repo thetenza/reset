@@ -55,12 +55,13 @@ export async function createTicket({ userId, email, productId, orderId, message 
   }
 }
 
-export async function replyToTicket(ticketId, body) {
+export async function replyToTicket(ticketId, body, images = []) {
   const t = db.prepare('SELECT * FROM tickets WHERE id = ?').get(ticketId);
   if (!t) throw new Error('not found');
-  const id = db.prepare('INSERT INTO ticket_replies (ticket_id, body, created_at) VALUES (?,?,?)').run(ticketId, body, now()).lastInsertRowid;
+  const id = db.prepare('INSERT INTO ticket_replies (ticket_id, body, images, created_at) VALUES (?,?,?,?)').run(ticketId, body, images.length ? JSON.stringify(images) : null, now()).lastInsertRowid;
+  const mailBody = images.length ? `${body}${body ? '\n\n' : ''}Фото: ${images.map((u) => `${config.baseUrl}${u}`).join(' ')}` : body;
   try {
-    await sendMail({ to: t.email, subject: `${config.brand}: ответ на обращение ${t.id}`, text: `${body}\n\n— Поддержка ${config.brand}\n\nВаше сообщение:\n${t.message}` });
+    await sendMail({ to: t.email, subject: `${config.brand}: ответ на обращение ${t.id}`, text: `${mailBody}\n\n— Поддержка ${config.brand}\n\nВаше сообщение:\n${t.message}` });
     db.prepare('UPDATE ticket_replies SET sent_at = ? WHERE id = ?').run(now(), id);
     db.prepare("UPDATE tickets SET status = 'answered' WHERE id = ?").run(ticketId);
     return true;

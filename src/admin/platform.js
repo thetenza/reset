@@ -392,7 +392,7 @@ export const ctl = (key, r, v) => {
   return html`<span class="ad-num"><input data-set="${key}" value="${v ?? ''}" inputmode="${t === 'string' || t === 'text' ? 'text' : 'decimal'}" aria-label="${r.label || key}">${r.unit ? html`<small>${r.unit}</small>` : ''}</span>`;
 };
 adminV2.get('/settings', (req, res) => {
-  const area = AREAS[req.query.area] ? req.query.area : req.query.area === 'tz' ? 'tz' : req.query.area === 'history' ? 'history' : 'public';
+  const area = AREAS[req.query.area] ? req.query.area : req.query.area === 'tz' ? 'tz' : req.query.area === 'history' ? 'history' : 'admin'; // разбор 28: «Админка» (общие, для вашего экрана) — первой
   const base = '/admin/settings';
   let body;
   if (area === 'tz') {

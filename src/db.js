@@ -196,6 +196,7 @@ function addColumn(table, col, def) {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
   if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
 }
+addColumn('ticket_replies', 'images', 'TEXT');           // фото поддержки (JSON)
 addColumn('products', 'category_id', 'TEXT REFERENCES categories(id)');
 addColumn('products', 'kind', 'TEXT');                 // «Ключ», «Активация», «Пополнение»…
 addColumn('products', 'badge', 'TEXT');                // короткая плашка на карточке

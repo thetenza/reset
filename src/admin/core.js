@@ -22,6 +22,8 @@ CREATE INDEX IF NOT EXISTS user_logins_ip ON user_logins(ip);
 `);
 const addCol = (t, c, def) => { if (!db.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`); };
 addCol('users', 'blocked_reason', 'TEXT');
+addCol('admin_cases', 'folder', 'INTEGER');            // свой раздел в «Обращениях»
+db.exec('CREATE TABLE IF NOT EXISTS support_folders (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)');
 addCol('stores', 'fee_pct', 'REAL');
 addCol('stores', 'block_reason', 'TEXT');
 addCol('categories', 'fee_pct', 'REAL');
@@ -171,11 +173,16 @@ export const blockedIps = () => db.prepare('SELECT * FROM blocked_ips ORDER BY c
 // ---------- Обращения: отметка «решено», ответственный ----------
 export const caseOf = (ref) => db.prepare('SELECT * FROM admin_cases WHERE ref = ?').get(ref) || null;
 export function setCase(ref, patch) {
-  const c = caseOf(ref) || { ref, done_at: null, assignee: null, outcome: null };
+  const c = caseOf(ref) || { ref, done_at: null, assignee: null, outcome: null, folder: null };
   const n = { ...c, ...patch };
-  db.prepare('INSERT INTO admin_cases (ref, done_at, assignee, outcome, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(ref) DO UPDATE SET done_at = excluded.done_at, assignee = excluded.assignee, outcome = excluded.outcome, updated_at = excluded.updated_at')
-    .run(ref, n.done_at, n.assignee, n.outcome, now());
+  db.prepare('INSERT INTO admin_cases (ref, done_at, assignee, outcome, folder, updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT(ref) DO UPDATE SET done_at = excluded.done_at, assignee = excluded.assignee, outcome = excluded.outcome, folder = excluded.folder, updated_at = excluded.updated_at')
+    .run(ref, n.done_at, n.assignee, n.outcome, n.folder ?? null, now());
 }
+// Свои разделы обращений (например «Ждут проверки отзыва»)
+export const folders = () => db.prepare('SELECT * FROM support_folders ORDER BY sort, id').all();
+export const addFolder = (name) => db.prepare('INSERT INTO support_folders (name, sort, created_at) VALUES (?, (SELECT COALESCE(MAX(sort), 0) + 1 FROM support_folders), ?)').run(name, now()).lastInsertRowid;
+export const renameFolder = (id, name) => db.prepare('UPDATE support_folders SET name = ? WHERE id = ?').run(name, id);
+export function delFolder(id) { db.prepare('UPDATE admin_cases SET folder = NULL WHERE folder = ?').run(id); db.prepare('DELETE FROM support_folders WHERE id = ?').run(id); }
 try { db.exec('ALTER TABLE admin_notes ADD COLUMN edited_at INTEGER'); } catch { /* уже есть */ }
 export const notes = (ref) => db.prepare('SELECT * FROM admin_notes WHERE ref = ? ORDER BY id').all(ref);
 export const addNote = (ref, actor, body) => db.prepare('INSERT INTO admin_notes (ref, actor, body, created_at) VALUES (?,?,?,?)').run(ref, actor, String(body).trim().slice(0, 2000), now());
