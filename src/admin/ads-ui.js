@@ -31,7 +31,7 @@ export function daysModal(kind, x, name, backTo) {
     <p class="ad-dp-sum" data-dp-sum data-sym="${rub(0).replace(/[\d\s,.]/g, '')}">Выбрано дней: <b data-dp-n>${days.length}</b> на <b data-dp-s>${rub(sum)}</b></p>
     <p class="sz-muted ad-dp-note">${kind === 'stop' ? 'Выбранные дни уйдут во вкладку «Остановленные», оттуда их можно вернуть. Продавец увидит причину.' : html`На балансе продавца сейчас ${rub(bal)}. Если на сегодняшний день не хватит денег, он не вернётся, остальные дни вернутся.`}</p>
     <input type="hidden" name="product" value="${x.product_id}"><input type="hidden" name="ctx" value="${x.ctx}"><input type="hidden" name="back" value="${backTo}">
-    ${kind === 'stop' ? reasonField('', STOP_PRESETS, 'Остановлено поддержкой. Подробности — в чате с поддержкой.') : ''}`;
+    ${kind === 'stop' ? reasonField('', STOP_PRESETS, 'Остановлено поддержкой. Подробности — в чате с поддержкой.', { split: true }) : ''}`;
   return modalTpl(name, kind === 'stop' ? 'Остановить рекламу' : 'Вернуть рекламу', inner, kind === 'stop' ? '/admin/ads/stop' : '/admin/ads/resume', kind === 'stop' ? 'Остановить выбранные дни' : 'Вернуть выбранные дни', kind === 'stop' ? 'sz-btn-ink ad-btn-danger' : 'sz-btn-ink');
 }
 

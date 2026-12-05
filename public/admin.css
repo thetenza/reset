@@ -1170,3 +1170,5 @@ body.ad-body, body.ad-body .sz-main { background: var(--bg); }
 .ad-period-pop { left: auto; right: 0; }
 @media (max-width: 1100px) { body .ad .sz-table .sz-tr > *, body .ad .sz-table .sz-tr > * * { overflow-wrap: anywhere; } }
 @media (max-width: 1100px) { body .ad .sz-table .sz-tr > * { justify-self: stretch; text-align: left; } body .ad .sz-table .sz-num { text-align: left; justify-content: flex-start; } }
+/* Разбор 27: таблица в рамке — без полоски над серой шапкой (у .sz-table отступ сверху 4px) */
+.ad-acard .sz-table { padding-top: 0; padding-bottom: 0; }

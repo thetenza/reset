@@ -296,3 +296,12 @@ document.addEventListener('click', (e) => {
   box.querySelectorAll(`[data-view="${v}"] [data-ad-scroll]`).forEach((c) => { c.scrollTop = c.scrollHeight; });
   history.replaceState(history.state, '', a.href);
 }, true);
+
+// Разбор 27: причина-пресет выбирается отдельно от комментария (повторный клик снимает выбор)
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-fill-pick]'); if (!b) return;
+  const f = b.closest('form'); const inp = f?.querySelector('[data-fill-pre]'); if (!inp) return;
+  const on = !b.classList.contains('is-on');
+  f.querySelectorAll('[data-fill-pick]').forEach((x) => x.classList.toggle('is-on', on && x === b));
+  inp.value = on ? b.dataset.fillPick : '';
+});

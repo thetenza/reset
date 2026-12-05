@@ -20,7 +20,7 @@ adminV2.get('/bugs', (req, res) => {
     <form class="sz-filters" method="get" action="${base}"><input type="hidden" name="tab" value="${st}">
       <label class="sz-search-in sz-grow">${I.search}<input type="search" name="q" value="${P.q}" placeholder="Текст, адрес страницы или почта" data-debounce aria-label="Поиск"></label>
       <select name="area" data-autosubmit aria-label="Где"><option value="">Везде</option>${Object.entries(AREA_LABEL).map(([k, t]) => html`<option value="${k}" ${P.area === k ? 'selected' : ''}>${t}</option>`)}</select></form>
-    ${d.list.length ? html`<div class="ad-bugs">${d.list.map((b) => html`<article class="sz-card ad-bug ${b.status === 'done' ? 'is-done' : ''}">
+    ${d.list.length ? html`<div class="ad-bugs">${d.list.map((b) => html`<article class="sz-card ad-bug ${b.status === 'done' ? 'is-done' : ''}" data-lightbox>
         ${b.image_count ? html`<a class="ad-bug-img" href="/admin/bugs/${b.id}/image" target="_blank" rel="noopener" data-no-spa><img src="/admin/bugs/${b.id}/image" alt="Скриншот" loading="lazy">${b.image_count > 1 ? html`<i class="ad-bug-n">+${b.image_count - 1}</i>` : ''}</a>` : html`<span class="ad-bug-img is-none">без скриншота</span>`}
         <div class="ad-bug-t"><div class="ad-bug-h">${pill({ label: AREA_LABEL[b.area] || b.area, tone: b.area === 'admin' ? 'gray' : 'blue' })}<span class="sz-muted">${fmtDT(b.created_at)} · ${b.user_id ? html`<a href="/admin/users/${b.user_id}">${b.email}</a>` : b.email || 'гость'} · ${b.viewport || ''}</span></div>
           <p class="ad-bug-b">${b.body}</p>${b.url ? html`<a class="ad-bug-u" href="${b.url}" target="_blank" rel="noopener" data-no-spa>${b.url}</a>` : html`<span class="ad-bug-u">ссылку не указали</span>`}

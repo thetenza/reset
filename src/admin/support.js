@@ -190,7 +190,7 @@ function caseView(req, x, base, L) {
     const s = db.prepare('SELECT s.*, u.email FROM stores s JOIN users u ON u.id = s.owner_user_id WHERE s.id = ?').get(x.storeId);
     head = html`<a href="/admin/sellers/${s.id}">${s.email}</a>`;
     ctx = html`<section class="ad-ws-box"><h3>Продавец</h3>${kv([['Магазин', html`<a href="/admin/sellers/${s.id}">${s.name}</a>`], ['Владелец', s.email], ['Баланс', rub(S.balance(s).available)], ['Открытых споров', db.prepare("SELECT COUNT(*) AS n FROM orders WHERE store_id = ? AND status = 'dispute'").get(s.id).n]])}<p class="sz-muted ad-small">Ответ придёт продавцу в «Чаты → Поддержка».</p></section>`;
-    steps = [['Прочитайте вопрос', '', true], ['Ответьте продавцу', 'Шаблоны — через «/».', x.lastOut >= x.lastIn], ['Нажмите «Решено»', '', x.state === 'done']];
+    steps = !msgs.length ? [['Напишите продавцу', 'Сообщение придёт ему в «Чаты → Поддержка». Вся переписка с магазином хранится здесь.', false]] : [['Прочитайте вопрос', '', true], ['Ответьте продавцу', 'Шаблоны — через «/».', x.lastOut >= x.lastIn], ['Нажмите «Решено»', '', x.state === 'done']];
   } else {
     const d = x.dispute; const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(x.orderId); const v = S.orderView(o);
     const asked = (side) => AC.sideMsgs(o.id, side).some((m) => m.sender === 'support');
@@ -254,13 +254,18 @@ function caseView(req, x, base, L) {
 const retOf = (req) => (String(req.body.ret || '').startsWith('/admin/') ? String(req.body.ret) : '/admin/support');
 // Разбор 25: «Посмотреть переписку по № заказа» — заказ без спора открывается как спор, но без решения: общий чат и личные сообщения сторонам
 function chatCase(ref) {
+  if (String(ref || '').startsWith('seller:')) { // разбор 27: переписка с магазином открывается и из карточки продавца, даже если он ещё не писал
+    const st = db.prepare('SELECT id, name FROM stores WHERE id = ?').get(ref.slice(7)); if (!st) return null;
+    const c = db.prepare('SELECT * FROM admin_cases WHERE ref = ?').get(ref);
+    return { ref, type: 'seller', name: st.name, sub: 'Чат продавца', storeId: st.id, c, assignee: c?.assignee || null, state: 'client', lastIn: 0, lastOut: 0, last: 0 };
+  }
   const id = String(ref || '').startsWith('chat:') ? ref.slice(5) : null; if (!id) return null;
   const o = db.prepare('SELECT o.*, st.name AS store_name, u.email FROM orders o LEFT JOIN stores st ON st.id = o.store_id LEFT JOIN users u ON u.id = o.user_id WHERE o.id = ?').get(id); if (!o) return null;
   const c = db.prepare('SELECT * FROM admin_cases WHERE ref = ?').get(ref);
   return { ref, type: 'chat', name: `№ ${orderNo(o.id)} · ${o.store_name || 'RESET'}`, sub: 'Переписка по заказу', orderId: o.id, storeId: o.store_id, c, assignee: c?.assignee || null, state: 'us', lastIn: 0, lastOut: 0,
     dispute: { order_id: o.id, email: o.email, store_name: o.store_name || 'RESET', status: 'open', reason: null, created_at: o.created_at } };
 }
-const findCase = (ref) => chatCase(ref) || cases().find((x) => x.ref === ref);
+const findCase = (ref) => cases().find((x) => x.ref === ref) || chatCase(ref);
 adminV2.post('/support/reply', form, async (req, res) => {
   const x = findCase(str(req.body.ref, 80)); const body = str(req.body.body, 2000); const ret = retOf(req);
   if (!x || !body) return back(res, ret, null, 'Напишите текст ответа.');

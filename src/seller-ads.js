@@ -374,7 +374,7 @@ export function adminStop(productId, ctx, reason, only = null) {
   let days = db.prepare("SELECT * FROM ad_days WHERE product_id = ? AND ctx = ? AND ((status = 'paid' AND day >= ?) OR (status = 'running' AND day = ?))").all(String(productId), String(ctx), today, today);
   if (only) days = days.filter((d) => only.includes(d.day));
   if (!days.length) return { ok: false, error: 'Нечего останавливать.' };
-  const why = String(reason || '').trim().slice(0, 200) || 'Остановлено поддержкой';
+  const why = String(reason || '').trim().slice(0, 300) || 'Остановлено поддержкой';
   tx(() => {
     for (const d of days) {
       db.prepare("UPDATE ad_days SET status = 'stopped', reason = ? WHERE id = ?").run(why, d.id);

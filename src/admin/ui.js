@@ -62,6 +62,7 @@ export function shell(req, { title, active, body, counts = {}, bare = false, wid
 <link rel="stylesheet" href="/static/seller.css">
 <link rel="stylesheet" href="/static/admin.css">
 <link rel="stylesheet" href="/static/money.css">
+<link rel="stylesheet" href="/static/lightbox.css">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 </head>
 <body class="sz-body ad-body ${setting('ui_load_bar') ? '' : 'no-loadbar'}">
@@ -115,6 +116,7 @@ export function shell(req, { title, active, body, counts = {}, bare = false, wid
 <script src="/static/seller-select.js" defer></script>
 <script src="/static/admin.js" defer></script>
 <script src="/static/bug.js" defer></script>
+<script src="/static/lightbox.js" defer></script>
 </body>
 </html>`;
 }
@@ -126,7 +128,8 @@ const qsLocal = (base, p) => { const s = new URLSearchParams(Object.entries(p).f
 // Поле с причиной для опасного действия (ТЗ 12.1.4): причина обязательна, подтверждение в окне
 // Разбор 18: причина везде по желанию («в админке я король»)
 // Разбор 20: причина необязательна; presets — быстрые ответы одним нажатием; def — что подставим, если поле пустое (когда причину видит продавец или покупатель)
-export const reasonField = (ph = 'Причина (видно в журнале действий)', presets = [], def = '') => html`${presets.length ? html`<div class="ad-fills"><small class="sz-muted">Быстрые причины:</small>${presets.map((t) => html`<button type="button" class="ad-fill" data-fill="${t}" data-fill-one>${t}</button>`)}</div>` : ''}<label class="sz-field"><span>Причина <small class="sz-muted">— необязательно</small></span><textarea name="reason" rows="3" maxlength="500" data-grow data-fill-to ${def ? raw(`data-def="${def.replace(/"/g, '&quot;')}"`) : ''} placeholder="${def ? `Если оставить пустым: «${def}»` : ph}"></textarea></label>`;
+// Разбор 27: split — причина-пресет отдельно (скрытое поле preset) + свой комментарий; продавец видит одним текстом «Причина. Комментарий»
+export const reasonField = (ph = 'Причина (видно в журнале действий)', presets = [], def = '', { split = false } = {}) => (split ? html`<input type="hidden" name="preset" value="" data-fill-pre><div class="ad-fills"><small class="sz-muted">Причина — выберите одну:</small>${presets.map((t) => html`<button type="button" class="ad-fill" data-fill-pick="${t}">${t}</button>`)}</div><label class="sz-field"><span>Комментарий <small class="sz-muted">— необязательно, продавец увидит его сразу после причины</small></span><textarea name="reason" rows="3" maxlength="300" data-grow placeholder="Например: конкретно третья картинка. ${def ? `Если не выбрать ничего: «${def}»` : ''}"></textarea></label>` : html`${presets.length ? html`<div class="ad-fills"><small class="sz-muted">Быстрые причины:</small>${presets.map((t) => html`<button type="button" class="ad-fill" data-fill="${t}" data-fill-one>${t}</button>`)}</div>` : ''}<label class="sz-field"><span>Причина <small class="sz-muted">— необязательно</small></span><textarea name="reason" rows="3" maxlength="500" data-grow data-fill-to ${def ? raw(`data-def="${def.replace(/"/g, '&quot;')}"`) : ''} placeholder="${def ? `Если оставить пустым: «${def}»` : ph}"></textarea></label>`);
 export const modalTpl = (name, title, inner, action, btn = 'Подтвердить', btnCls = 'sz-btn-ink') => html`<template data-modal-tpl="${name}"><form method="post" action="${action}" class="ad-mform">
   <h2 class="sz-h2">${title}</h2>${inner}<div class="sz-form-foot"><button type="button" class="sz-btn sz-btn-ghost" data-modal-close>Отмена</button><button class="sz-btn ${btnCls}">${btn}</button></div></form></template>`;
 export const kv = (rows) => html`<dl class="ad-kv">${rows.filter(Boolean).map(([k, v]) => html`<div><dt>${k}</dt><dd>${v ?? '—'}</dd></div>`)}</dl>`;

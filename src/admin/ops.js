@@ -341,7 +341,7 @@ adminV2.get('/orders', (req, res) => {
 
 export const msgWho = { buyer: 'Покупатель', seller: 'Продавец', system: 'Система', support: 'Поддержка' };
 // Чат: в общем чате покупатель слева, продавец и поддержка справа. В личной колонке спора (side) клиент слева, поддержка справа
-export const chatHtml = (msgs, { side = null, legend = true, duo = false, empty = 'Сообщений нет.' } = {}) => html`<div class="ad-chat ${side ? 'is-side' : ''} ${duo ? 'is-duo' : ''}" data-ad-scroll>${legend ? html`<div class="ad-legend"><i class="c-blue">Слева покупатель</i><span><i class="c-orange">Справа продавец</i> · <i class="c-violet">поддержка</i></span></div>` : ''}${msgs.length ? msgs.map((m) => {
+export const chatHtml = (msgs, { side = null, legend = true, duo = false, empty = 'Сообщений нет.' } = {}) => html`<div class="ad-chat ${side ? 'is-side' : ''} ${duo ? 'is-duo' : ''}" data-ad-scroll data-lightbox>${legend ? html`<div class="ad-legend"><i class="c-blue">Слева покупатель</i><span><i class="c-orange">Справа продавец</i> · <i class="c-violet">поддержка</i></span></div>` : ''}${msgs.length ? msgs.map((m) => {
   const who = m.kind === 'support' ? 'support' : m.sender;
   const name = who === 'support' && m.actor ? `Поддержка · ${AC.staffOf(m.actor).nick}` : msgWho[who] || who;
   return html`<div class="ad-msg is-${who}"><div class="ad-msg-h"><b>${name}</b><time>${side ? timeShort(m.created_at) : fmtDT(m.created_at)}</time></div>${m.body ? html`<p>${who === 'support' ? String(m.body).replace(/^Поддержка:\s*(.)/, (_, c) => c.toUpperCase()) : m.body}</p>` : ''}${m.deleted_body ? html`<p class="ad-msg-del" data-tip="Удалено автором, видно только поддержке">${m.deleted_body}</p>` : ''}
@@ -774,8 +774,12 @@ adminV2.post('/ads/resume', form, (req, res) => {
 adminV2.post('/ads/stop', form, (req, res) => {
   const backTo = adBack(req.body.back, '/admin/ads?tab=now'); const days = dayList(req.body.days);
   if (!days.length) return back(res, backTo, null, 'Отметьте хотя бы один день.');
-  const reason = str(req.body.reason, 200);
+  // Разбор 27: причина из списка + свой комментарий — одним текстом, как одно сообщение продавцу
+  const pre = str(req.body.preset, 200).replace(/[.\s]+$/, ''); const note = str(req.body.reason, 300);
+  const reason = (pre && note ? `${pre}. ${note}` : pre || note || 'Остановлено поддержкой. Подробности — в чате с поддержкой.').slice(0, 300);
   const r = ADS.adminStop(req.body.product, req.body.ctx, reason, days);
+  const sp = r.ok ? db.prepare('SELECT store_id, title FROM store_products WHERE id = ?').get(str(req.body.product)) : null;
+  if (sp?.store_id) S.event(sp.store_id, 'support', 'Реклама остановлена поддержкой', `«${sp.title}», ${r.count} дн.: ${reason}`);
   if (r.ok) AC.audit(req, `Остановил рекламу (${r.count} дн.: ${days.map(ddmm).join(', ')})`, { area: 'ads', type: 'product', id: str(req.body.product), label: titleOf(req.body.product), reason: reason || null });
   back(res, backTo, r.ok && 'stopped', r.error);
 });
