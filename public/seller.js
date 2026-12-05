@@ -748,7 +748,7 @@
       } catch {} finally { busy = false; }
     }
     timers.push(setInterval(poll, 2500));
-    const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 240)}px`; };
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 240)}px`; ta.classList.toggle('is-max', ta.scrollHeight > 240); };
     ta.addEventListener('input', grow);
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); formEl.requestSubmit(); } });
     // Фото: скрепка, до 4 штук, до 1,5 МБ каждое
@@ -756,13 +756,19 @@
     const attList = $('[data-attach-list]', conv); const attIn = $('[data-attach-input]', conv);
     const drawPics = () => { attList.hidden = !pics.length; attList.innerHTML = pics.map((u, i) => `<span><img src="${u}" alt=""><button type="button" data-pic-x="${i}" aria-label="Убрать фото">×</button></span>`).join(''); };
     $('[data-attach-btn]', conv).addEventListener('click', () => attIn.click());
-    attIn.addEventListener('change', async () => {
-      for (const f of [...attIn.files]) {
+    // разбор 31: скриншот из буфера (Ctrl+V) прикрепляется так же, как скрепкой
+    const addPics = async (files) => {
+      for (const f of files) {
         if (pics.length >= 4) { toast('Не больше 4 фото в сообщении', false); break; }
         // уменьшаем в браузере до 1280 px (webp): скриншоты читаются, а места в 5–10 раз меньше
         pics.push(await new Promise((ok) => { const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1280 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); const w = c.toDataURL('image/webp', 0.8); ok(w.startsWith('data:image/webp') ? w : c.toDataURL('image/jpeg', 0.8)); }; img.onerror = () => ok(r.result); img.src = r.result; }; r.readAsDataURL(f); }));
       }
-      attIn.value = ''; drawPics(); ta.focus();
+      drawPics(); ta.focus();
+    };
+    attIn.addEventListener('change', async () => { const fs = [...attIn.files]; attIn.value = ''; await addPics(fs); });
+    ta.addEventListener('paste', (e) => {
+      const fs = [...(e.clipboardData?.files || [])].filter((x) => /^image\//.test(x.type)); if (!fs.length) return;
+      e.preventDefault(); addPics(fs);
     });
     attList.addEventListener('click', (e) => { const x = e.target.closest('[data-pic-x]'); if (x) { pics.splice(Number(x.dataset.picX), 1); drawPics(); } });
     formEl.addEventListener('submit', async (e) => {
@@ -1202,13 +1208,15 @@ document.addEventListener('submit', async (e) => {
       const m = document.createElement('div'); m.className = 'case-m is-me';
       if (r.images?.length) { const g = document.createElement('span'); g.className = `msg-imgs case-imgs n${Math.min(r.images.length, 4)}`; r.images.forEach((u) => { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('data-img-open', ''); const im = document.createElement('img'); im.src = u; im.alt = 'Фото'; a.append(im); g.append(a); }); m.append(g); }
       if (text) m.append(text);
-      const t = document.createElement('time'); t.textContent = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); m.append(t);
+      const t = document.createElement('time'); t.textContent = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' }); m.append(t);
+      const today = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' });
+      if (list.querySelector('.case-day')?.dataset.day !== today) { const sep = document.createElement('div'); sep.className = 'case-day'; sep.dataset.day = today; const sp = document.createElement('span'); sp.textContent = today; sep.append(sp); list.prepend(sep); }
       list.prepend(m); list.scrollTop = list.scrollHeight; ta.value = ''; ta.style.height = ''; casePics.set(box, []); drawCasePics(box);
     } else toast(r.error === 'bad_image' ? 'Фото не подошло: нужен JPG, PNG, WebP или GIF' : 'Не отправилось. Попробуйте ещё раз', false);
   } catch { toast('Не отправилось. Попробуйте ещё раз', false); } finally { btn.disabled = false; }
 }, true);
 // поле поддержки растёт по тексту, как основное
-document.addEventListener('input', (e) => { const ta = e.target.closest?.('[data-case-form] textarea'); if (!ta) return; ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 160)}px`; });
+document.addEventListener('input', (e) => { const ta = e.target.closest?.('[data-case-form] textarea'); if (!ta) return; ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 160)}px`; ta.classList.toggle('is-max', ta.scrollHeight > 160); });
 document.addEventListener('keydown', (e) => { const ta = e.target.closest?.('[data-case-form] textarea'); if (ta && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ta.form.requestSubmit(); } });
 
 // Логотип магазина: уменьшаем до 256 px квадратом в браузере и сразу сохраняем

@@ -1217,9 +1217,22 @@ export function caseBox(action, msgs, me, note, { attach = false, fold = false, 
 // Разбор 30: покупатель пишет поддержке не больше 3 сообщений подряд (сервер — src/case-chat.js)
 const CASE_RUN = 3;
 const buyerRun = (msgs) => { let n = 0; for (let i = msgs.length - 1; i >= 0 && msgs[i].sender === 'buyer'; i--) n++; return n; };
+// Разбор 31: у продавца в «Поддержке по спору» как в чате с покупателем — дата полосой посередине, у сообщения только время.
+// Список column-reverse: идём от новых к старым, полоса дня встаёт после самого раннего сообщения этого дня (на экране — над ним).
+const caseDayLabel = (t) => new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' });
+const caseTime = (t) => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
+function caseMsgs(msgs, me) {
+  const rev = [...msgs].reverse(); const seller = me !== 'buyer';
+  return rev.map((m, i) => {
+    const bub = html`<div class="case-m ${m.sender === me ? 'is-me' : ''}">${m.sender === me ? '' : html`<i>Поддержка RESET</i>`}${caseImgs(m)}${m.body}<time>${seller ? caseTime(m.created_at) : timeShort(m.created_at)}</time></div>`;
+    if (!seller) return bub;
+    const d = caseDayLabel(m.created_at); const next = rev[i + 1];
+    return next && caseDayLabel(next.created_at) === d ? bub : html`${bub}<div class="case-day" data-day="${d}"><span>${d}</span></div>`;
+  });
+}
 function caseBody(action, msgs, me, attach, lock = null) {
   return html`
-    <div class="case-list" data-case-list>${lock && !lock.ro ? html`<div class="case-sys"><span>Спор закрыт. Написать поддержке можно ещё в течение 24 часов</span></div>` : ''}${msgs.length ? [...msgs].reverse().map((m) => html`<div class="case-m ${m.sender === me ? 'is-me' : ''}">${m.sender === me ? '' : html`<i>Поддержка RESET</i>`}${caseImgs(m)}${m.body}<time>${timeShort(m.created_at)}</time></div>`)
+    <div class="case-list" data-case-list>${lock && !lock.ro ? html`<div class="case-sys"><span>Спор закрыт. Написать поддержке можно ещё в течение 24 часов</span></div>` : ''}${msgs.length ? caseMsgs(msgs, me)
       : me === 'buyer' ? html`<div class="case-empty case-hint"><span>Подряд можно отправить до 3 сообщений. Дальше дождитесь ответа поддержки</span></div>` : html`<p class="case-empty">Поддержка напишет сюда, если понадобятся подробности. Можете сами объяснить, что случилось.</p>`}</div>
     ${lock?.ro ? html`<div class="case-ro">${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 15)}<span><b>Только для чтения</b><small>Спор закрыт, переписка сохранена</small></span></div>` : html`
     <div class="case-pics" data-case-pics hidden></div>

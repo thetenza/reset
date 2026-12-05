@@ -1,6 +1,6 @@
 // Общий просмотр фото поверх страницы (разбор 30). Подключать на любой странице: <script src="/static/lightbox.js" defer></script> + /static/lightbox.css.
 // Открывает картинки-ссылки в чатах (a > img внутри .msg, .case-m, .msg-imgs, .sc-imgs, .case-imgs или любого [data-lightbox]).
-// Кнопки: отдалить, приблизить, повернуть, скачать, закрыть; стрелки — листать фото этой переписки. Колесо — масштаб, перетаскивание — сдвиг, двойной клик — 2×/1×.
+// Кнопки: отдалить, приблизить, повернуть, закрыть; стрелки — листать фото этой переписки. Колесо — масштаб, перетаскивание — сдвиг, двойной клик — 2×/1×.
 // Ctrl/⌘ + клик по-прежнему открывает фото в новой вкладке.
 (() => {
   if (window.resetLightbox) return;
@@ -9,7 +9,7 @@
   const ICO = {
     out: '<path d="M5 12h14"/>', in: '<path d="M12 5v14M5 12h14"/>',
     rot: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
-    dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
     prev: '<path d="m15 5-7 7 7 7"/>', next: '<path d="m9 5 7 7-7 7"/>',
   };
   const svg = (p) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -22,7 +22,6 @@
     const m = img(); m.classList.add('is-loading'); m.onload = () => m.classList.remove('is-loading'); m.src = list[i]; apply();
     const many = list.length > 1; el.querySelectorAll('.lbx-nav').forEach((b) => { b.hidden = !many; });
     el.querySelector('[data-lbx-n]').textContent = many ? `${i + 1} / ${list.length}` : '';
-    const a = el.querySelector('[data-lbx-dl]'); a.href = list[i]; a.setAttribute('download', (list[i].split('/').pop() || 'photo').split('?')[0]);
   };
   const close = () => { if (!el || el.hidden) return; el.classList.remove('is-open'); document.documentElement.classList.remove('lbx-lock'); setTimeout(() => { el.hidden = true; img().removeAttribute('src'); }, 180); lastFocus?.focus?.(); };
   const build = () => {
@@ -36,7 +35,6 @@
         <span class="lbx-z" data-lbx-z>100%</span>
         <button type="button" class="lbx-btn" data-lbx-in aria-label="Приблизить" title="Приблизить">${svg(ICO.in)}</button>
         <button type="button" class="lbx-btn" data-lbx-rot aria-label="Повернуть" title="Повернуть">${svg(ICO.rot)}</button>
-        <a class="lbx-btn" data-lbx-dl aria-label="Скачать" title="Скачать" href="#">${svg(ICO.dl)}</a>
         <button type="button" class="lbx-btn" data-lbx-x aria-label="Закрыть" title="Закрыть (Esc)">${svg(ICO.x)}</button>
       </div>`;
     document.body.append(el);
@@ -47,7 +45,6 @@
       if (e.target.closest('[data-lbx-rot]')) { r = (r + 90) % 360; return apply(); }
       if (e.target.closest('[data-lbx-prev]')) return show(i - 1);
       if (e.target.closest('[data-lbx-next]')) return show(i + 1);
-      if (e.target.closest('[data-lbx-dl]')) return;
       if (e.target === el || e.target.matches('[data-lbx-stage]')) close(); // клик мимо фото — закрыть
     });
     el.addEventListener('dblclick', (e) => { if (!e.target.closest('.lbx-img')) return; if (z > 1) { z = 1; tx = 0; ty = 0; apply(); } else zoom(2); });

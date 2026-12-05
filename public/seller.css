@@ -2916,3 +2916,9 @@ details.sc-dispute.is-closed[open] > summary { margin-bottom: 10px; }
 /* Разбор 30: метки в меню тают плавно */
 .sz-link .sz-n.is-fading, .sz-body .sc-last-row .sz-n.is-fading { transition: opacity .2s ease, transform .2s ease !important; }
 .sz-link .sz-n.is-gone, .sz-body .sc-last-row .sz-n.is-gone { opacity: 0 !important; transform: scale(.5) !important; }
+
+/* Разбор 31: дата полосой посередине в «Поддержке по спору» (как .sc-day в чате с покупателем); поле чата без полосы прокрутки, пока не упёрлось в предел */
+.case-day { align-self: center; display: flex; justify-content: center; margin: 8px 0 2px; }
+.case-day span { font-size: .74rem; font-weight: 600; color: var(--muted); padding: 3px 10px; border-radius: 99px; background: var(--sz-hover, var(--surface-2)); }
+.sc-form textarea, .sc-form-in textarea, .case-form textarea { overflow-y: hidden; }
+.sc-form textarea.is-max, .sc-form-in textarea.is-max, .case-form textarea.is-max { overflow-y: auto; }

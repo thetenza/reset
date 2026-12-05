@@ -227,7 +227,7 @@ document.addEventListener('change', (e) => {
   };
   const dot = (v) => {
     const b = document.querySelector('[data-bell]'); if (!b) return; let d = b.querySelector('[data-bell-dot]');
-    if (!v) { d?.remove(); return; } if (!d) { d = document.createElement('span'); d.className = 'sz-dot'; d.dataset.bellDot = ''; b.append(d); } d.textContent = v > 9 ? '9+' : v;
+    if (!v) { d?.remove(); return; } if (!d) { d = document.createElement('span'); d.className = 'sz-dot'; d.dataset.bellDot = ''; b.append(d); } d.textContent = v > 99 ? '99+' : v;
   };
   async function tick() {
     if (document.hidden) return;
